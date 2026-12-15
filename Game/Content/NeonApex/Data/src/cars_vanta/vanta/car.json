@@ -7,19 +7,19 @@
   "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
   "dims_cm": {
     "length": 454.0,
-    "width": 206.9,
+    "width": 205.7,
     "height": 115.8,
     "width_body_no_mirrors": 201.5
   },
   "bounds_cm": {
     "min": [
       -223.0,
-      -103.45,
+      -102.86,
       0.0
     ],
     "max": [
       231.0,
-      103.45,
+      102.86,
       115.84
     ]
   },
@@ -657,6 +657,7 @@
   "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Vanta they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
   "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface: import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
   "geometry_checks": {
+    "fair_normal_corners": 57350,
     "underglow": {
       "ok": true,
       "verts": 56,
@@ -665,7 +666,13 @@
       "max_gap_to_floor_m": 0.0312,
       "min_gap_to_floor_m": 0.0145
     },
-    "floor_min_z": 0.1
+    "floor_min_z": 0.1,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 3766,
+      "outside": 0,
+      "min_clear_to_canopy_m": 0.0181
+    }
   },
   "suspension": {
     "max_raise_cm": 4.5,
@@ -678,12 +685,12 @@
   },
   "dims_m": [
     4.54,
-    2.069,
+    2.057,
     1.158
   ],
   "body_dims_m": [
     4.54,
-    2.069,
+    2.057,
     1.073
   ],
   "ground_clearance_cm": {
@@ -692,28 +699,28 @@
   },
   "tris": {
     "body": {
-      "LOD0": 75400,
-      "LOD1": 37691,
-      "LOD2": 18842,
-      "LOD3": 7509
+      "LOD0": 81338,
+      "LOD1": 41247,
+      "LOD2": 20623,
+      "LOD3": 8234
     },
     "wheel_front": {
       "LOD0": 5834,
       "LOD1": 4130,
       "LOD2": 2134,
-      "LOD3": 1082
+      "LOD3": 1306
     },
     "wheel_rear": {
       "LOD0": 5834,
       "LOD1": 4130,
       "LOD2": 2134,
-      "LOD3": 1082
+      "LOD3": 1306
     },
     "sk_total": {
-      "LOD0": 99920,
-      "LOD1": 55395,
-      "LOD2": 27522,
-      "LOD3": 11981
+      "LOD0": 105858,
+      "LOD1": 58951,
+      "LOD2": 29303,
+      "LOD3": 13602
     },
     "caliper_front": {
       "LOD0": 296
@@ -721,26 +728,26 @@
     "caliper_rear": {
       "LOD0": 296
     },
-    "sk_total_LOD0": 99920,
+    "sk_total_LOD0": 105858,
     "source": "re-imported FBX files",
     "build_time_counts": {
       "body": {
-        "LOD0": 75400,
-        "LOD1": 37691,
-        "LOD2": 18845,
-        "LOD3": 7537
+        "LOD0": 81338,
+        "LOD1": 41247,
+        "LOD2": 20623,
+        "LOD3": 8247
       },
       "wheel_front": {
         "LOD0": 5834,
         "LOD1": 4130,
         "LOD2": 2134,
-        "LOD3": 1082
+        "LOD3": 1306
       },
       "wheel_rear": {
         "LOD0": 5834,
         "LOD1": 4130,
         "LOD2": 2134,
-        "LOD3": 1082
+        "LOD3": 1306
       },
       "caliper_front": {
         "LOD0": 296,
@@ -754,7 +761,7 @@
         "LOD2": 36,
         "LOD3": 36
       },
-      "sk_total_LOD0": 99920
+      "sk_total_LOD0": 105858
     }
   },
   "normal_check": {
@@ -775,12 +782,12 @@
         "ok": true,
         "dims_m": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ]
       },
@@ -800,12 +807,12 @@
         "ok": true,
         "dims_m": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ]
       },
@@ -824,13 +831,13 @@
         "file": "SK_Vanta_LOD2.fbx",
         "ok": true,
         "dims_m": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.158
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ]
       },
@@ -849,13 +856,13 @@
         "file": "SK_Vanta_LOD3.fbx",
         "ok": true,
         "dims_m": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.158
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ]
       },
@@ -870,12 +877,12 @@
         "ok": true,
         "dims_m": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ]
       },
@@ -890,12 +897,12 @@
         "ok": true,
         "dims_m": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ]
       },
@@ -909,13 +916,13 @@
         "file": "SM_Vanta_Body_LOD2.fbx",
         "ok": true,
         "dims_m": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.072
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ]
       },
@@ -929,13 +936,13 @@
         "file": "SM_Vanta_Body_LOD3.fbx",
         "ok": true,
         "dims_m": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.072
         ],
         "expected": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ]
       },
@@ -1169,6 +1176,13 @@
         "uncovered": 0,
         "max_gap_to_floor_m": 0.0312,
         "min_gap_to_floor_m": 0.0145
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 3766,
+        "outside": 0,
+        "min_clear_to_canopy_m": 0.0181
       }
     ],
     "files": {
@@ -1208,10 +1222,10 @@
             ],
             "dims": [
               4.54,
-              2.069,
+              2.057,
               1.073
             ],
-            "tris": 75400
+            "tris": 81338
           },
           {
             "name": "SK_Vanta_Caliper_FL",
@@ -1484,7 +1498,7 @@
         ],
         "world_dims_m_after_import": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ],
         "armature_object_scale": 0.01,
@@ -1582,10 +1596,10 @@
             ],
             "dims": [
               4.54,
-              2.069,
+              2.057,
               1.073
             ],
-            "tris": 37691
+            "tris": 41247
           },
           {
             "name": "SK_Vanta_Caliper_FL_LOD1",
@@ -1858,7 +1872,7 @@
         ],
         "world_dims_m_after_import": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ],
         "armature_object_scale": 0.01,
@@ -1955,11 +1969,11 @@
               1.0
             ],
             "dims": [
-              4.541,
-              2.069,
+              4.54,
+              2.057,
               1.072
             ],
-            "tris": 18842
+            "tris": 20623
           },
           {
             "name": "SK_Vanta_Caliper_FL_LOD2",
@@ -2231,8 +2245,8 @@
           "M_Trim"
         ],
         "world_dims_m_after_import": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.158
         ],
         "armature_object_scale": 0.01,
@@ -2329,11 +2343,11 @@
               1.0
             ],
             "dims": [
-              4.541,
-              2.069,
+              4.54,
+              2.057,
               1.072
             ],
-            "tris": 7509
+            "tris": 8234
           },
           {
             "name": "SK_Vanta_Caliper_FL_LOD3",
@@ -2433,7 +2447,7 @@
               0.268,
               0.69
             ],
-            "tris": 1082
+            "tris": 1306
           },
           {
             "name": "SK_Vanta_Wheel_FR_LOD3",
@@ -2453,7 +2467,7 @@
               0.268,
               0.69
             ],
-            "tris": 1082
+            "tris": 1306
           },
           {
             "name": "SK_Vanta_Wheel_RL_LOD3",
@@ -2473,7 +2487,7 @@
               0.338,
               0.73
             ],
-            "tris": 1082
+            "tris": 1306
           },
           {
             "name": "SK_Vanta_Wheel_RR_LOD3",
@@ -2493,7 +2507,7 @@
               0.338,
               0.73
             ],
-            "tris": 1082
+            "tris": 1306
           }
         ],
         "bones": [
@@ -2605,8 +2619,8 @@
           "M_Trim"
         ],
         "world_dims_m_after_import": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.158
         ],
         "armature_object_scale": 0.01,
@@ -2685,10 +2699,10 @@
             ],
             "dims": [
               4.54,
-              2.069,
+              2.057,
               1.073
             ],
-            "tris": 75400
+            "tris": 81338
           }
         ],
         "bones": [],
@@ -2709,7 +2723,7 @@
         ],
         "world_dims_m_after_import": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ]
       },
@@ -2730,10 +2744,10 @@
             ],
             "dims": [
               4.54,
-              2.069,
+              2.057,
               1.073
             ],
-            "tris": 37691
+            "tris": 41247
           }
         ],
         "bones": [],
@@ -2754,7 +2768,7 @@
         ],
         "world_dims_m_after_import": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ]
       },
@@ -2774,11 +2788,11 @@
               0.01
             ],
             "dims": [
-              4.541,
-              2.069,
+              4.54,
+              2.057,
               1.072
             ],
-            "tris": 18842
+            "tris": 20623
           }
         ],
         "bones": [],
@@ -2798,8 +2812,8 @@
           "M_Trim"
         ],
         "world_dims_m_after_import": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.072
         ]
       },
@@ -2819,11 +2833,11 @@
               0.01
             ],
             "dims": [
-              4.541,
-              2.069,
+              4.54,
+              2.057,
               1.072
             ],
-            "tris": 7509
+            "tris": 8234
           }
         ],
         "bones": [],
@@ -2843,8 +2857,8 @@
           "M_Trim"
         ],
         "world_dims_m_after_import": [
-          4.541,
-          2.069,
+          4.54,
+          2.057,
           1.072
         ]
       },
@@ -3020,7 +3034,7 @@
               0.268,
               0.69
             ],
-            "tris": 1082
+            "tris": 1306
           }
         ],
         "bones": [],
@@ -3134,7 +3148,7 @@
               0.268,
               0.69
             ],
-            "tris": 1082
+            "tris": 1306
           }
         ],
         "bones": [],
@@ -3324,7 +3338,7 @@
               0.338,
               0.73
             ],
-            "tris": 1082
+            "tris": 1306
           }
         ],
         "bones": [],
@@ -3438,7 +3452,7 @@
               0.338,
               0.73
             ],
-            "tris": 1082
+            "tris": 1306
           }
         ],
         "bones": [],

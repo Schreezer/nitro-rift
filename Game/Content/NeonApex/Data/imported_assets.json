@@ -6061,9 +6061,9 @@
           "M_NeonUnderglow",
           "M_Chrome"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
-        "tris_lod0": 75400
+        "tris_lod0": 81338
       },
       "kind": "mesh",
       "notes": {
@@ -6084,7 +6084,7 @@
           "M_Trim",
           "M_Chrome"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6107,7 +6107,7 @@
           "M_Trim",
           "M_Chrome"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6130,7 +6130,7 @@
           "M_Trim",
           "M_Chrome"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6153,7 +6153,7 @@
           "M_Trim",
           "M_Chrome"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6192,7 +6192,7 @@
           "M_Trim",
           "M_Brake"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6231,7 +6231,7 @@
           "M_Trim",
           "M_Brake"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6270,7 +6270,7 @@
           "M_Trim",
           "M_Brake"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -6309,7 +6309,7 @@
           "M_Trim",
           "M_Brake"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 5834
       },
@@ -10317,7 +10317,7 @@
       "car_json": {
         "body_dims_m": [
           4.54,
-          2.069,
+          2.057,
           1.073
         ],
         "bones": {
@@ -10380,12 +10380,12 @@
         "bounds_cm": {
           "max": [
             231.0,
-            103.45,
+            102.86,
             115.84
           ],
           "min": [
             -223.0,
-            -103.45,
+            -102.86,
             0.0
           ]
         },
@@ -10449,12 +10449,12 @@
         "dims_cm": {
           "height": 115.8,
           "length": 454.0,
-          "width": 206.9,
+          "width": 205.7,
           "width_body_no_mirrors": 201.5
         },
         "dims_m": [
           4.54,
-          2.069,
+          2.057,
           1.158
         ],
         "display_name": "Vanta GT-R",
@@ -10605,6 +10605,13 @@
           "glb": "Vanta.glb"
         },
         "geometry_checks": {
+          "cage_inside_canopy": {
+            "min_clear_to_canopy_m": 0.0181,
+            "ok": true,
+            "outside": 0,
+            "verts": 3766
+          },
+          "fair_normal_corners": 57350,
           "floor_min_z": 0.1,
           "underglow": {
             "enclosed": 0,
@@ -10949,17 +10956,17 @@
         },
         "tris": {
           "body": {
-            "LOD0": 75400,
-            "LOD1": 37691,
-            "LOD2": 18842,
-            "LOD3": 7509
+            "LOD0": 81338,
+            "LOD1": 41247,
+            "LOD2": 20623,
+            "LOD3": 8234
           },
           "build_time_counts": {
             "body": {
-              "LOD0": 75400,
-              "LOD1": 37691,
-              "LOD2": 18845,
-              "LOD3": 7537
+              "LOD0": 81338,
+              "LOD1": 41247,
+              "LOD2": 20623,
+              "LOD3": 8247
             },
             "caliper_front": {
               "LOD0": 296,
@@ -10973,18 +10980,18 @@
               "LOD2": 36,
               "LOD3": 36
             },
-            "sk_total_LOD0": 99920,
+            "sk_total_LOD0": 105858,
             "wheel_front": {
               "LOD0": 5834,
               "LOD1": 4130,
               "LOD2": 2134,
-              "LOD3": 1082
+              "LOD3": 1306
             },
             "wheel_rear": {
               "LOD0": 5834,
               "LOD1": 4130,
               "LOD2": 2134,
-              "LOD3": 1082
+              "LOD3": 1306
             }
           },
           "caliper_front": {
@@ -10994,24 +11001,24 @@
             "LOD0": 296
           },
           "sk_total": {
-            "LOD0": 99920,
-            "LOD1": 55395,
-            "LOD2": 27522,
-            "LOD3": 11981
+            "LOD0": 105858,
+            "LOD1": 58951,
+            "LOD2": 29303,
+            "LOD3": 13602
           },
-          "sk_total_LOD0": 99920,
+          "sk_total_LOD0": 105858,
           "source": "re-imported FBX files",
           "wheel_front": {
             "LOD0": 5834,
             "LOD1": 4130,
             "LOD2": 2134,
-            "LOD3": 1082
+            "LOD3": 1306
           },
           "wheel_rear": {
             "LOD0": 5834,
             "LOD1": 4130,
             "LOD2": 2134,
-            "LOD3": 1082
+            "LOD3": 1306
           }
         },
         "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
@@ -11057,12 +11064,12 @@
             {
               "dims_m": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ],
               "file": "SK_Vanta.fbx",
@@ -11082,12 +11089,12 @@
             {
               "dims_m": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ],
               "file": "SK_Vanta_LOD1.fbx",
@@ -11106,13 +11113,13 @@
             },
             {
               "dims_m": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.158
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ],
               "file": "SK_Vanta_LOD2.fbx",
@@ -11131,13 +11138,13 @@
             },
             {
               "dims_m": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.158
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ],
               "file": "SK_Vanta_LOD3.fbx",
@@ -11152,12 +11159,12 @@
             {
               "dims_m": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ],
               "file": "SM_Vanta_Body.fbx",
@@ -11172,12 +11179,12 @@
             {
               "dims_m": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ],
               "file": "SM_Vanta_Body_LOD1.fbx",
@@ -11191,13 +11198,13 @@
             },
             {
               "dims_m": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.072
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ],
               "file": "SM_Vanta_Body_LOD2.fbx",
@@ -11211,13 +11218,13 @@
             },
             {
               "dims_m": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.072
               ],
               "expected": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ],
               "file": "SM_Vanta_Body_LOD3.fbx",
@@ -11453,6 +11460,13 @@
               "ok": true,
               "uncovered": 0,
               "verts": 56
+            },
+            {
+              "file": "(build) interior cage inside the canopy",
+              "min_clear_to_canopy_m": 0.0181,
+              "ok": true,
+              "outside": 0,
+              "verts": 3766
             }
           ],
           "files": {
@@ -11646,7 +11660,7 @@
                 {
                   "dims": [
                     4.54,
-                    2.069,
+                    2.057,
                     1.073
                   ],
                   "loc": [
@@ -11660,7 +11674,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 75400,
+                  "tris": 81338,
                   "type": "MESH"
                 },
                 {
@@ -11826,7 +11840,7 @@
               ],
               "world_dims_m_after_import": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ]
             },
@@ -12020,7 +12034,7 @@
                 {
                   "dims": [
                     4.54,
-                    2.069,
+                    2.057,
                     1.073
                   ],
                   "loc": [
@@ -12034,7 +12048,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 37691,
+                  "tris": 41247,
                   "type": "MESH"
                 },
                 {
@@ -12200,7 +12214,7 @@
               ],
               "world_dims_m_after_import": [
                 4.54,
-                2.069,
+                2.057,
                 1.158
               ]
             },
@@ -12393,8 +12407,8 @@
                 },
                 {
                   "dims": [
-                    4.541,
-                    2.069,
+                    4.54,
+                    2.057,
                     1.072
                   ],
                   "loc": [
@@ -12408,7 +12422,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 18842,
+                  "tris": 20623,
                   "type": "MESH"
                 },
                 {
@@ -12573,8 +12587,8 @@
                 }
               ],
               "world_dims_m_after_import": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.158
               ]
             },
@@ -12767,8 +12781,8 @@
                 },
                 {
                   "dims": [
-                    4.541,
-                    2.069,
+                    4.54,
+                    2.057,
                     1.072
                   ],
                   "loc": [
@@ -12782,7 +12796,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 7509,
+                  "tris": 8234,
                   "type": "MESH"
                 },
                 {
@@ -12882,7 +12896,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 },
                 {
@@ -12902,7 +12916,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 },
                 {
@@ -12922,7 +12936,7 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 },
                 {
@@ -12942,13 +12956,13 @@
                     1.0,
                     1.0
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 }
               ],
               "world_dims_m_after_import": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.158
               ]
             },
@@ -12973,7 +12987,7 @@
                 {
                   "dims": [
                     4.54,
-                    2.069,
+                    2.057,
                     1.073
                   ],
                   "loc": [
@@ -12987,13 +13001,13 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 75400,
+                  "tris": 81338,
                   "type": "MESH"
                 }
               ],
               "world_dims_m_after_import": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ]
             },
@@ -13018,7 +13032,7 @@
                 {
                   "dims": [
                     4.54,
-                    2.069,
+                    2.057,
                     1.073
                   ],
                   "loc": [
@@ -13032,13 +13046,13 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 37691,
+                  "tris": 41247,
                   "type": "MESH"
                 }
               ],
               "world_dims_m_after_import": [
                 4.54,
-                2.069,
+                2.057,
                 1.073
               ]
             },
@@ -13062,8 +13076,8 @@
               "objects": [
                 {
                   "dims": [
-                    4.541,
-                    2.069,
+                    4.54,
+                    2.057,
                     1.072
                   ],
                   "loc": [
@@ -13077,13 +13091,13 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 18842,
+                  "tris": 20623,
                   "type": "MESH"
                 }
               ],
               "world_dims_m_after_import": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.072
               ]
             },
@@ -13107,8 +13121,8 @@
               "objects": [
                 {
                   "dims": [
-                    4.541,
-                    2.069,
+                    4.54,
+                    2.057,
                     1.072
                   ],
                   "loc": [
@@ -13122,13 +13136,13 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 7509,
+                  "tris": 8234,
                   "type": "MESH"
                 }
               ],
               "world_dims_m_after_import": [
-                4.541,
-                2.069,
+                4.54,
+                2.057,
                 1.072
               ]
             },
@@ -13452,7 +13466,7 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 }
               ],
@@ -13642,7 +13656,7 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 }
               ],
@@ -13756,7 +13770,7 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 }
               ],
@@ -13870,7 +13884,7 @@
                     0.01,
                     0.01
                   ],
-                  "tris": 1082,
+                  "tris": 1306,
                   "type": "MESH"
                 }
               ],
@@ -13919,7 +13933,6 @@
       "source_dir": "cars/vanta",
       "status": "wip",
       "textures": {
-        "T_CarPaint_Flake_N": "/Game/NeonApex/Imported/cars/_shared/T_CarPaint_Flake_N.T_CarPaint_Flake_N",
         "T_Vanta_Carbon_N": "/Game/NeonApex/Imported/cars/vanta/T_Vanta_Carbon_N.T_Vanta_Carbon_N",
         "T_Vanta_Carbon_ORM": "/Game/NeonApex/Imported/cars/vanta/T_Vanta_Carbon_ORM.T_Vanta_Carbon_ORM",
         "T_Vanta_Trim_BC": "/Game/NeonApex/Imported/cars/vanta/T_Vanta_Trim_BC.T_Vanta_Trim_BC",
@@ -14022,7 +14035,7 @@
       "staged": "NeonApex/Data/src/cars_vanta/vanta/car.json"
     }
   },
-  "generated": "2026-12-15T17:08:22",
+  "generated": "2026-12-15T17:57:27",
   "groups": {
     "cars_shared": {
       "folder": "cars/_shared/",
@@ -14034,7 +14047,7 @@
       "folder": "cars/vanta/",
       "status": "wip",
       "title": "cars/vanta",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Rift Violet #6A1EF2, Neon Magenta #FF2BD6, Cyan Surge #12C8F0, Hazard Amber #FFB000, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface: import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Vanta_Body and SK_Vanta (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Vanta_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe render in cars/vanta/work/qa_zebra.png (not shipped).\nDesign: class A stealth wedge. Razor nose (30 cm tall leading edge; front overhang 96 cm to the splitter tip, 93 cm body, vs 88 cm rear; 8 cm shorter than before), fender blades over 5 cm arch gaps, painted A/C pillars flush in the canopy, carbon door scallops into big side intakes, swan-neck two-element wing, quad titanium tips in a carbon surround, C-shaped taillight brow with inboard M_Brakelight segments.\nLights: two LED blades per headlight slot (M_Headlight); outer taillight blades + C (M_Taillight); two inboard brake segments (M_Brakelight); cyan underglow strip 1 cm below the 10 cm floor.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Rift Violet #6A1EF2, Neon Magenta #FF2BD6, Cyan Surge #12C8F0, Hazard Amber #FFB000, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface: import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Vanta_Body and SK_Vanta (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Vanta_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/vanta/work/qa_zebra.png and qa_zebra_close.png (front fenders + rear quarters; not shipped).\nInterior cage fitted under the canopy (build check: 3766 cage vertices, 0 outside, closest 1.8 cm to the glass).\nDesign: class A stealth wedge. Razor nose (30 cm tall leading edge; front overhang 96 cm to the splitter tip, 93 cm body, vs 88 cm rear; 8 cm shorter than before), fender blades over 5 cm arch gaps, painted A/C pillars flush in the canopy, carbon door scallops into big side intakes, swan-neck two-element wing, quad titanium tips in a carbon surround, C-shaped taillight brow with inboard M_Brakelight segments.\nLights: two LED blades per headlight slot (M_Headlight); outer taillight blades + C (M_Taillight); two inboard brake segments (M_Brakelight); cyan underglow strip 1 cm below the 10 cm floor.\nPaint fairing: wide, shallow arch flares (1 cm over 24/30 cm bands) keep the rear-quarter and front-fender reflections continuous (zebra close QA); carbon roll cage follows the roof line inside the glass.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
     },
     "environment_city": {
       "folder": "environment/city/",
