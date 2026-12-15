@@ -195,3 +195,24 @@ Each system owns only its files. A system may *call* another system's public API
 - Use no `ConstructorHelpers::FObjectFinder` for `/Game/` content, because a missing asset logs errors in the constructor. Engine `/Engine/BasicShapes` finders are fine.
 - Keep tick cost low: no per-frame allocation, and cache component pointers.
 - Physics forces go in a physics-substep-safe way. Use `Body->AddForce/AddForceAtLocation/AddTorqueInDegrees` in Tick with velocity-change or accel semantics and clamp `DeltaTime`. If using async physics callbacks, keep it simple; plain Tick with substepping enabled in config is acceptable.
+
+## AAA car rendering pass (after first playable)
+
+Chirag's direction: the cars must look AAA. That means detailed exhausts with nitro coming out of them, mirrors, reflections, all of it. The asset thread builds detailed original car meshes, and the game side does the following.
+
+- **Imported cars**: `SM_<Name>_Body` and wheels, placed from `car.json` (wheel hubs, exhaust points and direction, light positions, paint variants, mass, stats). The placeholder body is used only when no import exists.
+- **Layered car paint** (`M_Apex_CarPaint`):
+  - base colour from a car.json variant
+  - metallic flake layer (a tiled flake normal, sparkling under highlights)
+  - clear-coat shading model with clear-coat normal
+  - fresnel rim tint (a pearlescent option from the accent colour)
+  - dirt/wear parameter at 0 by default
+  - material instances per paint variant
+- **Reflections**: Lumen reflections at high quality (`r.Lumen.Reflections.*`, screen traces on), a reflection-capture fallback, a wet-asphalt road (low roughness and puddle masks) so neon smears across the road and paint, and a planar-free mirror look. Mirrors get `M_Apex_Mirror`, which is chrome with roughness about 0, through Lumen. On the player car only, an optional low-res `USceneCaptureComponent2D` rear-view texture can feed the mirror glass at 30 Hz. Glass is a dark tinted translucent with screen-space reflections.
+- **Exhaust nitro**: attached at the `car.json` exhaust points along the exhaust direction.
+  - A layered flame: a blue-white core cone, an outer violet-blue plume and a flipbook billboard if the asset thread ships one.
+  - Shock diamonds (mach-disc rings) during Perfect/Shockwave tiers.
+  - Heat shimmer (a refraction quad), exhaust pops with sparks on lift-off, and a point light flicker at the tips.
+  - Niagara systems are authored by `apex_setup.py` if feasible. Otherwise the C++ pool handles it.
+- **Lights**: emissive LED strips from `M_Headlight`/`M_Taillight`/`M_Brakelight` driven by MIDs, plus real spot lights for the player headlights with IES-like falloff.
+- **Wheels**: motion-blur-friendly rim spin, brake discs that glow orange after hard braking, and visible calipers.
