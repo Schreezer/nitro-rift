@@ -17,6 +17,9 @@
 #include "Camera/CameraComponent.h"
 #include "GameFramework/HUD.h"
 #include "EngineUtils.h"
+#include "RenderTimer.h"
+#include "DynamicRHI.h"
+#include "HAL/PlatformTime.h"
 
 namespace
 {
@@ -146,6 +149,7 @@ AApexDirector* AApexDirector::MaybeSpawn(UWorld* World, bool bIsRaceMap)
 	}
 	Director->NextShot = Director->ShotEvery;
 	Director->bBeauty = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexBeautyShots"));
+	Director->bPerfLog = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexPerfLog"));
 	float Dilation = 1.f;
 	if (FParse::Value(Cmd, TEXT("ApexTimeDilation="), Dilation) && Dilation > 0.f)
 	{
@@ -213,6 +217,10 @@ void AApexDirector::Tick(float DeltaSeconds)
 	if (bBeauty)
 	{
 		TickBeauty(RealDt);
+	}
+	if (bPerfLog)
+	{
+		TickPerf(RealDt);
 	}
 
 	// Slow-mo end, RestartRace etc. reset global dilation to 1; restore the soak-test dilation when no slow-mo is active.
@@ -337,4 +345,54 @@ void AApexDirector::TickBeauty(float RealDt)
 		bBeautyShotTaken = true;
 		BeautyTimer = 0.6f;
 	}
+}
+
+void AApexDirector::TickPerf(float RealDt)
+{
+	// Skip the first seconds of a map (shader/PSO warm-up, world build hitch).
+	if (Elapsed < 6.f)
+	{
+		return;
+	}
+	// One GPU pass breakdown into the log at 30 s and 60 s (ProfileGPU dumps per-pass timings).
+	if ((Elapsed >= 30.f && Elapsed - RealDt < 30.f) || (Elapsed >= 60.f && Elapsed - RealDt < 60.f))
+	{
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			PC->ConsoleCommand(TEXT("r.ProfileGPU.ShowUI 0"));
+			PC->ConsoleCommand(TEXT("ProfileGPU"));
+		}
+	}
+	PerfFrameMs.Add(RealDt * 1000.f);
+	PerfGameMs.Add(float(FPlatformTime::ToMilliseconds(GGameThreadTime)));
+	PerfRenderMs.Add(float(FPlatformTime::ToMilliseconds(GRenderThreadTime)));
+	PerfGpuMs.Add(float(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())));
+	PerfWindow += RealDt;
+	if (PerfWindow < 5.f)
+	{
+		return;
+	}
+	auto Stats = [](TArray<float>& V, float& OutAvg, float& OutP95)
+	{
+		OutAvg = 0.f;
+		for (const float X : V)
+		{
+			OutAvg += X;
+		}
+		OutAvg /= FMath::Max(1, V.Num());
+		V.Sort();
+		OutP95 = V.Num() ? V[FMath::Min(V.Num() - 1, int32(V.Num() * 0.95f))] : 0.f;
+	};
+	float FA, FP, GA, GP, RA, RP, UA, UP;
+	Stats(PerfFrameMs, FA, FP);
+	Stats(PerfGameMs, GA, GP);
+	Stats(PerfRenderMs, RA, RP);
+	Stats(PerfGpuMs, UA, UP);
+	UE_LOG(LogApex, Display, TEXT("ApexPerf: %d frames | frame %.1f ms avg (%.0f fps) p95 %.1f | game %.1f/%.1f | render %.1f/%.1f | gpu %.1f/%.1f"),
+		PerfFrameMs.Num(), FA, 1000.f / FMath::Max(FA, 0.01f), FP, GA, GP, RA, RP, UA, UP);
+	PerfFrameMs.Reset();
+	PerfGameMs.Reset();
+	PerfRenderMs.Reset();
+	PerfGpuMs.Reset();
+	PerfWindow = 0.f;
 }

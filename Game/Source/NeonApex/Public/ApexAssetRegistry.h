@@ -71,6 +71,14 @@ struct FApexTrafficVehicleInfo
 	UPROPERTY() FVector WheelHubs[4];
 	UPROPERTY() float WheelRadius = 33.f;
 	UPROPERTY() TArray<FLinearColor> Paints;
+
+	FApexTrafficVehicleInfo()
+	{
+		for (FVector& Hub : WheelHubs)
+		{
+			Hub = FVector::ZeroVector;
+		}
+	}
 };
 
 UCLASS()

@@ -61,7 +61,7 @@ if [[ ! -x "$EDITOR_BIN" ]]; then
   echo "error: $EDITOR_BIN not found. Install Unreal Engine 5.9 or set ENGINE=/path/to/UE_5.9" >&2
   exit 1
 fi
-if ! compgen -G "$REPO/Game/Binaries/Mac/UnrealEditor-NeonApex*.dylib" > /dev/null; then
+if ! compgen -G "$REPO/Game/Binaries/Mac/libUnrealEditor-NeonApex*.dylib" > /dev/null; then
   echo "error: the NeonApex editor module is not built. Run scripts/build_editor.sh first." >&2
   exit 1
 fi

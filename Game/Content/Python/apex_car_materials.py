@@ -1695,6 +1695,34 @@ def coverage_report(cars, plan):
 
 # ----------------------------------------------------------------------------------------- main
 
+def bind_mesh_slots():
+    """Point every imported car mesh slot at its MI (per-car first, then generic), so the meshes load cleanly and look
+    right even before C++ applies its runtime MIDs. Re-run after every re-import."""
+    reg = unreal.AssetRegistryHelpers.get_asset_registry()
+    for a in reg.get_assets_by_path("/Game/NeonApex/Imported/cars", recursive=True):
+        if str(a.asset_class_path.asset_name) != "StaticMesh":
+            continue
+        mesh = a.get_asset()
+        car = str(a.package_path).rstrip("/").split("/")[-1]
+        car_cap = "".join(w.capitalize() for w in re.split(r"[^A-Za-z0-9]+", car) if w)
+        mats = mesh.get_editor_property("static_materials")
+        changed = 0
+        for sm in mats:
+            slot = str(sm.material_slot_name)
+            base = slot[2:] if slot.startswith("M_") else slot
+            for path in ("{}/MI_Car_{}_{}".format(CAR_DIR, car_cap, base), "{}/MI_Car_{}".format(CAR_DIR, base)):
+                if unreal.EditorAssetLibrary.does_asset_exist(path):
+                    mi = unreal.load_asset(path)
+                    if sm.material_interface != mi:
+                        sm.material_interface = mi
+                        changed += 1
+                    break
+        if changed:
+            mesh.set_editor_property("static_materials", mats)
+            unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+            log("bound {} slot(s) on {}".format(changed, mesh.get_name()))
+
+
 def main():
     del ERRORS[:]
     del WARNINGS[:]
@@ -1742,6 +1770,7 @@ def main():
         log("  {:<18} -> {:<24} ({}; values from {})".format(slot, slot_mi_name(slot), master,
                                                               ref.id if ref else "master defaults"))
 
+    bind_mesh_slots()
     coverage_report(cars, plan)
 
     for w in WARNINGS:

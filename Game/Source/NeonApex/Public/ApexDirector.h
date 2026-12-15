@@ -9,6 +9,7 @@
 //   -ApexShotPrefix=<name>   screenshot filename prefix (default "apex")
 //   -ApexQuitAfter=<sec>     exit the game after N seconds in this map
 //   -ApexTimeDilation=<x>    global time dilation (speed up soak tests)
+//   -ApexPerfLog             log frame / game / render / GPU ms (avg, p95) every 5 s
 //   -ApexBeautyShots         race: fly a fixed list of cameras (defined from track points, so before/after
 //                            shots match), screenshot each without HUD, then quit
 #pragma once
@@ -56,4 +57,10 @@ private:
 	bool bBeautyShotTaken = false;
 	UPROPERTY(Transient) TObjectPtr<class ACameraActor> BeautyCam;
 	void TickBeauty(float RealDt);
+
+	// Perf log
+	bool bPerfLog = false;
+	float PerfWindow = 0.f;
+	TArray<float> PerfFrameMs, PerfGameMs, PerfRenderMs, PerfGpuMs;
+	void TickPerf(float RealDt);
 };

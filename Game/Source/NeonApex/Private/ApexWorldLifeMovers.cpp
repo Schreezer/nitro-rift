@@ -154,7 +154,8 @@ bool ApexLife::FPath::Build(const TArray<FVector>& InPoints, bool bInLoop)
 	}
 	if (bLoop && Points.Num() >= 3 && FVector::DistSquared(Points.Last(), Points[0]) > 1.f)
 	{
-		Points.Add(Points[0]);
+		const FVector First = Points[0]; // copy: adding an element of the array being grown asserts
+		Points.Add(First);
 	}
 	Cum.SetNumUninitialized(Points.Num());
 	Cum[0] = 0.f;
