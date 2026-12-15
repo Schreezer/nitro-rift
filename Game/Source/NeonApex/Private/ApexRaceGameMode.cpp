@@ -1242,7 +1242,7 @@ void AApexRaceGameMode::UpdateWrongWay(float DeltaSeconds)
 	const FVector TrackFwd = Track->GetTransformAtDistance(P->SplineDist).GetRotation().GetForwardVector();
 	const float Along = FVector::DotProduct(PlayerCar->GetVelocity(), TrackFwd);
 	const float Facing = FVector::DotProduct(PlayerCar->GetActorForwardVector(), TrackFwd);
-	const bool bWrong = Along < -500.f || (Facing < -0.6f && PlayerCar->GetForwardSpeedKmh() > 5.f);
+	const bool bWrong = (Along < -500.f && Facing < 0.f) || (Facing < -0.6f && PlayerCar->GetForwardSpeedKmh() > 5.f);
 	WrongWayTimer = bWrong ? WrongWayTimer + DeltaSeconds : 0.f;
 	bPlayerWrongWay = WrongWayTimer > WrongWayDelay;
 }
@@ -1274,6 +1274,11 @@ void AApexRaceGameMode::HandlePlayerScoreEvent(EApexScoreEvent Event, float Valu
 {
 	// Only racing counts: nothing can happen before GO, and the post-finish autopilot lap is free.
 	if (Phase != EApexRacePhase::Racing)
+	{
+		return;
+	}
+	// The game mode runs its own takedown-combo counter below; ignore the vehicle's copy so it isn't scored twice.
+	if (Event == EApexScoreEvent::KnockdownCombo)
 	{
 		return;
 	}

@@ -246,7 +246,7 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 
 	// ---------------------------------------------------------------- plan
-	const float LookAhead = FMath::Clamp(1200.f + SpeedCms * 0.9f, 1200.f, 9000.f);
+	const float LookAhead = FMath::Clamp(800.f + SpeedCms * 0.45f, 800.f, 5000.f);
 	float TargetKmh = PlanSpeedKmh(Dist, SpeedCms);
 
 	FVector Target = FVector::ZeroVector;
@@ -280,21 +280,19 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const FVector Local = VT.InverseTransformPositionNoScale(Target);
 	const float Ld = FMath::Max(Local.Size2D(), 400.f);
 	const float Alpha = FMath::Atan2(Local.Y, Local.X);
-	const float Wheelbase = FMath::Max(Vehicle->GetSpec().BodyExtent.X * 0.6f, 200.f);
 	const float Curvature = 2.f * FMath::Sin(Alpha) / Ld;
-	const float WheelAngle = FMath::Atan(Wheelbase * Curvature);
-	const float SpeedAlpha = FMath::Clamp(FMath::Abs(SpeedKmh) / 250.f, 0.f, 1.f);
-	const float MaxWheelRad = FMath::DegreesToRadians(FMath::Lerp(34.f, 14.f, SpeedAlpha));
-	float DesiredSteer = WheelAngle / MaxWheelRad;
+	// The vehicle's steer input commands a fraction of its grip-limited yaw rate (see ApexVehicle yaw assist),
+	// so map pure-pursuit curvature to a yaw-rate demand and normalize by that limit.
+	const float YawMax = FMath::Max(Vehicle->GetMaxYawRateRad(), 0.05f);
+	const float DesiredYawRate = FMath::Max(SpeedCms, 300.f) * Curvature;
+	float DesiredSteer = DesiredYawRate / YawMax;
 
 	if (UBoxComponent* Body = Vehicle->GetBody())
 	{
 		if (Body->IsSimulatingPhysics() && !bDriftCommitted)
 		{
-			// UE-API-CHECK: GetPhysicsAngularVelocityInRadians(); assumes +Z = yawing right (UE left-handed), matching +steer.
 			const float YawRate = Body->GetPhysicsAngularVelocityInRadians().Z;
-			const float DesiredYawRate = SpeedCms * Curvature;
-			DesiredSteer += (DesiredYawRate - YawRate) * 0.12f;
+			DesiredSteer += (DesiredYawRate - YawRate) / YawMax * 0.3f;
 		}
 	}
 	if (FMath::Abs(Alpha) > HALF_PI)
@@ -324,6 +322,9 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		CapKmh = FMath::Min(CapKmh, TopKmh * 0.85f); // relaxed victory lap
 	}
+	// What the corners ahead allow, before any top-speed / rubber-band cap. Only this should ever cause braking:
+	// being over the cap (nitro, boost pads, slipstream) just means coasting, never wasting the boost.
+	const float CornerPlanKmh = TargetKmh;
 	TargetKmh = FMath::Min(TargetKmh, CapKmh);
 	TargetSpeedKmh = TargetKmh;
 
@@ -371,6 +372,11 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	{
 		Throttle = FMath::Clamp(0.55f + Err / 14.f, 0.15f, 1.f);
 	}
+	else if (CornerPlanKmh > SpeedKmh - 6.f)
+	{
+		// Only over the cap (boosting): coast, keep the speed.
+		Throttle = 0.f;
+	}
 	else if (AbsSteer < 0.3f || SpeedKmh < 70.f)
 	{
 		// Brake in a straight line...
@@ -396,7 +402,7 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 
 	// ---------------------------------------------------------------- nitro & rubber band
-	const bool bNitro = !bReacting && UpdateNitro(Dt, SpeedKmh, TargetKmh, TopKmh, AbsSteer, Band);
+	const bool bNitro = !bReacting && UpdateNitro(Dt, SpeedKmh, FMath::Min(CornerPlanKmh, TopKmh), TopKmh, AbsSteer, Band);
 
 	// Far behind: a trickle of nitro too, so the catch-up shows up as visible boosts rather than only raw pace.
 	if (Band > 0.02f)
@@ -412,7 +418,7 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 float UApexAIDriverComponent::PlanSpeedKmh(float Dist, float SpeedCms) const
 {
 	// For each sample ahead: the fastest we may go now and still slow to that corner's speed in time.
-	const float Decel = FMath::Lerp(1100.f, 1650.f, NormSkill()); // cm/s^2 the driver trusts the brakes for
+	const float Decel = FMath::Lerp(850.f, 1200.f, NormSkill()); // cm/s^2 the driver trusts the brakes for (vehicle max is ~1420)
 	const float Horizon = FMath::Clamp(SpeedCms * SpeedCms / (2.f * Decel) + 2500.f, 3000.f, 22000.f);
 	const float CornerScale = Skill * (bAutopilot ? 0.92f : 1.f);
 	constexpr int32 Samples = 10;
@@ -505,7 +511,7 @@ bool UApexAIDriverComponent::UpdateShortcut(float Dist, const FVector& Loc, cons
 	}
 
 	// Speed plan from the shortcut's own curvature (the main-spline table does not describe it).
-	const float Decel = FMath::Lerp(1100.f, 1650.f, NormSkill());
+	const float Decel = FMath::Lerp(850.f, 1200.f, NormSkill());
 	const float LatAccel = 1800.f * Skill; // cm/s^2, arcade grip
 	float MinCms = BigSpeed;
 	for (int32 i = 0; i < 4; ++i)

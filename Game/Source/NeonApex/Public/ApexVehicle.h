@@ -155,6 +155,8 @@ public:
 
 	// Extra read-only state for FX / HUD / AI (additions beyond the contract; all optional to use).
 	float GetBrake() const { return bInputEnabled ? BrakeInput : 0.f; }
+	/** Yaw rate (rad/s) that full steering commands at the current speed (AI uses this to map curvature to steer). */
+	float GetMaxYawRateRad() const;
 	bool IsHandbrakeOn() const { return bInputEnabled && bHandbrakeInput; }
 	bool IsSlipstreaming() const { return bSlipstreaming; }
 	bool IsBoostPadActive() const { return BoostPadTimer > 0.f; }

@@ -2,6 +2,7 @@
 #include "ApexTrafficCar.h"
 #include "ApexTrack.h"
 #include "ApexRaceGameMode.h"
+#include "ApexVehicle.h"
 #include "ApexTypes.h"
 
 #include "Components/SceneComponent.h"
@@ -175,6 +176,26 @@ bool AApexTrafficManager::PlaceCar(AApexTrafficCar* Car, float PlayerDist, bool 
 		if (!IsLaneClear(D, Lane, 4000.f, 4000.f, Car))
 		{
 			continue;
+		}
+		// Never teleport a solid kinematic car into (or right next to) a racer.
+		{
+			const FVector SpawnLoc = Track->GetTransformAtDistance(D, Lane).GetLocation();
+			bool bRacerNear = false;
+			if (const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this))
+			{
+				for (const AApexVehicle* V : GM->GetVehicles())
+				{
+					if (V && FVector::DistSquared(V->GetActorLocation(), SpawnLoc) < FMath::Square(7000.f))
+					{
+						bRacerNear = true;
+						break;
+					}
+				}
+			}
+			if (bRacerNear)
+			{
+				continue;
+			}
 		}
 
 		EApexTrafficVariant Variant = EApexTrafficVariant::Sedan;

@@ -985,7 +985,8 @@ void AApexVehicle::RestoreCameraAfterWreck()
 
 void AApexVehicle::RequestRespawn()
 {
-	if (bPreviewMode || bWrecked || RespawnCooldown > 0.f)
+	// No respawns before GO / after the finish (prevents "respawn-jumping" off the grid).
+	if (bPreviewMode || bWrecked || !bInputEnabled || RespawnCooldown > 0.f)
 	{
 		return;
 	}
@@ -1000,14 +1001,11 @@ bool AApexVehicle::ComputeRespawnTransform(FTransform& OutT)
 	{
 		float Dist = Track->GetDistanceAlongTrack(From);
 		const float LapLen = Track->GetLapLength();
-		// Never respawn on a ramp face or a landing slope: back up so there is runway before the jump.
-		if (Track->IsJumpAhead(Dist, 3000.f))
+		// Never respawn on a ramp face or just before a jump at low speed (you'd fall in the gap again):
+		// skip forward past the jump instead. A free jump beats a failed one.
+		for (int32 Guard = 0; Guard < 4 && Track->IsJumpAhead(Dist, 3000.f); ++Guard)
 		{
-			Dist -= 3000.f;
-			if (Dist < 0.f && LapLen > 0.f)
-			{
-				Dist += LapLen;
-			}
+			Dist = FMath::Fmod(Dist + 3000.f, FMath::Max(LapLen, 1.f));
 		}
 		OutT = Track->GetRespawnTransform(Dist);
 	}
@@ -1254,8 +1252,13 @@ void AApexVehicle::UpdateSuspension(FApexDriveFrame& F)
 		FApexWheelState& W = Wheels[i];
 		const FVector A = F.TM.TransformPosition(W.AttachLocal);
 		FHitResult Hit;
+		// Wheels only ride on floor-like world geometry: never on other cars / traffic (the body handles
+		// those contacts), never from inside something, never on a wall the car happens to be lying against.
 		const bool bHit = World->LineTraceSingleByChannel(Hit, A, A + Down * RayLen, ECC_Visibility, TraceParams)
-			&& FVector::DotProduct(Hit.ImpactNormal, F.Up) > 0.3f;
+			&& !Hit.bStartPenetrating
+			&& FVector::DotProduct(Hit.ImpactNormal, F.Up) > 0.3f
+			&& Hit.ImpactNormal.Z > 0.4f
+			&& !(Hit.GetActor() && (Hit.GetActor()->IsA<AApexVehicle>() || Hit.GetActor()->IsA<AApexTrafficCar>()));
 
 		W.bGrounded = bHit;
 		if (!bHit)
@@ -1537,6 +1540,14 @@ float AApexVehicle::ComputeEffectiveTopSpeed() const
 {
 	return TopSpeedCms * TopSpeedMultiplier * (1.f + NitroBonusSmoothed) * (1.f + SlipstreamBonus)
 		+ (BoostPadTimer > 0.f ? BoostPadExtraCms : 0.f);
+}
+
+float AApexVehicle::GetMaxYawRateRad() const
+{
+	using namespace ApexVeh;
+	const FVector Vel = Body ? Body->GetPhysicsLinearVelocity() : FVector::ZeroVector;
+	const float AbsV = FMath::Max(FMath::Abs(FVector::DotProduct(Vel, GetActorForwardVector())), 1.f);
+	return FMath::Min(AbsV / MinTurnRadius, LateralAccelLimit(Vel.Size()) / AbsV * 1.08f);
 }
 
 float AApexVehicle::LateralAccelLimit(float Speed) const
@@ -2247,7 +2258,7 @@ void AApexVehicle::UpdateGhost(const FApexDriveFrame& F)
 			for (const FApexProximityEntry& E : Proximity)
 			{
 				const AActor* A = E.Actor.Get();
-				if (E.bIsVehicle && A && FVector::DistSquared(A->GetActorLocation(), F.Loc) < FMath::Square(BodyLength * 1.0f))
+				if (A && FVector::DistSquared(A->GetActorLocation(), F.Loc) < FMath::Square(BodyLength * 1.0f))
 				{
 					bBlocked = true;
 					break;

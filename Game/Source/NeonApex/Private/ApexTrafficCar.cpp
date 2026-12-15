@@ -423,6 +423,11 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 		{
 			bSmashed = true; // out of play: no longer a near-miss/takedown target
 			DespawnTimer = DespawnDelay;
+			// Same collision as a smashed car: world + other traffic only, never racers.
+			Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+			Body->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+			Body->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+			Body->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
 			Body->SetSimulatePhysics(true);
 			Body->SetMassOverrideInKg(NAME_None, MassKg, true);
 			Body->SetPhysicsLinearVelocity(KinematicVelocity + T.GetRotation().GetUpVector() * 150.f);
