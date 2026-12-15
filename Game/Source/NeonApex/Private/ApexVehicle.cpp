@@ -13,6 +13,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineTypes.h"
+#include "GameFramework/Controller.h"
 #include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -41,6 +42,8 @@ namespace ApexVeh
 	constexpr float MaxSpringAccelPerWheel = 6.f * Gravity;
 	constexpr float BumpStopStart = 0.88f * SuspTravel;
 	constexpr float BumpStopK = 5.f * SpringK;
+	constexpr float BumpStopClearanceMargin = 6.f;           // bump stop engages this far before the box hits the road
+	constexpr float MaxBumpStopAccelPerWheel = 14.f * Gravity; // on top of the 6 g spring clamp (20 g total)
 
 	// gravity shaping
 	constexpr float GroundExtraDown = 0.25f * Gravity;      // constant extra stick on the ground
@@ -235,7 +238,9 @@ void AApexVehicle::ApplyDefaultSpecIfNeeded()
 	if (!bSpecApplied)
 	{
 		const FApexCarSpec& Default = ApexCatalog::GetCar(0);
-		SetupFromSpec(Default, Default.DefaultPaint, false);
+		// A hand-placed car the player possesses still needs the player camera / FX / audio setup.
+		const bool bPlayerControlled = GetController() && GetController()->IsPlayerController();
+		SetupFromSpec(Default, Default.DefaultPaint, bPlayerControlled);
 	}
 }
 
@@ -261,6 +266,10 @@ void AApexVehicle::SetupFromSpec(const FApexCarSpec& InSpec, const FLinearColor&
 	BoxHalfZ = BodyHeight * 0.22f;
 	GroundZ = -BoxHalfZ - 0.5f * WheelRadius;
 	WheelRestZ = GroundZ + WheelRadius;
+	// The box bottom touches the road at compression StaticCompression + (-BoxHalfZ - GroundZ) = Static + 0.5 R,
+	// which is below the nominal BumpStopStart for most wheel sizes; engage the bump stop before that.
+	BumpStopStartCm = FMath::Max(StaticCompression + 2.f,
+		FMath::Min(BumpStopStart, StaticCompression + (-BoxHalfZ - GroundZ) - BumpStopClearanceMargin));
 
 	const float AttachZ = WheelRestZ + SuspTravel - StaticCompression;
 	const float FrontX = BodyLength * (Spec.BodyStyle == EApexBodyStyle::Hatch ? 0.35f : 0.33f);
@@ -707,6 +716,10 @@ void AApexVehicle::ApplyCameraPreset(bool bSnap)
 void AApexVehicle::CycleCamera()
 {
 	CameraPreset = (EApexCameraPreset)(((uint8)CameraPreset + 1) % 3);
+	if (bCameraHeld)
+	{
+		return; // wreck camera is pinned in world space; RestoreCameraAfterWreck applies the new preset
+	}
 	ApplyCameraPreset(true);
 }
 
@@ -1277,12 +1290,12 @@ void AApexVehicle::UpdateSuspension(FApexDriveFrame& F)
 
 		const FVector PointVel = Body->GetPhysicsLinearVelocityAtPoint(A);
 		const float VAlongUp = FVector::DotProduct(PointVel, F.Up); // < 0 when compressing
-		float Accel = SpringK * W.Compression - DampC * VAlongUp;
-		if (W.Compression > BumpStopStart)
+		float Accel = FMath::Clamp(SpringK * W.Compression - DampC * VAlongUp, 0.f, MaxSpringAccelPerWheel);
+		if (W.Compression > BumpStopStartCm)
 		{
-			Accel += BumpStopK * (W.Compression - BumpStopStart);
+			// Bump stop sits outside the spring clamp so hard landings are caught before the box bottoms out.
+			Accel += FMath::Min(BumpStopK * (W.Compression - BumpStopStartCm), MaxBumpStopAccelPerWheel);
 		}
-		Accel = FMath::Clamp(Accel, 0.f, MaxSpringAccelPerWheel);
 		Body->AddForceAtLocation(F.Up * (Accel * QuarterMass), A);
 	}
 

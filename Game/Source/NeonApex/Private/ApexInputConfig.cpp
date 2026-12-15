@@ -105,6 +105,8 @@ void UApexInputConfig::Build()
 	Map(Respawn, EKeys::Gamepad_FaceButton_Top);
 	Map(CameraCycle, EKeys::C);
 	Map(CameraCycle, EKeys::Gamepad_FaceButton_Right);
+	// Esc pauses in packaged builds; in PIE the editor's Stop shortcut eats Esc first, so P and gamepad Start
+	// (Gamepad_Special_Right) are the reliable pause keys there.
 	Map(Pause, EKeys::Escape);
 	Map(Pause, EKeys::P);
 	Map(Pause, EKeys::Gamepad_Special_Right);

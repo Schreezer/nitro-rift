@@ -58,6 +58,17 @@ struct FApexSceneryRavine
 	float RoadHalfWidth = 1200.f;
 };
 
+/** A tunnel mouth: where a road leaves a tunnel. Used to keep the terrain from hanging over the open trench. */
+struct FApexSceneryTunnelMouth
+{
+	FVector2D P = FVector2D::ZeroVector;      // road centre at the tunnel end
+	FVector2D Out = FVector2D(1.f, 0.f);      // horizontal direction out of the tunnel
+	FVector2D Right2D = FVector2D(0.f, 1.f);
+	float Z = 0.f;                            // road surface at the mouth
+	float Grade = 0.f;                        // road dZ per cm along Out
+	float HalfWidth = 900.f;
+};
+
 /** A point on a quay edge (harbor), used to stand cranes on. */
 struct FApexSceneryQuaySpot
 {
@@ -111,6 +122,12 @@ private:
 
 	// ------------------------------------------------------------------ terrain / placement queries
 	float TerrainHeight(const FVector2D& XY) const;          // full shaped height (used to fill the grid)
+	/** True if a terrain quad (centre, highest vertex) would hang over open road next to a tunnel mouth. */
+	bool QuadOverhangsOpenRoad(const FVector2D& Center, float MaxZ) const;
+	void BuildTunnelMouths(const AApexTrack* Track);
+	/** Hidden static-mesh stand-ins for the track's procedural road, walls, neon edge lines and tunnel, so software
+	 *  Lumen (mesh distance fields; procedural meshes have none) can trace, occlude and bounce neon off them. */
+	void BuildLumenProxies(const AApexTrack* Track);
 	float NaturalHeight(const FVector2D& XY) const;          // before roads shape it
 	float CoarseDistAt(const FVector2D& XY) const;           // approx. distance to the nearest road edge
 	float CoarseBaseAt(const FVector2D& XY) const;           // smoothed road height (canyon terrain follows it)
@@ -151,6 +168,7 @@ private:
 	TArray<FApexSceneryRoadPoint> RoadPoints;
 	TArray<FApexSceneryRavine> Ravines;
 	TArray<FApexSceneryQuaySpot> QuaySpots;
+	TArray<FApexSceneryTunnelMouth> TunnelMouths;
 	float MaxEdge = 1500.f;
 
 	// dense spatial grid over road points (CSR layout)

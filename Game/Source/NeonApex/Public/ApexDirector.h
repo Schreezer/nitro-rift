@@ -40,6 +40,7 @@ private:
 	float ShotEvery = 0.f;
 	float NextShot = 0.f;
 	float QuitAfter = 0.f;
+	float FlagTimeDilation = 1.f; // -ApexTimeDilation, re-applied whenever slow-mo / restarts reset dilation to 1
 	int32 ShotIndex = 0;
 	FString ShotPrefix;
 

@@ -660,15 +660,23 @@ void AApexHUD::DrawHUD()
 		return;
 	}
 
-	// Real time: UI animation is unaffected by slow-mo; frozen behind the pause menu.
+	// UI clock: advances with real time (unaffected by slow-mo) but stops behind the pause menu, so banners,
+	// countdown digits, flashes and the results safety net all freeze while paused. Every HUD timer is
+	// stamped and compared against Now.
 	const double RT = World->GetRealTimeSeconds();
-	Dt = bFirstFrame ? 0.f : FMath::Clamp(float(RT - Now), 0.f, 0.1f);
-	bFirstFrame = false;
-	Now = RT;
-	if (bPauseOpen)
+	if (bFirstFrame)
 	{
+		Now = RT;
 		Dt = 0.f;
 	}
+	else
+	{
+		const float RealDelta = bPauseOpen ? 0.f : FMath::Clamp(float(RT - LastRealTime), 0.f, 0.5f);
+		Now += RealDelta;
+		Dt = FMath::Min(RealDelta, 0.1f);
+	}
+	bFirstFrame = false;
+	LastRealTime = RT;
 
 	W = Canvas->ClipX;
 	H = Canvas->ClipY;
@@ -702,7 +710,7 @@ void AApexHUD::DrawHUD()
 		return;  // the results screen covers everything
 	}
 	// Safety net: the game mode normally calls ShowResults ~8 s after the finish.
-	if (Phase == EApexRacePhase::Finished && FinishedSince > 0.0 && Now - FinishedSince > 12.0)
+	if (!bPauseOpen && Phase == EApexRacePhase::Finished && FinishedSince > 0.0 && Now - FinishedSince > 12.0)
 	{
 		ShowResults();
 		return;

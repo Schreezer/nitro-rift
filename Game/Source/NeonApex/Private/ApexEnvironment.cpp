@@ -72,6 +72,12 @@ AApexEnvironment::AApexEnvironment()
 	HeightFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("HeightFog"));
 	HeightFog->SetupAttachment(Root);
 	HeightFog->bEnableVolumetricFog = true;        // UE-API-CHECK: public property in 5.x
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CloudFinder(CloudMaterialPath);
+	if (CloudFinder.Succeeded())
+	{
+		CloudMaterial = CloudFinder.Object;
+	}
 }
 
 AApexEnvironment* AApexEnvironment::Find(const UObject* WorldContext)
@@ -310,7 +316,7 @@ void AApexEnvironment::ApplyClouds(const FApexTrackTheme& T)
 	}
 	if (!Clouds)
 	{
-		UMaterialInterface* CloudMat = LoadObject<UMaterialInterface>(nullptr, CloudMaterialPath);
+		UMaterialInterface* CloudMat = CloudMaterial ? CloudMaterial.Get() : LoadObject<UMaterialInterface>(nullptr, CloudMaterialPath);
 		if (!CloudMat)
 		{
 			UE_LOG(LogApex, Log, TEXT("ApexEnvironment: cloud material missing; sky without volumetric clouds."));
@@ -439,4 +445,35 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.LumenMaxTraceDistance = 20000.f;                  // UE-API-CHECK: Lumen PP field names
 	S.bOverride_LumenSceneViewDistance = true;
 	S.LumenSceneViewDistance = 20000.f;
+
+	// Software Lumen (mesh SDF tracing, no hardware RT). The track's road, walls and neon strips are procedural
+	// meshes, which have no distance field, so Lumen's scene only sees them through screen traces plus the hidden
+	// static-mesh proxies AApexScenery builds along every road (BuildLumenProxies). Make the most of both:
+	//  - screen traces on for GI and reflections (on-screen neon lights the road and shows in the wet asphalt);
+	//  - a higher scene detail so the thin neon proxy bars are not culled from the Lumen scene, and a full-res
+	//    surface cache so their emissive is captured sharply;
+	//  - a diffuse colour boost and faster lighting updates so bounced neon reads at speed;
+	//  - a little neon-tinted skylight leaking so the road never drops to black where nothing is in the Lumen scene
+	//    (night ambient is only the moon at 4 lux);
+	//  - dedicated reflection rays up to roughness 0.5 for the wet road.
+	S.bOverride_LumenFinalGatherScreenTraces = true;
+	S.LumenFinalGatherScreenTraces = 1;
+	S.bOverride_LumenReflectionsScreenTraces = true;
+	S.LumenReflectionsScreenTraces = 1;
+	S.bOverride_LumenSceneDetail = true;
+	S.LumenSceneDetail = 2.f;
+	S.bOverride_LumenSurfaceCacheResolution = true;
+	S.LumenSurfaceCacheResolution = 1.f;
+	S.bOverride_LumenDiffuseColorBoost = true;
+	S.LumenDiffuseColorBoost = T.bNight ? 1.5f : 1.15f;
+	S.bOverride_LumenSceneLightingUpdateSpeed = true;
+	S.LumenSceneLightingUpdateSpeed = 1.5f;
+	S.bOverride_LumenFinalGatherLightingUpdateSpeed = true;
+	S.LumenFinalGatherLightingUpdateSpeed = 1.5f;
+	S.bOverride_LumenSkylightLeaking = true;
+	S.LumenSkylightLeaking = T.bNight ? 0.06f : 0.02f;
+	S.bOverride_LumenSkylightLeakingTint = true;
+	S.LumenSkylightLeakingTint = T.bNight ? FLinearColor::LerpUsingHSV(FLinearColor::White, T.GlowPrimary, 0.35f) : FLinearColor::White;
+	S.bOverride_LumenMaxRoughnessToTraceReflections = true;
+	S.LumenMaxRoughnessToTraceReflections = 0.5f;
 }

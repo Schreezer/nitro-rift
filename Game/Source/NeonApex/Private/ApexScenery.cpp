@@ -158,6 +158,7 @@ void AApexScenery::ClearScenery()
 	RoadPoints.Reset();
 	Ravines.Reset();
 	QuaySpots.Reset();
+	TunnelMouths.Reset();
 	CellStart.Reset();
 	CellItems.Reset();
 	CoarseDist.Reset();
@@ -210,6 +211,7 @@ void AApexScenery::BuildForTrack(const AApexTrack* Track)
 	}
 	BuildRoadGrid();
 	BuildCoarseFields();
+	BuildTunnelMouths(Track);   // before the terrain: it leaves holes at the mouths
 	BuildTerrain();
 	BuildGroundRing();
 	BuildWater();
@@ -227,6 +229,7 @@ void AApexScenery::BuildForTrack(const AApexTrack* Track)
 	}
 	BuildLightPoles(Track);
 	FlushInstances();
+	BuildLumenProxies(Track);
 
 	UE_LOG(LogApex, Log, TEXT("ApexScenery: '%s' in %.0f ms: terrain %dx%d @ %.0f cm, %d components, %d point lights."),
 		*Layout->Id.ToString(), (FPlatformTime::Seconds() - StartTime) * 1000.0, TerrainNX, TerrainNY, TerrainSpacing,
@@ -617,6 +620,7 @@ float AApexScenery::TerrainHeight(const FVector2D& XY) const
 	const bool bCanyon = Layout->bTerrainFollowsRoad;
 	const float FillSlope = bCanyon ? 0.6f : 0.5f;
 	const float CutSlope = bCanyon ? 1.2f : 2.0f;
+	const float CutFlatExtra = 1.5f * TerrainSpacing;
 	const float Natural = NaturalHeight(XY);
 	constexpr float Big = 1.0e9f;
 	float Fill = -Big;
@@ -631,6 +635,10 @@ float AApexScenery::TerrainHeight(const FVector2D& XY) const
 		const float Long = FMath::Abs((float)FVector2D::DotProduct(Off, P.Fwd2D));
 		const float LongOut = FMath::Max(0.f, Long - LongTolerance);
 		const float Out = FMath::Max(0.f, FMath::Abs(Lat) - P.Edge) + LongOut;
+		// The cut stays flat at ZT for one diagonal terrain cell beyond the edge before it slopes up: a 10 m terrain
+		// triangle spanning a vertex under the road and one already on the cut slope would otherwise interpolate up
+		// through the asphalt near the road edge (dirt ramps over the outer lanes in deep trenches).
+		const float CutOut = FMath::Max(0.f, FMath::Abs(Lat) - P.Edge - CutFlatExtra) + LongOut;
 		if (P.Kind == KindTunnel)
 		{
 			if (FMath::Abs(Lat) < P.Edge + 300.f && LongOut <= 0.f)
@@ -644,7 +652,7 @@ float AApexScenery::TerrainHeight(const FVector2D& XY) const
 			return;
 		}
 		const float ZT = P.Z + FMath::Clamp(Lat, -P.HalfWidth, P.HalfWidth) * P.BankSlope + UnderRoad;
-		Cut = FMath::Min(Cut, ZT + Out * CutSlope);
+		Cut = FMath::Min(Cut, ZT + CutOut * CutSlope);
 		if (P.Kind == KindShape)
 		{
 			const float F = ZT - Out * FillSlope;
@@ -710,6 +718,27 @@ void AApexScenery::BuildTerrain()
 		}
 	});
 
+	// A height field has no vertical step, so at a tunnel mouth the quad between the high ground over the tunnel and
+	// the trench floor outside would slope down across the open road (an invisible wedge with collision). Leave those
+	// quads out; the wing walls from BuildTunnelMouths and the track's headwall hide the hole.
+	TBitArray<> SkipQuad(false, TerrainNX * TerrainNY);
+	if (TunnelMouths.Num() > 0)
+	{
+		for (int32 Y = 0; Y + 1 < TerrainNY; ++Y)
+		{
+			for (int32 X = 0; X + 1 < TerrainNX; ++X)
+			{
+				const float MaxZ = FMath::Max(FMath::Max(Heights[Y * TerrainNX + X], Heights[Y * TerrainNX + X + 1]),
+					FMath::Max(Heights[(Y + 1) * TerrainNX + X], Heights[(Y + 1) * TerrainNX + X + 1]));
+				const FVector2D C = TerrainOrigin + FVector2D((X + 0.5) * TerrainSpacing, (Y + 0.5) * TerrainSpacing);
+				if (QuadOverhangsOpenRoad(C, MaxZ))
+				{
+					SkipQuad[Y * TerrainNX + X] = true;
+				}
+			}
+		}
+	}
+
 	const bool bCanyon = Layout->bTerrainFollowsRoad;
 	const bool bHasWater = Layout->WaterRects.Num() > 0;
 	FApexMeshBuilder B;
@@ -745,6 +774,10 @@ void AApexScenery::BuildTerrain()
 			{
 				for (int32 X = 0; X < W - 1; ++X)
 				{
+					if (SkipQuad[(TY + Y) * TerrainNX + TX + X])
+					{
+						continue;
+					}
 					const int32 V00 = Y * W + X;
 					B.AddQuad(V00, V00 + 1, V00 + 1 + W, V00 + W, FVector::UpVector);
 				}
@@ -755,6 +788,251 @@ void AApexScenery::BuildTerrain()
 			}
 		}
 	}
+}
+
+bool AApexScenery::QuadOverhangsOpenRoad(const FVector2D& C, float MaxZ) const
+{
+	using namespace ApexSceneryTuning;
+	for (const FApexSceneryTunnelMouth& M : TunnelMouths)
+	{
+		// Exact half-extent of the axis-aligned quad projected on Out (and on Right2D, which is Out turned 90 degrees),
+		// so quads lying wholly inside the tunnel (under the headwall) are kept and the hole stays as small as possible.
+		const float HalfDiag = 0.5f * TerrainSpacing * (FMath::Abs((float)M.Out.X) + FMath::Abs((float)M.Out.Y));
+		const FVector2D Off = C - M.P;
+		const float S = (float)FVector2D::DotProduct(Off, M.Out);              // + outside the tunnel
+		const float Lat = FMath::Abs((float)FVector2D::DotProduct(Off, M.Right2D));
+		// Quads that reach past the tunnel end and lie over the road corridor (road + walls), within the reach of the
+		// high ground that a roof vertex up to LongTolerance outside the mouth can drag over the trench.
+		if (S <= -HalfDiag || S >= 2.f * TerrainSpacing + LongTolerance || Lat >= M.HalfWidth + WallThickness + HalfDiag)
+		{
+			continue;
+		}
+		// Allow for a climbing trench (up to ~15%) so plain trench floor quads are never dropped.
+		if (MaxZ > M.Z + UnderRoad + 150.f + 0.15f * FMath::Max(S, 0.f))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AApexScenery::BuildTunnelMouths(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+	TunnelMouths.Reset();
+	for (int32 R = 0; R < Track->GetNumRoads(); ++R)
+	{
+		const FApexTrackRoad& Road = Track->GetRoad(R);
+		const int32 N = Road.Samples.Num();
+		if (N < 2)
+		{
+			continue;
+		}
+		for (int32 I = 0; I < N; ++I)
+		{
+			if (!Road.bClosed && I == N - 1)
+			{
+				break;
+			}
+			const FApexTrackSample& A = Road.Samples[I];
+			const FApexTrackSample& B = Road.Samples[(I + 1) % N];
+			if (A.bTunnel == B.bTunnel)
+			{
+				continue;
+			}
+			// Entry: the mouth is at the first tunnel sample, facing back; exit: at the first open sample (the track's
+			// tunnel zone ends one spacing past the last tunnel sample), facing forward.
+			const bool bExit = A.bTunnel;
+			const FApexTrackSample& S = B;
+			FApexSceneryTunnelMouth M;
+			M.P = FVector2D(S.Location.X, S.Location.Y);
+			const FVector2D F2Raw(S.Forward.X, S.Forward.Y);
+			const float F2Len = (float)F2Raw.Size();
+			if (F2Len < KINDA_SMALL_NUMBER)
+			{
+				continue;
+			}
+			const FVector2D F2 = F2Raw / F2Len;
+			M.Out = bExit ? F2 : -F2;
+			M.Right2D = FVector2D(-F2.Y, F2.X);
+			M.Z = (float)S.Location.Z;
+			M.Grade = (bExit ? 1.f : -1.f) * (float)S.Forward.Z / F2Len;
+			M.HalfWidth = S.HalfWidth;
+			TunnelMouths.Add(M);
+		}
+	}
+
+	// Wing walls beside each portal, in the plane of the track's headwall (60 + 160 cm outside the tunnel end, 3 m
+	// thick), from below the trench floor up into the headwall. They hide the terrain hole at the mouth and close the
+	// space under the ground beside the tunnel. They start outside the portal posts (Hw .. Hw + 80) so the neon frame
+	// stays in view. In front of them a paved apron, 20 cm above the trench floor terrain and following the road's
+	// grade, covers the part of the hole beside the road walls that a driver would otherwise see over the wall.
+	const FVector Up = FVector::UpVector;
+	const float Hw0 = WallThickness;
+	const float WingOuter = FMath::Max(1500.f, 1.5f * TerrainSpacing + 300.f);
+	const float HeadwallBottom = TunnelHeight + 60.f + 80.f;   // above the road: tunnel height + ceiling slab + portal beam
+	for (const FApexSceneryTunnelMouth& M : TunnelMouths)
+	{
+		const float Hw = M.HalfWidth + Hw0;
+		const float Inner = Hw + 80.f;
+		const float Width = WingOuter - 80.f;
+		const float Bottom = M.Z - 300.f;
+		const float Top = M.Z + HeadwallBottom + 40.f;
+		const FVector2D Plane = M.P + M.Out * 220.f;
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			const FVector2D C = Plane + M.Right2D * (Side * (Inner + Width * 0.5f));
+			AddBox(ConcreteMat, To3(C, (Bottom + Top) * 0.5f), To3(M.Out), Up, FVector(300.f, Width, Top - Bottom), true);
+		}
+		// From the portal posts' outer face (60 + 40 cm out): the strip between post and wing (Hw .. Hw + 80, 100 .. 370
+		// out) would otherwise look down into the hole; under the wings the apron is simply buried.
+		const float ApexA = 100.f;
+		const float ApexB = 1.5f * TerrainSpacing + LongTolerance + 300.f;   // past the farthest skipped quad
+		const float Mid = 0.5f * (ApexA + ApexB);
+		const FVector Out3 = FVector(M.Out.X, M.Out.Y, M.Grade).GetSafeNormal();
+		const float Slope = FMath::Sqrt(1.f + M.Grade * M.Grade);
+		const float ApronW = WingOuter;
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			const FVector2D C = M.P + M.Out * Mid + M.Right2D * (Side * (Hw + ApronW * 0.5f));
+			const float TopZ = M.Z + M.Grade * Mid + UnderRoad + 20.f;
+			AddBox(ConcreteMat, To3(C, TopZ - 100.f), Out3, Up, FVector((ApexB - ApexA) * Slope, ApronW, 200.f), true);
+		}
+	}
+}
+
+void AApexScenery::BuildLumenProxies(const AApexTrack* Track)
+{
+	// The project runs software Lumen. Lumen's scene holds only primitives with a mesh distance field and mesh cards
+	// (static meshes / ISMs); the track's road, walls, neon edge lines and tunnel are UProceduralMeshComponents, so
+	// without these stand-ins Lumen could only see them through screen traces: no neon bounce from off-screen strips,
+	// no sky occlusion in the tunnel, no road in the water mirror. These boxes use the engine cube (it has a distance
+	// field and cards), are never drawn (hidden, no shadow while hidden, no collision) and only feed Lumen
+	// (bAffectIndirectLightingWhileHidden). Neon bars are flagged as emissive light sources so they are not culled
+	// as small objects and are wider than the real 24 cm lines, which boosts the bounce onto the asphalt.
+	if (!CubeMesh || !Track)
+	{
+		return;
+	}
+	auto MakeProxyISM = [this](UMaterialInterface* Material, bool bEmissive) -> UInstancedStaticMeshComponent*
+	{
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this,
+			MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(TEXT("LumenProxyISM"))));
+		if (!C)
+		{
+			return nullptr;
+		}
+		C->SetStaticMesh(CubeMesh);
+		if (Material)
+		{
+			C->SetMaterial(0, Material);
+		}
+		C->SetMobility(EComponentMobility::Static);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetVisibility(false);
+		C->SetCastShadow(true);                       // distance-field representation; no shadow while hidden:
+		C->SetCastHiddenShadow(false);
+		C->SetAffectDistanceFieldLighting(true);
+		C->SetAffectDynamicIndirectLighting(true);
+		C->SetAffectIndirectLightingWhileHidden(true);
+		C->SetEmissiveLightSource(bEmissive);
+		C->SetupAttachment(Root);
+		C->RegisterComponent();
+		AddInstanceComponent(C);
+		Generated.Add(C);
+		return C;
+	};
+
+	UMaterialInterface* RoadProxyMat = MakePaintMat(FLinearColor(0.035f, 0.035f, 0.045f), 0.f, 0.5f);
+	UMaterialInterface* NeonMat = GlowMats.Num() > 0 ? GlowMats[0].Get() : nullptr;
+	TArray<FTransform> RoadX, WallX, NeonX;
+
+	auto Box = [](TArray<FTransform>& Out, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm)
+	{
+		Out.Add(FTransform(FRotationMatrix::MakeFromXZ(AxisX, AxisZ).ToQuat(), Center, SizeCm / 100.f));
+	};
+
+	for (int32 R = 0; R < Track->GetNumRoads(); ++R)
+	{
+		const FApexTrackRoad& Road = Track->GetRoad(R);
+		const int32 N = Road.Samples.Num();
+		if (N < 2)
+		{
+			continue;
+		}
+		// ~12 m boxes: short enough to follow the corners, few enough instances for the Lumen scene.
+		const int32 Stride = FMath::Max(1, FMath::RoundToInt(1200.f / FMath::Max(Road.Spacing, 1.f)));
+		const int32 Last = Road.bClosed ? N : N - 1;
+		for (int32 I = 0; I < Last; I += Stride)
+		{
+			const FApexTrackSample& A = Road.Samples[I];
+			const FApexTrackSample& B = Road.Samples[Road.bClosed ? (I + Stride) % N : FMath::Min(I + Stride, N - 1)];
+			if (!A.bRoad || !B.bRoad)
+			{
+				continue;
+			}
+			const FVector D = B.Location - A.Location;
+			const float Len = (float)D.Size();
+			if (Len < 10.f)
+			{
+				continue;
+			}
+			const FVector X = D / Len;
+			const FVector Up = (A.Up + B.Up).GetSafeNormal();
+			const FVector Rt = FVector::CrossProduct(Up, X).GetSafeNormal();   // X forward, Z up -> Y right
+			const FVector Mid = (A.Location + B.Location) * 0.5f;
+			const float Hw = 0.5f * (A.HalfWidth + B.HalfWidth);
+			const float L = Len + 40.f;   // overlap so no light leaks between boxes
+
+			// Road slab, top 10 cm under the asphalt so the real surface does not trace into it.
+			Box(RoadX, Mid - Up * 70.f, X, Up, FVector(L, 2.f * Hw, 120.f));
+			// Neon edge lines.
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				Box(NeonX, Mid + Rt * (Side * (Hw - 50.f)), X, Up, FVector(L, 40.f, 24.f));
+			}
+			// Walls, set 10 cm back from the inner face; at least 60 cm thick so the distance field holds them.
+			const bool bTunnel = A.bTunnel && B.bTunnel;
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				const bool bWall = Side < 0 ? (A.bWallL && B.bWallL) : (A.bWallR && B.bWallR);
+				if (!bWall)
+				{
+					continue;
+				}
+				const float H = Side < 0 ? FMath::Min(A.WallHeightL, B.WallHeightL) : FMath::Min(A.WallHeightR, B.WallHeightR);
+				const float T = FMath::Max(WallThickness, 60.f);
+				Box(WallX, Mid + Rt * (Side * (Hw + 10.f + T * 0.5f)) + Up * ((H - 5.f) * 0.5f), X, Up, FVector(L, T, H - 5.f));
+			}
+			if (bTunnel)
+			{
+				// Ceiling slab above the light strips, and the two ceiling light strips plus the centre line.
+				const float W = Hw + WallThickness;
+				Box(WallX, Mid + Up * (TunnelHeight + 40.f), X, Up, FVector(L, 2.f * W, 80.f));
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					Box(NeonX, Mid + Rt * (Side * Hw * 0.42f) + Up * TunnelHeight, X, Up, FVector(L, 60.f, 24.f));
+				}
+			}
+		}
+	}
+
+	auto Commit = [&](TArray<FTransform>& Xforms, UMaterialInterface* Material, bool bEmissive)
+	{
+		if (Xforms.Num() == 0)
+		{
+			return;
+		}
+		if (UInstancedStaticMeshComponent* C = MakeProxyISM(Material, bEmissive))
+		{
+			C->AddInstances(Xforms, false, true);   // world space
+		}
+	};
+	Commit(RoadX, RoadProxyMat, false);
+	Commit(WallX, ConcreteMat, false);
+	Commit(NeonX, NeonMat, true);
 }
 
 void AApexScenery::BuildGroundRing()

@@ -163,7 +163,8 @@ private:
 	TWeakObjectPtr<AApexRaceGameMode> BoundGameMode;
 
 	// --- Frame ---
-	double Now = 0.0;
+	double Now = 0.0;           // UI clock (seconds): real time minus time spent paused
+	double LastRealTime = 0.0;  // World real time at the previous DrawHUD
 	float Dt = 0.f;
 	float W = 1920.f;
 	float H = 1080.f;

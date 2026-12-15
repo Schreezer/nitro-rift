@@ -1794,13 +1794,11 @@ public:
 			{
 				StartRace();
 			}
-			else if (Selected == RowTraffic)
-			{
-				ToggleTraffic();
-			}
 			else
 			{
-				// Enter walks down towards START so a quick Enter-Enter-Enter flow works.
+				// Enter walks down towards START so a quick Enter-Enter-Enter flow works. It does not toggle
+				// TRAFFIC (Left/Right, the selector arrows or a mouse click on the row do), so mashing Enter
+				// reaches START without flipping the setting.
 				Root->PlayMoveSound();
 				SetSelected(Selected + 1, false);
 			}

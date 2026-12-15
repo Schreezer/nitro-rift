@@ -148,6 +148,7 @@ public:
 	FVector GetWheelContactPoint(int32 i) const;
 	const FApexCarSpec& GetSpec() const { return Spec; }
 	bool IsPlayerCar() const { return bIsPlayer; }
+	bool IsSpecApplied() const { return bSpecApplied; }
 	FLinearColor GetPaint() const { return Paint; }
 	UCameraComponent* GetCamera() const { return Camera; }
 	USpringArmComponent* GetSpringArm() const { return SpringArm; }
@@ -324,6 +325,7 @@ private:
 	float BoxHalfZ = 25.f;
 	float GroundZ = -43.f;          // local Z of the ground plane at rest
 	float WheelRestZ = -7.f;        // local Z of the wheel centre at rest
+	float BumpStopStartCm = 19.f;   // compression where the bump stop engages (a few cm before the box touches)
 	FApexWheelState Wheels[4];
 	FCollisionQueryParams TraceParams;
 

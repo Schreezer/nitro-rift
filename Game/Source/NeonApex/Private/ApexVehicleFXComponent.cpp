@@ -209,11 +209,33 @@ void UApexVehicleFXComponent::Build()
 	UMaterialInstanceDynamic* SparkMID = ApexAssets::MakeGlow(this, GSparkColor, 80.f);
 	UMaterialInstanceDynamic* StreakMID = ApexAssets::MakeGlow(this, Accent * 1.2f + FLinearColor(0.15f, 0.15f, 0.15f, 0.f), 35.f);
 	UMaterialInstanceDynamic* DebrisMID = ApexAssets::MakePaint(this, BuiltPaint, 0.6f, 0.35f);
-	UMaterialInterface* SmokeMat = bSmokeMat ? SmokeBase : ApexAssets::MakePaint(this, FLinearColor(0.55f, 0.55f, 0.58f), 0.f, 1.f);
-	UMaterialInterface* SkidMat = bSmokeMat ? SmokeBase : ApexAssets::MakePaint(this, FLinearColor(0.012f, 0.012f, 0.014f), 0.f, 1.f);
+	// Without the authored translucent smoke material there is no smoke: an opaque fallback turns 2-5 m puffs
+	// into solid grey balls that hide the road and the car. Every smoke spawn site null-checks SmokePool.
+	UMaterialInterface* SmokeMat = bSmokeMat ? SmokeBase : nullptr;
+	// Skids are flat quads: the smoke material's sphere (fresnel) alpha is ~0 at the grazing chase-cam angle, so
+	// switch it to the UV disc shape (apex_setup.py: Plane/quad meshes set UVFalloff = 1).
+	UMaterialInterface* SkidMat = nullptr;
+	if (bSmokeMat)
+	{
+		UMaterialInstanceDynamic* SkidMID = UMaterialInstanceDynamic::Create(SmokeBase, this);
+		if (SkidMID)
+		{
+			SkidMID->SetScalarParameterValue(TEXT("UVFalloff"), 1.f);
+			SkidMID->SetScalarParameterValue(TEXT("Opacity"), 1.6f); // flatten the disc core (alpha is saturated)
+			SkidMat = SkidMID;
+		}
+		else
+		{
+			SkidMat = SmokeBase;
+		}
+	}
+	else
+	{
+		SkidMat = ApexAssets::MakePaint(this, FLinearColor(0.012f, 0.012f, 0.014f), 0.f, 1.f);
+	}
 
 	FlamePool  = MakePool(Sphere, EmberMID,  bPlayer ? 96 : 40,  false,     TEXT("FX_Flames"));
-	SmokePool  = MakePool(Sphere, SmokeMat,  bPlayer ? 160 : 64, bSmokeMat, TEXT("FX_Smoke"));
+	SmokePool  = SmokeMat ? MakePool(Sphere, SmokeMat, bPlayer ? 160 : 64, true, TEXT("FX_Smoke")) : nullptr;
 	SparkPool  = MakePool(Cube,   SparkMID,  bPlayer ? 160 : 64, false,     TEXT("FX_Sparks"));
 	DebrisPool = MakePool(Cube,   DebrisMID, bPlayer ? 48 : 24,  false,     TEXT("FX_Debris"));
 	StreakPool = MakePool(Cube,   StreakMID, bPlayer ? 160 : 72, false,     TEXT("FX_Streaks")); // AI: shockwave rings only
@@ -810,7 +832,7 @@ void UApexVehicleFXComponent::UpdateTires(float Dt)
 				const FVector Dir = Delta / Len;
 				const FVector GroundUp = F.Up; // car up approximates the road normal
 				FApexParticleSpawn S;
-				S.Location = (Contact + SkidLast[i]) * 0.5f + GroundUp * 1.5f;
+				S.Location = (Contact + SkidLast[i]) * 0.5f + GroundUp * 2.5f;
 				S.Life = bBuiltAsPlayer ? SkidMarkLife : SkidMarkLife * 0.55f;
 				S.Size0 = S.Size1 = SkidMarkWidth;
 				S.Aspect = (Len + 4.f) / SkidMarkWidth; // tiny overlap hides seams
@@ -905,11 +927,23 @@ void UApexVehicleFXComponent::UpdateCamera(float Dt)
 		FovBase = Camera->FieldOfView;
 		bHaveFovBase = true;
 	}
-	const float TargetAdd = F.bPreview ? 0.f : SpeedFovAdd * SmoothStepF(0.08f, 1.05f, F.SpeedFrac) + NitroFovKick * NitroBlend;
+	// Arm length drives how strong the translational effects may be: the hood cam (arm 0) sits inside the car,
+	// so full-size kicks would push it into the body, and the wide FOV fisheyes hardest there.
+	const float ArmLength = SpringArm ? SpringArm->TargetArmLength : 0.f;
+	const float KickScale = FMath::GetMappedRangeValueClamped(FVector2D(0.f, 300.f), FVector2D(0.15f, 1.f), ArmLength);
+	const float FovArmScale = FMath::GetMappedRangeValueClamped(FVector2D(0.f, 300.f), FVector2D(0.6f, 1.f), ArmLength);
+
+	// GDD: 90 -> 110 with speed, +12 on nitro. Stronger tiers sell themselves through punch, shake and PP
+	// (which scale with NitroBlend up to 1.6), not by widening the FOV past the spec.
+	const float TargetAdd = F.bPreview ? 0.f
+		: (SpeedFovAdd * SmoothStepF(0.08f, 1.05f, F.SpeedFrac) + NitroFovKick * FMath::Min(NitroBlend, 1.f)) * FovArmScale;
 	FovAdd = FMath::FInterpTo(FovAdd, TargetAdd, Dt, TargetAdd > FovAdd ? 4.5f : 2.2f);
 	FovPunchVel += (-FovPunch * GPunchStiffness - FovPunchVel * GPunchDamping) * Dt;
 	FovPunch += FovPunchVel * Dt;
-	const float NewFov = FMath::Clamp(FovBase + FovAdd + FovPunch, 50.f, 140.f);
+	// +6 headroom so transient punches (takedowns, near misses) still read at top speed on nitro instead of
+	// being clipped flat against the cap.
+	const float MaxFov = FMath::Max(50.f, FMath::Min(FovBase + SpeedFovAdd + NitroFovKick + 6.f, 128.f));
+	const float NewFov = FMath::Clamp(FovBase + FovAdd + FovPunch, 50.f, MaxFov);
 	Camera->SetFieldOfView(NewFov);
 	LastWrittenFov = Camera->FieldOfView;
 
@@ -931,14 +965,19 @@ void UApexVehicleFXComponent::UpdateCamera(float Dt)
 
 	// Nitro "pull-in": move the camera along the arm toward the car (same as a shorter arm, without fighting
 	// whatever arm length the vehicle's camera mode sets).
-	const float ArmLength = SpringArm ? SpringArm->TargetArmLength : 0.f;
 	const float PullIn = ArmLength * NitroPullInFraction * FMath::Min(NitroBlend, 1.f) + ArmLength * 0.05f * ShockFlash;
 
 	// Lean into steering at speed (more while drifting).
 	const float LeanTarget = F.bAirborne || F.bPreview ? 0.f : F.Steering * SteerLeanDeg * FMath::Min(F.SpeedFrac, 1.f) * (F.bDrifting ? 1.6f : 1.f);
 	SteerLean = FMath::FInterpTo(SteerLean, LeanTarget, Dt, 3.f);
 
-	const FVector LocOffset = Shake + KickOffset + FVector(PullIn, 0.f, 0.f);
+	FVector ScaledKick = (Shake + KickOffset) * KickScale;
+	if (ArmLength < 1.f)
+	{
+		ScaledKick.X = FMath::Max(ScaledKick.X, 0.f); // never back into the cabin
+		ScaledKick.Z = FMath::Max(ScaledKick.Z, -8.f); // nor down through the hood
+	}
+	const FVector LocOffset = ScaledKick + FVector(PullIn, 0.f, 0.f);
 	const FRotator RotOffset(
 		1.5f * T2 * Noise1D(Time * 12.f, 9.f) + 0.25f * FMath::Min(NitroBlend, 1.f) * Noise1D(Time * 27.f, 10.f),
 		0.f,

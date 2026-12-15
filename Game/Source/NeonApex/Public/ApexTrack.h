@@ -230,7 +230,9 @@ private:
 	void ApplyFeatureZonesToSamples();
 	void ComputeDriveData(FApexTrackRoad& Road);
 	void BuildRoadMeshes(int32 RoadIndex);
-	void BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId);
+	/** PrevSample / NextSample: sample index of the frame just outside this chunk on the same continuous road
+	 *  (INDEX_NONE where the road really ends). Walls that continue across the chunk seam get no end cap. */
+	void BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId, int32 PrevSample, int32 NextSample);
 	void BuildTunnels();
 	void BuildRamps();
 	void BuildRampMesh(const FApexTrackFeature& F);

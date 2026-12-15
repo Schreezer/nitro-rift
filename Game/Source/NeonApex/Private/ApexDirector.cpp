@@ -99,6 +99,7 @@ AApexDirector* AApexDirector::MaybeSpawn(UWorld* World, bool bIsRaceMap)
 	float Dilation = 1.f;
 	if (FParse::Value(Cmd, TEXT("ApexTimeDilation="), Dilation) && Dilation > 0.f)
 	{
+		Director->FlagTimeDilation = Dilation;
 		UGameplayStatics::SetGlobalTimeDilation(World, Dilation);
 	}
 	UE_LOG(LogApex, Display, TEXT("ApexDirector active (race=%d shotEvery=%.1f quitAfter=%.1f autoplay=%d)"),
@@ -159,6 +160,12 @@ void AApexDirector::Tick(float DeltaSeconds)
 	}
 
 	TryAttachAutoplay();
+
+	// Slow-mo end, RestartRace etc. reset global dilation to 1; restore the soak-test dilation when no slow-mo is active.
+	if (!FMath::IsNearlyEqual(FlagTimeDilation, 1.f) && FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(this), 1.f))
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, FlagTimeDilation);
+	}
 
 	if (ShotEvery > 0.f && Elapsed >= NextShot)
 	{

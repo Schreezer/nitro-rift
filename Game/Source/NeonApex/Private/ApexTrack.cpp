@@ -120,8 +120,36 @@ void FApexMeshBuilder::Commit(UProceduralMeshComponent* Mesh, int32 SectionIndex
 	{
 		return;
 	}
+	// Builders work in world space (track samples are world positions) but PMC vertices are component-local, so
+	// convert when the owning actor is not at the origin with identity rotation / scale.
+	const FTransform& ToWorld = Mesh->GetComponentTransform();
 	// UE-API-CHECK: CreateMeshSection_LinearColor(Section, Verts, Tris, Normals, UV0, Colors, Tangents, bCreateCollision[, bSRGBConversion]).
-	Mesh->CreateMeshSection_LinearColor(SectionIndex, Vertices, Triangles, Normals, UVs, Colors, Tangents, bCollision);
+	if (ToWorld.Equals(FTransform::Identity, 1.e-4))
+	{
+		Mesh->CreateMeshSection_LinearColor(SectionIndex, Vertices, Triangles, Normals, UVs, Colors, Tangents, bCollision);
+	}
+	else
+	{
+		TArray<FVector> LocalVerts;
+		TArray<FVector> LocalNormals;
+		TArray<FProcMeshTangent> LocalTangents;
+		LocalVerts.Reserve(Vertices.Num());
+		LocalNormals.Reserve(Normals.Num());
+		LocalTangents.Reserve(Tangents.Num());
+		for (const FVector& V : Vertices)
+		{
+			LocalVerts.Add(ToWorld.InverseTransformPosition(V));
+		}
+		for (const FVector& N : Normals)
+		{
+			LocalNormals.Add(ToWorld.InverseTransformVectorNoScale(N));
+		}
+		for (const FProcMeshTangent& T : Tangents)
+		{
+			LocalTangents.Add(FProcMeshTangent(ToWorld.InverseTransformVectorNoScale(T.TangentX), T.bFlipTangentY));
+		}
+		Mesh->CreateMeshSection_LinearColor(SectionIndex, LocalVerts, Triangles, LocalNormals, UVs, Colors, LocalTangents, bCollision);
+	}
 	if (Material)
 	{
 		Mesh->SetMaterial(SectionIndex, Material);
@@ -544,6 +572,8 @@ void AApexTrack::BuildShortcutRoads()
 			FApexTrackPoint P;
 			P.Location = F.Location + F.Right * Off + F.Up * 3.f;
 			P.Width = SL.Width;
+			// Same bank as the main deck, so the overlapping strip is coplanar (no step at the fork).
+			P.BankDeg = Roads[0].Samples[F.SampleIndex].BankDeg;
 			return P;
 		};
 		TArray<FApexTrackPoint> Pts;
@@ -612,8 +642,81 @@ void AApexTrack::BuildShortcutRoads()
 				Md = FMath::Lerp(Db + Par, Dr - Par, (X - S1) / FMath::Max(S2 - S1, 1.f));
 			}
 			S.MainDistance = WrapMain(Md);
-			// The side facing the main road stays open along both forks.
-			if (X < S1 + 1500.f || X > S2 - 1500.f)
+		}
+
+		// Open the walls between the two roads for as long as they share asphalt: walk away from each fork until the
+		// shortcut's inner edge is clear of the main road's edge by two wall thicknesses + 1 m (never less than the
+		// old fixed openings). Otherwise each road's wall comes back while it still stands on the other road.
+		const float InnerSign = bInnerIsRight ? 1.f : -1.f;
+		const float ClearGap = 2.f * WallThickness + 100.f;
+		const float MidX = 0.5f * (S1 + S2);
+		const float MaxWalk = 20000.f;
+		const int32 NS = Road.Samples.Num();
+		auto IsClear = [&](int32 i, float& OutMainD) -> bool
+		{
+			const FApexTrackSample& S = Road.Samples[i];
+			const FVector P = S.Location + S.Right * (InnerSign * S.HalfWidth);
+			float Metric = 0.f;
+			const int32 Mi = FindNearestSample(Roads[0], P, Metric);
+			if (Mi == INDEX_NONE)
+			{
+				OutMainD = S.MainDistance;
+				return true;
+			}
+			const FApexTrackSample& M = Roads[0].Samples[Mi];
+			OutMainD = M.Distance;
+			// Measured along the deck normal: on a banked deck the overlapping shortcut edge sits well above / below the
+			// main centre in world Z while still lying on the same plane.
+			if (FMath::Abs((float)FVector::DotProduct(P - M.Location, M.Up)) > 300.f)
+			{
+				return true; // passing over / under the main road, not beside it
+			}
+			const float Lat = (float)FVector::DotProduct(P - M.Location, M.Right);
+			return Lat * SL.Side - M.HalfWidth > ClearGap;
+		};
+		float OpenX1 = S1 + 1500.f, OpenM1 = Db + Par + 1000.f;
+		for (int32 i = 0; i < NS; ++i)
+		{
+			const float X = Road.Samples[i].Distance;
+			if (X < S1)
+			{
+				continue;
+			}
+			if (X > MidX || X > S1 + MaxWalk)
+			{
+				break;
+			}
+			float Md = 0.f;
+			if (IsClear(i, Md))
+			{
+				OpenX1 = FMath::Max(OpenX1, X + Road.Spacing);
+				OpenM1 = FMath::Max(OpenM1, FMath::Min(Db + WrapMain(Md - Db) + 300.f, Db + Par + 1.5f * (X - S1) + 2000.f));
+				break;
+			}
+		}
+		float OpenX2 = S2 - 1500.f, OpenM2 = Dr - Par - 1000.f;
+		for (int32 i = NS - 1; i >= 0; --i)
+		{
+			const float X = Road.Samples[i].Distance;
+			if (X > S2)
+			{
+				continue;
+			}
+			if (X < MidX || X < S2 - MaxWalk)
+			{
+				break;
+			}
+			float Md = 0.f;
+			if (IsClear(i, Md))
+			{
+				OpenX2 = FMath::Min(OpenX2, X - Road.Spacing);
+				OpenM2 = FMath::Min(OpenM2, FMath::Max(Dr - WrapMain(Dr - Md) - 300.f, Dr - Par - 1.5f * (S2 - X) - 2000.f));
+				break;
+			}
+		}
+		for (FApexTrackSample& S : Road.Samples)
+		{
+			if (S.Distance < OpenX1 || S.Distance > OpenX2)
 			{
 				(bInnerIsRight ? S.bWallR : S.bWallL) = false;
 			}
@@ -622,7 +725,7 @@ void AApexTrack::BuildShortcutRoads()
 		// Open the main road's wall on the fork side.
 		for (FApexTrackSample& S : Roads[0].Samples)
 		{
-			if (InWrappedRange(S.Distance, Db - 300.f, Db + Par + 1000.f, Lap) || InWrappedRange(S.Distance, Dr - Par - 1000.f, Dr + 300.f, Lap))
+			if (InWrappedRange(S.Distance, Db - 300.f, OpenM1, Lap) || InWrappedRange(S.Distance, OpenM2, Dr + 300.f, Lap))
 			{
 				(SL.Side < 0.f ? S.bWallL : S.bWallR) = false;
 			}
@@ -1279,12 +1382,31 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			Dash.Commit(PMC, 2, false, LaneDashMID);
 			Top.Commit(PMC, 3, true, bMain ? RoadMID : ShortcutRoadMID);
 
-			BuildWallChunk(RoadIndex, Frames, ChunkId++);
+			// Neighbouring frames on the same continuous ribbon (other chunk / across the loop seam), so walls only get
+			// end caps where they really stop, not at every chunk boundary.
+			int32 PrevSample = INDEX_NONE, NextSample = INDEX_NONE;
+			if (Start > 0)
+			{
+				PrevSample = FrameAt(RoadIndex, Dists[Start - 1]).SampleIndex;
+			}
+			else if (!Iv.bCapA && R.bClosed)
+			{
+				PrevSample = FrameAt(RoadIndex, Iv.A - R.Spacing).SampleIndex;
+			}
+			if (End < Dists.Num() - 1)
+			{
+				NextSample = FrameAt(RoadIndex, Dists[End + 1]).SampleIndex;
+			}
+			else if (!Iv.bCapB && R.bClosed)
+			{
+				NextSample = FrameAt(RoadIndex, Iv.B + R.Spacing).SampleIndex;
+			}
+			BuildWallChunk(RoadIndex, Frames, ChunkId++, PrevSample, NextSample);
 		}
 	}
 }
 
-void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId)
+void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId, int32 PrevSample, int32 NextSample)
 {
 	const FApexTrackRoad& R = Roads[RoadIndex];
 	FApexMeshBuilder Body, TopStrip, Stripe;
@@ -1371,8 +1493,25 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 					const FVector O = E + Out * WallThickness;
 					Body.AddFlatQuad(E - F.Up * 25.f, E + F.Up * H, O + F.Up * H, O - F.Up * RoadThickness, Facing);
 				};
-				Cap(Frames[k], -Frames[k].Forward);
-				Cap(Frames[End], Frames[End].Forward);
+				// Only where the wall really stops: a run touching the chunk seam continues in the next chunk when
+				// the neighbouring frame there has a wall too (two facing caps at the seam snag scraping cars).
+				auto SampleHasWall = [&](int32 SampleIndex)
+				{
+					if (!R.Samples.IsValidIndex(SampleIndex))
+					{
+						return false;
+					}
+					const FApexTrackSample& S = R.Samples[SampleIndex];
+					return Side < 0 ? S.bWallL : S.bWallR;
+				};
+				if (k > 0 || !SampleHasWall(PrevSample))
+				{
+					Cap(Frames[k], -Frames[k].Forward);
+				}
+				if (End < NF - 1 || !SampleHasWall(NextSample))
+				{
+					Cap(Frames[End], Frames[End].Forward);
+				}
 			}
 			k = End + 1;
 		}
@@ -1904,10 +2043,13 @@ void AApexTrack::BuildPillars()
 			}
 			const float TopZ = (float)S.Location.Z - RoadThickness - 120.f;
 			const float BottomZ = GroundZ - 2500.f;
-			const float Len = TopZ - BottomZ;
-			const FVector Fh = S.Forward.GetSafeNormal2D();
-			ColX.Add(FTransform(FQuat::Identity, FVector(S.Location.X, S.Location.Y, (TopZ + BottomZ) * 0.5f), FVector(2.6f, 2.6f, Len / 100.f)));
-			CapX.Add(BoxXform(FVector(S.Location.X, S.Location.Y, (float)S.Location.Z - RoadThickness - 60.f), Fh, FVector::UpVector, FVector(300.f, S.HalfWidth * 1.8f, 120.f)));
+			// Column runs up into the cap (hidden inside it) so a tilted cap never leaves a gap above the column.
+			const float ColTopZ = TopZ + 60.f;
+			const float ColLen = ColTopZ - BottomZ;
+			ColX.Add(FTransform(FQuat::Identity, FVector(S.Location.X, S.Location.Y, (ColTopZ + BottomZ) * 0.5f), FVector(2.6f, 2.6f, ColLen / 100.f)));
+			// Cap follows the deck's bank and pitch (sample Forward / Up) so it sits flush under the underside; a level
+			// box pokes up through the low side of a banked deck.
+			CapX.Add(BoxXform(S.Location - S.Up * (RoadThickness + 60.f), S.Forward, S.Up, FVector(300.f, S.HalfWidth * 1.8f, 120.f)));
 			const float RingZ = FMath::Max(GroundZ, Layout->WaterZ) + 450.f;
 			if (RingZ < TopZ - 200.f)
 			{

@@ -21,6 +21,7 @@ class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UVolumetricCloudComponent;
+class UMaterialInterface;
 class APostProcessVolume;
 
 UCLASS()
@@ -57,6 +58,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<USkyAtmosphereComponent> SkyAtmosphere;
 	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<UExponentialHeightFogComponent> HeightFog;
+
+	/** Cloud layer material. A hard reference set in the constructor, so the cooker packages the engine asset
+	 *  (engine content that is only loaded by string path is not cooked, and packaged builds would lose the clouds). */
+	UPROPERTY(EditAnywhere, Category = "Apex|Environment") TObjectPtr<UMaterialInterface> CloudMaterial;
 
 	/** Created only when a theme wants clouds. */
 	UPROPERTY(Transient) TObjectPtr<UVolumetricCloudComponent> Clouds;

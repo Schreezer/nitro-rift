@@ -88,6 +88,11 @@ void AApexPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 	Vehicle = Cast<AApexVehicle>(InPawn);
+	if (Vehicle && Vehicle->IsSpecApplied() && !Vehicle->IsPlayerCar())
+	{
+		// Car was set up as an AI/default car (e.g. hand-placed in a test map): switch on the player camera, FX and audio.
+		Vehicle->SetupFromSpec(Vehicle->GetSpec(), Vehicle->GetPaint(), true);
+	}
 	EnsureInputConfig();
 	AddMappingContext();
 	if (Vehicle && IsLocalController())
