@@ -131,7 +131,7 @@ class Graph(object):
     def instance_data(self, index, default, x, y):
         # Returns `default` on anything that is not an instanced mesh with custom data.
         return self.expr(unreal.MaterialExpressionPerInstanceCustomData, x, y,
-                         data_index=index, default_value=float(default))
+                         data_index=index, const_default_value=float(default))
 
     def link(self, src, src_out, dst, dst_in):
         if not MEL.connect_material_expressions(src, src_out, dst, dst_in):
