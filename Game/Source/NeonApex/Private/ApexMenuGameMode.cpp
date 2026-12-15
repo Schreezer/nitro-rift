@@ -1,4 +1,5 @@
 #include "ApexMenuGameMode.h"
+#include "ApexDirector.h"
 #include "ApexMenuWidgets.h"
 #include "ApexVehicle.h"
 #include "ApexCatalog.h"
@@ -65,6 +66,7 @@ AApexMenuGameMode::AApexMenuGameMode()
 void AApexMenuGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	AApexDirector::MaybeSpawn(GetWorld(), false);
 
 	BuildShowroom();
 

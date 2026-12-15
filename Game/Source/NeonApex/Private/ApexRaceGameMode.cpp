@@ -1,4 +1,5 @@
 #include "ApexRaceGameMode.h"
+#include "ApexDirector.h"
 #include "ApexRaceGameState.h"
 #include "ApexAIDriverComponent.h"
 #include "ApexTrafficManager.h"
@@ -69,6 +70,8 @@ AApexRaceGameState* AApexRaceGameMode::GetRaceGameState() const
 void AApexRaceGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	AApexDirector::ApplySelectionFlags(this);
+	AApexDirector::MaybeSpawn(GetWorld(), true);
 	SetupRace();
 }
 
