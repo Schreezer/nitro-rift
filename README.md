@@ -78,6 +78,31 @@ Logs are written to `Game/Saved/Logs/apex_setup-*.log` and `apex_import-*.log`. 
 You can also run `Game/Content/Python/apex_setup.py` from inside the editor with Tools > Execute Python
 Script. It asks you to save the open level first.
 
+## Test runs, beauty shots and perf
+
+The game binary takes a few `-Apex*` flags (read by `AApexDirector`), so a race can run without the menus:
+
+```bash
+E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$E" "$PWD/Game/NeonApex.uproject" -game -windowed -ResX=1920 -ResY=1080 \
+     -ApexQuickRace -ApexTrack=neon_harbor -ApexCar=vanta -ApexAutoplay
+```
+
+| Flag | Effect |
+|---|---|
+| `-ApexQuickRace` | skip the menus and start a race |
+| `-ApexTrack=<id>` / `-ApexCar=<id>` / `-ApexOpponents=<n>` | pick the track (`neon_harbor`, `solar_canyon`), car and AI count |
+| `-ApexAutoplay` | an AI drives the player car |
+| `-ApexShotEvery=<s>` / `-ApexShotPrefix=<p>` | take a screenshot every few seconds |
+| `-ApexBeautyShots` | fly 12 fixed cameras per track, hide the HUD, take one shot each, then quit |
+| `-ApexPerfLog` | log `ApexPerf:` frame, game, render and GPU times every 5 s, and dump a `ProfileGPU` pass breakdown at 30 s and on slow frames |
+| `-ApexQuitAfter=<s>` | quit after that many seconds |
+
+Screenshots go to `Game/Saved/Screenshots/MacEditor/`. Add `-stdout -FullStdOutLogOutput` and grep the output
+for `ApexPerf`; `-log=` does not write a file in `-game` runs. `scripts/capture_world_shots.sh <phase>` runs
+the beauty shots and perf log for both tracks and builds side-by-side sheets in `docs/screens/world-pass/`.
+Close the editor first and run one game at a time, or the numbers mean nothing.
+
 ## Package
 
 ```bash
@@ -150,6 +175,19 @@ Source, config, content and `assets-src/` are never touched.
 | `M_Apex_Ground` | dark ground with a faint world-aligned neon grid | `Color`, `GlowColor`, `EmissiveStrength`, `GridSize` |
 | `M_Apex_SpeedPP` | post process: radial blur toward the centre, speed lines, nitro colour split and tint | `SpeedAmount` 0-1, `NitroAmount` 0-1 |
 
+### World and car materials
+
+Two more scripts run from `apex_setup.py` after the seven base materials:
+
+- `apex_world_materials.py` builds 13 world masters (`M_W_*`: building facades, glass, neon signs, road, rock,
+  foliage and more) and about 144 instances named `MI_W_<group>__<slot>`, falling back to `MI_W_<slot>`.
+- `apex_car_materials.py` builds the car masters (paint with flakes and a clear coat, glass, chrome, carbon,
+  lights, exhaust heat) and `MI_Car_<Car>_<Slot>`, falling back to `MI_Car_<Slot>`.
+- `apex_bind_slots.py` runs last. It points every imported mesh's material slots at those instances and saves
+  the meshes. Without it the meshes keep references to per-FBX materials that were never imported, which
+  gives about 1100 `LoadErrors` at startup and breaks a clean cook. To run it on its own, headless:
+  `UnrealEditor Game/NeonApex.uproject -run=pythonscript -script=<file that imports apex_bind_slots and calls run()> -nullrhi`.
+
 ## Asset pipeline (assets-src)
 
 `assets-src/` is a separate repo where the art is made in Blender and exported following
@@ -181,6 +219,14 @@ Source, config, content and `assets-src/` are never touched.
    `ironclad`, `novazero`, `phantomx`) by name. A manifest `car_id` field, or `--alias src=dst` on the
    script, overrides the match. At startup, C++ reads the file and sets each car's `BodyMesh` and `WheelMesh`.
    Cars without an entry keep their placeholder body.
+
+The importer also:
+
+- builds Nanite only for large static meshes (over 5000 triangles), and never for cars: their translucent glass
+  does not render under Nanite;
+- copies data files (layout and anchor JSON) to `Content/NeonApex/Data/src/<group>/` so the game can read
+  them after packaging;
+- leaves out groups that the asset thread has not marked ready.
 
 The importer only reads from `assets-src/` and refuses to write there. To preview what it would do without
 Unreal, run `python3 Game/Content/Python/apex_import_assets.py --dry-run`.

@@ -216,3 +216,19 @@ Chirag's direction: the cars must look AAA. That means detailed exhausts with ni
   - Niagara systems are authored by `apex_setup.py` if feasible. Otherwise the C++ pool handles it.
 - **Lights**: emissive LED strips from `M_Headlight`/`M_Taillight`/`M_Brakelight` driven by MIDs, plus real spot lights for the player headlights with IES-like falloff.
 - **Wheels**: motion-blur-friendly rim spin, brake discs that glow orange after hard braking, and visible calipers.
+
+## World pass (cities, set pieces, life)
+
+The full plan and contracts are in `docs/world-pass-plan.md`. In short:
+
+- `ApexWorldTypes.h` and `ApexAssetRegistry.h` are frozen contracts. `UApexAssetRegistry` (a game-instance
+  subsystem) reads `imported_assets.json` and hands out meshes, materials and traffic info by `EApexPiece`.
+- `AApexScenery` owns all instanced draws. It implements the world query, instance sink and procedural kit
+  interfaces. The build order is `FApexSetPieces` (landmarks per track), then `FApexCityGenerator` (blocks,
+  skyline layers, roadside dressing), then a flush to ISMs, then Lumen proxy cards, then `AApexWorldLife`
+  (ambient traffic lanes, drones, the drone show, pooled point lights, rain).
+- Life-layer instances are purely visual: no collision, no shadows, and kept out of Lumen and distance fields.
+- Perf budget (M1 Max, 1440p at 67% TSR): daytime tracks have no AI or pooled local lights, and their sky
+  light is captured once after spawn (`apex.World.StaticSkyCapture`). Night AI lights fade out past 90 m.
+  Lumen card captures are capped at 48 a frame. Use `-ApexPerfLog` to check a change; it dumps `ProfileGPU`
+  on slow frames.
