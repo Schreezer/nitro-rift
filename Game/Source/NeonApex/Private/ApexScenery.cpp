@@ -10,6 +10,7 @@
 #include "ApexSetPieces.h"
 #include "ApexCityGenerator.h"
 #include "ApexWorldLife.h"
+#include "ApexSignage.h"
 #include "Async/ParallelFor.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -25,6 +26,7 @@
 #include "Math/RotationMatrix.h"
 #include "UObject/ConstructorHelpers.h"
 #include "HAL/PlatformTime.h"
+#include "Templates/Function.h"
 
 // Named (not anonymous) so a unity build that merges this file with others cannot clash.
 namespace ApexSceneryTuning
@@ -1854,58 +1856,311 @@ void AApexScenery::AddContainerYard(const FVector2D& C, const FVector2D& AlongIn
 	}
 }
 
+// Solar Canyon sandstone (world pass): eroded mesas, buttes and cliff walls built from jittered, yawed engine cubes.
+// A mass is a slope-forming base, cliff strata with thin hard ledges, an optional set-back bench and a dark caprock.
+// Lobes (offset, yawed sub-blocks) break the plan outline and end at different heights, so the silhouette steps.
+namespace ApexCanyonRock
+{
+	// Indices into AApexScenery::RockMats. 0..2 are the shared kit rocks; BuildCanyon appends the strata palette.
+	enum EStrataMat : int32 { Rust = 0, Dark = 1, Sandy = 2, Buff = 3, DeepRed = 4, Shale = 5, Orange = 6, Varnish = 7, Talus = 8, NumStrataMats = 9 };
+
+	struct FMassSpec
+	{
+		FVector2D Center = FVector2D::ZeroVector;
+		float YawRad = 0.f;          // local X; local Y = X rotated +90 deg
+		float HalfX = 1000.f;        // core footprint half extents
+		float HalfY = 1000.f;
+		float GroundZ = 0.f;         // where scree mounds sit
+		float BaseZ = 0.f;           // bottom of the mass (buried a little)
+		float Height = 1000.f;       // BaseZ .. top of the caprock
+		bool bButte = false;
+		bool bFar = false;           // fewer layers, no scree or pinnacles
+		bool bCollision = false;     // core of the two lowest layers
+		bool bCollideAllLayers = false;  // ... or the core of every layer (cliffs beside a road)
+		bool bPinnacles = true;
+		float KeepOutNegY = -1.f;    // > 0: no piece reaches below local Y = -KeepOutNegY (a cliff keeps its road face)
+	};
+
+	/** Shape 0 = cube, 1 = sphere (both BasicShapes, 100 cm, centred). */
+	using FEmit = TFunctionRef<void(int32 Shape, int32 Mat, const FTransform& Xform, bool bCollision)>;
+
+	/** Soft strata colour from world height, so bands line up from one mesa to the next like real bedding. */
+	inline int32 SoftMatAt(float Z)
+	{
+		static const int32 Cycle[8] = { Rust, Orange, DeepRed, Buff, Rust, Sandy, Orange, DeepRed };
+		const int32 Band = FMath::FloorToInt((Z + 100000.f) / 2300.f);
+		return Cycle[((Band % 8) + 8) % 8];
+	}
+
+	inline int32 HardMatAt(float Z)
+	{
+		return (FMath::FloorToInt((Z + 100000.f) / 3100.f) & 1) ? Buff : Shale;
+	}
+
+	struct FLobe
+	{
+		FVector2D Off;
+		FVector2D Half;
+		float YawDeg;
+		float TopFr;    // fraction of the cliff section this lobe reaches
+	};
+
+	struct FLayer
+	{
+		float Z0;
+		float H;
+		float Width;
+		int32 Mat;
+		bool bCliff;    // lobes can end here (soft or hard cliff strata)
+	};
+
+	void BuildMass(FRandomStream& Rng, const FMassSpec& S, FEmit Emit)
+	{
+		const FVector2D AX(FMath::Cos(S.YawRad), FMath::Sin(S.YawRad));
+		const FVector2D AY(-AX.Y, AX.X);
+		const float BaseYawDeg = FMath::RadiansToDegrees(S.YawRad);
+		const float H = FMath::Max(S.Height, 600.f);
+
+		// ---- lobes (index 0 = the core, always full height)
+		TArray<FLobe, TInlineAllocator<6>> Lobes;
+		Lobes.Add({ FVector2D::ZeroVector, FVector2D(S.HalfX, S.HalfY), 0.f, 1.f });
+		if (!S.bButte)
+		{
+			// A slightly smaller twin of the core, yawed 25-45 deg: cuts the corners so no layer reads as a plain rectangle.
+			const float Sign = Rng.FRand() < 0.5f ? -1.f : 1.f;
+			Lobes.Add({ FVector2D::ZeroVector, FVector2D(S.HalfX, S.HalfY) * Rng.FRandRange(0.74f, 0.84f), Sign * Rng.FRandRange(25.f, 45.f),
+				S.KeepOutNegY > 0.f ? 1.f : Rng.FRandRange(0.55f, 1.f) });
+		}
+		const int32 NumLobes = S.bFar ? 2 : (S.bButte ? 2 : Rng.RandRange(2, 4));
+		for (int32 K = 0; K < NumLobes; ++K)
+		{
+			FLobe L;
+			if (S.bButte)
+			{
+				// Buttes: near-coincident blocks yawed 25-65 deg apart read as a rough, many-sided column.
+				const float A = Rng.FRandRange(0.f, 2.f * UE_PI);
+				L.Off = FVector2D(FMath::Cos(A) * S.HalfX, FMath::Sin(A) * S.HalfY) * Rng.FRandRange(0.08f, 0.2f);
+				L.Half = FVector2D(S.HalfX, S.HalfY) * Rng.FRandRange(0.78f, 0.92f);
+				L.YawDeg = (K + 1) * Rng.FRandRange(25.f, 40.f);
+				L.TopFr = Rng.FRandRange(0.6f, 1.f);
+			}
+			else
+			{
+				float A = Rng.FRandRange(0.f, 2.f * UE_PI);
+				if (S.KeepOutNegY > 0.f && FMath::Sin(A) < 0.f)
+				{
+					A = -A;   // cliffs grow buttresses away from the road only
+				}
+				L.Off = FVector2D(FMath::Cos(A) * S.HalfX, FMath::Sin(A) * S.HalfY) * Rng.FRandRange(0.3f, 0.5f);
+				L.Half = FVector2D(S.HalfX * Rng.FRandRange(0.4f, 0.65f), S.HalfY * Rng.FRandRange(0.4f, 0.65f));
+				L.YawDeg = Rng.FRandRange(-35.f, 35.f);
+				L.TopFr = Rng.FRandRange(0.3f, 1.f);
+			}
+			Lobes.Add(L);
+		}
+
+		// ---- layers, bottom to top
+		TArray<FLayer, TInlineAllocator<16>> Layers;
+		float Z = S.BaseZ;
+		const float CapH = FMath::Max(250.f, H * Rng.FRandRange(0.03f, 0.05f));
+		if (S.bButte)
+		{
+			const float Hb = H * Rng.FRandRange(0.1f, 0.16f);
+			Layers.Add({ Z, Hb, 1.32f, Shale, false });
+			Z += Hb;
+		}
+		else
+		{
+			const int32 NumBase = S.bFar ? 1 : 2;
+			const float BaseW[2] = { 1.18f, 1.08f };
+			const int32 BaseM[2] = { Shale, DeepRed };
+			for (int32 K = 0; K < NumBase; ++K)
+			{
+				const float Hb = H * Rng.FRandRange(0.06f, 0.1f);
+				Layers.Add({ Z, Hb, BaseW[K], BaseM[K], false });
+				Z += Hb;
+			}
+		}
+		const float CliffZ0 = Z;
+		const float CliffH = FMath::Max(S.BaseZ + H - CapH - Z, 200.f);
+		const int32 NumSoft = S.bFar ? 3 : Rng.RandRange(3, 5);
+		float Weights[5];
+		float WSum = 0.f;
+		for (int32 K = 0; K < NumSoft; ++K)
+		{
+			Weights[K] = Rng.FRandRange(0.7f, 1.4f);
+			WSum += Weights[K];
+		}
+		const int32 BenchAt = (!S.bButte && Rng.FRand() < 0.55f) ? Rng.RandRange(1, NumSoft - 1) : -1;
+		float W = 1.f;
+		const float HardH = FMath::Clamp(H * 0.022f, 120.f, 600.f);
+		for (int32 K = 0; K < NumSoft; ++K)
+		{
+			float Hs = CliffH * Weights[K] / WSum;
+			const bool bHard = K > 0 && !S.bFar && Rng.FRand() < 0.75f;
+			if (K == BenchAt)
+			{
+				W *= Rng.FRandRange(0.7f, 0.84f);   // set-back bench: the stepped ledge
+			}
+			if (bHard)
+			{
+				// A thin resistant band sticks out as a ledge over the soft layer below.
+				Layers.Add({ Z, HardH, W * Rng.FRandRange(1.03f, 1.06f), HardMatAt(Z), true });
+				Z += HardH;
+				Hs = FMath::Max(Hs - HardH, 100.f);
+			}
+			Layers.Add({ Z, Hs, W, SoftMatAt(Z + Hs * 0.5f), true });
+			Z += Hs;
+			W *= Rng.FRandRange(0.93f, 0.99f);
+		}
+		Layers.Add({ Z, CapH, W * 1.04f, Rng.FRand() < 0.75f ? Varnish : Buff, true });
+		const float TopZ = Z + CapH;
+
+		// ---- pieces
+		auto EmitPiece = [&](const FLobe& L, const FLayer& Ly, float Z0, float Hp, int32 Mat, float WidthMul, bool bColl)
+		{
+			// Small per-layer jitter only: the faces must read as one cliff with bands, not as a stack of crates.
+			const float Jx = Rng.FRandRange(0.98f, 1.02f);
+			const float Jy = Rng.FRandRange(0.98f, 1.02f);
+			const float Hx = L.Half.X * Ly.Width * WidthMul * Jx;
+			const float Hy = L.Half.Y * Ly.Width * WidthMul * Jy;
+			const float RelYaw = L.YawDeg + Rng.FRandRange(-1.5f, 1.5f);
+			FVector2D Lc = L.Off * Ly.Width + FVector2D(Rng.FRandRange(-0.012f, 0.012f) * S.HalfX, Rng.FRandRange(-0.012f, 0.012f) * S.HalfY);
+			if (S.KeepOutNegY > 0.f)
+			{
+				const float R = FMath::DegreesToRadians(RelYaw);
+				const float ExtY = FMath::Abs(FMath::Sin(R)) * Hx + FMath::Abs(FMath::Cos(R)) * Hy;
+				Lc.Y = FMath::Max((float)Lc.Y, ExtY - S.KeepOutNegY);
+			}
+			const FVector2D P = S.Center + AX * Lc.X + AY * Lc.Y;
+			const FTransform X(FRotator(0.f, BaseYawDeg + RelYaw, 0.f), FVector(P.X, P.Y, Z0 + Hp * 0.5f),
+				FVector(2.f * Hx / 100.f, 2.f * Hy / 100.f, (Hp + 12.f) / 100.f));
+			Emit(0, Mat, X, bColl);
+		};
+		for (int32 Li = 0; Li < Layers.Num(); ++Li)
+		{
+			const FLayer& Ly = Layers[Li];
+			const bool bCap = Li == Layers.Num() - 1;
+			const float FrBottom = (Ly.Z0 - CliffZ0) / FMath::Max(TopZ - CliffZ0, 1.f);
+			const float FrTop = (Ly.Z0 + Ly.H - CliffZ0) / FMath::Max(TopZ - CliffZ0, 1.f);
+			for (int32 Lo = 0; Lo < Lobes.Num(); ++Lo)
+			{
+				const FLobe& L = Lobes[Lo];
+				if (Ly.bCliff && L.TopFr < FrBottom)
+				{
+					continue;   // this lobe already ended lower down
+				}
+				const bool bColl = S.bCollision && Lo == 0 && (Li < 2 || S.bCollideAllLayers);
+				EmitPiece(L, Ly, Ly.Z0, Ly.H, Ly.Mat, 1.f, bColl);
+				if (!bCap && Ly.bCliff && L.TopFr >= FrBottom && L.TopFr < FrTop)
+				{
+					// The lobe ends inside this layer: give the lower step its own thin caprock.
+					EmitPiece(L, Ly, Ly.Z0 + Ly.H - 40.f, FMath::Max(180.f, CapH * 0.6f), Varnish, 1.04f, false);
+				}
+			}
+		}
+
+		if (S.bFar)
+		{
+			return;
+		}
+
+		// ---- talus: faceted debris slopes leaning on each face (never on a cliff's road side)
+		const FVector2D FaceN[4] = { FVector2D(1.f, 0.f), FVector2D(-1.f, 0.f), FVector2D(0.f, 1.f), FVector2D(0.f, -1.f) };
+		const float FaceGrow = S.bButte ? 1.2f : 1.f;
+		for (int32 Fi = 0; Fi < 4; ++Fi)
+		{
+			const FVector2D N = FaceN[Fi];
+			if (S.KeepOutNegY > 0.f && N.Y < 0.f)
+			{
+				continue;
+			}
+			const bool bAlongX = FMath::Abs(N.X) > 0.5f;
+			const float FaceDist = (bAlongX ? S.HalfX : S.HalfY) * FaceGrow;
+			const float FaceHalf = bAlongX ? S.HalfY : S.HalfX;
+			const int32 NumSlabs = Rng.RandRange(1, 2);
+			for (int32 Sl = 0; Sl < NumSlabs; ++Sl)
+			{
+				const float Slope = FMath::DegreesToRadians(Rng.FRandRange(28.f, 38.f));
+				const float Out = FMath::Min(H * Rng.FRandRange(0.14f, 0.24f), FaceDist * 0.35f);
+				const float Rise = Out * FMath::Tan(Slope);
+				const float Thick = Rise * 1.2f + 200.f;
+				const FVector2D T(-N.Y, N.X);
+				// On a cliff's end faces (along local Y) keep the slab on the back half so it never pokes past the road face.
+				const bool bGuardRoad = S.KeepOutNegY > 0.f && bAlongX;
+				const float AlongFace = (bGuardRoad ? Rng.FRandRange(0.15f, 0.45f) * (T.Y >= 0.f ? 1.f : -1.f) : Rng.FRandRange(-0.45f, 0.45f)) * FaceHalf;
+				const float SlabW = 2.f * FaceHalf * (bGuardRoad ? Rng.FRandRange(0.4f, 0.7f) : Rng.FRandRange(0.5f, 0.9f));
+				const FVector2D Lc = N * (FaceDist + Out * 0.5f) + T * AlongFace;
+				const FVector2D P = S.Center + AX * Lc.X + AY * Lc.Y;
+				const FVector2D Nw = AX * N.X + AY * N.Y;
+				const float YawN = FMath::RadiansToDegrees(FMath::Atan2((float)Nw.Y, (float)Nw.X)) + (bGuardRoad ? 0.f : Rng.FRandRange(-10.f, 10.f));
+				const FRotator Rot(-FMath::RadiansToDegrees(Slope), YawN, 0.f);
+				const FVector TopC(P.X, P.Y, S.GroundZ + Rise * 0.5f);
+				const FVector Zl = Rot.RotateVector(FVector::UpVector);
+				const FTransform X(Rot, TopC - Zl * (Thick * 0.5f),
+					FVector((Out / FMath::Cos(Slope) + 150.f) / 100.f, SlabW / 100.f, Thick / 100.f));
+				Emit(0, Talus, X, false);
+			}
+		}
+
+		// ---- pinnacles: a detached spire or two standing off the mesa wall
+		if (!S.bPinnacles || S.bButte || S.KeepOutNegY > 0.f || Rng.FRand() < 0.45f)
+		{
+			return;
+		}
+		const int32 NumPin = Rng.RandRange(1, 2);
+		for (int32 K = 0; K < NumPin; ++K)
+		{
+			const float A = Rng.FRandRange(0.f, 2.f * UE_PI);
+			const FVector2D Lc(FMath::Cos(A) * S.HalfX * 1.22f, FMath::Sin(A) * S.HalfY * 1.22f);
+			const FVector2D P = S.Center + AX * Lc.X + AY * Lc.Y;
+			const float Base = FMath::Clamp(FMath::Min(S.HalfX, S.HalfY) * Rng.FRandRange(0.12f, 0.2f), 500.f, 2200.f);
+			const float Hp = H * Rng.FRandRange(0.4f, 0.75f);
+			float Zp = S.BaseZ;
+			float Wp = Base;
+			const int32 Segs = 4;
+			for (int32 Sg = 0; Sg < Segs; ++Sg)
+			{
+				const bool bTop = Sg == Segs - 1;
+				const float Hs = bTop ? FMath::Max(200.f, Hp * 0.07f) : (Hp * 0.93f) / (Segs - 1);
+				const float Ws = bTop ? Wp * 1.35f : Wp;
+				const FTransform X(FRotator(0.f, Rng.FRandRange(0.f, 90.f), 0.f), FVector(P.X, P.Y, Zp + Hs * 0.5f),
+					FVector(2.f * Ws / 100.f, 2.f * Ws * Rng.FRandRange(0.75f, 1.f) / 100.f, (Hs + 10.f) / 100.f));
+				Emit(0, bTop ? Varnish : SoftMatAt(Zp + Hs * 0.5f), X, false);
+				Zp += Hs;
+				Wp *= Rng.FRandRange(0.72f, 0.88f);
+			}
+		}
+	}
+}
+
 void AApexScenery::AddMesa(const FVector2D& C, float Radius, float Height, bool bButte, bool bFar, bool bCollision)
 {
-	using namespace ApexSceneryTuning;
+	using namespace ApexCanyonRock;
 	if (RockMats.Num() < 3)
 	{
 		return;
 	}
-	const FVector Up = FVector::UpVector;
-	const float GZ = bFar ? Layout->GroundZ - 2000.f : GetGroundHeight(C) - 800.f;
-	const float H = Height + (bFar ? 2000.f : 800.f);
-	const float Yaw = Rng.FRandRange(0.f, 2.f * UE_PI);
-	const FVector2D AX(FMath::Cos(Yaw), FMath::Sin(Yaw));
-	const int32 Seed = Rng.RandRange(0, 2);
-	const int32 Tiers = bButte ? 2 : Rng.RandRange(1, 3);
-	float Z = GZ;
-	float SX = Radius * 2.f * Rng.FRandRange(0.8f, 1.2f);
-	float SY = Radius * 2.f * Rng.FRandRange(0.6f, 1.f);
-	FVector2D Ctr = C;
+	FMassSpec S;
+	S.Center = C;
+	S.YawRad = Rng.FRandRange(0.f, 2.f * UE_PI);
+	// Core extents leave room for lobes and the wider base so the whole mass stays within ~1.2 x Radius (as before).
+	S.HalfX = Radius * (bButte ? Rng.FRandRange(0.5f, 0.62f) : Rng.FRandRange(0.75f, 1.f));
+	S.HalfY = Radius * (bButte ? Rng.FRandRange(0.45f, 0.58f) : Rng.FRandRange(0.6f, 0.85f));
+	S.GroundZ = bFar ? Layout->GroundZ : GetGroundHeight(C);
+	S.BaseZ = bFar ? Layout->GroundZ - 2000.f : S.GroundZ - 800.f;
+	// Mesas are wider than tall; buttes may stand up to ~3x their width.
+	const float MaxH = (S.HalfX + S.HalfY) * (bButte ? 3.f : 1.1f);
+	S.Height = FMath::Min(Height, MaxH) + (bFar ? 2000.f : 800.f);
+	S.bButte = bButte;
+	S.bFar = bFar;
+	S.bCollision = bCollision;
 	const bool bShadow = !bFar;
-	for (int32 T = 0; T < Tiers; ++T)
+	BuildMass(Rng, S, [this, bShadow](int32 Shape, int32 Mat, const FTransform& X, bool bColl)
 	{
-		const float TierH = Tiers == 1 ? H : (T == 0 ? H * 0.55f : H * 0.45f / (float)(Tiers - 1));
-		UMaterialInterface* Mat = RockMats[(T + Seed) % 3];
-		UMaterialInterface* Band = RockMats[(T + Seed + 1) % 3];
-		if (bButte)
-		{
-			AddCylinder(Mat, To3(Ctr, Z + TierH * 0.5f), Up, FMath::Min(SX, SY), TierH, bCollision && T == 0, bShadow);
-			AddCylinder(Band, To3(Ctr, Z + TierH * Rng.FRandRange(0.3f, 0.8f)), Up, FMath::Min(SX, SY) * 1.02f, TierH * 0.06f, false, bShadow);
-		}
-		else
-		{
-			AddBox(Mat, To3(Ctr, Z + TierH * 0.5f), To3(AX), Up, FVector(SX, SY, TierH), bCollision && T == 0, bShadow);
-			AddBox(Band, To3(Ctr, Z + TierH * Rng.FRandRange(0.3f, 0.8f)), To3(AX), Up, FVector(SX * 1.02f, SY * 1.02f, TierH * 0.06f), false, bShadow);
-		}
-		Z += TierH;
-		if (T + 1 < Tiers)
-		{
-			SX *= Rng.FRandRange(0.65f, 0.85f);
-			SY *= Rng.FRandRange(0.65f, 0.85f);
-			Ctr += FVector2D(Rng.FRandRange(-0.08f, 0.08f) * SX, Rng.FRandRange(-0.08f, 0.08f) * SY);
-		}
-	}
-	// Caprock: a slightly wider, darker slab on top (what makes a mesa read as a mesa).
-	const float Cap = FMath::Max(250.f, H * 0.035f);
-	if (bButte)
-	{
-		AddCylinder(RockMats[1], To3(Ctr, Z + Cap * 0.5f - 50.f), Up, FMath::Min(SX, SY) * 1.08f, Cap, false, bShadow);
-	}
-	else
-	{
-		AddBox(RockMats[1], To3(Ctr, Z + Cap * 0.5f - 50.f), To3(AX), Up, FVector(SX * 1.06f, SY * 1.06f, Cap), false, bShadow);
-	}
+		UMaterialInterface* M = RockMats[RockMats.IsValidIndex(Mat) ? Mat : Mat % 3];
+		AddMesh(Shape == 1 ? SphereMesh.Get() : CubeMesh.Get(), M, X, bColl, bShadow);
+	});
 }
 
 // =================================================================================================== themes
@@ -2176,6 +2431,18 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 	{
 		return;
 	}
+	// Sandstone strata palette (ApexCanyonRock::EStrataMat 3..8), appended once after the three shared kit rocks.
+	if (RockMats.Num() == 3)
+	{
+		const FLinearColor Rock = Layout->Theme.RockColor;
+		const FLinearColor Ground = Layout->Theme.GroundColor;
+		RockMats.Add(MakePaintMat(FLinearColor(0.72f, 0.48f, 0.3f), 0.f, 0.9f));                                 // Buff: pale hard band
+		RockMats.Add(MakePaintMat(Rock * FLinearColor(0.7f, 0.5f, 0.55f), 0.f, 0.93f));                         // DeepRed
+		RockMats.Add(MakePaintMat(FLinearColor(0.16f, 0.07f, 0.075f), 0.f, 0.95f));                             // Shale: purple-brown
+		RockMats.Add(MakePaintMat(FLinearColor::LerpUsingHSV(Rock, FLinearColor(0.6f, 0.26f, 0.06f), 0.6f), 0.f, 0.9f)); // Orange
+		RockMats.Add(MakePaintMat(FLinearColor(0.13f, 0.065f, 0.045f), 0.f, 0.85f));                           // Varnish: dark caprock
+		RockMats.Add(MakePaintMat(FLinearColor::LerpUsingHSV(Rock, Ground, 0.65f) * 1.05f, 0.f, 0.95f));        // Talus
+	}
 
 	// 1. Cliff blocks on the outer side of each shortcut: the ledge road runs along a cliff face.
 	for (int32 R = 1; R < Track->GetNumRoads(); ++R)
@@ -2206,13 +2473,25 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 			const float Top = (float)S.Location.Z + Rng.FRandRange(2500.f, 7000.f);
 			const float GZ = GetGroundHeight(C) - 600.f;
 			const float Hh = Top - GZ;
-			const int32 M = Rng.RandRange(0, 2);
-			AddBox(RockMats[M], To3(C, GZ + Hh * 0.5f), To3(Fj), Up, FVector(Len, Depth, Hh), true);
-			for (int32 K = 0; K < 2; ++K)
+			// Strata cliff: local +Y points away from the road and nothing crosses the road face (KeepOutNegY).
+			ApexCanyonRock::FMassSpec Spec;
+			Spec.Center = C;
+			const FVector2D Ax = Side > 0.f ? Fj : -Fj;
+			Spec.YawRad = FMath::Atan2((float)Ax.Y, (float)Ax.X);
+			Spec.HalfX = Len * 0.5f;
+			Spec.HalfY = Depth * 0.5f;
+			Spec.GroundZ = GZ + 600.f;
+			Spec.BaseZ = GZ;
+			Spec.Height = Hh + 350.f;
+			Spec.bCollision = true;
+			Spec.bCollideAllLayers = true;
+			Spec.bPinnacles = false;
+			Spec.KeepOutNegY = Depth * 0.5f;
+			ApexCanyonRock::BuildMass(Rng, Spec, [this](int32 Shape, int32 Mat, const FTransform& X, bool bColl)
 			{
-				AddBox(RockMats[(M + 1 + K) % 3], To3(C, GZ + Hh * Rng.FRandRange(0.35f, 0.85f)), To3(Fj), Up, FVector(Len + 60.f, Depth + 60.f, Rng.FRandRange(150.f, 400.f)));
-			}
-			AddBox(RockMats[1], To3(C, Top + 100.f), To3(Fj), Up, FVector(Len * 1.04f, Depth * 1.04f, 250.f));
+				UMaterialInterface* Mi = RockMats[RockMats.IsValidIndex(Mat) ? Mat : Mat % 3];
+				AddMesh(Shape == 1 ? SphereMesh.Get() : CubeMesh.Get(), Mi, X, bColl, true);
+			});
 		}
 	}
 
@@ -2235,15 +2514,70 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 				const float H = Top - Base;
 				const float Fr[3] = { 0.45f, 0.4f, 0.15f };
 				const float Dia[3] = { 900.f, 680.f, 1050.f };
+				// Each section is two square blocks yawed ~45 deg apart (a rough eight-sided column) in strata colours,
+				// with a pale hard band at the neck and a dark caprock wider than the neck.
+				auto RockAt = [this](int32 Mi) { return RockMats[RockMats.IsValidIndex(Mi) ? Mi : Mi % 3]; };
+				const float Yaw0 = Rng.FRandRange(0.f, 90.f);
 				float Z = Base;
 				for (int32 K = 0; K < 3; ++K)
 				{
-					AddCylinder(RockMats[K % 3], To3(P, Z + H * Fr[K] * 0.5f), Up, Dia[K] * Rng.FRandRange(0.85f, 1.15f), H * Fr[K], K == 0, true);
-					Z += H * Fr[K];
+					const float Hs = H * Fr[K];
+					const float Half = Dia[K] * 0.5f * Rng.FRandRange(0.85f, 1.15f) * 0.86f;
+					const int32 Mi = K == 2 ? (int32)ApexCanyonRock::Varnish : ApexCanyonRock::SoftMatAt(Z + Hs * 0.5f);
+					for (int32 Q = 0; Q < 2; ++Q)
+					{
+						const FRotator Rq(0.f, Yaw0 + Q * Rng.FRandRange(38.f, 52.f), 0.f);
+						AddMesh(CubeMesh, RockAt(Mi), FTransform(Rq, To3(P, Z + Hs * 0.5f), FVector(2.f * Half * Rng.FRandRange(0.9f, 1.f) / 100.f, 2.f * Half / 100.f, (Hs + 10.f) / 100.f)),
+							K == 0 && Q == 0, true);
+					}
+					if (K == 0)
+					{
+						AddMesh(CubeMesh, RockAt(ApexCanyonRock::Buff), FTransform(FRotator(0.f, Yaw0 + 20.f, 0.f), To3(P, Z + Hs - 60.f), FVector(2.f * Half * 1.06f / 100.f, 2.f * Half * 1.06f / 100.f, 1.6f)), false, true);
+					}
+					Z += Hs;
 				}
 			}
 		}
 	}
+
+	// The low sun rakes straight down the start straight (it sits behind the grid), so nothing tall may stand in the
+	// sun-ward corridor behind the start: a mesa there drops the whole grid, gantry and grandstands into shadow.
+	const FApexTrackTheme& Th = Layout->Theme;
+	const float SunEl = FMath::DegreesToRadians(FMath::Clamp(Th.SunElevationDeg, 1.f, 89.f));
+	const float SunAz = FMath::DegreesToRadians(Th.SunAzimuthDeg);
+	const FVector2D ToSun2D = -FVector2D(FMath::Cos(SunAz), FMath::Sin(SunAz));   // azimuth is the direction light travels
+	const float TanEl = FMath::Tan(SunEl);
+	TArray<FVector, TInlineAllocator<64>> StartProbes;
+	if (Track->GetNumRoads() > 0 && Track->GetRoad(0).Length > 0.f)
+	{
+		const float RoadLen = Track->GetRoad(0).Length;
+		for (float D = -20000.f; D <= 35000.f; D += 2500.f)
+		{
+			for (const float Lat : { -6000.f, 0.f, 6000.f })
+			{
+				StartProbes.Add(Track->GetRoadTransform(0, FMath::Fmod(D + RoadLen, RoadLen), Lat).GetLocation());
+			}
+		}
+	}
+	auto ShadesStart = [&StartProbes, &ToSun2D, TanEl](const FVector2D& P, float Reach, float TopZ) -> bool
+	{
+		for (const FVector& Sp : StartProbes)
+		{
+			const FVector2D V = P - FVector2D(Sp.X, Sp.Y);
+			const float Along = (float)FVector2D::DotProduct(V, ToSun2D);
+			const float Across = FMath::Abs((float)FVector2D::CrossProduct(V, ToSun2D));
+			if (Along < -Reach || Across > Reach + 2000.f)
+			{
+				continue;
+			}
+			// Height of the probe's sun ray where it first meets the mass's footprint, with a 10 m margin.
+			if (TopZ > (float)Sp.Z + FMath::Max(Along - Reach, 0.f) * TanEl - 1000.f)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
 
 	// 3. Mesas and buttes between the road and the canyon walls.
 	int32 Placed = 0;
@@ -2257,11 +2591,13 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 			continue;
 		}
 		const float Rad = Rng.FRandRange(2500.f, 8000.f) * (0.6f + Dist / 80000.f);
-		if (Dist < Rad + 6000.f || RoadClearance(P, Rad + 7000.f) < Rad + 5000.f || !TryOccupy(P, Rad + 1500.f))
+		const float MesaH = Rng.FRandRange(3000.f, 9000.f) + Dist * 0.12f;
+		if (Dist < Rad + 6000.f || RoadClearance(P, Rad + 7000.f) < Rad + 5000.f || ShadesStart(P, Rad * 1.25f, GetGroundHeight(P) + MesaH)
+			|| !TryOccupy(P, Rad + 1500.f))
 		{
 			continue;
 		}
-		AddMesa(P, Rad, Rng.FRandRange(3000.f, 9000.f) + Dist * 0.12f, Rng.FRand() < 0.35f, false, Dist < 30000.f);
+		AddMesa(P, Rad, MesaH, Rng.FRand() < 0.35f, false, Dist < 30000.f);
 		++Placed;
 	}
 	// Far mesas on the horizon ring (no collision, no shadows).
@@ -2676,6 +3012,8 @@ void AApexScenery::ConfigureWorldComponent(UStaticMeshComponent* C, const FApexD
 	{
 		Registry->ApplySlotMaterials(C, Key.Group);
 	}
+	// Billboard screens: only the invented ads (some imported ad textures carry real brand names).
+	ApexSignage::ApplyApprovedAds(C);
 }
 
 UStaticMeshComponent* AApexScenery::AddMovable(const FApexDrawKey& Key, const FTransform& Xform)

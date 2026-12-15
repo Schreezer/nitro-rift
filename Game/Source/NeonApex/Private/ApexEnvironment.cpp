@@ -50,6 +50,11 @@ namespace ApexEnvLocal
 		TEXT("Night themes: 1 = the moon casts (virtual) shadows, 0 = off (default; the neon does the lighting and VSM time goes to the city)."),
 		ECVF_Default);
 
+	TAutoConsoleVariable<int32> CVarNightVolumetricFog(
+		TEXT("apex.World.NightVolumetricFog"), 1,
+		TEXT("Night themes: 1 = volumetric fog on (default), 0 = off."),
+		ECVF_Default);
+
 	TAutoConsoleVariable<int32> CVarStaticSkyCapture(
 		TEXT("apex.World.StaticSkyCapture"), 1,
 		TEXT("Day themes: 1 = capture the sky light once after the world spawns (default), 0 = real-time capture every frame."),
@@ -356,7 +361,8 @@ void AApexEnvironment::ApplyFog(const FApexTrackTheme& T)
 	HeightFog->SetDirectionalInscatteringStartDistance(T.FogStartDistance * 2.f);
 
 	// Volumetric fog: neon and the gantry point lights scatter into visible halos; the low sun makes shafts.
-	HeightFog->SetVolumetricFog(true);
+	// apex.World.NightVolumetricFog 0 turns the froxel fog off at night (an A/B switch for the beauty-shot artifact hunt).
+	HeightFog->SetVolumetricFog(!T.bNight || CVarNightVolumetricFog.GetValueOnGameThread() != 0);
 	HeightFog->SetVolumetricFogScatteringDistribution(T.bNight ? 0.4f : 0.7f);
 	HeightFog->SetVolumetricFogAlbedo(T.bNight ? FColor(200, 205, 255) : FColor(255, 225, 200));
 	HeightFog->SetVolumetricFogExtinctionScale(T.VolumetricFogExtinction);

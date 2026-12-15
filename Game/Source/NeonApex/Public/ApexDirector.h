@@ -61,6 +61,8 @@ private:
 	// Perf log
 	bool bPerfLog = false;
 	float PerfWindow = 0.f;
+	int32 PerfSpikeProfiles = 0;
+	float LastSpikeProfileTime = -100.f;
 	TArray<float> PerfFrameMs, PerfGameMs, PerfRenderMs, PerfGpuMs;
 	void TickPerf(float RealDt);
 };

@@ -850,9 +850,9 @@ EMIS_DEFAULTS = ("T_BoostPad_E", "T_Prop_VendingPanel_E", "T_Prop_NeonSignA_E", 
                  "T_CheckpointPanel_E", "T_TunnelSigns_E")
 MASK_DEFAULTS = ("T_GantrySign_M", "T_ChevronSign_M")
 HOLO_DEFAULTS = ("T_Env_Holo_E", "T_Env_Beam_E", "T_Prop_HoloAd_E")
-AD_A = ("T_Ad_Volta_BC", "T_LEDScreen_Start_E")
+AD_A = ("T_Ad_RiftWave_BC", "T_LEDScreen_Start_E")
 AD_B = ("T_Ad_NitroOil_BC", "T_LEDScreen_Idle_E")
-AD_C = ("T_Ad_Qubyte_BC", "T_LEDScreen_Finish_E")
+AD_C = ("T_Ad_RocketRamen_BC", "T_LEDScreen_Finish_E")
 SKYLINE_BC = ("T_Env_Skyline_L1_BC", "T_Env_Skyline_L2_BC", "T_Env_Skyline_L3_BC", "T_Env_Mountains_BC")
 SKYLINE_E = ("T_Env_Skyline_L1_E", "T_Env_Skyline_L2_E", "T_Env_Skyline_L3_E", "T_Env_Mountains_E")
 
@@ -1541,8 +1541,8 @@ def mi_table():
     T += [
         surf(n("M_ArcadeSign"), (1.0, 1.0, 1.0), 0.4, bc="T_ArcadeSign_150_BC", emis=3.0, efrombase=1.0),
         surf(n("M_BarrierStripe"), (1.0, 1.0, 1.0), 0.55, bc="T_BarrierStripe_BC"),
-        screen(n("M_BillboardScreen"), ["T_Ad_Volta_BC", "T_Ad_NitroOil_BC", "T_Ad_Qubyte_BC"], 5.0),
-        screen("MI_W_BillboardScreen_B", ["T_Ad_RocketRamen_BC", "T_Ad_RiftWave_BC", "T_Ad_Skydash_BC"], 5.0),
+        screen(n("M_BillboardScreen"), ["T_Ad_NitroOil_BC", "T_Ad_RiftWave_BC", "T_Ad_RocketRamen_BC"], 5.0),
+        screen("MI_W_BillboardScreen_B", ["T_Ad_RocketRamen_BC", "T_Ad_RiftWave_BC", "T_Ad_NitroOil_BC"], 5.0),
         surf(n("M_ChainLink"), (1.0, 1.0, 1.0), 0.4, 0.8, bc="T_ChainLink_BC", masked=True),
         surf(n("M_Checker"), (1.0, 1.0, 1.0), 0.5, bc="T_Checker_BC"),
         neon(n("M_CheckpointPanel"), (1.0, 1.0, 1.0), 12.0, etex="T_CheckpointPanel_E"),

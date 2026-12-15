@@ -348,7 +348,7 @@ namespace
 		T.bVolumetricClouds = true;
 		T.ExposureEV100 = 2.5f;
 		T.BloomIntensity = 0.9f;
-		T.LensFlareIntensity = 0.8f;
+		T.LensFlareIntensity = 0.15f;   // 0.8 put a yellow ghost blob on the road whenever the camera faced the low sun
 		T.WhiteTemp = 7200.f;
 		T.Saturation = 1.15f;
 		return L;

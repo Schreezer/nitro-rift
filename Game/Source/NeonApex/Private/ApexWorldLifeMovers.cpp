@@ -9,6 +9,7 @@
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
 #include "ApexTypes.h"
+#include "ApexSignage.h"
 #include "Algo/BinarySearch.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -720,7 +721,7 @@ void AApexWorldLife::AddAirship(int32 PathIndex, float S0, float SpeedCms, FRand
 	const int32 Gondola = NamedBatch(TEXT("LifeAirGondola"), CubeMesh, [this] { return Paint(FLinearColor(0.02f, 0.022f, 0.03f), 0.5f, 0.3f); });
 	const int32 Screen = NamedBatch(TEXT("LifeAirScreen"), CubeMesh, [this]
 	{
-		UMaterialInterface* M = LoadWorldMaterial(TEXT("MI_W_BillboardScreen"));
+		UMaterialInterface* M = ApexSignage::ApprovedAdScreen(LoadWorldMaterial(TEXT("MI_W_BillboardScreen")));
 		if (M)
 		{
 			Materials.Add(M);
