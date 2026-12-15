@@ -1,0 +1,3470 @@
+{
+  "units": "UE space for every positional field: cm, X forward, Y right (Blender -Y), Z up; rotations in UE degrees (yaw + = turn right, pitch + = nose up, roll + = right side down). Pivot = piece start, road center, road top. Scalar fields ending in _m (length_m, world_run_m, ...) are plain lengths in meters.",
+  "notes": "SOCKET_End = transform (relative to the piece pivot) where the next piece's pivot goes: attach the next piece to the socket (location + rotation). end_ue repeats SOCKET_End (pos_cm, yaw/pitch/roll). Every piece starts flat/level in its own frame, so socket pitch/yaw are relative changes. Left curves end at negative Y and yaw negative in UE. bounds_ue_cm = mesh AABB in UE space.",
+  "pieces": {
+    "SM_Road2L_CurveL_R100_45": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          7071.07,
+          -2928.93,
+          0.0
+        ],
+        "yaw_deg": -45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveL_R100_45.fbx",
+      "tris": 1200,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -3264.8,
+          -60.0
+        ],
+        "max": [
+          7406.9,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            7071.07,
+            -2928.93,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveL_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          -10000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveL_R100_90.fbx",
+      "tris": 2370,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -10000.0,
+          -60.0
+        ],
+        "max": [
+          10475.0,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            -10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveL_R50_45": {
+      "length_m": 39.2699,
+      "end_ue": {
+        "pos_cm": [
+          3535.53,
+          -1464.47,
+          0.0
+        ],
+        "yaw_deg": -45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveL_R50_45.fbx",
+      "tris": 600,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1800.3,
+          -60.0
+        ],
+        "max": [
+          3871.4,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            3535.53,
+            -1464.47,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveL_R50_90": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          -5000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveL_R50_90.fbx",
+      "tris": 1200,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -5000.0,
+          -60.0
+        ],
+        "max": [
+          5475.0,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            -5000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveR_R100_45": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          7071.07,
+          2928.93,
+          0.0
+        ],
+        "yaw_deg": 45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveR_R100_45.fbx",
+      "tris": 1200,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          7406.9,
+          3264.8,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            7071.07,
+            2928.93,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveR_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          10000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveR_R100_90.fbx",
+      "tris": 2370,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          10475.0,
+          10000.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveR_R50_45": {
+      "length_m": 39.2699,
+      "end_ue": {
+        "pos_cm": [
+          3535.53,
+          1464.47,
+          0.0
+        ],
+        "yaw_deg": 45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveR_R50_45.fbx",
+      "tris": 600,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          3871.4,
+          1800.3,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            3535.53,
+            1464.47,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_CurveR_R50_90": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          5000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_CurveR_R50_90.fbx",
+      "tris": 1200,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          5475.0,
+          5000.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            5000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_Spline_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_Spline_10m.fbx",
+      "tris": 600,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          1000.0,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_Straight_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_Straight_10m.fbx",
+      "tris": 60,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          1000.0,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_Straight_25m": {
+      "length_m": 25.0,
+      "end_ue": {
+        "pos_cm": [
+          2500.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_Straight_25m.fbx",
+      "tris": 150,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          2500.0,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2500.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road2L_Straight_50m": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road2L_Straight_50m.fbx",
+      "tris": 300,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -475.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          475.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_BankedCurveL_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          -10000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_BankedCurveL_R100_90.fbx",
+      "tris": 3002,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -10000.0,
+          -60.0
+        ],
+        "max": [
+          10875.0,
+          875.0,
+          460.8
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            -10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_BankedCurveR_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          10000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_BankedCurveR_R100_90.fbx",
+      "tris": 3002,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          10875.0,
+          10000.0,
+          460.8
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_BoostPadStrip": {
+      "length_m": 8.0,
+      "note": "decal pad, sits on any deck; pivot at start center, road top",
+      "fbx": "track_kit/road/meshes/SM_Road_BoostPadStrip.fbx",
+      "tris": 26,
+      "materials": [
+        "M_Steel",
+        "M_BoostPad"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -15.0,
+          -165.0,
+          0.0
+        ],
+        "max": [
+          815.0,
+          165.0,
+          3.5
+        ]
+      },
+      "sockets_ue": {},
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_BoostPad_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_BoostPad_10m.fbx",
+      "tris": 102,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_Steel",
+        "M_BoostPad"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          1000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)",
+      "glb": "track_kit/road/meshes/SM_Road_BoostPad_10m.glb"
+    },
+    "SM_Road_CurveL_R100_15": {
+      "length_m": 26.1799,
+      "end_ue": {
+        "pos_cm": [
+          2588.19,
+          -340.74,
+          0.0
+        ],
+        "yaw_deg": -15.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R100_15.fbx",
+      "tris": 532,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1185.9,
+          -60.0
+        ],
+        "max": [
+          2814.7,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2588.19,
+            -340.74,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -15.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R100_30": {
+      "length_m": 52.3599,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          -1339.75,
+          0.0
+        ],
+        "yaw_deg": -30.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R100_30.fbx",
+      "tris": 1026,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -2097.5,
+          -60.0
+        ],
+        "max": [
+          5437.5,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            -1339.75,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -30.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R100_45": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          7071.07,
+          -2928.93,
+          0.0
+        ],
+        "yaw_deg": -45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R100_45.fbx",
+      "tris": 1520,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -3547.7,
+          -60.0
+        ],
+        "max": [
+          7689.8,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            7071.07,
+            -2928.93,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          -10000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R100_90.fbx",
+      "tris": 3002,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -10000.0,
+          -60.0
+        ],
+        "max": [
+          10875.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            -10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R200_15": {
+      "length_m": 52.3599,
+      "end_ue": {
+        "pos_cm": [
+          5176.38,
+          -681.48,
+          0.0
+        ],
+        "yaw_deg": -15.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R200_15.fbx",
+      "tris": 798,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1526.7,
+          -60.0
+        ],
+        "max": [
+          5402.8,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5176.38,
+            -681.48,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -15.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R200_30": {
+      "length_m": 104.7198,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          -2679.49,
+          0.0
+        ],
+        "yaw_deg": -30.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R200_30.fbx",
+      "tris": 1596,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -3437.3,
+          -60.0
+        ],
+        "max": [
+          10437.5,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            -2679.49,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -30.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R200_45": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          14142.14,
+          -5857.86,
+          0.0
+        ],
+        "yaw_deg": -45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R200_45.fbx",
+      "tris": 2394,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -6476.6,
+          -60.0
+        ],
+        "max": [
+          14760.9,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            14142.14,
+            -5857.86,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R200_90": {
+      "length_m": 314.1593,
+      "end_ue": {
+        "pos_cm": [
+          20000.0,
+          -20000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R200_90.fbx",
+      "tris": 4788,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -20000.0,
+          -60.0
+        ],
+        "max": [
+          20875.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            20000.0,
+            -20000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R50_15": {
+      "length_m": 13.09,
+      "end_ue": {
+        "pos_cm": [
+          1294.1,
+          -170.37,
+          0.0
+        ],
+        "yaw_deg": -15.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R50_15.fbx",
+      "tris": 266,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1015.6,
+          -60.0
+        ],
+        "max": [
+          1520.6,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1294.1,
+            -170.37,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -15.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R50_30": {
+      "length_m": 26.1799,
+      "end_ue": {
+        "pos_cm": [
+          2500.0,
+          -669.87,
+          0.0
+        ],
+        "yaw_deg": -30.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R50_30.fbx",
+      "tris": 532,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1427.6,
+          -60.0
+        ],
+        "max": [
+          2937.5,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2500.0,
+            -669.87,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -30.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R50_45": {
+      "length_m": 39.2699,
+      "end_ue": {
+        "pos_cm": [
+          3535.53,
+          -1464.47,
+          0.0
+        ],
+        "yaw_deg": -45.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R50_45.fbx",
+      "tris": 760,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -2083.2,
+          -60.0
+        ],
+        "max": [
+          4154.3,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            3535.53,
+            -1464.47,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -45.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveL_R50_90": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          -5000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveL_R50_90.fbx",
+      "tris": 1520,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -5000.0,
+          -60.0
+        ],
+        "max": [
+          5875.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            -5000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveR_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          10000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveR_R100_90.fbx",
+      "tris": 3002,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          10875.0,
+          10000.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveR_R200_90": {
+      "length_m": 314.1593,
+      "end_ue": {
+        "pos_cm": [
+          20000.0,
+          20000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveR_R200_90.fbx",
+      "tris": 4788,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          20875.0,
+          20000.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            20000.0,
+            20000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_CurveR_R50_90": {
+      "length_m": 78.5398,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          5000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_CurveR_R50_90.fbx",
+      "tris": 1520,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          5875.0,
+          5000.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            5000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_ElevatedCurveL_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          -10000.0,
+          0.0
+        ],
+        "yaw_deg": -90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "UCX: deck slab + girder per 10 deg; parapets per 3 deg, shifted outward by half the chord sagitta so the hull face stays within +/-2 cm of the visible face; piers (cap, column, footing)",
+      "pillar_ground_z_m": -14.0,
+      "piers_at_s_m": [
+        13.09,
+        39.27,
+        65.45,
+        91.63,
+        117.81,
+        143.99
+      ],
+      "fbx": "track_kit/road/meshes/SM_Road_ElevatedCurveL_R100_90.fbx",
+      "tris": 5696,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -10000.0,
+          -1520.0
+        ],
+        "max": [
+          10945.0,
+          945.0,
+          105.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            -10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": -90.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Road_ElevatedCurveL_R100_90_00",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_01",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_02",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_03",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_04",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_05",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_06",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_07",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_08",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_09",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_10",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_11",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_12",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_13",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_14",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_15",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_16",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_17",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_18",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_19",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_20",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_21",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_22",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_23",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_24",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_25",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_26",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_27",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_28",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_29",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_30",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_31",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_32",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_33",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_34",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_35",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_36",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_37",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_38",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_39",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_40",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_41",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_42",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_43",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_44",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_45",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_46",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_47",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_48",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_49",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_50",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_51",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_52",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_53",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_54",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_55",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_56",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_57",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_58",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_59",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_60",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_61",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_62",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_63",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_64",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_65",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_66",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_67",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_68",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_69",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_70",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_71",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_72",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_73",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_74",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_75",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_76",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_77",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_78",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_79",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_80",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_81",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_82",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_83",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_84",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_85",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_86",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_87",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_88",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_89",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_90",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_91",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_92",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_93",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_94",
+        "UCX_SM_Road_ElevatedCurveL_R100_90_95"
+      ],
+      "glb": "track_kit/road/meshes/SM_Road_ElevatedCurveL_R100_90.glb"
+    },
+    "SM_Road_ElevatedCurveR_R100_90": {
+      "length_m": 157.0796,
+      "end_ue": {
+        "pos_cm": [
+          10000.0,
+          10000.0,
+          0.0
+        ],
+        "yaw_deg": 90.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "UCX: deck slab + girder per 10 deg; parapets per 3 deg, shifted outward by half the chord sagitta so the hull face stays within +/-2 cm of the visible face; piers (cap, column, footing)",
+      "pillar_ground_z_m": -14.0,
+      "piers_at_s_m": [
+        13.09,
+        39.27,
+        65.45,
+        91.63,
+        117.81,
+        143.99
+      ],
+      "fbx": "track_kit/road/meshes/SM_Road_ElevatedCurveR_R100_90.fbx",
+      "tris": 5696,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1520.0
+        ],
+        "max": [
+          10945.0,
+          10000.0,
+          105.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            10000.0,
+            10000.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 90.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Road_ElevatedCurveR_R100_90_00",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_01",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_02",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_03",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_04",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_05",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_06",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_07",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_08",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_09",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_10",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_11",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_12",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_13",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_14",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_15",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_16",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_17",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_18",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_19",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_20",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_21",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_22",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_23",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_24",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_25",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_26",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_27",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_28",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_29",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_30",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_31",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_32",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_33",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_34",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_35",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_36",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_37",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_38",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_39",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_40",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_41",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_42",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_43",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_44",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_45",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_46",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_47",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_48",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_49",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_50",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_51",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_52",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_53",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_54",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_55",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_56",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_57",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_58",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_59",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_60",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_61",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_62",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_63",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_64",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_65",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_66",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_67",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_68",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_69",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_70",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_71",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_72",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_73",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_74",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_75",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_76",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_77",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_78",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_79",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_80",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_81",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_82",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_83",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_84",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_85",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_86",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_87",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_88",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_89",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_90",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_91",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_92",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_93",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_94",
+        "UCX_SM_Road_ElevatedCurveR_R100_90_95"
+      ],
+      "glb": "track_kit/road/meshes/SM_Road_ElevatedCurveR_R100_90.glb"
+    },
+    "SM_Road_ElevatedEnd_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "UCX (deck slab, abutment wall, parapets + posts, girder)",
+      "note": "ground cross-section at the end, elevated deck at the other end; abutment wall reaches z = -14.6 m",
+      "fbx": "track_kit/road/meshes/SM_Road_ElevatedEnd_10m.fbx",
+      "tris": 372,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -970.0,
+          -1460.0
+        ],
+        "max": [
+          1000.0,
+          970.0,
+          130.2
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Road_ElevatedEnd_10m_00",
+        "UCX_SM_Road_ElevatedEnd_10m_01",
+        "UCX_SM_Road_ElevatedEnd_10m_02",
+        "UCX_SM_Road_ElevatedEnd_10m_03",
+        "UCX_SM_Road_ElevatedEnd_10m_04"
+      ],
+      "glb": "track_kit/road/meshes/SM_Road_ElevatedEnd_10m.glb"
+    },
+    "SM_Road_ElevatedPillar": {
+      "note": "pivot at road-top level of the deck it supports; ground at z = -14 m",
+      "collision": "UCX",
+      "fbx": "track_kit/road/meshes/SM_Road_ElevatedPillar.fbx",
+      "tris": 54,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -180.0,
+          -440.0,
+          -1520.0
+        ],
+        "max": [
+          180.0,
+          440.0,
+          -170.0
+        ]
+      },
+      "sockets_ue": {},
+      "ucx": [
+        "UCX_SM_Road_ElevatedPillar_00",
+        "UCX_SM_Road_ElevatedPillar_01",
+        "UCX_SM_Road_ElevatedPillar_02"
+      ],
+      "glb": "track_kit/road/meshes/SM_Road_ElevatedPillar.glb"
+    },
+    "SM_Road_ElevatedStart_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "UCX (deck slab, abutment wall, parapets + posts, girder)",
+      "note": "ground cross-section at the start, elevated deck at the other end; abutment wall reaches z = -14.6 m",
+      "fbx": "track_kit/road/meshes/SM_Road_ElevatedStart_10m.fbx",
+      "tris": 372,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -970.0,
+          -1460.0
+        ],
+        "max": [
+          1000.0,
+          970.0,
+          130.2
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Road_ElevatedStart_10m_00",
+        "UCX_SM_Road_ElevatedStart_10m_01",
+        "UCX_SM_Road_ElevatedStart_10m_02",
+        "UCX_SM_Road_ElevatedStart_10m_03",
+        "UCX_SM_Road_ElevatedStart_10m_04"
+      ],
+      "glb": "track_kit/road/meshes/SM_Road_ElevatedStart_10m.glb"
+    },
+    "SM_Road_Elevated_25m": {
+      "length_m": 25.0,
+      "end_ue": {
+        "pos_cm": [
+          2500.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "UCX (deck slab, parapets, girder, pier cap/column/footing); complex-as-simple also fine",
+      "pillar_ground_z_m": -14.0,
+      "fbx": "track_kit/road/meshes/SM_Road_Elevated_25m.fbx",
+      "tris": 1554,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1520.0
+        ],
+        "max": [
+          2500.0,
+          945.0,
+          105.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2500.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Road_Elevated_25m_00",
+        "UCX_SM_Road_Elevated_25m_01",
+        "UCX_SM_Road_Elevated_25m_02",
+        "UCX_SM_Road_Elevated_25m_03",
+        "UCX_SM_Road_Elevated_25m_04",
+        "UCX_SM_Road_Elevated_25m_05",
+        "UCX_SM_Road_Elevated_25m_06"
+      ],
+      "glb": "track_kit/road/meshes/SM_Road_Elevated_25m.glb"
+    },
+    "SM_Road_ExpansionJoint_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "UCX deck boxes (joint plates are 6 mm proud; use complex-as-simple for exact)",
+      "fbx": "track_kit/road/meshes/SM_Road_ExpansionJoint_10m.fbx",
+      "tris": 938,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_SteelPlate",
+        "M_Rubber",
+        "M_Steel"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -170.0
+        ],
+        "max": [
+          1000.0,
+          945.0,
+          105.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Road_ExpansionJoint_10m_00",
+        "UCX_SM_Road_ExpansionJoint_10m_01",
+        "UCX_SM_Road_ExpansionJoint_10m_02",
+        "UCX_SM_Road_ExpansionJoint_10m_03"
+      ]
+    },
+    "SM_Road_Fork_4to2x2": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Fork_4to2x2.fbx",
+      "tris": 2618,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1275.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          1275.0,
+          25.0
+        ]
+      },
+      "sockets_ue": {
+        "EndLeft": {
+          "location_cm": [
+            5000.0,
+            -800.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "EndRight": {
+          "location_cm": [
+            5000.0,
+            800.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Merge_2x2to4": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Merge_2x2to4.fbx",
+      "tris": 2618,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -1275.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          1275.0,
+          25.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "InLeft": {
+          "location_cm": [
+            0.0,
+            -800.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "InRight": {
+          "location_cm": [
+            0.0,
+            800.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Narrow_4to2": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Narrow_4to2.fbx",
+      "tris": 1884,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_RetainingWall_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (any straight; chain on SOCKET_End)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_10m.fbx",
+      "tris": 360,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1200.0
+        ],
+        "max": [
+          1000.0,
+          945.0,
+          -24.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "glb": "track_kit/road/meshes/SM_Road_RetainingWall_10m.glb"
+    },
+    "SM_Road_RetainingWall_5m": {
+      "length_m": 5.0,
+      "end_ue": {
+        "pos_cm": [
+          500.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (any straight; chain on SOCKET_End)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_5m.fbx",
+      "tris": 184,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1200.0
+        ],
+        "max": [
+          500.0,
+          945.0,
+          -24.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            500.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_RetainingWall_SlopeIn_10": {
+      "length_m": 20.1019,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          174.98
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 10.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (SM_Road_SlopeIn_10)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_SlopeIn_10.fbx",
+      "tris": 408,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1200.0
+        ],
+        "max": [
+          2208.4,
+          945.0,
+          151.3
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            174.98
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 10.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_RetainingWall_SlopeIn_5": {
+      "length_m": 20.0254,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          87.32
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 5.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (SM_Road_SlopeIn_5)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_SlopeIn_5.fbx",
+      "tris": 408,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1200.0
+        ],
+        "max": [
+          2104.6,
+          945.0,
+          63.4
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            87.32
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 5.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_RetainingWall_SlopeOut_10": {
+      "length_m": 20.1019,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          -174.98
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": -10.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (SM_Road_SlopeOut_10)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_SlopeOut_10.fbx",
+      "tris": 408,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1356.7
+        ],
+        "max": [
+          1995.8,
+          945.0,
+          -24.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            -174.98
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": -10.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_RetainingWall_SlopeOut_5": {
+      "length_m": 20.0254,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          -87.32
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": -5.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (SM_Road_SlopeOut_5)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_SlopeOut_5.fbx",
+      "tris": 408,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1282.8
+        ],
+        "max": [
+          1997.9,
+          945.0,
+          -24.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            -87.32
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": -5.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_RetainingWall_Slope_10": {
+      "length_m": 20.3085,
+      "end_ue": {
+        "pos_cm": [
+          2030.85,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (SM_Road_Slope_10)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_Slope_10.fbx",
+      "tris": 408,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1200.0
+        ],
+        "max": [
+          2030.9,
+          945.0,
+          -24.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2030.85,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_RetainingWall_Slope_5": {
+      "length_m": 20.0764,
+      "end_ue": {
+        "pos_cm": [
+          2007.64,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "collision": "use complex collision as simple (walls; no drivable surface)",
+      "placement": "same pivot/transform as the road piece it hangs from (SM_Road_Slope_5)",
+      "wall": {
+        "inner_face_lat_m": 8.78,
+        "thickness_m": 0.45,
+        "top_z_m": -0.24,
+        "depth_m": 12.0,
+        "rib_every_m": 5.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_RetainingWall_Slope_5.fbx",
+      "tris": 408,
+      "materials": [
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -945.0,
+          -1200.0
+        ],
+        "max": [
+          2007.6,
+          945.0,
+          -24.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2007.64,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": []
+    },
+    "SM_Road_SlopeIn_10": {
+      "length_m": 20.1019,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          174.98
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 10.0,
+        "roll_deg": 0.0
+      },
+      "pitch_change_deg": 10,
+      "world_run_m": 20.0,
+      "world_rise_m": 1.7498,
+      "also_used_as": "bottom of a descent (-10 -> flat)",
+      "fbx": "track_kit/road/meshes/SM_Road_SlopeIn_10.fbx",
+      "tris": 798,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          2010.4,
+          875.0,
+          184.8
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            174.98
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 10.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_SlopeIn_5": {
+      "length_m": 20.0254,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          87.32
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 5.0,
+        "roll_deg": 0.0
+      },
+      "pitch_change_deg": 5,
+      "world_run_m": 20.0,
+      "world_rise_m": 0.8732,
+      "also_used_as": "bottom of a descent (-5 -> flat)",
+      "fbx": "track_kit/road/meshes/SM_Road_SlopeIn_5.fbx",
+      "tris": 798,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          2005.2,
+          875.0,
+          97.3
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            87.32
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 5.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_SlopeOut_10": {
+      "length_m": 20.1019,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          -174.98
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": -10.0,
+        "roll_deg": 0.0
+      },
+      "pitch_change_deg": -10,
+      "world_run_m": 20.0,
+      "world_rise_m": 1.7498,
+      "also_used_as": "top of a descent (flat -> -10)",
+      "fbx": "track_kit/road/meshes/SM_Road_SlopeOut_10.fbx",
+      "tris": 798,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -234.1
+        ],
+        "max": [
+          2001.7,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            -174.98
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": -10.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_SlopeOut_5": {
+      "length_m": 20.0254,
+      "end_ue": {
+        "pos_cm": [
+          2000.0,
+          0.0,
+          -87.32
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": -5.0,
+        "roll_deg": 0.0
+      },
+      "pitch_change_deg": -5,
+      "world_run_m": 20.0,
+      "world_rise_m": 0.8732,
+      "also_used_as": "top of a descent (flat -> -5)",
+      "fbx": "track_kit/road/meshes/SM_Road_SlopeOut_5.fbx",
+      "tris": 798,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -147.1
+        ],
+        "max": [
+          2000.9,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            -87.32
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": -5.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Slope_10": {
+      "length_m": 20.3085,
+      "end_ue": {
+        "pos_cm": [
+          2030.85,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "pitch_change_deg": 0,
+      "world_run_m": 20.0,
+      "world_rise_m": 3.5265,
+      "placement": "attach to the SOCKET_End of SlopeIn_10 (climb) or SlopeOut_10 (descent) or another Slope_10: it then runs at the +/-10 deg grade. The mesh is modeled level in its own frame (like every piece); placed on its own, give it pitch +/-10 deg.",
+      "fbx": "track_kit/road/meshes/SM_Road_Slope_10.fbx",
+      "tris": 190,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          2030.9,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2030.85,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Slope_5": {
+      "length_m": 20.0764,
+      "end_ue": {
+        "pos_cm": [
+          2007.64,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "pitch_change_deg": 0,
+      "world_run_m": 20.0,
+      "world_rise_m": 1.7498,
+      "placement": "attach to the SOCKET_End of SlopeIn_5 (climb) or SlopeOut_5 (descent) or another Slope_5: it then runs at the +/-5 deg grade. The mesh is modeled level in its own frame (like every piece); placed on its own, give it pitch +/-5 deg.",
+      "fbx": "track_kit/road/meshes/SM_Road_Slope_5.fbx",
+      "tris": 190,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          2007.6,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2007.64,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Spline_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Spline_10m.fbx",
+      "tris": 760,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          1000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_StartFinish_50m": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_StartFinish_50m.fbx",
+      "tris": 430,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_01": {
+          "location_cm": [
+            3400.0,
+            -487.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_02": {
+          "location_cm": [
+            3400.0,
+            162.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_03": {
+          "location_cm": [
+            2700.0,
+            -162.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_04": {
+          "location_cm": [
+            2700.0,
+            487.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_05": {
+          "location_cm": [
+            2000.0,
+            -487.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_06": {
+          "location_cm": [
+            2000.0,
+            162.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_07": {
+          "location_cm": [
+            1300.0,
+            -162.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "Grid_08": {
+          "location_cm": [
+            1300.0,
+            487.5,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        },
+        "FinishLine": {
+          "location_cm": [
+            4100.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)",
+      "glb": "track_kit/road/meshes/SM_Road_StartFinish_50m.glb"
+    },
+    "SM_Road_Straight_10m": {
+      "length_m": 10.0,
+      "end_ue": {
+        "pos_cm": [
+          1000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Straight_10m.fbx",
+      "tris": 76,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          1000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            1000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Straight_25m": {
+      "length_m": 25.0,
+      "end_ue": {
+        "pos_cm": [
+          2500.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Straight_25m.fbx",
+      "tris": 190,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          2500.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            2500.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Straight_50m": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Straight_50m.fbx",
+      "tris": 380,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    },
+    "SM_Road_Widen_2to4": {
+      "length_m": 50.0,
+      "end_ue": {
+        "pos_cm": [
+          5000.0,
+          0.0,
+          0.0
+        ],
+        "yaw_deg": 0.0,
+        "pitch_deg": 0.0,
+        "roll_deg": 0.0
+      },
+      "fbx": "track_kit/road/meshes/SM_Road_Widen_2to4.fbx",
+      "tris": 1836,
+      "materials": [
+        "M_RoadEdge",
+        "M_NeonEdge",
+        "M_Curb",
+        "M_Road",
+        "M_RoadPaint"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -875.0,
+          -60.0
+        ],
+        "max": [
+          5000.0,
+          875.0,
+          10.0
+        ]
+      },
+      "sockets_ue": {
+        "End": {
+          "location_cm": [
+            5000.0,
+            0.0,
+            0.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 0.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [],
+      "collision": "use complex collision as simple (road surface)"
+    }
+  }
+}

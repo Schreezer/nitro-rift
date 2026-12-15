@@ -44,6 +44,7 @@ private:
 	void ShowMenu(APlayerController* PC);
 	void SpawnPreviewCar(int32 CarIndex, const FLinearColor& Paint);
 	void GroundCar(AApexVehicle* Car) const;
+	void PoseImportedCar(AApexVehicle* Car) const;
 	void UpdateCamera(float DeltaSeconds, bool bSnap);
 	void HandleScreenChanged(EApexMenuScreen Screen);
 	void QuitGame();

@@ -99,6 +99,10 @@ struct FApexCarSpec
 	/** Optional imported mesh (from assets-src via scripts/import_assets.py). Empty = placeholder body. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FSoftObjectPath BodyMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly) FSoftObjectPath WheelMesh;
+
+	/** Key into the "cars" section of imported_assets.json (ApexCatalog::FindCarImport). None = no import:
+	 *  the car uses the procedural placeholder body. Set by the catalog when an import exists for this car id. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FName ImportId;
 };
 
 /** One selectable track layout; geometry lives in ApexTrackLayouts.cpp (track system). */

@@ -12,6 +12,10 @@
 //   - lights: headlight spot(s), tail light + brake glow bars, accent underglow pulsing with nitro;
 //   - particles via UApexParticlePool: nitro flame cones + embers, tire smoke, sparks (hits, scrapes,
 //     hard landings), shockwave rings, debris, landing dust, speed streaks; and skid marks;
+//   - exhaust nitro at every car.json exhaust tip (placeholder cars: two rear points): a layered flame per tip
+//     (blue-white core cone inside a violet-blue plume, flickering), shock diamonds in the Perfect / Shockwave
+//     tiers, lift-off pops with sparks, a tip light (player) and an optional heat-shimmer quad;
+//   - brake disc heat (imported cars): glows the discs orange after hard braking, then cools;
 //   - one-shot sounds via ApexSfx for every score event, nitro ignition, landings, crashes.
 // AI cars get lights and (cheaper, distance-culled) particles only.
 #pragma once
@@ -35,6 +39,7 @@ class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class APlayerCameraManager;
 struct FHitResult;
+struct FApexCarImport;
 
 /** Per-frame snapshot of the owning vehicle's state (internal to UApexVehicleFXComponent). */
 struct FApexFXFrame
@@ -45,6 +50,7 @@ struct FApexFXFrame
 	FVector Right = FVector::RightVector;
 	FVector Up = FVector::UpVector;
 	FTransform ActorXf = FTransform::Identity;
+	FTransform LeanXf = FTransform::Identity;   // vehicle body shell (LeanRoot) relative to the actor: lean + ride lift
 	float SpeedKmh = 0.f;
 	float SpeedCms = 0.f;
 	float ForwardKmh = 0.f;
@@ -137,6 +143,11 @@ private:
 	void GatherFrameState(float Dt);
 	void UpdateLights(float Dt);
 	void UpdateFlames(float Dt);
+	void UpdateExhaustPops(float Dt);
+	void UpdateExhaustLightAndShimmer(float Dt);
+	void UpdateBrakeHeat(float Dt);
+	void SpawnExhaustPop(int32 Exhaust);
+	void SetupExhausts();
 	void UpdateTires(float Dt);
 	void UpdateStreaks(float Dt);
 	void UpdateCamera(float Dt);
@@ -156,6 +167,7 @@ private:
 	UStaticMeshComponent* MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name);
 	FLinearColor GetFlameColor(EApexNitroTier Tier, bool bCore) const;
 	FVector ExhaustWorld(int32 Index) const;
+	FVector ExhaustDirWorld(int32 Index) const;
 
 	// ---- cached references ----
 	UPROPERTY(Transient) TObjectPtr<AApexVehicle> Vehicle;
@@ -176,7 +188,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> Underglow;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> TailLight;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> BrakeBars;
-	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FlameCones;   // [outer L, outer R, (core L, core R)]
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FlameCones;   // outer plume per exhaust
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FlameCores;   // blue-white core per exhaust (player)
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> ShockDiamonds; // DiamondsPerExhaust per exhaust
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ExhaustLight;          // player: flame / pop flicker
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ReverseLight;          // player: white glow when reversing
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeatShimmer;           // player, if a refraction material exists
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DiamondMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ShimmerMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BrakeMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FlameMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FlameCoreMID;
@@ -191,7 +210,17 @@ private:
 	FLinearColor BuiltPaint = FLinearColor::Black;
 	FLinearColor Accent = FLinearColor(0.f, 0.9f, 1.f);
 	float HalfL = 230.f, HalfW = 100.f, HalfH = 57.f, BottomZ = -57.f;
-	FVector ExhaustLocal[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	static constexpr int32 MaxExhausts = 8;
+	FVector ExhaustLocal[MaxExhausts];
+	FVector ExhaustDirLocal[MaxExhausts];
+	FQuat ExhaustRotLocal[MaxExhausts];   // cone +Z along the exhaust direction
+	float ExhaustRadius[MaxExhausts];
+	int32 NumExhausts = 0;
+	int32 DiamondsPerExhaust = 0;
+	FVector ExhaustCentroid = FVector::ZeroVector;
+	FVector ExhaustAvgDir = FVector(-1.f, 0.f, 0.f);
+	const FApexCarImport* BuiltImport = nullptr;
+	bool bEmissiveAuthored = false;
 
 	// ---- per-frame snapshot of vehicle state ----
 	FApexFXFrame F;
@@ -203,6 +232,7 @@ private:
 	EApexNitroTier PrevTier = EApexNitroTier::Off;
 	EApexNitroTier LastFlameTier = EApexNitroTier::Off;
 	bool bConesVisible = false;
+	bool bDiamondsVisible = false;
 	float PrevForwardKmh = 0.f;
 
 	// ---- effect state ----
@@ -251,6 +281,17 @@ private:
 	bool bSkidActive[4] = { false, false, false, false };
 	FVector SkidLast[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
 	int32 FlameExhaustToggle = 0;
+
+	// exhaust pops / tip light / shimmer / brake heat
+	float PrevThrottle = 0.f;
+	int32 PopsRemaining = 0;
+	float NextPopTime = 0.f;
+	float PopFlash = 0.f;
+	float LastExhaustLightI = -1.f;
+	float LastReverseI = -1.f;
+	float LastShimmer = -1.f;
+	float DiscHeat[2] = { 0.f, 0.f };
+	float PipeHeat = 0.f;
 
 	FRandomStream Rand;
 };

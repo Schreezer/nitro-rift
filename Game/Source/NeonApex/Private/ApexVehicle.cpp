@@ -22,6 +22,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameters.h"
 #include "Misc/App.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "UObject/ConstructorHelpers.h"
@@ -257,38 +258,70 @@ void AApexVehicle::SetupFromSpec(const FApexCarSpec& InSpec, const FLinearColor&
 	bIsPlayer = bInIsPlayerCar;
 	bSpecApplied = true;
 
-	// ---- geometry
-	BodyLength = FMath::Max(Spec.BodyExtent.X, 250.f);
-	BodyWidth = FMath::Max(Spec.BodyExtent.Y, 140.f);
-	BodyHeight = FMath::Max(Spec.BodyExtent.Z, 80.f);
-	WheelRadius = FMath::Clamp(Spec.WheelRadius, 22.f, 60.f);
-	TireWidth = WheelRadius * 0.78f;
-	BoxHalfZ = BodyHeight * 0.22f;
-	GroundZ = -BoxHalfZ - 0.5f * WheelRadius;
-	WheelRestZ = GroundZ + WheelRadius;
-	// The box bottom touches the road at compression StaticCompression + (-BoxHalfZ - GroundZ) = Static + 0.5 R,
-	// which is below the nominal BumpStopStart for most wheel sizes; engage the bump stop before that.
-	BumpStopStartCm = FMath::Max(StaticCompression + 2.f,
-		FMath::Min(BumpStopStart, StaticCompression + (-BoxHalfZ - GroundZ) - BumpStopClearanceMargin));
-
-	const float AttachZ = WheelRestZ + SuspTravel - StaticCompression;
-	const float FrontX = BodyLength * (Spec.BodyStyle == EApexBodyStyle::Hatch ? 0.35f : 0.33f);
-	const float RearX = -BodyLength * (Spec.BodyStyle == EApexBodyStyle::Muscle ? 0.31f : 0.33f);
-	const float WheelY = BodyWidth * 0.5f - TireWidth * 0.5f + 1.f;
-	for (int32 i = 0; i < 4; ++i)
+	// ---- imported body? (only if the mesh really loads; otherwise the placeholder path below is used)
+	ActiveImport = nullptr;
+	ImportedBodyMesh = nullptr;
+	if (const FApexCarImport* Imp = ApexCatalog::FindCarImport(Spec.ImportId))
 	{
-		FApexWheelState& W = Wheels[i];
-		W = FApexWheelState();
-		W.bFront = i < 2;
-		W.bLeft = (i % 2) == 0;
-		W.AttachLocal = FVector(W.bFront ? FrontX : RearX, W.bLeft ? -WheelY : WheelY, AttachZ);
-		W.VisualZ = WheelRestZ;
+		if (UStaticMesh* M = ApexAssets::LoadMesh(*Imp->BodyMesh))
+		{
+			ActiveImport = Imp;
+			ImportedBodyMesh = M;
+		}
+		else
+		{
+			UE_LOG(LogApex, Warning, TEXT("Car '%s': imported body %s did not load; using the placeholder body."), *Spec.Id.ToString(), *Imp->BodyMesh);
+		}
+	}
+	ResolvedAccentGlow = Spec.AccentGlow;
+	PreviewSteerDeg = 0.f; // the showroom re-poses imported cars after every setup
+	BodyLift = 0.f;
+	MaxLeanPitchDeg = 3.f;
+	MinLeanPitchDeg = -3.5f;
+	MaxLeanRollDeg = 4.5f;
+
+	// ---- geometry
+	if (ActiveImport)
+	{
+		SetupImportedGeometry();
+	}
+	else
+	{
+		BodyLength = FMath::Max(Spec.BodyExtent.X, 250.f);
+		BodyWidth = FMath::Max(Spec.BodyExtent.Y, 140.f);
+		BodyHeight = FMath::Max(Spec.BodyExtent.Z, 80.f);
+		WheelRadius = FMath::Clamp(Spec.WheelRadius, 22.f, 60.f);
+		TireWidth = WheelRadius * 0.78f;
+		BoxHalfZ = BodyHeight * 0.22f;
+		GroundZ = -BoxHalfZ - 0.5f * WheelRadius;
+		WheelRestZ = GroundZ + WheelRadius;
+		// The box bottom touches the road at compression StaticCompression + (-BoxHalfZ - GroundZ) = Static + 0.5 R,
+		// which is below the nominal BumpStopStart for most wheel sizes; engage the bump stop before that.
+		BumpStopStartCm = FMath::Max(StaticCompression + 2.f,
+			FMath::Min(BumpStopStart, StaticCompression + (-BoxHalfZ - GroundZ) - BumpStopClearanceMargin));
+
+		const float AttachZ = WheelRestZ + SuspTravel - StaticCompression;
+		const float FrontX = BodyLength * (Spec.BodyStyle == EApexBodyStyle::Hatch ? 0.35f : 0.33f);
+		const float RearX = -BodyLength * (Spec.BodyStyle == EApexBodyStyle::Muscle ? 0.31f : 0.33f);
+		const float WheelY = BodyWidth * 0.5f - TireWidth * 0.5f + 1.f;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			FApexWheelState& W = Wheels[i];
+			W = FApexWheelState();
+			W.bFront = i < 2;
+			W.bLeft = (i % 2) == 0;
+			W.AttachLocal = FVector(W.bFront ? FrontX : RearX, W.bLeft ? -WheelY : WheelY, AttachZ);
+			W.VisualZ = WheelRestZ;
+			W.Radius = WheelRadius;
+			W.RestZ = WheelRestZ;
+		}
 	}
 
 	// ---- physics body
 	if (Body)
 	{
-		Body->SetBoxExtent(FVector(BodyLength * 0.5f, BodyWidth * 0.47f, BoxHalfZ), true);
+		// Imported cars: the box spans the body shell (bounds length, body width without mirrors).
+		Body->SetBoxExtent(FVector(BodyLength * (ActiveImport ? 0.49f : 0.5f), BodyWidth * 0.47f, BoxHalfZ), true);
 		Mass = FMath::Max(Spec.MassKg, 300.f);
 		Body->SetMassOverrideInKg(NAME_None, Mass, true);
 		Body->SetCenterOfMass(FVector(0.f, 0.f, -BoxHalfZ * 0.6f)); // UE-API-CHECK: SetCenterOfMass(FVector Offset, FName Bone) still on UPrimitiveComponent in 5.8
@@ -427,6 +460,22 @@ UStaticMeshComponent* AApexVehicle::AddBox(const FVector& LocGround, const FVect
 void AApexVehicle::BuildVisuals()
 {
 	ClearVisuals();
+
+	SlotMIDs.Reset();
+	DiscMID[0] = DiscMID[1] = nullptr;
+	BrakelightMID = nullptr;
+	ReverseMID = nullptr;
+	bDiscFromMI[0] = bDiscFromMI[1] = false;
+	DiscHeat[0] = DiscHeat[1] = -1.f;
+	BrakelightLevel = ReverseLevel = -1.f;
+	bBrakelightFromMI = false;
+	ExhaustHeat = -1.f;
+	if (ActiveImport)
+	{
+		PaintMID = GlassMID = TrimMID = TireMID = RimMID = AccentMID = HeadlightMID = TaillightMID = nullptr;
+		BuildImportedCar();
+		return;
+	}
 
 	PaintMID = ApexAssets::MakePaint(this, Paint, 0.65f, 0.22f);
 	GlassMID = ApexAssets::MakePaint(this, FLinearColor(0.01f, 0.014f, 0.03f), 0.9f, 0.04f);
@@ -625,7 +674,6 @@ void AApexVehicle::BuildPlaceholderBody()
 void AApexVehicle::BuildWheels(UStaticMesh* ImportedWheel)
 {
 	const float R = WheelRadius;
-	const float D = 2.f * R;
 	for (int32 i = 0; i < 4; ++i)
 	{
 		const FApexWheelState& W = Wheels[i];
@@ -652,14 +700,547 @@ void AApexVehicle::BuildWheels(UStaticMesh* ImportedWheel)
 			AddPart(ImportedWheel, Spin, -B.Origin * S, FVector(S * 100.f), W.bLeft ? FRotator(0.f, 180.f, 0.f) : FRotator::ZeroRotator, nullptr);
 			continue;
 		}
+		AddPlaceholderWheel(Spin, W.bLeft);
+	}
+}
 
-		const FRotator Axle(0.f, 0.f, 90.f); // cylinder Z axis -> Y (axle)
-		const float Out = W.bLeft ? -1.f : 1.f;
-		AddPart(GetCylinder(), Spin, FVector::ZeroVector, FVector(D, D, TireWidth), Axle, TireMID);
-		AddPart(GetCylinder(), Spin, FVector(0.f, Out * 0.8f, 0.f), FVector(D * 0.66f, D * 0.66f, TireWidth + 1.5f), Axle, RimMID);
-		// glowing spoke bars: spinning wheels read clearly at night
-		AddPart(GetCube(), Spin, FVector(0.f, Out * 1.2f, 0.f), FVector(D * 0.60f, TireWidth + 3.f, R * 0.12f), FRotator::ZeroRotator, AccentMID);
-		AddPart(GetCube(), Spin, FVector(0.f, Out * 1.2f, 0.f), FVector(R * 0.12f, TireWidth + 3.f, D * 0.60f), FRotator::ZeroRotator, TrimMID);
+void AApexVehicle::AddPlaceholderWheel(USceneComponent* Spin, bool bLeft)
+{
+	const float R = WheelRadius;
+	const float D = 2.f * R;
+	const FRotator Axle(0.f, 0.f, 90.f); // cylinder Z axis -> Y (axle)
+	const float Out = bLeft ? -1.f : 1.f;
+	AddPart(GetCylinder(), Spin, FVector::ZeroVector, FVector(D, D, TireWidth), Axle, TireMID);
+	AddPart(GetCylinder(), Spin, FVector(0.f, Out * 0.8f, 0.f), FVector(D * 0.66f, D * 0.66f, TireWidth + 1.5f), Axle, RimMID);
+	// glowing spoke bars: spinning wheels read clearly at night
+	AddPart(GetCube(), Spin, FVector(0.f, Out * 1.2f, 0.f), FVector(D * 0.60f, TireWidth + 3.f, R * 0.12f), FRotator::ZeroRotator, AccentMID);
+	AddPart(GetCube(), Spin, FVector(0.f, Out * 1.2f, 0.f), FVector(R * 0.12f, TireWidth + 3.f, D * 0.60f), FRotator::ZeroRotator, TrimMID);
+}
+
+// =====================================================================================================
+// Imported cars (imported_assets.json "cars"): body 1:1 in cm, wheels + calipers at the car.json hubs,
+// materials by slot name (MI_Car_<Slot> if authored, else car.json PBR values on the M_Apex_* masters).
+// =====================================================================================================
+namespace ApexCarPart
+{
+	constexpr uint8 Body = 0;
+	constexpr uint8 WheelFront = 1;
+	constexpr uint8 WheelRear = 2;
+	constexpr uint8 Caliper = 3;
+}
+
+namespace
+{
+	const FName GParamBaseColor(TEXT("BaseColor"));
+	const FName GParamClearCoat(TEXT("ClearCoat"));
+	const FName GParamClearCoatRoughness(TEXT("ClearCoatRoughness"));
+	const FName GParamFlakeIntensity(TEXT("FlakeIntensity"));
+	const FName GParamAccentColor(TEXT("AccentColor"));
+	const FName GParamEmissiveColor(TEXT("EmissiveColor"));
+	const FName GParamHeat(TEXT("Heat"));
+	const FName GParamGlow(TEXT("Glow"));          // M_Apex_BrakeDisc (apex_car_materials.py)
+	const FName GParamBraking(TEXT("Braking"));    // M_Apex_CarLight: lerps Intensity -> BrakeIntensity
+	const FName GParamPearl(TEXT("Pearl"));        // M_Apex_CarPaint pearlescent rim
+	const FName GParamHeatGlow(TEXT("HeatGlow"));  // M_Apex_Exhaust inner pipe glow
+	const FName GSlotExhaust(TEXT("Exhaust"));
+
+	/** "vanta" -> "Vanta", "hex_runner" -> "HexRunner": the <Car> part of MI_Car_<Car>_<Slot> (apex_car_materials.py pascal()). */
+	FString CarAssetToken(const FString& Id)
+	{
+		FString Out;
+		bool bWordStart = true;
+		for (const TCHAR Ch : Id)
+		{
+			if (!FChar::IsAlnum(Ch))
+			{
+				bWordStart = true;
+				continue;
+			}
+			Out.AppendChar(bWordStart ? FChar::ToUpper(Ch) : Ch);
+			bWordStart = false;
+		}
+		return Out;
+	}
+	const FName GSlotBrake(TEXT("Brake"));
+	const FLinearColor GDiscHot(1.f, 0.26f, 0.025f);
+}
+
+void AApexVehicle::SetupImportedGeometry()
+{
+	using namespace ApexVeh;
+	const FApexCarImport& Imp = *ActiveImport;
+
+	BodyLength = FMath::Max((float)(Imp.BoundsMax.X - Imp.BoundsMin.X), 250.f);
+	BodyWidth = FMath::Max(Imp.Width, 140.f);
+	BodyHeight = FMath::Max(Imp.Height, 80.f);
+	float RadiusSum = 0.f, WidthSum = 0.f, MaxHubX = 1.f, MaxHubY = 1.f;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		RadiusSum += Imp.WheelRadius[i];
+		WidthSum += Imp.WheelWidth[i];
+		MaxHubX = FMath::Max(MaxHubX, (float)FMath::Abs(Imp.Hub[i].X));
+		MaxHubY = FMath::Max(MaxHubY, (float)FMath::Abs(Imp.Hub[i].Y));
+	}
+	WheelRadius = RadiusSum * 0.25f;
+	TireWidth = WidthSum * 0.25f;
+
+	// Same box proportions as the placeholder (so handling and collisions feel the same), with the box bottom kept
+	// above the modelled floor. Actor origin = box centre, directly above the car.json pivot (wheelbase midpoint).
+	BoxHalfZ = BodyHeight * 0.22f;
+	const float BoxBottom = FMath::Max(0.5f * WheelRadius, Imp.GroundClearance + 2.f);
+	GroundZ = -BoxHalfZ - BoxBottom;
+	WheelRestZ = GroundZ + WheelRadius;
+	BumpStopStartCm = FMath::Max(StaticCompression + 2.f, FMath::Min(BumpStopStart, StaticCompression + BoxBottom - BumpStopClearanceMargin));
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		W = FApexWheelState();
+		W.bFront = i < 2;
+		W.bLeft = (i % 2) == 0;
+		W.Radius = Imp.WheelRadius[i];
+		W.RestZ = GroundZ + Imp.Hub[i].Z;
+		W.AttachLocal = FVector(Imp.Hub[i].X, Imp.Hub[i].Y, W.RestZ + SuspTravel - StaticCompression);
+		W.VisualZ = W.RestZ;
+	}
+
+	// The body leans on LeanRoot while the wheels stay on VisualRoot: limit the lean so the arch never moves more
+	// than ~70% of the modelled arch gap at the axles.
+	const float LeanRise = 0.7f * Imp.MaxRaiseCm;
+	MaxLeanPitchDeg = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan(LeanRise / MaxHubX)), 0.4f, 3.f);
+	MinLeanPitchDeg = -MaxLeanPitchDeg;
+	MaxLeanRollDeg = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan(LeanRise / MaxHubY)), 0.4f, 4.5f);
+
+	ResolveImportedPaint();
+}
+
+void AApexVehicle::ResolveImportedPaint()
+{
+	const FApexCarImport& Imp = *ActiveImport;
+	const FApexCarPaintVariant* Var = Imp.GetPaint(Imp.FindPaint(Paint));
+	const FApexCarPaintVariant* Fallback = Var ? Var : Imp.GetPaint(Imp.DefaultPaint);
+	// A paint variant brings its own finish and neon; a custom garage colour keeps the default variant's finish.
+	PaintBase = Paint;
+	PaintMetallic = Fallback ? Fallback->Metallic : 0.6f;
+	PaintRoughness = Fallback ? Fallback->Roughness : 0.27f;
+	PaintCoat = Fallback ? Fallback->Coat : 1.f;
+	PaintAccent = Fallback ? Fallback->Accent : Spec.AccentGlow;
+	ResolvedAccentGlow = Fallback ? Fallback->Underglow : Spec.AccentGlow;
+	// Same rule as apex_car_materials.py: variants named "...Pearl..." get the pearlescent rim.
+	PaintPearl = (Var && Var->Name.Contains(TEXT("pearl"), ESearchCase::IgnoreCase)) ? 0.45f : 0.f;
+}
+
+UMaterialInterface* AApexVehicle::FindCarMaterialInstance(const FString& Short) const
+{
+	// Per-car instance first (car-specific trim sheets), then the shared one.
+	const FString Names[2] = {
+		FString::Printf(TEXT("MI_Car_%s_%s"), *CarAssetToken(ActiveImport->Id.ToString()), *Short),
+		FString::Printf(TEXT("MI_Car_%s"), *Short),
+	};
+	for (const FString& Name : Names)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/NeonApex/Materials/Car/%s.%s"), *Name, *Name);
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			return M;
+		}
+	}
+	return nullptr;
+}
+
+UMaterialInstanceDynamic* AApexVehicle::CreateSlotMaterial(const FString& Short, const FString& Key, uint8 PartKind)
+{
+	const FApexCarImport& Imp = *ActiveImport;
+	const bool bDisc = Key.StartsWith(TEXT("BrakeDisc"));
+	const bool bCaliper = PartKind == ApexCarPart::Caliper && Key == TEXT("Caliper");
+	const bool bPaint = Short == TEXT("Paint") || Short == TEXT("CarPaint");
+	const bool bAccent = Short == TEXT("PaintAccent");
+	const bool bUnderglow = Short == TEXT("NeonUnderglow") || Short == TEXT("Underglow");
+	const bool bBrakelight = Short == TEXT("Brakelight");
+	const bool bReverse = Short.Contains(TEXT("Reverse"));
+	const FApexCarMaterialDef* Def = Imp.Materials.Find(FName(*Short));
+
+	// 1) Authored instance (apex_setup.py: /Game/NeonApex/Materials/Car/MI_Car_<Slot>), with a few aliases.
+	UMaterialInterface* MI = nullptr;
+	if (bDisc)
+	{
+		MI = FindCarMaterialInstance(TEXT("BrakeDisc"));
+		MI = MI ? MI : FindCarMaterialInstance(TEXT("Brake"));
+	}
+	else if (bCaliper)
+	{
+		MI = FindCarMaterialInstance(TEXT("Caliper"));
+		MI = MI ? MI : FindCarMaterialInstance(Short);
+	}
+	else if (bPaint)
+	{
+		MI = FindCarMaterialInstance(TEXT("CarPaint"));
+		MI = MI ? MI : FindCarMaterialInstance(TEXT("Paint"));
+	}
+	else if (bUnderglow)
+	{
+		MI = FindCarMaterialInstance(TEXT("NeonUnderglow"));
+		MI = MI ? MI : FindCarMaterialInstance(TEXT("Underglow"));
+	}
+	else
+	{
+		MI = FindCarMaterialInstance(Short);
+	}
+
+	UMaterialInstanceDynamic* MID = MI ? UMaterialInstanceDynamic::Create(MI, this) : nullptr;
+	const bool bFromMI = MID != nullptr;
+	float EmissiveBase = 0.f;
+	if (MID)
+	{
+		float V = 0.f;
+		if (MID->GetScalarParameterValue(FHashedMaterialParameterInfo(ApexConst::ParamEmissive), V))
+		{
+			EmissiveBase = V;
+		}
+	}
+	else
+	{
+		// 2) No authored instance: rebuild the slot from car.json values on the shared masters.
+		if (bPaint)
+		{
+			MID = ApexAssets::MakePaint(this, PaintBase, PaintMetallic, PaintRoughness);
+		}
+		else if (bAccent || bCaliper)
+		{
+			MID = ApexAssets::MakePaint(this, PaintAccent, Def ? Def->Metallic : 0.4f, Def ? Def->Roughness : 0.3f);
+		}
+		else if (bUnderglow)
+		{
+			EmissiveBase = 30.f;
+			MID = ApexAssets::MakeGlow(this, ResolvedAccentGlow, EmissiveBase);
+		}
+		else if (bReverse)
+		{
+			EmissiveBase = 30.f;
+			MID = ApexAssets::MakeGlow(this, FLinearColor(0.9f, 0.95f, 1.f), 0.f);
+		}
+		else if (Def && Def->bEmissive)
+		{
+			// car.json strengths are Blender units; these are tuned for M_Apex_Emissive at night.
+			EmissiveBase = Short == TEXT("Headlight") ? 40.f
+				: Short == TEXT("Taillight") ? 14.f
+				: bBrakelight ? 12.f
+				: FMath::Clamp(Def->Strength, 2.f, 40.f);
+			MID = ApexAssets::MakeGlow(this, Def->Emission, EmissiveBase);
+		}
+		else if (Short == TEXT("Glass"))
+		{
+			const FLinearColor C = Def ? Def->Color : FLinearColor(0.01f, 0.014f, 0.03f);
+			if (ApexAssets::HasAuthoredMaterial(ApexConst::GlassMaterial))
+			{
+				MID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(ApexConst::GlassMaterial), this);
+				if (MID)
+				{
+					MID->SetVectorParameterValue(ApexConst::ParamColor, C);
+					MID->SetScalarParameterValue(ApexConst::ParamOpacity, Def ? Def->Alpha : 0.42f);
+					MID->SetScalarParameterValue(ApexConst::ParamRoughness, Def ? Def->Roughness : 0.1f);
+					MID->SetScalarParameterValue(ApexConst::ParamMetallic, 0.f);
+				}
+			}
+			else
+			{
+				MID = ApexAssets::MakePaint(this, C, 0.9f, 0.04f);
+			}
+		}
+		else if (Def)
+		{
+			MID = ApexAssets::MakePaint(this, Def->Color, Def->Metallic, Def->Roughness);
+			if (MID && Def->Coat > 0.f)
+			{
+				MID->SetScalarParameterValue(GParamClearCoat, Def->Coat);
+				MID->SetScalarParameterValue(GParamClearCoatRoughness, Def->CoatRoughness);
+			}
+		}
+		else if (bDisc)
+		{
+			MID = ApexAssets::MakePaint(this, FLinearColor(0.11f, 0.115f, 0.13f), 1.f, 0.42f);
+		}
+		// else: unknown slot with no data -> keep the material that came with the FBX.
+	}
+	if (!MID)
+	{
+		return nullptr;
+	}
+
+	// 3) Per-paint / per-car parameters (names shared by M_Apex_Paint and the MI_Car_* masters; unknown names are no-ops).
+	if (bPaint)
+	{
+		MID->SetVectorParameterValue(ApexConst::ParamColor, PaintBase);
+		MID->SetVectorParameterValue(GParamBaseColor, PaintBase);
+		MID->SetScalarParameterValue(ApexConst::ParamMetallic, PaintMetallic);
+		MID->SetScalarParameterValue(ApexConst::ParamRoughness, PaintRoughness);
+		MID->SetScalarParameterValue(GParamClearCoat, PaintCoat);
+		MID->SetScalarParameterValue(GParamClearCoatRoughness, Imp.ClearCoatRoughness);
+		MID->SetScalarParameterValue(GParamFlakeIntensity, Imp.FlakeIntensity);
+		MID->SetVectorParameterValue(GParamAccentColor, PaintAccent);
+		MID->SetScalarParameterValue(GParamPearl, PaintPearl);
+	}
+	else if (bAccent || bCaliper)
+	{
+		MID->SetVectorParameterValue(ApexConst::ParamColor, PaintAccent);
+		MID->SetVectorParameterValue(GParamBaseColor, PaintAccent);
+	}
+	else if (bUnderglow)
+	{
+		MID->SetVectorParameterValue(ApexConst::ParamColor, ResolvedAccentGlow);
+		MID->SetVectorParameterValue(GParamEmissiveColor, ResolvedAccentGlow);
+	}
+
+	if (bDisc)
+	{
+		const int32 Axle = Key.EndsWith(TEXT("_F")) ? 0 : 1;
+		DiscMID[Axle] = MID;
+		bDiscFromMI[Axle] = bFromMI;
+		DiscHeat[Axle] = -1.f;
+	}
+	if (bBrakelight)
+	{
+		BrakelightMID = MID;
+		bBrakelightFromMI = bFromMI;
+		BrakelightBase = EmissiveBase > 0.f ? EmissiveBase : 12.f;
+		// car.json brake_strength / strength (4.0 / 1.2 on the first car); the fallback glow gets extra punch.
+		const float Ratio = (Def && Def->Strength > 0.f && Def->BrakeStrength > 0.f) ? Def->BrakeStrength / Def->Strength : 3.f;
+		BrakelightBoost = FMath::Max(Ratio, 1.5f) * (bFromMI ? 1.f : 1.5f);
+		BrakelightLevel = -1.f;
+	}
+	if (bReverse)
+	{
+		ReverseMID = MID;
+		ReverseBase = EmissiveBase > 0.f ? EmissiveBase : 30.f;
+		ReverseLevel = 0.f;
+		MID->SetScalarParameterValue(ApexConst::ParamEmissive, 0.f);
+	}
+	return MID;
+}
+
+UMaterialInterface* AApexVehicle::GetSlotMaterial(FName SlotName, uint8 PartKind)
+{
+	FString Short = SlotName.ToString();
+	Short.RemoveFromStart(TEXT("M_"));
+	// Importers may suffix duplicate slots ("M_Trim_001", "M_Trim.001").
+	while (Short.Len() > 0 && (FChar::IsDigit(Short[Short.Len() - 1]) || Short[Short.Len() - 1] == TEXT('_') || Short[Short.Len() - 1] == TEXT('.')))
+	{
+		Short.LeftChopInline(1);
+	}
+	if (Short.IsEmpty())
+	{
+		return nullptr;
+	}
+	FString Key = Short;
+	if (Short == TEXT("Brake") && (PartKind == ApexCarPart::WheelFront || PartKind == ApexCarPart::WheelRear))
+	{
+		Key = PartKind == ApexCarPart::WheelFront ? TEXT("BrakeDisc_F") : TEXT("BrakeDisc_R"); // glows per axle
+	}
+	else if (PartKind == ApexCarPart::Caliper && Short == TEXT("PaintAccent"))
+	{
+		Key = TEXT("Caliper");
+	}
+	const FName KeyName(*Key);
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = SlotMIDs.Find(KeyName))
+	{
+		return Found->Get();
+	}
+	UMaterialInstanceDynamic* MID = CreateSlotMaterial(Short, Key, PartKind);
+	SlotMIDs.Add(KeyName, MID);
+	return MID;
+}
+
+UStaticMeshComponent* AApexVehicle::AddImportedMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Loc, const FVector& Scale, uint8 PartKind)
+{
+	if (!Mesh || !Parent)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(Mesh);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetGenerateOverlapEvents(false);
+	C->SetCanEverAffectNavigation(false);
+	C->bReceivesDecals = false;
+	if (PartKind == ApexCarPart::Caliper)
+	{
+		C->CastShadow = false; // tucked inside the rim
+	}
+	C->SetupAttachment(Parent);
+	C->SetRelativeLocation(Loc);
+	C->SetRelativeScale3D(Scale);
+	const TArray<FName> Slots = C->GetMaterialSlotNames();
+	for (int32 i = 0; i < Slots.Num(); ++i)
+	{
+		if (UMaterialInterface* M = GetSlotMaterial(Slots[i], PartKind))
+		{
+			C->SetMaterial(i, M);
+		}
+	}
+	C->RegisterComponent();
+	BuiltComponents.Add(C);
+	return C;
+}
+
+void AApexVehicle::BuildImportedCar()
+{
+	const FApexCarImport& Imp = *ActiveImport;
+
+	// Body: car.json space is the mesh space (cm, pivot at the ground under the wheelbase midpoint), so scale 1.
+	AddImportedMesh(ImportedBodyMesh, LeanRoot, FVector(0.f, 0.f, GroundZ), FVector::OneVector, ApexCarPart::Body);
+
+	UStaticMesh* WheelMeshes[4] = { nullptr, nullptr, nullptr, nullptr };
+	bool bMissingWheel = false;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		WheelMeshes[i] = Imp.WheelMesh[i].IsEmpty() ? nullptr : ApexAssets::LoadMesh(*Imp.WheelMesh[i]);
+		bMissingWheel |= WheelMeshes[i] == nullptr;
+	}
+	if (bMissingWheel)
+	{
+		// Placeholder tyres for any wheel mesh that did not import.
+		TireMID = ApexAssets::MakePaint(this, FLinearColor(0.012f, 0.012f, 0.012f), 0.0f, 0.9f);
+		RimMID = ApexAssets::MakePaint(this, FLinearColor(0.42f, 0.44f, 0.48f), 0.95f, 0.18f);
+		AccentMID = ApexAssets::MakeGlow(this, ResolvedAccentGlow, 14.f);
+		TrimMID = ApexAssets::MakePaint(this, FLinearColor(0.018f, 0.018f, 0.022f), 0.3f, 0.55f);
+	}
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FApexWheelState& W = Wheels[i];
+
+		// Steer node: suspension travel + steering (calipers live here, so they never spin).
+		USceneComponent* Steer = NewObject<USceneComponent>(this);
+		Steer->SetupAttachment(VisualRoot);
+		Steer->SetRelativeLocation(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.RestZ));
+		Steer->RegisterComponent();
+		BuiltComponents.Add(Steer);
+		WheelSteerNodes.Add(Steer);
+
+		USceneComponent* Spin = NewObject<USceneComponent>(this);
+		Spin->SetupAttachment(Steer);
+		Spin->RegisterComponent();
+		BuiltComponents.Add(Spin);
+		WheelSpinNodes.Add(Spin);
+
+		if (WheelMeshes[i])
+		{
+			// Wheel meshes pivot at the hub; left/right meshes as shipped, or the left one mirrored.
+			const FVector Scale = Imp.bWheelMirrored[i] ? FVector(1.f, -1.f, 1.f) : FVector::OneVector;
+			AddImportedMesh(WheelMeshes[i], Spin, FVector::ZeroVector, Scale, W.bFront ? ApexCarPart::WheelFront : ApexCarPart::WheelRear);
+		}
+		else
+		{
+			AddPlaceholderWheel(Spin, W.bLeft);
+		}
+
+		// Calipers pivot at the hub too, with their angle around the disc baked into the mesh (car.json angle_deg).
+		if (!Imp.CaliperMesh[i].IsEmpty())
+		{
+			if (UStaticMesh* CaliperMesh = ApexAssets::LoadMesh(*Imp.CaliperMesh[i]))
+			{
+				AddImportedMesh(CaliperMesh, Steer, Imp.CaliperPos[i] - Imp.Hub[i], FVector::OneVector, ApexCarPart::Caliper);
+			}
+		}
+	}
+}
+
+void AApexVehicle::UpdateImportedLights(const FApexDriveFrame& F)
+{
+	const bool bReversing = IsReversing();
+	const bool bBraking = !bWrecked && bInputEnabled && ((BrakeInput > 0.1f && !bReversing) || bHandbrakeInput);
+	BrakeGlowAlpha = FMath::FInterpTo(BrakeGlowAlpha, bBraking ? 1.f : 0.f, F.Dt, bBraking ? 30.f : 9.f);
+	if (BrakelightMID && bBrakelightFromMI)
+	{
+		// M_Apex_CarLight: "Braking" 0..1 blends Intensity -> BrakeIntensity (car.json strength -> brake_strength).
+		if (FMath::Abs(BrakeGlowAlpha - BrakelightLevel) > 0.03f || (BrakeGlowAlpha == 0.f && BrakelightLevel != 0.f))
+		{
+			BrakelightLevel = BrakeGlowAlpha;
+			BrakelightMID->SetScalarParameterValue(GParamBraking, BrakeGlowAlpha);
+		}
+	}
+	else if (BrakelightMID)
+	{
+		const float Strength = BrakelightBase * FMath::Lerp(1.f, BrakelightBoost, BrakeGlowAlpha);
+		if (FMath::Abs(Strength - BrakelightLevel) > BrakelightBase * 0.04f)
+		{
+			BrakelightLevel = Strength;
+			BrakelightMID->SetScalarParameterValue(ApexConst::ParamEmissive, Strength);
+		}
+	}
+	if (ReverseMID)
+	{
+		const float Strength = bReversing ? ReverseBase : 0.f;
+		if (!FMath::IsNearlyEqual(Strength, ReverseLevel))
+		{
+			ReverseLevel = Strength;
+			ReverseMID->SetScalarParameterValue(ApexConst::ParamEmissive, Strength);
+		}
+	}
+}
+
+bool AApexVehicle::IsReversing() const
+{
+	return bInputEnabled && !bWrecked && !bPreviewMode && BrakeInput > 0.1f && GetForwardSpeedKmh() < -2.f;
+}
+
+void AApexVehicle::SetBrakeDiscHeat(float Front01, float Rear01)
+{
+	const float Heat[2] = { FMath::Clamp(Front01, 0.f, 1.f), FMath::Clamp(Rear01, 0.f, 1.f) };
+	for (int32 Axle = 0; Axle < 2; ++Axle)
+	{
+		UMaterialInstanceDynamic* MID = DiscMID[Axle];
+		if (!MID || FMath::Abs(Heat[Axle] - DiscHeat[Axle]) < 0.01f)
+		{
+			continue;
+		}
+		DiscHeat[Axle] = Heat[Axle];
+		if (bDiscFromMI[Axle])
+		{
+			// M_Apex_BrakeDisc (apex_car_materials.py) glows from scalar "Glow" 0..1; "Heat" is kept as an alias.
+			MID->SetScalarParameterValue(GParamGlow, Heat[Axle]);
+			MID->SetScalarParameterValue(GParamHeat, Heat[Axle]);
+			continue;
+		}
+		// M_Apex_Paint fallback: emissive = Color * EmissiveStrength, so shift the colour to hot orange as it glows.
+		const FApexCarMaterialDef* Def = ActiveImport ? ActiveImport->Materials.Find(GSlotBrake) : nullptr;
+		const FLinearColor Cool = Def ? Def->Color : FLinearColor(0.11f, 0.115f, 0.13f);
+		const float Glow = FMath::SmoothStep(0.2f, 1.f, Heat[Axle]);
+		MID->SetVectorParameterValue(ApexConst::ParamColor, FMath::Lerp(Cool, GDiscHot, Glow));
+		MID->SetScalarParameterValue(ApexConst::ParamEmissive, 22.f * Glow * Glow);
+	}
+}
+
+void AApexVehicle::SetExhaustHeat(float Heat01)
+{
+	const float Heat = FMath::Clamp(Heat01, 0.f, 1.f);
+	if (FMath::Abs(Heat - ExhaustHeat) < 0.02f && !(Heat == 0.f && ExhaustHeat > 0.f))
+	{
+		return;
+	}
+	ExhaustHeat = Heat;
+	if (const TObjectPtr<UMaterialInstanceDynamic>* Found = SlotMIDs.Find(GSlotExhaust))
+	{
+		if (UMaterialInstanceDynamic* MID = Found->Get())
+		{
+			MID->SetScalarParameterValue(GParamHeatGlow, Heat); // no-op on the M_Apex_Paint fallback
+		}
+	}
+}
+
+void AApexVehicle::SetPreviewWheelSteer(float Deg)
+{
+	PreviewSteerDeg = FMath::Clamp(Deg, -35.f, 35.f);
+	if (!bPreviewMode)
+	{
+		return;
+	}
+	for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		W.SteerDeg = W.bFront ? PreviewSteerDeg : 0.f;
+		WheelSteerNodes[i]->SetRelativeLocationAndRotation(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.RestZ), FRotator(0.f, W.SteerDeg, 0.f));
 	}
 }
 
@@ -841,7 +1422,7 @@ FVector AApexVehicle::GetWheelContactPoint(int32 i) const
 		return Wheels[i].ContactPoint;
 	}
 	const FApexWheelState& W = Wheels[i];
-	return GetActorTransform().TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.VisualZ - WheelRadius));
+	return GetActorTransform().TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.VisualZ - W.Radius));
 }
 
 void AApexVehicle::FireScore(EApexScoreEvent Event, float Value)
@@ -886,11 +1467,14 @@ void AApexVehicle::SetPreviewMode(bool b)
 		if (SpringArm) { SpringArm->SetComponentTickEnabled(false); }
 		// Engine audio keeps running: UApexEngineAudioComponent drops to PreviewVolumeScale when not simulating.
 		if (VisualRoot) { VisualRoot->SetVisibility(true, true); }
-		LeanRoot->SetRelativeRotation(FRotator::ZeroRotator);
+		BodyLift = 0.f;
+		LeanRoot->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 		for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
 		{
-			Wheels[i].VisualZ = WheelRestZ;
-			WheelSteerNodes[i]->SetRelativeLocationAndRotation(FVector(Wheels[i].AttachLocal.X, Wheels[i].AttachLocal.Y, WheelRestZ), FRotator::ZeroRotator);
+			FApexWheelState& W = Wheels[i];
+			W.VisualZ = W.RestZ;
+			W.SteerDeg = W.bFront ? PreviewSteerDeg : 0.f;
+			WheelSteerNodes[i]->SetRelativeLocationAndRotation(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.RestZ), FRotator(0.f, W.SteerDeg, 0.f));
 		}
 	}
 	else
@@ -1254,7 +1838,6 @@ void AApexVehicle::UpdateSuspension(FApexDriveFrame& F)
 	UWorld* World = GetWorld();
 	static const float DampC = 2.f * DampingRatio * FMath::Sqrt(SpringK);
 	const float QuarterMass = Mass * 0.25f;
-	const float RayLen = SuspTravel + WheelRadius;
 	const FVector Down = -F.Up;
 
 	NumWheelsOnGround = 0;
@@ -1263,6 +1846,7 @@ void AApexVehicle::UpdateSuspension(FApexDriveFrame& F)
 	for (int32 i = 0; i < 4; ++i)
 	{
 		FApexWheelState& W = Wheels[i];
+		const float RayLen = SuspTravel + W.Radius;
 		const FVector A = F.TM.TransformPosition(W.AttachLocal);
 		FHitResult Hit;
 		// Wheels only ride on floor-like world geometry: never on other cars / traffic (the body handles
@@ -2298,11 +2882,39 @@ void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 	const float SpeedFrac = FMath::Clamp(FMath::Abs(F.FwdSpeed) / FMath::Max(TopSpeedCms, 1.f), 0.f, 1.f);
 	const float MaxSteerVis = FMath::Lerp(32.f, 10.f, SpeedFrac);
 
+	if (ActiveImport)
+	{
+		// Downforce (up to ~2.8 g with nitro) compresses the arcade springs far past the static sag; on a modelled
+		// body with 9 cm of ground clearance that would sink the floor and tyres into the road at speed. Lift the
+		// shell by the slow (low-passed) part of the extra compression so it rides at its modelled height; bumps and
+		// landings still move it within the car.json travel.
+		float CompSum = 0.f;
+		int32 NumGrounded = 0;
+		for (const FApexWheelState& W : Wheels)
+		{
+			if (W.bGrounded)
+			{
+				CompSum += W.Compression;
+				++NumGrounded;
+			}
+		}
+		const float RestCompression = ApexVeh::StaticCompression * (1.f + ApexVeh::GroundExtraDown / ApexVeh::Gravity);
+		const float LiftTarget = (NumGrounded > 0 && !bWrecked) ? FMath::Clamp(CompSum / NumGrounded - RestCompression, 0.f, 14.f) : 0.f;
+		BodyLift = FMath::FInterpTo(BodyLift, LiftTarget, Dt, 4.f);
+	}
+
 	for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
 	{
 		FApexWheelState& W = Wheels[i];
-		const float FullDroopZ = W.AttachLocal.Z - ApexVeh::SuspTravel;
-		const float TargetZ = W.bGrounded ? (W.AttachLocal.Z - (W.HitDistance - WheelRadius)) : FullDroopZ;
+		const float ShellZ = W.RestZ + BodyLift; // wheel centre at rest relative to the (lifted) body shell
+		const float FullDroopZ = ActiveImport ? ShellZ - ActiveImport->MaxDropCm : W.AttachLocal.Z - ApexVeh::SuspTravel;
+		float TargetZ = W.bGrounded ? (W.AttachLocal.Z - (W.HitDistance - W.Radius)) : FullDroopZ;
+		if (ActiveImport)
+		{
+			// Keep the modelled tyre inside its arch: past the car.json travel limits the tyre sinks into the road
+			// for a moment instead of poking through the fender.
+			TargetZ = FMath::Clamp(TargetZ, ShellZ - ActiveImport->MaxDropCm, ShellZ + ActiveImport->MaxRaiseCm);
+		}
 		W.VisualZ = W.bGrounded ? TargetZ : FMath::FInterpTo(W.VisualZ, TargetZ, Dt, 12.f);
 
 		float SteerDeg = 0.f;
@@ -2315,16 +2927,23 @@ void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 		float SpinRate = 0.f; // deg/s
 		if (W.bGrounded)
 		{
-			SpinRate = FMath::RadiansToDegrees(F.FwdSpeed / WheelRadius);
+			SpinRate = FMath::RadiansToDegrees(F.FwdSpeed / W.Radius);
 			if (!W.bFront && bHandbrakeInput && !bDrifting && bInputEnabled) { SpinRate = 0.f; }
 			if (!W.bFront && bDrifting) { SpinRate *= 1.3f; }
 		}
 		else
 		{
-			const float FreeSpin = FMath::RadiansToDegrees((F.FwdSpeed + ThrottleInput * 1500.f) / WheelRadius);
+			const float FreeSpin = FMath::RadiansToDegrees((F.FwdSpeed + ThrottleInput * 1500.f) / W.Radius);
 			SpinRate = FreeSpin;
 		}
-		W.SpinDeg = FMath::Fmod(W.SpinDeg + SpinRate * Dt, 360.f);
+		float SpinStep = SpinRate * Dt;
+		if (ActiveImport)
+		{
+			// Modelled spokes strobe backwards past ~half a spoke per frame; cap the visible step and let
+			// per-object motion blur smear the rim instead.
+			SpinStep = FMath::Clamp(SpinStep, -17.f, 17.f);
+		}
+		W.SpinDeg = FMath::Fmod(W.SpinDeg + SpinStep, 360.f);
 
 		if (USceneComponent* Steer = WheelSteerNodes[i])
 		{
@@ -2342,9 +2961,21 @@ void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 		const FVector WorldAccel = (F.Vel - PrevVelocity) / FMath::Max(Dt, 0.001f);
 		const FVector LocalAccel(FVector::DotProduct(WorldAccel, F.Fwd), FVector::DotProduct(WorldAccel, F.Right), 0.f);
 		SmoothedLocalAccel = FMath::VInterpTo(SmoothedLocalAccel, NumWheelsOnGround > 0 && !bWrecked ? LocalAccel : FVector::ZeroVector, Dt, 6.f);
-		const float Pitch = FMath::Clamp(SmoothedLocalAccel.X / ApexVeh::Gravity * 2.2f, -3.5f, 3.f);
-		const float Roll = FMath::Clamp(-SmoothedLocalAccel.Y / ApexVeh::Gravity * 2.6f, -4.5f, 4.5f);
-		LeanRoot->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
+		const float Pitch = FMath::Clamp(SmoothedLocalAccel.X / ApexVeh::Gravity * 2.2f, MinLeanPitchDeg, MaxLeanPitchDeg);
+		const float Roll = FMath::Clamp(-SmoothedLocalAccel.Y / ApexVeh::Gravity * 2.6f, -MaxLeanRollDeg, MaxLeanRollDeg);
+		if (ActiveImport)
+		{
+			LeanRoot->SetRelativeLocationAndRotation(FVector(0.f, 0.f, BodyLift), FRotator(Pitch, 0.f, Roll));
+		}
+		else
+		{
+			LeanRoot->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
+		}
+	}
+
+	if (ActiveImport)
+	{
+		UpdateImportedLights(F);
 	}
 
 	// tail lights brighten under braking

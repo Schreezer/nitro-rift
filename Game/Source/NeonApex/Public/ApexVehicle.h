@@ -28,6 +28,7 @@ class UPhysicalMaterial;
 class UApexVehicleFXComponent;
 class UApexEngineAudioComponent;
 class AApexTrack;
+struct FApexCarImport;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FApexScoreEventSignature, EApexScoreEvent, Event, float, Value);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FApexWreckedSignature, AActor*, ByWhom);
@@ -57,6 +58,8 @@ struct FApexWheelState
 	float VisualZ = 0.f;                         // body-local wheel centre Z (smoothed)
 	float SpinDeg = 0.f;
 	float SteerDeg = 0.f;
+	float Radius = 36.f;                         // tyre radius, cm (per wheel: imported cars can be staggered)
+	float RestZ = -7.f;                          // body-local wheel centre Z at rest
 };
 
 /** Cached neighbour (other racer or traffic car) for near miss, slipstream, shockwave and ghost checks. */
@@ -171,8 +174,28 @@ public:
 	UApexVehicleFXComponent* GetFX() const { return FX; }
 	UApexEngineAudioComponent* GetEngineAudio() const { return EngineAudio; }
 	USceneComponent* GetVisualRoot() const { return VisualRoot; }
+	/** Body shell root (child of VisualRoot): carries the visual pitch/roll lean and, on imported cars, the ride-height lift. */
+	USceneComponent* GetLeanRoot() const { return LeanRoot; }
 	/** Signed drift direction: +1 right, -1 left, 0 when not drifting. */
 	float GetDriftDirection() const { return bDrifting ? DriftDir : 0.f; }
+
+	// ------------------------------------------------------------------ imported car (AAA rendering pass)
+	/** Import data of the body actually shown (null = procedural placeholder body). */
+	const FApexCarImport* GetCarImport() const { return ActiveImport; }
+	/** car.json space (cm, z = 0 at the tyre contact, x = 0 at the wheelbase midpoint) -> actor-local space. */
+	FVector CarToLocal(const FVector& CarPos) const { return FVector(CarPos.X, CarPos.Y, CarPos.Z + GroundZ); }
+	/** Actor-local Z of the ground plane at rest. */
+	float GetGroundLocalZ() const { return GroundZ; }
+	/** Underglow / accent colour of the current paint (paint variant on imported cars, Spec.AccentGlow otherwise). */
+	FLinearColor GetAccentGlow() const { return ResolvedAccentGlow; }
+	/** Reversing: brake held while rolling backwards (reverse lights). */
+	bool IsReversing() const;
+	/** Brake disc temperature 0..1 per axle, driven by the FX component; glows the wheels' brake disc slot. */
+	void SetBrakeDiscHeat(float Front01, float Rear01);
+	/** Exhaust pipe heat 0..1 (nitro / pops), driven by the FX component; glows the inside of the M_Exhaust pipes. */
+	void SetExhaustHeat(float Heat01);
+	/** Showroom hero pose: front wheel steer angle in preview mode (deg). */
+	void SetPreviewWheelSteer(float Deg);
 
 	UPROPERTY(BlueprintReadWrite, Category = "Apex")
 	FText RacerName; // set by game mode
@@ -240,6 +263,15 @@ private:
 	void BuildPlaceholderBody();
 	void BuildImportedBody(UStaticMesh* Mesh);
 	void BuildWheels(UStaticMesh* ImportedWheel);
+	void AddPlaceholderWheel(USceneComponent* Spin, bool bLeft);
+	void SetupImportedGeometry();
+	void ResolveImportedPaint();
+	void BuildImportedCar();
+	UStaticMeshComponent* AddImportedMesh(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Loc, const FVector& Scale, uint8 PartKind);
+	UMaterialInterface* GetSlotMaterial(FName SlotName, uint8 PartKind);
+	UMaterialInstanceDynamic* CreateSlotMaterial(const FString& Short, const FString& Key, uint8 PartKind);
+	UMaterialInterface* FindCarMaterialInstance(const FString& Short) const;
+	void UpdateImportedLights(const FApexDriveFrame& F);
 	UStaticMeshComponent* AddPart(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Loc, const FVector& SizeCm, const FRotator& Rot, UMaterialInterface* Mat);
 	UStaticMeshComponent* AddBox(const FVector& LocGround, const FVector& SizeCm, UMaterialInterface* Mat, const FRotator& Rot = FRotator::ZeroRotator);
 	UStaticMesh* GetCube() const;
@@ -315,6 +347,32 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AccentMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HeadlightMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TaillightMID;
+
+	// imported car: one MID per material slot (key = slot name without "M_", plus "Caliper" / "BrakeDisc_F|R")
+	const FApexCarImport* ActiveImport = nullptr;
+	UPROPERTY() TObjectPtr<UStaticMesh> ImportedBodyMesh;
+	UPROPERTY() TMap<FName, TObjectPtr<UMaterialInstanceDynamic>> SlotMIDs;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DiscMID[2];
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BrakelightMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ReverseMID;
+	bool bDiscFromMI[2] = { false, false };
+	bool bBrakelightFromMI = false;  // authored M_Apex_CarLight instance: drive "Braking" instead of EmissiveStrength
+	float ExhaustHeat = -1.f;
+	float BodyLift = 0.f;            // imported cars: visual ride-height lift that hides the downforce sag (cm)
+	float PaintPearl = 0.f;
+	float DiscHeat[2] = { -1.f, -1.f };
+	float BrakelightBase = 12.f;     // EmissiveStrength at rest
+	float BrakelightBoost = 5.f;     // multiplier while braking
+	float BrakelightLevel = -1.f;
+	float ReverseBase = 30.f;
+	float ReverseLevel = -1.f;
+	FLinearColor PaintBase = FLinearColor::White;
+	FLinearColor PaintAccent = FLinearColor(0.f, 0.9f, 1.f);
+	FLinearColor ResolvedAccentGlow = FLinearColor(0.f, 0.9f, 1.f);
+	float PaintMetallic = 0.6f, PaintRoughness = 0.27f, PaintCoat = 1.f;
+	float MaxLeanPitchDeg = 3.f, MinLeanPitchDeg = -3.5f, MaxLeanRollDeg = 4.5f;
+	float BrakeGlowAlpha = 0.f;
+	float PreviewSteerDeg = 0.f;
 
 	TWeakObjectPtr<AApexTrack> CachedTrack;
 	float TrackLookupCooldown = 0.f;

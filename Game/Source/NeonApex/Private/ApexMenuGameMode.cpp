@@ -347,6 +347,7 @@ void AApexMenuGameMode::SpawnPreviewCar(int32 CarIndex, const FLinearColor& Pain
 		// Repaint in place: SetupFromSpec is documented as safe to call again.
 		PreviewVehicle->SetupFromSpec(Spec, Paint, false);
 		PreviewVehicle->SetPreviewMode(true);
+		PoseImportedCar(PreviewVehicle);
 		GroundCar(PreviewVehicle);
 		ShownPaint = Paint;
 		CurrentYawSpeed = FMath::Max(CurrentYawSpeed, TurntableSpeed + 60.f);  // a little flourish
@@ -371,12 +372,23 @@ void AApexMenuGameMode::SpawnPreviewCar(int32 CarIndex, const FLinearColor& Pain
 	Car->SetupFromSpec(Spec, Paint, false);
 	Car->SetPreviewMode(true);  // SetupFromSpec may rebuild physics; make sure the turntable owns it
 	Car->RacerName = Spec.DisplayName;
+	PoseImportedCar(Car);
 	GroundCar(Car);
 
 	PreviewVehicle = Car;
 	ShownCarIndex = CarIndex;
 	ShownPaint = Paint;
 	CurrentYawSpeed = SwapSpinSpeed;
+}
+
+void AApexMenuGameMode::PoseImportedCar(AApexVehicle* Car) const
+{
+	// Imported cars (real wheels, calipers and discs) get the classic showroom pose: front wheels turned so the
+	// rim faces swing toward the camera. Placeholder cars stay exactly as before.
+	if (Car && Car->GetCarImport())
+	{
+		Car->SetPreviewWheelSteer(12.f);
+	}
 }
 
 void AApexMenuGameMode::GroundCar(AApexVehicle* Car) const

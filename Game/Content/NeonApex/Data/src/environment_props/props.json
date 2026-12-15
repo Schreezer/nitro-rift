@@ -1,0 +1,1386 @@
+{
+  "props": {
+    "SM_Prop_StreetlightSingle": {
+      "fbx": "environment/props/meshes/street/SM_Prop_StreetlightSingle.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_StreetlightSingle.glb",
+      "tris": 648,
+      "meshes": [
+        "SM_Prop_StreetlightSingle"
+      ],
+      "collision": [
+        "UCX_SM_Prop_StreetlightSingle_00",
+        "UCX_SM_Prop_StreetlightSingle_01",
+        "UCX_SM_Prop_StreetlightSingle_02"
+      ],
+      "bounds_cm": {
+        "min": [
+          -23.2,
+          -23.2,
+          0.0
+        ],
+        "max": [
+          309.9,
+          23.2,
+          876.0
+        ]
+      },
+      "size_m": [
+        3.332,
+        0.465,
+        8.76
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Concrete",
+        "M_Prop_Lamp",
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_Steel"
+      ],
+      "notes": "Arm reaches +X (2.6 m). Rotate so the head overhangs the road.",
+      "lights": [
+        {
+          "name": "Lamp",
+          "type": "SpotLight",
+          "rot_pitch": -90,
+          "color": "#FFE3B0",
+          "intensity_lm": 12000,
+          "attenuation_cm": 2500,
+          "outer_cone": 70,
+          "pos_cm": [
+            255.0,
+            0,
+            849.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_StreetlightDouble": {
+      "fbx": "environment/props/meshes/street/SM_Prop_StreetlightDouble.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_StreetlightDouble.glb",
+      "tris": 864,
+      "meshes": [
+        "SM_Prop_StreetlightDouble"
+      ],
+      "collision": [
+        "UCX_SM_Prop_StreetlightDouble_00",
+        "UCX_SM_Prop_StreetlightDouble_01",
+        "UCX_SM_Prop_StreetlightDouble_02",
+        "UCX_SM_Prop_StreetlightDouble_03",
+        "UCX_SM_Prop_StreetlightDouble_04"
+      ],
+      "bounds_cm": {
+        "min": [
+          -309.9,
+          -23.2,
+          0.0
+        ],
+        "max": [
+          309.9,
+          23.2,
+          936.0
+        ]
+      },
+      "size_m": [
+        6.199,
+        0.465,
+        9.36
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Concrete",
+        "M_Prop_Lamp",
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_Steel"
+      ],
+      "notes": "Median light: arms reach +X and -X (2.6 m each).",
+      "lights": [
+        {
+          "name": "Lamp0",
+          "type": "SpotLight",
+          "rot_pitch": -90,
+          "color": "#FFE3B0",
+          "intensity_lm": 12000,
+          "attenuation_cm": 2500,
+          "outer_cone": 70,
+          "pos_cm": [
+            255.0,
+            0,
+            909.0
+          ]
+        },
+        {
+          "name": "Lamp1",
+          "type": "SpotLight",
+          "rot_pitch": -90,
+          "color": "#FFE3B0",
+          "intensity_lm": 12000,
+          "attenuation_cm": 2500,
+          "outer_cone": 70,
+          "pos_cm": [
+            -255.0,
+            0,
+            909.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_TrafficLightPole": {
+      "fbx": "environment/props/meshes/street/SM_Prop_TrafficLightPole.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_TrafficLightPole.glb",
+      "tris": 1400,
+      "meshes": [
+        "SM_Prop_TrafficLightPole"
+      ],
+      "collision": [
+        "UCX_SM_Prop_TrafficLightPole_00",
+        "UCX_SM_Prop_TrafficLightPole_01",
+        "UCX_SM_Prop_TrafficLightPole_02",
+        "UCX_SM_Prop_TrafficLightPole_03",
+        "UCX_SM_Prop_TrafficLightPole_04"
+      ],
+      "bounds_cm": {
+        "min": [
+          -36.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          728.5,
+          35.0,
+          652.0
+        ]
+      },
+      "size_m": [
+        7.645,
+        0.65,
+        6.52
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonMagenta",
+        "M_Prop_PaintGreen",
+        "M_Prop_PaintYellow",
+        "M_Prop_SignalAmber",
+        "M_Prop_SignalGreen",
+        "M_Prop_SignalRed",
+        "M_Prop_Steel"
+      ],
+      "notes": "Mast arm reaches +X 7.2 m; lenses face Blender -Y = UE +Y. Separate slots M_Prop_SignalRed/Amber/Green: drive emissive per phase (off = strength 0.2).",
+      "sockets_cm": {
+        "Signal0_Red": [
+          430.0,
+          20.0,
+          553.0
+        ],
+        "Signal0_Amber": [
+          430.0,
+          20.0,
+          520.0
+        ],
+        "Signal0_Green": [
+          430.0,
+          20.0,
+          487.0
+        ],
+        "Signal1_Red": [
+          670.0,
+          20.0,
+          553.0
+        ],
+        "Signal1_Amber": [
+          670.0,
+          20.0,
+          520.0
+        ],
+        "Signal1_Green": [
+          670.0,
+          20.0,
+          487.0
+        ]
+      }
+    },
+    "SM_Prop_TrafficCone": {
+      "fbx": "environment/props/meshes/street/SM_Prop_TrafficCone.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_TrafficCone.glb",
+      "tris": 200,
+      "meshes": [
+        "SM_Prop_TrafficCone"
+      ],
+      "collision": [
+        "UCX_SM_Prop_TrafficCone_00",
+        "UCX_SM_Prop_TrafficCone_01"
+      ],
+      "bounds_cm": {
+        "min": [
+          -21.0,
+          -21.0,
+          0.0
+        ],
+        "max": [
+          21.0,
+          21.0,
+          72.0
+        ]
+      },
+      "size_m": [
+        0.42,
+        0.42,
+        0.72
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_PlasticOrange",
+        "M_Prop_Reflective",
+        "M_Prop_Rubber"
+      ],
+      "notes": "Physics prop: simulate physics, mass ~4 kg."
+    },
+    "SM_Prop_OilDrum": {
+      "fbx": "environment/props/meshes/street/SM_Prop_OilDrum.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_OilDrum.glb",
+      "tris": 676,
+      "meshes": [
+        "SM_Prop_OilDrum"
+      ],
+      "collision": [
+        "UCX_SM_Prop_OilDrum_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -29.9,
+          -29.9,
+          0.0
+        ],
+        "max": [
+          29.9,
+          29.9,
+          90.5
+        ]
+      },
+      "size_m": [
+        0.598,
+        0.598,
+        0.905
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Hazard",
+        "M_Prop_PaintBlue",
+        "M_Prop_Steel"
+      ],
+      "notes": "Physics prop, mass ~25 kg (empty). Recolor via M_Prop_PaintBlue."
+    },
+    "SM_Prop_Crate": {
+      "fbx": "environment/props/meshes/street/SM_Prop_Crate.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_Crate.glb",
+      "tris": 348,
+      "meshes": [
+        "SM_Prop_Crate"
+      ],
+      "collision": [
+        "UCX_SM_Prop_Crate_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -52.5,
+          -52.5,
+          0.0
+        ],
+        "max": [
+          52.5,
+          52.5,
+          102.5
+        ]
+      },
+      "size_m": [
+        1.05,
+        1.05,
+        1.025
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Wood",
+        "M_Prop_WoodDark"
+      ],
+      "notes": "1 m wooden crate. Physics prop, mass ~40 kg."
+    },
+    "SM_Prop_CrateStack": {
+      "fbx": "environment/props/meshes/street/SM_Prop_CrateStack.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_CrateStack.glb",
+      "tris": 1392,
+      "meshes": [
+        "SM_Prop_CrateStack"
+      ],
+      "collision": [
+        "UCX_SM_Prop_CrateStack_00",
+        "UCX_SM_Prop_CrateStack_01",
+        "UCX_SM_Prop_CrateStack_02",
+        "UCX_SM_Prop_CrateStack_03"
+      ],
+      "bounds_cm": {
+        "min": [
+          -106.4,
+          -92.8,
+          0.0
+        ],
+        "max": [
+          106.4,
+          92.8,
+          182.5
+        ]
+      },
+      "size_m": [
+        2.129,
+        1.857,
+        1.825
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Wood",
+        "M_Prop_WoodDark"
+      ],
+      "notes": "Intact stack of 4 crates. Swap for SM_Prop_CrateStack_Split on takedown/crash."
+    },
+    "SM_Prop_CrateStack_Split": {
+      "fbx": "environment/props/meshes/street/SM_Prop_CrateStack_Split.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_CrateStack_Split.glb",
+      "tris": 1392,
+      "meshes": [
+        "SM_Prop_CrateStack_Split_Chunk01",
+        "SM_Prop_CrateStack_Split_Chunk02",
+        "SM_Prop_CrateStack_Split_Chunk03",
+        "SM_Prop_CrateStack_Split_Chunk04",
+        "SM_Prop_CrateStack_Split_Chunk05",
+        "SM_Prop_CrateStack_Split_Chunk06",
+        "SM_Prop_CrateStack_Split_Chunk07",
+        "SM_Prop_CrateStack_Split_Chunk08",
+        "SM_Prop_CrateStack_Split_Chunk09",
+        "SM_Prop_CrateStack_Split_Chunk10",
+        "SM_Prop_CrateStack_Split_Chunk11",
+        "SM_Prop_CrateStack_Split_Chunk12",
+        "SM_Prop_CrateStack_Split_Chunk13",
+        "SM_Prop_CrateStack_Split_Chunk14",
+        "SM_Prop_CrateStack_Split_Chunk15",
+        "SM_Prop_CrateStack_Split_Chunk16",
+        "SM_Prop_CrateStack_Split_Chunk17",
+        "SM_Prop_CrateStack_Split_Chunk18",
+        "SM_Prop_CrateStack_Split_Chunk19",
+        "SM_Prop_CrateStack_Split_Chunk20",
+        "SM_Prop_CrateStack_Split_Chunk21",
+        "SM_Prop_CrateStack_Split_Chunk22",
+        "SM_Prop_CrateStack_Split_Chunk23",
+        "SM_Prop_CrateStack_Split_Chunk24"
+      ],
+      "collision": [
+        "UCX_SM_Prop_CrateStack_Split_Chunk01_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk02_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk03_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk04_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk05_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk06_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk07_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk08_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk09_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk10_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk11_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk12_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk13_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk14_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk15_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk16_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk17_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk18_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk19_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk20_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk21_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk22_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk23_00",
+        "UCX_SM_Prop_CrateStack_Split_Chunk24_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -106.4,
+          -92.8,
+          0.0
+        ],
+        "max": [
+          106.4,
+          92.8,
+          182.5
+        ]
+      },
+      "size_m": [
+        2.129,
+        1.857,
+        1.825
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Wood",
+        "M_Prop_WoodDark"
+      ],
+      "notes": "24 chunks (6 slabs per crate), each with its own pivot at its center and a convex UCX. Import with Combine Meshes OFF; place each chunk at chunk_offsets (UE cm) relative to the intact stack's pivot, then enable physics and add the car's impulse.",
+      "chunk_offsets_cm": {
+        "SM_Prop_CrateStack_Split_Chunk01": [
+          -52.2,
+          -30.5,
+          99.3
+        ],
+        "SM_Prop_CrateStack_Split_Chunk02": [
+          -52.2,
+          -30.5,
+          2.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk03": [
+          -3.0,
+          -32.2,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk04": [
+          -101.4,
+          -28.8,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk05": [
+          -53.9,
+          -79.7,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk06": [
+          -50.5,
+          18.7,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk07": [
+          49.8,
+          -36.5,
+          99.3
+        ],
+        "SM_Prop_CrateStack_Split_Chunk08": [
+          49.8,
+          -36.5,
+          2.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk09": [
+          98.8,
+          -32.2,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk10": [
+          0.7,
+          -40.8,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk11": [
+          54.1,
+          -85.6,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk12": [
+          45.5,
+          12.5,
+          50.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk13": [
+          -12.2,
+          -32.5,
+          179.3
+        ],
+        "SM_Prop_CrateStack_Split_Chunk14": [
+          -12.2,
+          -32.5,
+          102.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk15": [
+          25.9,
+          -42.0,
+          140.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk16": [
+          -50.3,
+          -23.0,
+          140.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk17": [
+          -21.7,
+          -70.6,
+          140.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk18": [
+          -2.7,
+          5.6,
+          140.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk19": [
+          34.8,
+          54.5,
+          54.3
+        ],
+        "SM_Prop_CrateStack_Split_Chunk20": [
+          34.8,
+          54.5,
+          2.0
+        ],
+        "SM_Prop_CrateStack_Split_Chunk21": [
+          58.4,
+          41.9,
+          27.5
+        ],
+        "SM_Prop_CrateStack_Split_Chunk22": [
+          11.2,
+          67.0,
+          27.5
+        ],
+        "SM_Prop_CrateStack_Split_Chunk23": [
+          22.2,
+          30.9,
+          27.5
+        ],
+        "SM_Prop_CrateStack_Split_Chunk24": [
+          47.3,
+          78.1,
+          27.5
+        ]
+      }
+    },
+    "SM_Prop_RoadBlock": {
+      "fbx": "environment/props/meshes/street/SM_Prop_RoadBlock.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_RoadBlock.glb",
+      "tris": 136,
+      "meshes": [
+        "SM_Prop_RoadBlock"
+      ],
+      "collision": [
+        "UCX_SM_Prop_RoadBlock_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -100.0,
+          -31.0,
+          0.0
+        ],
+        "max": [
+          100.0,
+          31.0,
+          82.5
+        ]
+      },
+      "size_m": [
+        2.0,
+        0.62,
+        0.825
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Concrete",
+        "M_Prop_Hazard",
+        "M_Prop_NeonCyan",
+        "M_Prop_Rubber"
+      ],
+      "notes": "Jersey barrier 2.0 m long along X: place end-to-end every 200 cm. Static (or heavy physics 1500 kg)."
+    },
+    "SM_Prop_Bollard": {
+      "fbx": "environment/props/meshes/street/SM_Prop_Bollard.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_Bollard.glb",
+      "tris": 408,
+      "meshes": [
+        "SM_Prop_Bollard"
+      ],
+      "collision": [
+        "UCX_SM_Prop_Bollard_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -15.0,
+          -15.0,
+          0.0
+        ],
+        "max": [
+          15.0,
+          15.0,
+          98.5
+        ]
+      },
+      "size_m": [
+        0.3,
+        0.3,
+        0.985
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_NeonCyan",
+        "M_Prop_PaintYellow",
+        "M_Prop_Reflective",
+        "M_Prop_Steel"
+      ],
+      "notes": "Static, or breakaway physics (mass 30 kg)."
+    },
+    "SM_Prop_FireHydrant": {
+      "fbx": "environment/props/meshes/street/SM_Prop_FireHydrant.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_FireHydrant.glb",
+      "tris": 828,
+      "meshes": [
+        "SM_Prop_FireHydrant"
+      ],
+      "collision": [
+        "UCX_SM_Prop_FireHydrant_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -16.0,
+          -23.5,
+          0.0
+        ],
+        "max": [
+          26.0,
+          23.5,
+          67.0
+        ]
+      },
+      "size_m": [
+        0.42,
+        0.47,
+        0.67
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_PaintRed",
+        "M_Prop_Steel"
+      ],
+      "notes": "Takedown gag: on hit hide mesh and spawn a water-jet VFX at socket WaterJet.",
+      "sockets_cm": {
+        "WaterJet": [
+          0,
+          0,
+          66.0
+        ]
+      }
+    },
+    "SM_Prop_TrashBin": {
+      "fbx": "environment/props/meshes/street/SM_Prop_TrashBin.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_TrashBin.glb",
+      "tris": 688,
+      "meshes": [
+        "SM_Prop_TrashBin"
+      ],
+      "collision": [
+        "UCX_SM_Prop_TrashBin_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -30.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          30.0,
+          30.0,
+          103.0
+        ]
+      },
+      "size_m": [
+        0.6,
+        0.6,
+        1.03
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonViolet",
+        "M_Prop_PaintGreen",
+        "M_Prop_Rubber",
+        "M_Prop_Steel"
+      ],
+      "notes": "Physics prop, mass ~35 kg."
+    },
+    "SM_Prop_Dumpster": {
+      "fbx": "environment/props/meshes/street/SM_Prop_Dumpster.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_Dumpster.glb",
+      "tris": 420,
+      "meshes": [
+        "SM_Prop_Dumpster"
+      ],
+      "collision": [
+        "UCX_SM_Prop_Dumpster_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -57.0,
+          -101.0,
+          0.0
+        ],
+        "max": [
+          65.0,
+          101.0,
+          126.6
+        ]
+      },
+      "size_m": [
+        1.22,
+        2.02,
+        1.266
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Hazard",
+        "M_Prop_MetalDark",
+        "M_Prop_PaintGreen",
+        "M_Prop_Rubber",
+        "M_Prop_Steel"
+      ],
+      "notes": "Heavy physics prop (mass ~300 kg) or static."
+    },
+    "SM_Prop_Bench": {
+      "fbx": "environment/props/meshes/street/SM_Prop_Bench.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_Bench.glb",
+      "tris": 520,
+      "meshes": [
+        "SM_Prop_Bench"
+      ],
+      "collision": [
+        "UCX_SM_Prop_Bench_00",
+        "UCX_SM_Prop_Bench_01"
+      ],
+      "bounds_cm": {
+        "min": [
+          -32.2,
+          -92.0,
+          0.0
+        ],
+        "max": [
+          33.0,
+          92.0,
+          87.2
+        ]
+      },
+      "size_m": [
+        0.652,
+        1.84,
+        0.872
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonMagenta",
+        "M_Prop_Wood"
+      ],
+      "notes": "Seat faces +X. 1.84 m long along Y."
+    },
+    "SM_Prop_VendingMachine": {
+      "fbx": "environment/props/meshes/street/SM_Prop_VendingMachine.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_VendingMachine.glb",
+      "tris": 142,
+      "meshes": [
+        "SM_Prop_VendingMachine"
+      ],
+      "collision": [
+        "UCX_SM_Prop_VendingMachine_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -42.0,
+          -52.0,
+          0.0
+        ],
+        "max": [
+          42.5,
+          52.0,
+          194.0
+        ]
+      },
+      "size_m": [
+        0.845,
+        1.04,
+        1.94
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_NeonMagenta",
+        "M_Prop_PaintViolet",
+        "M_Prop_Rubber",
+        "M_Prop_VendingPanel"
+      ],
+      "notes": "Glowing panel faces +X. Physics prop (mass 300 kg) or static.",
+      "lights": [
+        {
+          "name": "PanelGlow",
+          "type": "RectLight",
+          "rot_yaw": 0,
+          "color": "#E0B8FF",
+          "intensity_lm": 800,
+          "attenuation_cm": 400,
+          "width_cm": 78,
+          "height_cm": 156,
+          "pos_cm": [
+            50.0,
+            0,
+            110.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_NeonPoleSignA": {
+      "fbx": "environment/props/meshes/street/SM_Prop_NeonPoleSignA.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_NeonPoleSignA.glb",
+      "tris": 328,
+      "meshes": [
+        "SM_Prop_NeonPoleSignA"
+      ],
+      "collision": [
+        "UCX_SM_Prop_NeonPoleSignA_00",
+        "UCX_SM_Prop_NeonPoleSignA_01"
+      ],
+      "bounds_cm": {
+        "min": [
+          -22.0,
+          -107.0,
+          0.0
+        ],
+        "max": [
+          22.0,
+          22.0,
+          638.0
+        ]
+      },
+      "size_m": [
+        0.44,
+        1.29,
+        6.38
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonMagenta",
+        "M_Prop_NeonSignA",
+        "M_Prop_Steel"
+      ],
+      "notes": "Blade sign (RAMEN) offset to Blender +Y (UE -Y); faces +/-X so it reads head-on to traffic.",
+      "lights": [
+        {
+          "name": "SignGlow",
+          "type": "PointLight",
+          "color": "#FF2BD6",
+          "intensity_lm": 1500,
+          "attenuation_cm": 900,
+          "source_length_cm": 280,
+          "pos_cm": [
+            50.0,
+            -62.0,
+            465.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_NeonPoleSignB": {
+      "fbx": "environment/props/meshes/street/SM_Prop_NeonPoleSignB.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_NeonPoleSignB.glb",
+      "tris": 328,
+      "meshes": [
+        "SM_Prop_NeonPoleSignB"
+      ],
+      "collision": [
+        "UCX_SM_Prop_NeonPoleSignB_00",
+        "UCX_SM_Prop_NeonPoleSignB_01"
+      ],
+      "bounds_cm": {
+        "min": [
+          -22.0,
+          -107.0,
+          0.0
+        ],
+        "max": [
+          22.0,
+          22.0,
+          638.0
+        ]
+      },
+      "size_m": [
+        0.44,
+        1.29,
+        6.38
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_NeonSignB",
+        "M_Prop_Steel"
+      ],
+      "notes": "Blade sign (24H HOTEL), same layout as A.",
+      "lights": [
+        {
+          "name": "SignGlow",
+          "type": "PointLight",
+          "color": "#19E6FF",
+          "intensity_lm": 1500,
+          "attenuation_cm": 900,
+          "source_length_cm": 280,
+          "pos_cm": [
+            50.0,
+            -62.0,
+            465.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_HoloAdPillar": {
+      "fbx": "environment/props/meshes/street/SM_Prop_HoloAdPillar.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_HoloAdPillar.glb",
+      "tris": 1404,
+      "meshes": [
+        "SM_Prop_HoloAdPillar"
+      ],
+      "collision": [
+        "UCX_SM_Prop_HoloAdPillar_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -78.5,
+          -78.5,
+          0.0
+        ],
+        "max": [
+          78.5,
+          78.5,
+          381.0
+        ]
+      },
+      "size_m": [
+        1.57,
+        1.57,
+        3.81
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Concrete",
+        "M_Prop_HoloAd",
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_NeonMagenta",
+        "M_Prop_NeonViolet"
+      ],
+      "notes": "M_Prop_HoloAd: unlit/additive, emissive x3, pan U slowly (0.05/s) and add a scanline flicker. Screen cylinder has no caps; UV wraps the ad twice.",
+      "lights": [
+        {
+          "name": "AdGlow",
+          "type": "PointLight",
+          "color": "#C35CFF",
+          "intensity_lm": 3000,
+          "attenuation_cm": 1200,
+          "source_radius_cm": 65,
+          "pos_cm": [
+            0,
+            0,
+            220.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_ConstructionBarrier": {
+      "fbx": "environment/props/meshes/street/SM_Prop_ConstructionBarrier.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_ConstructionBarrier.glb",
+      "tris": 552,
+      "meshes": [
+        "SM_Prop_ConstructionBarrier"
+      ],
+      "collision": [
+        "UCX_SM_Prop_ConstructionBarrier_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -42.0,
+          -85.0,
+          -0.0
+        ],
+        "max": [
+          42.0,
+          85.0,
+          126.0
+        ]
+      },
+      "size_m": [
+        0.84,
+        1.7,
+        1.26
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_FlashLamp",
+        "M_Prop_Hazard",
+        "M_Prop_MetalDark",
+        "M_Prop_PaintYellow",
+        "M_Prop_PlasticOrange",
+        "M_Prop_Rubber"
+      ],
+      "notes": "M_Prop_FlashLamp: square-wave blink 1.5 Hz (emissive 30 <-> 0.5). Physics prop, mass 12 kg.",
+      "lights": [
+        {
+          "name": "FlashLamp",
+          "type": "PointLight",
+          "color": "#FFB000",
+          "intensity_lm": 400,
+          "attenuation_cm": 500,
+          "blink_hz": 1.5,
+          "pos_cm": [
+            0,
+            -72.0,
+            116.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_ParkedScooter": {
+      "fbx": "environment/props/meshes/street/SM_Prop_ParkedScooter.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_ParkedScooter.glb",
+      "tris": 1244,
+      "meshes": [
+        "SM_Prop_ParkedScooter"
+      ],
+      "collision": [
+        "UCX_SM_Prop_ParkedScooter_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -88.0,
+          -47.9,
+          0.0
+        ],
+        "max": [
+          84.0,
+          26.2,
+          112.0
+        ]
+      },
+      "size_m": [
+        1.72,
+        0.741,
+        1.12
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Lamp",
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_PaintRed",
+        "M_Prop_Rubber",
+        "M_Prop_SignalRed",
+        "M_Prop_Steel"
+      ],
+      "notes": "Leans on its side stand toward Blender +Y. Physics prop, mass 90 kg."
+    },
+    "SM_Prop_NewsStand": {
+      "fbx": "environment/props/meshes/street/SM_Prop_NewsStand.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_NewsStand.glb",
+      "tris": 280,
+      "meshes": [
+        "SM_Prop_NewsStand"
+      ],
+      "collision": [
+        "UCX_SM_Prop_NewsStand_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -80.0,
+          -125.0,
+          0.0
+        ],
+        "max": [
+          129.8,
+          125.0,
+          273.0
+        ]
+      },
+      "size_m": [
+        2.098,
+        2.5,
+        2.73
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Glass",
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_NeonMagenta",
+        "M_Prop_NewsStand",
+        "M_Prop_PaintGreen",
+        "M_Prop_PaintViolet",
+        "M_Prop_Rubber",
+        "M_Prop_Steel"
+      ],
+      "notes": "Kiosk front faces +X. Static.",
+      "lights": [
+        {
+          "name": "Interior",
+          "type": "PointLight",
+          "color": "#FFE3B0",
+          "intensity_lm": 600,
+          "attenuation_cm": 400,
+          "pos_cm": [
+            90.0,
+            0,
+            190.0
+          ]
+        }
+      ]
+    },
+    "SM_Prop_RooftopAC": {
+      "fbx": "environment/props/meshes/street/SM_Prop_RooftopAC.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_RooftopAC.glb",
+      "tris": 792,
+      "meshes": [
+        "SM_Prop_RooftopAC"
+      ],
+      "collision": [
+        "UCX_SM_Prop_RooftopAC_00"
+      ],
+      "bounds_cm": {
+        "min": [
+          -99.0,
+          -58.7,
+          0.0
+        ],
+        "max": [
+          87.5,
+          58.7,
+          118.0
+        ]
+      },
+      "size_m": [
+        1.865,
+        1.173,
+        1.18
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_PaintWhite",
+        "M_Prop_Rubber",
+        "M_Prop_Steel"
+      ],
+      "notes": "Rooftop dressing. Static."
+    },
+    "SM_Prop_SatelliteDish": {
+      "fbx": "environment/props/meshes/street/SM_Prop_SatelliteDish.fbx",
+      "glb": "environment/props/meshes/street/SM_Prop_SatelliteDish.glb",
+      "tris": 1028,
+      "meshes": [
+        "SM_Prop_SatelliteDish"
+      ],
+      "collision": [
+        "UCX_SM_Prop_SatelliteDish_00",
+        "UCX_SM_Prop_SatelliteDish_01"
+      ],
+      "bounds_cm": {
+        "min": [
+          -45.0,
+          -61.3,
+          0.0
+        ],
+        "max": [
+          55.8,
+          61.3,
+          175.6
+        ]
+      },
+      "size_m": [
+        1.008,
+        1.226,
+        1.756
+      ],
+      "pivot": "bottom center (0,0,0)",
+      "materials": [
+        "M_Prop_Concrete",
+        "M_Prop_MetalDark",
+        "M_Prop_NeonCyan",
+        "M_Prop_PaintWhite",
+        "M_Prop_Steel"
+      ],
+      "notes": "Dish aims +X, 35 deg up. Rooftop dressing. Static."
+    }
+  },
+  "materials": {
+    "M_Prop_Concrete": {
+      "base_hex": "#8E8C86",
+      "metallic": 0.0,
+      "roughness": 0.88
+    },
+    "M_Prop_FlashLamp": {
+      "base_hex": "#FFB000",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emissive_hex": "#FFB000",
+      "emissive_strength": 30.0
+    },
+    "M_Prop_Glass": {
+      "base_hex": "#9EC4FF",
+      "metallic": 0.0,
+      "roughness": 0.05,
+      "opacity": 0.35
+    },
+    "M_Prop_Hazard": {
+      "base_hex": "#FFB000",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "base_color_tex": "textures/T_Prop_Hazard_BC.png"
+    },
+    "M_Prop_HoloAd": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emissive_hex": "texture",
+      "emissive_strength": 3.0,
+      "emissive_tex": "textures/T_Prop_HoloAd_E.png"
+    },
+    "M_Prop_Lamp": {
+      "base_hex": "#FFF1D6",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "#FFE3B0",
+      "emissive_strength": 20.0
+    },
+    "M_Prop_MetalDark": {
+      "base_hex": "#2B303B",
+      "metallic": 0.75,
+      "roughness": 0.42
+    },
+    "M_Prop_NeonCyan": {
+      "base_hex": "#19E6FF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "#19E6FF",
+      "emissive_strength": 15.0
+    },
+    "M_Prop_NeonMagenta": {
+      "base_hex": "#FF2BD6",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "#FF2BD6",
+      "emissive_strength": 15.0
+    },
+    "M_Prop_NeonSignA": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "texture",
+      "emissive_strength": 8.0,
+      "emissive_tex": "textures/T_Prop_NeonSignA_E.png"
+    },
+    "M_Prop_NeonSignB": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "texture",
+      "emissive_strength": 8.0,
+      "emissive_tex": "textures/T_Prop_NeonSignB_E.png"
+    },
+    "M_Prop_NeonViolet": {
+      "base_hex": "#7A3CFF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "#7A3CFF",
+      "emissive_strength": 15.0
+    },
+    "M_Prop_NewsStand": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "base_color_tex": "textures/T_Prop_NewsStand_BC.png"
+    },
+    "M_Prop_PaintBlue": {
+      "base_hex": "#1C4DB0",
+      "metallic": 0.3,
+      "roughness": 0.4
+    },
+    "M_Prop_PaintGreen": {
+      "base_hex": "#1C5238",
+      "metallic": 0.3,
+      "roughness": 0.45
+    },
+    "M_Prop_PaintRed": {
+      "base_hex": "#B3121C",
+      "metallic": 0.3,
+      "roughness": 0.38
+    },
+    "M_Prop_PaintViolet": {
+      "base_hex": "#3A2470",
+      "metallic": 0.4,
+      "roughness": 0.35
+    },
+    "M_Prop_PaintWhite": {
+      "base_hex": "#DADDE2",
+      "metallic": 0.1,
+      "roughness": 0.4
+    },
+    "M_Prop_PaintYellow": {
+      "base_hex": "#FFB000",
+      "metallic": 0.2,
+      "roughness": 0.4
+    },
+    "M_Prop_PlasticOrange": {
+      "base_hex": "#FF4E12",
+      "metallic": 0.0,
+      "roughness": 0.45
+    },
+    "M_Prop_Reflective": {
+      "base_hex": "#F2F2F2",
+      "metallic": 0.2,
+      "roughness": 0.25
+    },
+    "M_Prop_Rubber": {
+      "base_hex": "#151515",
+      "metallic": 0.0,
+      "roughness": 0.9
+    },
+    "M_Prop_SignalAmber": {
+      "base_hex": "#FFB000",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emissive_hex": "#FFB000",
+      "emissive_strength": 25.0
+    },
+    "M_Prop_SignalGreen": {
+      "base_hex": "#19FF8C",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emissive_hex": "#19FF8C",
+      "emissive_strength": 25.0
+    },
+    "M_Prop_SignalRed": {
+      "base_hex": "#FF1A1A",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emissive_hex": "#FF1A1A",
+      "emissive_strength": 25.0
+    },
+    "M_Prop_Steel": {
+      "base_hex": "#A3A8B0",
+      "metallic": 1.0,
+      "roughness": 0.28
+    },
+    "M_Prop_VendingPanel": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emissive_hex": "texture",
+      "emissive_strength": 4.0,
+      "base_color_tex": "textures/T_Prop_VendingPanel_BC.png",
+      "emissive_tex": "textures/T_Prop_VendingPanel_E.png"
+    },
+    "M_Prop_Wood": {
+      "base_hex": "#A06A3A",
+      "metallic": 0.0,
+      "roughness": 0.72
+    },
+    "M_Prop_WoodDark": {
+      "base_hex": "#6B4426",
+      "metallic": 0.0,
+      "roughness": 0.8
+    }
+  }
+}

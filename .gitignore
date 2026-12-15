@@ -17,3 +17,6 @@ Game/*.code-workspace
 Packaged/
 .DS_Store
 __pycache__/
+
+# Imported meshes/textures are regenerated from assets-src by Content/Python/apex_import_assets.py
+/Game/Content/NeonApex/Imported/

@@ -8,8 +8,90 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
 
+/** One paint variant from car.json paint_variants (colours already converted from sRGB hex to linear). */
+struct FApexCarPaintVariant
+{
+	FString Name;
+	FLinearColor Base = FLinearColor::White;
+	FLinearColor Accent = FLinearColor(0.f, 0.9f, 1.f);
+	FLinearColor Underglow = FLinearColor(0.f, 0.9f, 1.f);
+	float Metallic = 0.6f;
+	float Roughness = 0.27f;
+	float Coat = 1.f;
+};
+
+/** One nitro exhaust tip (car.json exhausts[]), in car space: cm, X forward, Y right, Z up, z = 0 at the ground. */
+struct FApexCarExhaust
+{
+	FVector Pos = FVector::ZeroVector;
+	FVector Dir = FVector(-1.f, 0.f, 0.f);
+	float RadiusCm = 4.f;
+};
+
+/** PBR / emissive values for one material slot (car.json materials.M_*). */
+struct FApexCarMaterialDef
+{
+	FLinearColor Color = FLinearColor(0.5f, 0.5f, 0.5f);
+	FLinearColor Emission = FLinearColor::Black;
+	float Metallic = 0.f;
+	float Roughness = 0.5f;
+	float Strength = 0.f;          // emissive strength as authored (Blender units)
+	float BrakeStrength = 0.f;     // brake light strength while braking (0 = not a brake light)
+	float Alpha = 1.f;             // glass opacity
+	float Coat = 0.f;
+	float CoatRoughness = 0.05f;
+	bool bEmissive = false;
+};
+
+/**
+ * Everything the game needs from one imported car (imported_assets.json "cars" -> <id>, including car_json).
+ * All positions are car space (cm, X forward, Y right, Z up, z = 0 = tyre contact, x = 0 = wheelbase midpoint).
+ * Wheel order: 0 FL, 1 FR, 2 RL, 3 RR. Mesh paths are full object paths ("/Game/...SM_X.SM_X"); empty = missing.
+ */
+struct FApexCarImport
+{
+	FName Id;
+	FString DisplayName;
+	FString BodyMesh;
+	FString WheelMesh[4];
+	bool bWheelMirrored[4] = { false, false, false, false }; // no right-hand mesh shipped: mirror the left one (scale Y -1)
+	FVector Hub[4];
+	float WheelRadius[4] = { 35.f, 35.f, 35.f, 35.f };
+	float WheelWidth[4] = { 26.f, 26.f, 26.f, 26.f };
+	FString CaliperMesh[4];
+	FVector CaliperPos[4];
+	/** Where the caliper sits around the disc (0 = forward, 90 = top). carkit bakes this into the caliper mesh, so it is
+	 *  informational: the mesh is placed at the hub with no extra rotation. */
+	float CaliperAngleDeg[4] = { 0.f, 0.f, 0.f, 0.f };
+	TArray<FApexCarExhaust> Exhausts;
+	TArray<FVector> Headlights;
+	TArray<FVector> Taillights;
+	TArray<FVector> Brakelights;
+	TArray<FApexCarPaintVariant> Paints;
+	int32 DefaultPaint = 0;
+	float FlakeIntensity = 0.35f;
+	float ClearCoatRoughness = 0.03f;
+	FVector BoundsMin = FVector(-230.f, -100.f, 0.f);
+	FVector BoundsMax = FVector(230.f, 100.f, 115.f);
+	float Length = 460.f;
+	float Width = 200.f;           // body without mirrors
+	float Height = 115.f;
+	float MassKg = 0.f;            // 0 = keep the catalog mass
+	float GroundClearance = 10.f;
+	float MaxRaiseCm = 4.5f;       // suspension travel up before the tyre enters the arch
+	float MaxDropCm = 8.f;
+	TMap<FName, FApexCarMaterialDef> Materials;   // key: slot name without "M_" ("Paint", "Brakelight", ...)
+
+	const FApexCarPaintVariant* GetPaint(int32 Index) const { return Paints.IsValidIndex(Index) ? &Paints[Index] : nullptr; }
+	/** Variant whose base colour matches Paint (within a small tolerance), else INDEX_NONE. */
+	int32 FindPaint(const FLinearColor& Paint) const;
+};
+
 namespace ApexCatalog
 {
+	/** Imported car data by import id (the "cars" keys of imported_assets.json; parsed once). Null if none. */
+	NEONAPEX_API const FApexCarImport* FindCarImport(FName ImportId);
+
 	/** All cars in garage order. Index is stable and is what ApexGameInstance stores. */
 	NEONAPEX_API const TArray<FApexCarSpec>& GetCars();
 	NEONAPEX_API const FApexCarSpec& GetCar(int32 Index);   // clamps index

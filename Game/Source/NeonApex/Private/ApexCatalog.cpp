@@ -2,8 +2,373 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 #define LOCTEXT_NAMESPACE "ApexCatalog"
+
+// ---------------------------------------------------------------------------------------------
+// Car imports: the "cars" section of Content/NeonApex/Data/imported_assets.json (apex_import_assets.py).
+// Parsed once; every key is optional so a partial or older file degrades to the placeholder body.
+// ---------------------------------------------------------------------------------------------
+namespace ApexCarImportParse
+{
+	using FObj = TSharedPtr<FJsonObject>;
+
+	FObj GetObj(const FObj& O, const TCHAR* Key)
+	{
+		const TSharedPtr<FJsonObject>* Out = nullptr;
+		return (O && O->TryGetObjectField(Key, Out) && Out) ? *Out : FObj();
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* GetArr(const FObj& O, const TCHAR* Key)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Out = nullptr;
+		return (O && O->TryGetArrayField(Key, Out)) ? Out : nullptr;
+	}
+
+	float GetNum(const FObj& O, const TCHAR* Key, float Default)
+	{
+		double V = 0.0;
+		return (O && O->TryGetNumberField(Key, V)) ? (float)V : Default;
+	}
+
+	FString GetStr(const FObj& O, const TCHAR* Key)
+	{
+		FString V;
+		return (O && O->TryGetStringField(Key, V)) ? V : FString();
+	}
+
+	bool ValueToVec(const TSharedPtr<FJsonValue>& V, FVector& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+		if (!V.IsValid() || !V->TryGetArray(A) || !A || A->Num() < 3)
+		{
+			return false;
+		}
+		Out = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber());
+		return true;
+	}
+
+	bool GetVec(const FObj& O, const TCHAR* Key, FVector& Out)
+	{
+		return O && ValueToVec(O->TryGetField(Key), Out);
+	}
+
+	void GetVecList(const FObj& O, const TCHAR* Key, TArray<FVector>& Out)
+	{
+		if (const TArray<TSharedPtr<FJsonValue>>* A = GetArr(O, Key))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *A)
+			{
+				FVector P;
+				if (ValueToVec(V, P))
+				{
+					Out.Add(P);
+				}
+			}
+		}
+	}
+
+	/** "#RRGGBB" (sRGB) -> linear colour. */
+	bool HexToLinear(const FString& Hex, FLinearColor& Out)
+	{
+		if (Hex.Len() < 6)
+		{
+			return false;
+		}
+		Out = FLinearColor(FColor::FromHex(Hex));
+		return true;
+	}
+
+	FLinearColor GetHex(const FObj& O, const TCHAR* Key, const FLinearColor& Default)
+	{
+		FLinearColor C = Default;
+		HexToLinear(GetStr(O, Key), C);
+		return C;
+	}
+
+	/** "/Game/A/B/SM_Body.SM_Body" + "SM_Caliper" -> "/Game/A/B/SM_Caliper.SM_Caliper". */
+	FString SiblingObjectPath(const FString& RefObjectPath, const FString& AssetName)
+	{
+		if (AssetName.IsEmpty())
+		{
+			return FString();
+		}
+		if (AssetName.StartsWith(TEXT("/")))
+		{
+			return AssetName.Contains(TEXT(".")) ? AssetName : AssetName + TEXT(".") + FPaths::GetBaseFilename(AssetName);
+		}
+		int32 Slash = INDEX_NONE;
+		if (!RefObjectPath.FindLastChar(TEXT('/'), Slash))
+		{
+			return FString();
+		}
+		return RefObjectPath.Left(Slash + 1) + AssetName + TEXT(".") + AssetName;
+	}
+
+	bool ParseCar(FName Id, const FObj& Entry, FApexCarImport& Car)
+	{
+		Car.Id = Id;
+		Car.BodyMesh = GetStr(Entry, TEXT("body"));
+		if (Car.BodyMesh.IsEmpty())
+		{
+			return false; // nothing to show: keep the placeholder
+		}
+		const FObj CJ = GetObj(Entry, TEXT("car_json"));
+		Car.DisplayName = GetStr(CJ, TEXT("display_name"));
+
+		// ---- dims / bounds
+		const FObj Dims = GetObj(CJ, TEXT("dims_cm"));
+		Car.Length = GetNum(Dims, TEXT("length"), Car.Length);
+		Car.Width = GetNum(Dims, TEXT("width_body_no_mirrors"), GetNum(Dims, TEXT("width"), Car.Width));
+		Car.Height = GetNum(Dims, TEXT("height"), Car.Height);
+		const FObj Bounds = GetObj(CJ, TEXT("bounds_cm"));
+		if (!GetVec(Bounds, TEXT("min"), Car.BoundsMin) || !GetVec(Bounds, TEXT("max"), Car.BoundsMax))
+		{
+			Car.BoundsMin = FVector(-Car.Length * 0.5f, -Car.Width * 0.5f, 0.f);
+			Car.BoundsMax = FVector(Car.Length * 0.5f, Car.Width * 0.5f, Car.Height);
+		}
+		Car.MassKg = GetNum(CJ, TEXT("mass_kg"), 0.f);
+		const FObj Clear = GetObj(CJ, TEXT("ground_clearance_cm"));
+		Car.GroundClearance = GetNum(Clear, TEXT("floor_shell_min_z"), GetNum(Clear, TEXT("body_min_z"), Car.GroundClearance));
+		const FObj Susp = GetObj(CJ, TEXT("suspension"));
+		Car.MaxRaiseCm = FMath::Max(GetNum(Susp, TEXT("max_raise_cm"), Car.MaxRaiseCm), 0.5f);
+		Car.MaxDropCm = FMath::Max(GetNum(Susp, TEXT("max_drop_cm"), Car.MaxDropCm), 0.5f);
+
+		// ---- wheels
+		static const TCHAR* WheelKeys[4] = { TEXT("wheel_fl"), TEXT("wheel_fr"), TEXT("wheel_rl"), TEXT("wheel_rr") };
+		static const TCHAR* CaliperKeys[4] = { TEXT("caliper_fl"), TEXT("caliper_fr"), TEXT("caliper_rl"), TEXT("caliper_rr") };
+		const FObj WheelBones = GetObj(CJ, TEXT("wheel_bones"));
+		const FObj Bones = GetObj(CJ, TEXT("bones"));
+		const FObj RadiusObj = GetObj(CJ, TEXT("wheel_radius_cm"));
+		const FObj WidthObj = GetObj(CJ, TEXT("wheel_width_cm"));
+		const FObj TrackObj = GetObj(CJ, TEXT("track_width_cm"));
+		const float Wheelbase = GetNum(CJ, TEXT("wheelbase_cm"), Car.Length * 0.6f);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const bool bFront = i < 2;
+			const bool bLeft = (i % 2) == 0;
+			const TCHAR* Axle = bFront ? TEXT("front") : TEXT("rear");
+			const float R = GetNum(RadiusObj, Axle, 35.f);
+			Car.WheelRadius[i] = FMath::Clamp(R, 15.f, 70.f);
+			Car.WheelWidth[i] = GetNum(WidthObj, Axle, 26.f);
+			if (!GetVec(WheelBones, WheelKeys[i], Car.Hub[i]) && !GetVec(Bones, WheelKeys[i], Car.Hub[i]))
+			{
+				const float HalfTrack = GetNum(TrackObj, Axle, Car.Width * 0.82f) * 0.5f;
+				Car.Hub[i] = FVector(bFront ? Wheelbase * 0.5f : -Wheelbase * 0.5f, bLeft ? -HalfTrack : HalfTrack, Car.WheelRadius[i]);
+			}
+		}
+		// Wheel meshes: left as given, right = "_r" key or the mirrored left mesh; rear falls back to front.
+		const FString FrontL = GetStr(Entry, TEXT("wheel_front"));
+		const FString FrontR = GetStr(Entry, TEXT("wheel_front_r"));
+		const FString RearL = GetStr(Entry, TEXT("wheel_rear"));
+		const FString RearR = GetStr(Entry, TEXT("wheel_rear_r"));
+		Car.WheelMesh[0] = FrontL;
+		Car.WheelMesh[1] = FrontR.IsEmpty() ? FrontL : FrontR;
+		Car.bWheelMirrored[1] = FrontR.IsEmpty();
+		Car.WheelMesh[2] = RearL.IsEmpty() ? FrontL : RearL;
+		const bool bRearRMissing = RearR.IsEmpty();
+		Car.WheelMesh[3] = bRearRMissing ? (RearL.IsEmpty() ? Car.WheelMesh[1] : RearL) : RearR;
+		Car.bWheelMirrored[3] = bRearRMissing && (!RearL.IsEmpty() || Car.bWheelMirrored[1]);
+
+		// Calipers: the entry may carry full paths ("calipers": {"caliper_fl": "/Game/..."}); otherwise car_json names
+		// a mesh that was imported next to the body.
+		const FObj CaliperPaths = GetObj(Entry, TEXT("calipers"));
+		const FObj Calipers = GetObj(CJ, TEXT("calipers"));
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FObj C = GetObj(Calipers, CaliperKeys[i]);
+			Car.CaliperPos[i] = Car.Hub[i];
+			if (!C && !CaliperPaths)
+			{
+				continue;
+			}
+			GetVec(C, TEXT("pos"), Car.CaliperPos[i]);
+			Car.CaliperAngleDeg[i] = GetNum(C, TEXT("angle_deg"), 0.f);
+			FString Path = GetStr(CaliperPaths, CaliperKeys[i]);
+			if (Path.IsEmpty())
+			{
+				Path = SiblingObjectPath(Car.BodyMesh, GetStr(C, TEXT("mesh")));
+			}
+			Car.CaliperMesh[i] = Path;
+		}
+
+		// ---- exhausts (fall back to the exhaust bones: exhaust_bones {name: {pos, dir}})
+		if (const TArray<TSharedPtr<FJsonValue>>* Ex = GetArr(CJ, TEXT("exhausts")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *Ex)
+			{
+				const FObj E = V.IsValid() ? V->AsObject() : FObj();
+				FApexCarExhaust X;
+				if (!GetVec(E, TEXT("pos"), X.Pos))
+				{
+					continue;
+				}
+				FVector Dir;
+				if (GetVec(E, TEXT("dir"), Dir) && !Dir.IsNearlyZero())
+				{
+					X.Dir = Dir.GetSafeNormal();
+				}
+				X.RadiusCm = FMath::Clamp(GetNum(E, TEXT("radius_cm"), 4.f), 1.f, 20.f);
+				Car.Exhausts.Add(X);
+			}
+		}
+		if (Car.Exhausts.Num() == 0)
+		{
+			if (const FObj EB = GetObj(CJ, TEXT("exhaust_bones")))
+			{
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : EB->Values)
+				{
+					const FObj E = Pair.Value.IsValid() ? Pair.Value->AsObject() : FObj();
+					FApexCarExhaust X;
+					if (GetVec(E, TEXT("pos"), X.Pos))
+					{
+						FVector Dir;
+						if (GetVec(E, TEXT("dir"), Dir) && !Dir.IsNearlyZero())
+						{
+							X.Dir = Dir.GetSafeNormal();
+						}
+						Car.Exhausts.Add(X);
+					}
+				}
+			}
+		}
+
+		// ---- lights
+		GetVecList(CJ, TEXT("headlights"), Car.Headlights);
+		GetVecList(CJ, TEXT("taillights"), Car.Taillights);
+		GetVecList(CJ, TEXT("brakelights"), Car.Brakelights);
+
+		// ---- paint
+		const FObj PaintSetup = GetObj(CJ, TEXT("paint_setup"));
+		Car.FlakeIntensity = GetNum(PaintSetup, TEXT("flake_intensity"), Car.FlakeIntensity);
+		Car.ClearCoatRoughness = GetNum(PaintSetup, TEXT("clearcoat_roughness"), Car.ClearCoatRoughness);
+		const FString DefaultName = GetStr(CJ, TEXT("default_variant"));
+		if (const TArray<TSharedPtr<FJsonValue>>* PV = GetArr(CJ, TEXT("paint_variants")))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *PV)
+			{
+				const FObj P = V.IsValid() ? V->AsObject() : FObj();
+				FApexCarPaintVariant Var;
+				if (!P || !HexToLinear(GetStr(P, TEXT("base_hex")), Var.Base))
+				{
+					continue;
+				}
+				Var.Name = GetStr(P, TEXT("name"));
+				Var.Accent = GetHex(P, TEXT("accent_hex"), Var.Accent);
+				Var.Underglow = GetHex(P, TEXT("underglow_hex"), Var.Accent);
+				Var.Metallic = GetNum(P, TEXT("metallic"), Var.Metallic);
+				Var.Roughness = GetNum(P, TEXT("roughness"), Var.Roughness);
+				Var.Coat = GetNum(P, TEXT("coat"), Var.Coat);
+				if (!DefaultName.IsEmpty() && Var.Name == DefaultName)
+				{
+					Car.DefaultPaint = Car.Paints.Num();
+				}
+				Car.Paints.Add(Var);
+			}
+		}
+		if (Car.Paints.Num() == 0 && PaintSetup)
+		{
+			FApexCarPaintVariant Var;
+			if (HexToLinear(GetStr(PaintSetup, TEXT("base_hex")), Var.Base))
+			{
+				Var.Name = TEXT("Default");
+				Var.Metallic = GetNum(PaintSetup, TEXT("metallic"), Var.Metallic);
+				Var.Roughness = GetNum(PaintSetup, TEXT("roughness"), Var.Roughness);
+				Car.Paints.Add(Var);
+			}
+		}
+
+		// ---- per-slot PBR values
+		if (const FObj Mats = GetObj(CJ, TEXT("materials")))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Mats->Values)
+			{
+				const FObj M = Pair.Value.IsValid() ? Pair.Value->AsObject() : FObj();
+				if (!M)
+				{
+					continue;
+				}
+				FApexCarMaterialDef Def;
+				Def.Color = GetHex(M, TEXT("color"), Def.Color);
+				Def.Metallic = GetNum(M, TEXT("metallic"), Def.Metallic);
+				Def.Roughness = GetNum(M, TEXT("roughness"), Def.Roughness);
+				Def.Alpha = GetNum(M, TEXT("alpha"), Def.Alpha);
+				Def.Coat = GetNum(M, TEXT("coat"), Def.Coat);
+				Def.CoatRoughness = GetNum(M, TEXT("coat_roughness"), Def.CoatRoughness);
+				Def.bEmissive = HexToLinear(GetStr(M, TEXT("emission")), Def.Emission);
+				Def.Strength = GetNum(M, TEXT("strength"), Def.bEmissive ? 1.f : 0.f);
+				Def.BrakeStrength = GetNum(M, TEXT("brake_strength"), 0.f);
+				FString Slot = Pair.Key;
+				Slot.RemoveFromStart(TEXT("M_"));
+				Car.Materials.Add(FName(*Slot), Def);
+			}
+		}
+		return true;
+	}
+
+	TMap<FName, FApexCarImport> LoadAll()
+	{
+		TMap<FName, FApexCarImport> Out;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("NeonApex/Data/imported_assets.json");
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path))
+		{
+			UE_LOG(LogApex, Log, TEXT("Car imports: %s not found; all cars use placeholder bodies."), *Path);
+			return Out;
+		}
+		FObj Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+		{
+			UE_LOG(LogApex, Warning, TEXT("Car imports: could not parse %s; all cars use placeholder bodies."), *Path);
+			return Out;
+		}
+		if (const FObj Cars = GetObj(Root, TEXT("cars")))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Cars->Values)
+			{
+				const FObj Entry = Pair.Value.IsValid() ? Pair.Value->AsObject() : FObj();
+				FApexCarImport Car;
+				const FName Id(*Pair.Key);
+				if (Entry && ParseCar(Id, Entry, Car))
+				{
+					UE_LOG(LogApex, Log, TEXT("Car import '%s': %d exhausts, %d paint variants."), *Pair.Key, Car.Exhausts.Num(), Car.Paints.Num());
+					Out.Add(Id, MoveTemp(Car));
+				}
+			}
+		}
+		return Out;
+	}
+}
+
+int32 FApexCarImport::FindPaint(const FLinearColor& Paint) const
+{
+	int32 Best = INDEX_NONE;
+	float BestDist = 0.0025f; // squared linear distance: same swatch, allowing for save-game float noise
+	for (int32 i = 0; i < Paints.Num(); ++i)
+	{
+		const FLinearColor& B = Paints[i].Base;
+		const float D = FMath::Square(B.R - Paint.R) + FMath::Square(B.G - Paint.G) + FMath::Square(B.B - Paint.B);
+		if (D < BestDist)
+		{
+			BestDist = D;
+			Best = i;
+		}
+	}
+	return Best;
+}
+
+const FApexCarImport* ApexCatalog::FindCarImport(FName ImportId)
+{
+	static const TMap<FName, FApexCarImport> Imports = ApexCarImportParse::LoadAll();
+	return ImportId.IsNone() ? nullptr : Imports.Find(ImportId);
+}
 
 namespace
 {
@@ -21,7 +386,9 @@ namespace
 
 const TArray<FApexCarSpec>& ApexCatalog::GetCars()
 {
-	static const TArray<FApexCarSpec> Cars = {
+	static const TArray<FApexCarSpec> Cars = []
+	{
+		TArray<FApexCarSpec> List = {
 		MakeCar("sparrow", LOCTEXT("Sparrow", "SPARROW LX"), LOCTEXT("SparrowTag", "Tiny, twitchy, fearless."),
 			EApexCarClass::D, EApexBodyStyle::Hatch, 245.f, 3.9f, 0.85f, 0.55f, 1050.f, FVector(390, 185, 135), 33.f,
 			FLinearColor(1.0f, 0.75f, 0.05f), FLinearColor(1.0f, 0.2f, 0.9f), 0),
@@ -46,7 +413,34 @@ const TArray<FApexCarSpec>& ApexCatalog::GetCars()
 		MakeCar("phantomx", LOCTEXT("Phantom", "PHANTOM APEX-X"), LOCTEXT("PhantomTag", "The final boss of the garage."),
 			EApexCarClass::S, EApexBodyStyle::Wedge, 385.f, 2.1f, 0.75f, 1.0f, 1350.f, FVector(475, 204, 104), 37.f,
 			FLinearColor(0.45f, 0.0f, 0.95f), FLinearColor(1.0f, 0.3f, 0.0f), 60000),
-	};
+		};
+
+		// Imported cars (catalog id == import id): the import supplies the body, size, mass and default paint.
+		// Handling stats stay designer-tuned here. Cars without an import are untouched.
+		for (FApexCarSpec& C : List)
+		{
+			const FApexCarImport* Imp = FindCarImport(C.Id);
+			if (!Imp)
+			{
+				continue;
+			}
+			// BodyMesh / WheelMesh stay empty: the vehicle reads the import through ImportId, and if the body fails
+			// to load the placeholder path must not pick up a lone imported wheel scaled to placeholder geometry.
+			C.ImportId = Imp->Id;
+			C.BodyExtent = FVector(Imp->Length, Imp->Width, Imp->Height);
+			C.WheelRadius = 0.25f * (Imp->WheelRadius[0] + Imp->WheelRadius[1] + Imp->WheelRadius[2] + Imp->WheelRadius[3]);
+			if (Imp->MassKg > 300.f)
+			{
+				C.MassKg = Imp->MassKg;
+			}
+			if (const FApexCarPaintVariant* P = Imp->GetPaint(Imp->DefaultPaint))
+			{
+				C.DefaultPaint = P->Base;
+				C.AccentGlow = P->Underglow;
+			}
+		}
+		return List;
+	}();
 	return Cars;
 }
 

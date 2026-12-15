@@ -1,0 +1,1181 @@
+{
+  "vehicles": {
+    "SM_Traffic_Hatchback": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_Hatchback.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_Hatchback_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_Hatchback_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/Hatchback.glb",
+      "tris": {
+        "body": 2100,
+        "wheel": 404,
+        "total_with_4_wheels": 3716,
+        "wrecked_body": 4000
+      },
+      "length_cm": 405.0,
+      "width_cm": 209.3,
+      "height_cm": 153.5,
+      "wheelbase_cm": 250.0,
+      "track_cm": 150.0,
+      "wheel_radius_cm": 31.0,
+      "wheel_width_cm": 20.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          125.0,
+          -75.0,
+          31.0
+        ],
+        "FR": [
+          125.0,
+          75.0,
+          31.0
+        ],
+        "RL": [
+          -125.0,
+          -75.0,
+          31.0
+        ],
+        "RR": [
+          -125.0,
+          75.0,
+          31.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            104.7,
+            -77.0,
+            31.0
+          ],
+          "FR": [
+            110.1,
+            72.7,
+            31.0
+          ],
+          "RL": [
+            -128.4,
+            -68.8,
+            31.0
+          ],
+          "RR": [
+            -122.9,
+            80.9,
+            31.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          3.0,
+          -1.5,
+          2.0
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 143.8,
+        "min_z_cm": 11.14,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            198.0,
+            -60.0,
+            72.0
+          ],
+          [
+            198.0,
+            60.0,
+            72.0
+          ]
+        ],
+        "tail": [
+          [
+            -198.0,
+            -66.0,
+            85.0
+          ],
+          [
+            -198.0,
+            66.0,
+            85.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_Headlight",
+        "M_Taillight"
+      ],
+      "paint_variants": [
+        {
+          "name": "Volt Lime",
+          "base_hex": "#9BE22B",
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Arctic",
+          "base_hex": "#E9ECF0",
+          "metallic": 0.3,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Coral",
+          "base_hex": "#FF5A4E",
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Midnight",
+          "base_hex": "#1B2340",
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 1100,
+      "collision": [
+        "UCX_SM_Traffic_Hatchback_00",
+        "UCX_SM_Traffic_Hatchback_01"
+      ]
+    },
+    "SM_Traffic_Sedan": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_Sedan.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_Sedan_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_Sedan_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/Sedan.glb",
+      "tris": {
+        "body": 2084,
+        "wheel": 404,
+        "total_with_4_wheels": 3700,
+        "wrecked_body": 4168
+      },
+      "length_cm": 489.0,
+      "width_cm": 216.8,
+      "height_cm": 147.0,
+      "wheelbase_cm": 282.0,
+      "track_cm": 156.0,
+      "wheel_radius_cm": 33.0,
+      "wheel_width_cm": 22.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          141.0,
+          -78.0,
+          33.0
+        ],
+        "FR": [
+          141.0,
+          78.0,
+          33.0
+        ],
+        "RL": [
+          -141.0,
+          -78.0,
+          33.0
+        ],
+        "RR": [
+          -141.0,
+          78.0,
+          33.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            120.4,
+            -80.2,
+            33.0
+          ],
+          "FR": [
+            125.6,
+            75.5,
+            33.0
+          ],
+          "RL": [
+            -144.2,
+            -71.7,
+            33.0
+          ],
+          "RR": [
+            -139.0,
+            84.0,
+            33.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          2.76,
+          -1.38,
+          1.84
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 162.8,
+        "min_z_cm": 11.42,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            238.0,
+            -62.0,
+            71.0
+          ],
+          [
+            238.0,
+            62.0,
+            71.0
+          ]
+        ],
+        "tail": [
+          [
+            -242.0,
+            -60.0,
+            86.0
+          ],
+          [
+            -242.0,
+            60.0,
+            86.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_Headlight",
+        "M_Taillight"
+      ],
+      "paint_variants": [
+        {
+          "name": "Silver",
+          "base_hex": "#AEB4BD",
+          "metallic": 0.8,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Graphite",
+          "base_hex": "#3A3F48",
+          "metallic": 0.7,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Wine",
+          "base_hex": "#6E1230",
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Pearl",
+          "base_hex": "#EDEBE4",
+          "metallic": 0.3,
+          "roughness": 0.3,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 1450,
+      "collision": [
+        "UCX_SM_Traffic_Sedan_00",
+        "UCX_SM_Traffic_Sedan_01"
+      ]
+    },
+    "SM_Traffic_Taxi": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_Taxi.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_Taxi_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_Taxi_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/Taxi.glb",
+      "tris": {
+        "body": 2200,
+        "wheel": 404,
+        "total_with_4_wheels": 3816,
+        "wrecked_body": 4182
+      },
+      "length_cm": 495.5,
+      "width_cm": 216.8,
+      "height_cm": 174.0,
+      "wheelbase_cm": 282.0,
+      "track_cm": 156.0,
+      "wheel_radius_cm": 33.0,
+      "wheel_width_cm": 22.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          141.0,
+          -78.0,
+          33.0
+        ],
+        "FR": [
+          141.0,
+          78.0,
+          33.0
+        ],
+        "RL": [
+          -141.0,
+          -78.0,
+          33.0
+        ],
+        "RR": [
+          -141.0,
+          78.0,
+          33.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            119.2,
+            -80.2,
+            33.0
+          ],
+          "FR": [
+            124.4,
+            75.6,
+            33.0
+          ],
+          "RL": [
+            -144.2,
+            -71.8,
+            33.0
+          ],
+          "RR": [
+            -139.1,
+            83.9,
+            33.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          2.72,
+          -1.36,
+          1.82
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 164.0,
+        "min_z_cm": 11.12,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            238.0,
+            -62.0,
+            71.0
+          ],
+          [
+            238.0,
+            62.0,
+            71.0
+          ]
+        ],
+        "tail": [
+          [
+            -242.0,
+            -60.0,
+            86.0
+          ],
+          [
+            -242.0,
+            60.0,
+            86.0
+          ]
+        ],
+        "roof_sign": [
+          [
+            -42.0,
+            -0.0,
+            163.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_Headlight",
+        "M_Taillight",
+        "M_Chrome",
+        "M_TaxiSign"
+      ],
+      "paint_variants": [
+        {
+          "name": "Rift Amber",
+          "base_hex": "#FFB000",
+          "metallic": 0.4,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Night Black",
+          "base_hex": "#15171C",
+          "metallic": 0.5,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Cab Green",
+          "base_hex": "#1EA672",
+          "metallic": 0.4,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Harbor Blue",
+          "base_hex": "#2E6BD8",
+          "metallic": 0.5,
+          "roughness": 0.3,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 1500,
+      "collision": [
+        "UCX_SM_Traffic_Taxi_00",
+        "UCX_SM_Traffic_Taxi_01"
+      ]
+    },
+    "SM_Traffic_Police": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_Police.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_Police_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_Police_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/Police.glb",
+      "tris": {
+        "body": 2592,
+        "wheel": 404,
+        "total_with_4_wheels": 4208,
+        "wrecked_body": 4146
+      },
+      "length_cm": 498.0,
+      "width_cm": 220.6,
+      "height_cm": 156.0,
+      "wheelbase_cm": 282.0,
+      "track_cm": 160.0,
+      "wheel_radius_cm": 34.0,
+      "wheel_width_cm": 22.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          141.0,
+          -80.0,
+          34.0
+        ],
+        "FR": [
+          141.0,
+          80.0,
+          34.0
+        ],
+        "RL": [
+          -141.0,
+          -80.0,
+          34.0
+        ],
+        "RR": [
+          -141.0,
+          80.0,
+          34.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            124.4,
+            -82.3,
+            34.0
+          ],
+          "FR": [
+            129.7,
+            77.5,
+            34.0
+          ],
+          "RL": [
+            -144.3,
+            -73.8,
+            34.0
+          ],
+          "RR": [
+            -139.0,
+            85.9,
+            34.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          2.71,
+          -1.36,
+          1.81
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 169.9,
+        "min_z_cm": 9.21,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            240.0,
+            -60.0,
+            58.0
+          ],
+          [
+            240.0,
+            60.0,
+            58.0
+          ]
+        ],
+        "tail": [
+          [
+            -245.0,
+            -58.0,
+            90.0
+          ],
+          [
+            -245.0,
+            58.0,
+            90.0
+          ]
+        ],
+        "lightbar_red": [
+          [
+            -42.0,
+            -31.0,
+            151.0
+          ]
+        ],
+        "lightbar_blue": [
+          [
+            -42.0,
+            31.0,
+            151.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_Headlight",
+        "M_Taillight",
+        "M_LightbarRed",
+        "M_LightbarBlue",
+        "M_Decal_Patrol"
+      ],
+      "paint_variants": [
+        {
+          "name": "Patrol Navy",
+          "base_hex": "#141B33",
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Patrol White",
+          "base_hex": "#E6E9EE",
+          "metallic": 0.3,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Stealth Black",
+          "base_hex": "#0E0F12",
+          "metallic": 0.7,
+          "roughness": 0.25,
+          "coat": 1.0
+        },
+        {
+          "name": "Interceptor Blue",
+          "base_hex": "#2246B8",
+          "metallic": 0.6,
+          "roughness": 0.3,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 1700,
+      "collision": [
+        "UCX_SM_Traffic_Police_00",
+        "UCX_SM_Traffic_Police_01"
+      ]
+    },
+    "SM_Traffic_Van": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_Van.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_Van_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_Van_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/Van.glb",
+      "tris": {
+        "body": 1868,
+        "wheel": 416,
+        "total_with_4_wheels": 3532,
+        "wrecked_body": 4026
+      },
+      "length_cm": 539.0,
+      "width_cm": 242.0,
+      "height_cm": 252.0,
+      "wheelbase_cm": 330.0,
+      "track_cm": 173.0,
+      "wheel_radius_cm": 36.0,
+      "wheel_width_cm": 23.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          165.0,
+          -86.5,
+          36.0
+        ],
+        "FR": [
+          165.0,
+          86.5,
+          36.0
+        ],
+        "RL": [
+          -165.0,
+          -86.5,
+          36.0
+        ],
+        "RR": [
+          -165.0,
+          86.5,
+          36.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            147.0,
+            -89.2,
+            36.0
+          ],
+          "FR": [
+            152.2,
+            83.6,
+            36.0
+          ],
+          "RL": [
+            -168.2,
+            -80.0,
+            36.0
+          ],
+          "RR": [
+            -163.0,
+            92.8,
+            36.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          2.5,
+          -1.25,
+          1.67
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 194.0,
+        "min_z_cm": 10.14,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            268.0,
+            -72.0,
+            92.0
+          ],
+          [
+            268.0,
+            72.0,
+            92.0
+          ]
+        ],
+        "tail": [
+          [
+            -263.0,
+            -90.0,
+            105.0
+          ],
+          [
+            -263.0,
+            90.0,
+            105.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_Headlight",
+        "M_Taillight",
+        "M_Decal_Parcel"
+      ],
+      "paint_variants": [
+        {
+          "name": "Fleet White",
+          "base_hex": "#E8EAEE",
+          "metallic": 0.2,
+          "roughness": 0.4,
+          "coat": 1.0
+        },
+        {
+          "name": "Parcel Yellow",
+          "base_hex": "#FFC21A",
+          "metallic": 0.3,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Slate",
+          "base_hex": "#4C5563",
+          "metallic": 0.4,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Rift Violet",
+          "base_hex": "#5A2FC0",
+          "metallic": 0.5,
+          "roughness": 0.3,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 2600,
+      "collision": [
+        "UCX_SM_Traffic_Van_00"
+      ]
+    },
+    "SM_Traffic_BoxTruck": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_BoxTruck.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_BoxTruck_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_BoxTruck_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/BoxTruck.glb",
+      "tris": {
+        "body": 1368,
+        "wheel": 416,
+        "total_with_4_wheels": 3032,
+        "wrecked_body": 2884
+      },
+      "length_cm": 763.5,
+      "width_cm": 285.0,
+      "height_cm": 365.0,
+      "wheelbase_cm": 430.0,
+      "track_cm": 205.0,
+      "wheel_radius_cm": 48.0,
+      "wheel_width_cm": 30.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          215.0,
+          -102.5,
+          48.0
+        ],
+        "FR": [
+          215.0,
+          102.5,
+          48.0
+        ],
+        "RL": [
+          -215.0,
+          -102.5,
+          48.0
+        ],
+        "RR": [
+          -215.0,
+          102.5,
+          48.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            211.1,
+            -105.3,
+            48.0
+          ],
+          "FR": [
+            215.4,
+            99.5,
+            48.0
+          ],
+          "RL": [
+            -217.8,
+            -96.5,
+            48.0
+          ],
+          "RR": [
+            -213.5,
+            108.3,
+            48.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          1.77,
+          -0.88,
+          1.18
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 277.5,
+        "min_z_cm": 29.65,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            348.0,
+            -85.0,
+            82.0
+          ],
+          [
+            348.0,
+            85.0,
+            82.0
+          ]
+        ],
+        "tail": [
+          [
+            -408.0,
+            -95.0,
+            88.0
+          ],
+          [
+            -408.0,
+            95.0,
+            88.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_Chrome",
+        "M_Decal_Haul",
+        "M_Headlight",
+        "M_Taillight"
+      ],
+      "paint_variants": [
+        {
+          "name": "Fleet White",
+          "base_hex": "#E8EAEE",
+          "metallic": 0.2,
+          "roughness": 0.4,
+          "coat": 1.0
+        },
+        {
+          "name": "Hazard Orange",
+          "base_hex": "#FF6A13",
+          "metallic": 0.3,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Steel Blue",
+          "base_hex": "#2F4F7A",
+          "metallic": 0.5,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Forest",
+          "base_hex": "#245C3A",
+          "metallic": 0.4,
+          "roughness": 0.3,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 7500,
+      "collision": [
+        "UCX_SM_Traffic_BoxTruck_00",
+        "UCX_SM_Traffic_BoxTruck_01"
+      ],
+      "paint_note": "M_Paint = cab color; M_PaintAccent = cargo box (default off-white)."
+    },
+    "SM_Traffic_Bus": {
+      "body_fbx": "environment/props/meshes/traffic/SM_Traffic_Bus.fbx",
+      "wheel_fbx": "environment/props/meshes/traffic/SM_Traffic_Bus_Wheel.fbx",
+      "wrecked_fbx": "environment/props/meshes/traffic/SM_Traffic_Bus_Wrecked.fbx",
+      "glb": "environment/props/meshes/traffic/Bus.glb",
+      "tris": {
+        "body": 1562,
+        "wheel": 416,
+        "total_with_4_wheels": 3226,
+        "wrecked_body": 3856
+      },
+      "length_cm": 1219.0,
+      "width_cm": 295.0,
+      "height_cm": 342.5,
+      "wheelbase_cm": 620.0,
+      "track_cm": 217.0,
+      "wheel_radius_cm": 50.0,
+      "wheel_width_cm": 30.0,
+      "wheel_hubs_cm": {
+        "FL": [
+          310.0,
+          -108.5,
+          50.0
+        ],
+        "FR": [
+          310.0,
+          108.5,
+          50.0
+        ],
+        "RL": [
+          -310.0,
+          -108.5,
+          50.0
+        ],
+        "RR": [
+          -310.0,
+          108.5,
+          50.0
+        ]
+      },
+      "wrecked": {
+        "wheel_hubs_cm": {
+          "FL": [
+            308.1,
+            -111.5,
+            50.0
+          ],
+          "FR": [
+            310.9,
+            105.4,
+            50.0
+          ],
+          "RL": [
+            -311.8,
+            -103.5,
+            50.0
+          ],
+          "RR": [
+            -309.0,
+            113.4,
+            50.0
+          ]
+        },
+        "body_tilt_deg_blender_xyz": [
+          1.11,
+          -0.55,
+          0.74
+        ],
+        "front_wheel_extra_rot_deg": {
+          "yaw_toe_in": 12,
+          "roll_camber": 8
+        },
+        "nose_x_cm": 535.3,
+        "min_z_cm": 10.15,
+        "note": "Hubs already include the wreck's tilt and front crush (front hubs pushed back with the crumple zone); every hub is at z = wheel radius, so all four tires touch the ground. Add the extra toe/camber to the front wheels for a broken look, or detach one."
+      },
+      "degenerate_tris": {
+        "body": 0,
+        "wrecked": 0
+      },
+      "lights_cm": {
+        "head": [
+          [
+            597.0,
+            -100.0,
+            78.0
+          ],
+          [
+            597.0,
+            100.0,
+            78.0
+          ]
+        ],
+        "tail": [
+          [
+            -619.0,
+            -110.0,
+            115.0
+          ],
+          [
+            -619.0,
+            110.0,
+            115.0
+          ]
+        ],
+        "dest_sign": [
+          [
+            590.0,
+            0,
+            272.0
+          ]
+        ]
+      },
+      "material_slots": [
+        "M_Paint",
+        "M_Glass",
+        "M_Trim",
+        "M_PaintAccent",
+        "M_BusDest",
+        "M_Headlight",
+        "M_Taillight"
+      ],
+      "paint_variants": [
+        {
+          "name": "Transit Teal",
+          "base_hex": "#14A3A8",
+          "metallic": 0.3,
+          "roughness": 0.35,
+          "coat": 1.0
+        },
+        {
+          "name": "Metro Red",
+          "base_hex": "#C4202B",
+          "metallic": 0.3,
+          "roughness": 0.35,
+          "coat": 1.0
+        },
+        {
+          "name": "Night Line",
+          "base_hex": "#202640",
+          "metallic": 0.4,
+          "roughness": 0.3,
+          "coat": 1.0
+        },
+        {
+          "name": "Express White",
+          "base_hex": "#E6E8EC",
+          "metallic": 0.2,
+          "roughness": 0.35,
+          "coat": 1.0
+        }
+      ],
+      "suggested_mass_kg": 12000,
+      "collision": [
+        "UCX_SM_Traffic_Bus_00"
+      ]
+    }
+  },
+  "materials": {
+    "M_BusDest": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "texture",
+      "emissive_strength": 8.0,
+      "emissive_tex": "textures/T_Traffic_BusDest_E.png"
+    },
+    "M_Chrome": {
+      "base_hex": "#D7DCE2",
+      "metallic": 1.0,
+      "roughness": 0.12
+    },
+    "M_Decal_Haul": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.4,
+      "base_color_tex": "textures/T_Traffic_HaulLivery_BC.png"
+    },
+    "M_Decal_Parcel": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.4,
+      "base_color_tex": "textures/T_Traffic_ParcelLivery_BC.png"
+    },
+    "M_Decal_Patrol": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.35,
+      "base_color_tex": "textures/T_Traffic_PatrolDecal_BC.png"
+    },
+    "M_Glass": {
+      "base_hex": "#0C1322",
+      "metallic": 0.4,
+      "roughness": 0.04
+    },
+    "M_Headlight": {
+      "base_hex": "#F4F8FF",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "emissive_hex": "#E8F6FF",
+      "emissive_strength": 40.0
+    },
+    "M_LightbarBlue": {
+      "base_hex": "#1F5BFF",
+      "metallic": 0.0,
+      "roughness": 0.15,
+      "emissive_hex": "#1F5BFF",
+      "emissive_strength": 60.0
+    },
+    "M_LightbarRed": {
+      "base_hex": "#FF1A2E",
+      "metallic": 0.0,
+      "roughness": 0.15,
+      "emissive_hex": "#FF1A2E",
+      "emissive_strength": 60.0
+    },
+    "M_Paint": {
+      "base_hex": "#C8CCD4",
+      "metallic": 0.6,
+      "roughness": 0.3
+    },
+    "M_PaintAccent": {
+      "base_hex": "#E8EAEE",
+      "metallic": 0.2,
+      "roughness": 0.35
+    },
+    "M_Taillight": {
+      "base_hex": "#FF1030",
+      "metallic": 0.0,
+      "roughness": 0.15,
+      "emissive_hex": "#FF1030",
+      "emissive_strength": 25.0
+    },
+    "M_TaxiSign": {
+      "base_hex": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emissive_hex": "texture",
+      "emissive_strength": 6.0,
+      "base_color_tex": "textures/T_Traffic_TaxiSign_E.png",
+      "emissive_tex": "textures/T_Traffic_TaxiSign_E.png"
+    },
+    "M_Trim": {
+      "base_hex": "#14161B",
+      "metallic": 0.2,
+      "roughness": 0.55
+    }
+  },
+  "notes": "UE space (cm, X fwd, Y right, Z up). Wheels: one left-side wheel mesh per vehicle, pivot at hub; for right-side hubs (FR/RR) use yaw 180. Wheel spin axis = local Y. The yaw-180 instances have their local Y reversed, so NEGATE the spin rate on FR/RR (same signed rate on all four makes the right side spin backwards). Wrecked bodies: use vehicles.<name>.wrecked.wheel_hubs_cm."
+}

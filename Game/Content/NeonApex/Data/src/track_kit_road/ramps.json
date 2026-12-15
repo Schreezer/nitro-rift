@@ -1,0 +1,602 @@
+{
+  "units": "UE space for every field: cm, X forward, Y right (Blender -Y), Z up; rotations in UE degrees (roll/pitch/yaw). Pivot = ramp toe, lateral center, road top. Fields ending in _m/_deg without a position meaning (height_m, length_m, width_m, angles) are plain scalars.",
+  "notes": "SOCKET_Lip = take-off point, X axis = launch direction (use for jump triggers / camera). bounds_ue_cm = mesh AABB in UE space. ucx_deck_check = ray-cast deviation of the UCX collision from the visible deck (must stay < 3 cm).",
+  "pieces": {
+    "SM_Ramp_BarrelRoll": {
+      "length_m": 20.0,
+      "width_m": 8.0,
+      "rise_right_m": 4.5,
+      "lip_pitch_deg": 11.8,
+      "lip_roll_deg": 26.9,
+      "lip_note": "SOCKET_Lip = deck surface frame at the lip centerline: X = centerline tangent, Z = deck normal; the right edge (UE +Y) is the high side",
+      "note": "mirror (scale Y = -1) for a left-rising version",
+      "ucx_deck_check": {
+        "max_above_visual_cm": 1.87,
+        "max_below_visual_cm": 1.22,
+        "samples": 6432,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_BarrelRoll.fbx",
+      "tris": 1779,
+      "materials": [
+        "M_Hazard",
+        "M_SteelPlate",
+        "M_Steel",
+        "M_NeonEdge",
+        "M_NeonEdgeMagenta"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.1,
+          -400.0,
+          -17.5
+        ],
+        "max": [
+          2025.0,
+          400.0,
+          456.6
+        ]
+      },
+      "sockets_ue": {
+        "Lip": {
+          "location_cm": [
+            2000.0,
+            0.0,
+            242.5
+          ],
+          "rotation_deg": {
+            "roll": 26.922,
+            "pitch": 11.791,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Ramp_BarrelRoll_00",
+        "UCX_SM_Ramp_BarrelRoll_01",
+        "UCX_SM_Ramp_BarrelRoll_02",
+        "UCX_SM_Ramp_BarrelRoll_03",
+        "UCX_SM_Ramp_BarrelRoll_04",
+        "UCX_SM_Ramp_BarrelRoll_05",
+        "UCX_SM_Ramp_BarrelRoll_06",
+        "UCX_SM_Ramp_BarrelRoll_07",
+        "UCX_SM_Ramp_BarrelRoll_08",
+        "UCX_SM_Ramp_BarrelRoll_09",
+        "UCX_SM_Ramp_BarrelRoll_10",
+        "UCX_SM_Ramp_BarrelRoll_11",
+        "UCX_SM_Ramp_BarrelRoll_12",
+        "UCX_SM_Ramp_BarrelRoll_13",
+        "UCX_SM_Ramp_BarrelRoll_14",
+        "UCX_SM_Ramp_BarrelRoll_15",
+        "UCX_SM_Ramp_BarrelRoll_16",
+        "UCX_SM_Ramp_BarrelRoll_17",
+        "UCX_SM_Ramp_BarrelRoll_18",
+        "UCX_SM_Ramp_BarrelRoll_19",
+        "UCX_SM_Ramp_BarrelRoll_20",
+        "UCX_SM_Ramp_BarrelRoll_21",
+        "UCX_SM_Ramp_BarrelRoll_22",
+        "UCX_SM_Ramp_BarrelRoll_23",
+        "UCX_SM_Ramp_BarrelRoll_24",
+        "UCX_SM_Ramp_BarrelRoll_25",
+        "UCX_SM_Ramp_BarrelRoll_26",
+        "UCX_SM_Ramp_BarrelRoll_27",
+        "UCX_SM_Ramp_BarrelRoll_28",
+        "UCX_SM_Ramp_BarrelRoll_29",
+        "UCX_SM_Ramp_BarrelRoll_30",
+        "UCX_SM_Ramp_BarrelRoll_31",
+        "UCX_SM_Ramp_BarrelRoll_32",
+        "UCX_SM_Ramp_BarrelRoll_33",
+        "UCX_SM_Ramp_BarrelRoll_34",
+        "UCX_SM_Ramp_BarrelRoll_35",
+        "UCX_SM_Ramp_BarrelRoll_36",
+        "UCX_SM_Ramp_BarrelRoll_37",
+        "UCX_SM_Ramp_BarrelRoll_38",
+        "UCX_SM_Ramp_BarrelRoll_39",
+        "UCX_SM_Ramp_BarrelRoll_40",
+        "UCX_SM_Ramp_BarrelRoll_41",
+        "UCX_SM_Ramp_BarrelRoll_42",
+        "UCX_SM_Ramp_BarrelRoll_43",
+        "UCX_SM_Ramp_BarrelRoll_44",
+        "UCX_SM_Ramp_BarrelRoll_45",
+        "UCX_SM_Ramp_BarrelRoll_46",
+        "UCX_SM_Ramp_BarrelRoll_47",
+        "UCX_SM_Ramp_BarrelRoll_48",
+        "UCX_SM_Ramp_BarrelRoll_49",
+        "UCX_SM_Ramp_BarrelRoll_50",
+        "UCX_SM_Ramp_BarrelRoll_51",
+        "UCX_SM_Ramp_BarrelRoll_52",
+        "UCX_SM_Ramp_BarrelRoll_53",
+        "UCX_SM_Ramp_BarrelRoll_54",
+        "UCX_SM_Ramp_BarrelRoll_55",
+        "UCX_SM_Ramp_BarrelRoll_56",
+        "UCX_SM_Ramp_BarrelRoll_57",
+        "UCX_SM_Ramp_BarrelRoll_58",
+        "UCX_SM_Ramp_BarrelRoll_59",
+        "UCX_SM_Ramp_BarrelRoll_60",
+        "UCX_SM_Ramp_BarrelRoll_61",
+        "UCX_SM_Ramp_BarrelRoll_62",
+        "UCX_SM_Ramp_BarrelRoll_63",
+        "UCX_SM_Ramp_BarrelRoll_64",
+        "UCX_SM_Ramp_BarrelRoll_65",
+        "UCX_SM_Ramp_BarrelRoll_66",
+        "UCX_SM_Ramp_BarrelRoll_67",
+        "UCX_SM_Ramp_BarrelRoll_68",
+        "UCX_SM_Ramp_BarrelRoll_69",
+        "UCX_SM_Ramp_BarrelRoll_70",
+        "UCX_SM_Ramp_BarrelRoll_71",
+        "UCX_SM_Ramp_BarrelRoll_72",
+        "UCX_SM_Ramp_BarrelRoll_73",
+        "UCX_SM_Ramp_BarrelRoll_74",
+        "UCX_SM_Ramp_BarrelRoll_75",
+        "UCX_SM_Ramp_BarrelRoll_76",
+        "UCX_SM_Ramp_BarrelRoll_77",
+        "UCX_SM_Ramp_BarrelRoll_78",
+        "UCX_SM_Ramp_BarrelRoll_79",
+        "UCX_SM_Ramp_BarrelRoll_80",
+        "UCX_SM_Ramp_BarrelRoll_81",
+        "UCX_SM_Ramp_BarrelRoll_82",
+        "UCX_SM_Ramp_BarrelRoll_83"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_BarrelRoll.glb"
+    },
+    "SM_Ramp_CrashedTrailer": {
+      "length_m": 16.88,
+      "roof_lip_height_m": 4.32,
+      "launch_angle_deg": 16.0,
+      "below_road_m": 2.48,
+      "below_road_note": "the buried rear of the trailer reaches 2.48 m below road top (z 0), by design: on ground-level roads it disappears into the 0.6 m road skirt and the terrain under it. Do not place it on elevated decks / bridges (the tail would poke out under the deck) unless the deck underside is hidden; it needs >= 2.5 m of clearance below road top. Collision (UCX) stays above z 0.",
+      "ucx_deck_check": {
+        "max_above_visual_cm": 0.0,
+        "max_below_visual_cm": 0.0,
+        "samples": 1961,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_CrashedTrailer.fbx",
+      "tris": 906,
+      "materials": [
+        "M_TrailerPaint",
+        "M_Hazard",
+        "M_SteelPlate",
+        "M_Rim",
+        "M_TrailerAccent",
+        "M_Steel",
+        "M_NeonEdgeAmber",
+        "M_Dirt",
+        "M_Road",
+        "M_RoadEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -630.4,
+          -247.7
+        ],
+        "max": [
+          1780.1,
+          654.3,
+          434.6
+        ]
+      },
+      "sockets_ue": {
+        "Lip": {
+          "location_cm": [
+            1638.28,
+            0.0,
+            431.68
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 16.0,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Ramp_CrashedTrailer_00",
+        "UCX_SM_Ramp_CrashedTrailer_01",
+        "UCX_SM_Ramp_CrashedTrailer_02",
+        "UCX_SM_Ramp_CrashedTrailer_03",
+        "UCX_SM_Ramp_CrashedTrailer_04"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_CrashedTrailer.glb"
+    },
+    "SM_Ramp_Kicker": {
+      "height_m": 1.5,
+      "length_m": 6.0,
+      "width_m": 6.0,
+      "lip_angle_deg": 26.6,
+      "ucx_deck_check": {
+        "max_above_visual_cm": 1.04,
+        "max_below_visual_cm": 0.0,
+        "samples": 1525,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_Kicker.fbx",
+      "tris": 301,
+      "materials": [
+        "M_Hazard",
+        "M_SteelPlate",
+        "M_Steel",
+        "M_NeonEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -300.0,
+          0.0
+        ],
+        "max": [
+          611.0,
+          300.0,
+          150.0
+        ]
+      },
+      "sockets_ue": {
+        "Lip": {
+          "location_cm": [
+            600.0,
+            0.0,
+            150.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 26.565,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Ramp_Kicker_00",
+        "UCX_SM_Ramp_Kicker_01",
+        "UCX_SM_Ramp_Kicker_02",
+        "UCX_SM_Ramp_Kicker_03",
+        "UCX_SM_Ramp_Kicker_04",
+        "UCX_SM_Ramp_Kicker_05"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_Kicker.glb"
+    },
+    "SM_Ramp_Landing": {
+      "height_m": 4.0,
+      "length_m": 20.0,
+      "width_m": 8.0,
+      "note": "high end at the pivot (x = 0), descends along +X; pairs with SM_Ramp_Launch_Medium (gap ~25-40 m)",
+      "ucx_deck_check": {
+        "max_above_visual_cm": 1.16,
+        "max_below_visual_cm": 1.1,
+        "samples": 6633,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_Landing.fbx",
+      "tris": 817,
+      "materials": [
+        "M_Hazard",
+        "M_SteelPlate",
+        "M_RoadEdge",
+        "M_NeonEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -400.0,
+          0.0
+        ],
+        "max": [
+          2000.0,
+          400.0,
+          401.0
+        ]
+      },
+      "sockets_ue": {},
+      "ucx": [
+        "UCX_SM_Ramp_Landing_00",
+        "UCX_SM_Ramp_Landing_01",
+        "UCX_SM_Ramp_Landing_02",
+        "UCX_SM_Ramp_Landing_03",
+        "UCX_SM_Ramp_Landing_04",
+        "UCX_SM_Ramp_Landing_05"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_Landing.glb"
+    },
+    "SM_Ramp_Launch_Medium": {
+      "height_m": 4.0,
+      "length_m": 16.0,
+      "width_m": 8.0,
+      "lip_angle_deg": 26.6,
+      "ucx_deck_check": {
+        "max_above_visual_cm": 1.39,
+        "max_below_visual_cm": -0.0,
+        "samples": 5313,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_Launch_Medium.fbx",
+      "tris": 791,
+      "materials": [
+        "M_Hazard",
+        "M_SteelPlate",
+        "M_Steel",
+        "M_NeonEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -416.0,
+          0.0
+        ],
+        "max": [
+          1620.0,
+          416.0,
+          400.0
+        ]
+      },
+      "sockets_ue": {
+        "Lip": {
+          "location_cm": [
+            1600.0,
+            0.0,
+            400.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 26.565,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Ramp_Launch_Medium_00",
+        "UCX_SM_Ramp_Launch_Medium_01",
+        "UCX_SM_Ramp_Launch_Medium_02",
+        "UCX_SM_Ramp_Launch_Medium_03",
+        "UCX_SM_Ramp_Launch_Medium_04",
+        "UCX_SM_Ramp_Launch_Medium_05",
+        "UCX_SM_Ramp_Launch_Medium_06",
+        "UCX_SM_Ramp_Launch_Medium_07"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_Launch_Medium.glb"
+    },
+    "SM_Ramp_Mega": {
+      "height_m": 10.0,
+      "length_m": 36.0,
+      "width_m": 12.0,
+      "lip_angle_deg": 29.1,
+      "ucx_deck_check": {
+        "max_above_visual_cm": 0.96,
+        "max_below_visual_cm": 0.0,
+        "samples": 16967,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_Mega.fbx",
+      "tris": 3031,
+      "materials": [
+        "M_Hazard",
+        "M_SteelPlate",
+        "M_Steel",
+        "M_NeonEdge",
+        "M_NeonEdgeMagenta",
+        "M_NeonEdgeAmber"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -621.0,
+          0.0
+        ],
+        "max": [
+          3650.0,
+          621.0,
+          1043.7
+        ]
+      },
+      "sockets_ue": {
+        "Lip": {
+          "location_cm": [
+            3600.0,
+            0.0,
+            1000.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 29.055,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Ramp_Mega_00",
+        "UCX_SM_Ramp_Mega_01",
+        "UCX_SM_Ramp_Mega_02",
+        "UCX_SM_Ramp_Mega_03",
+        "UCX_SM_Ramp_Mega_04",
+        "UCX_SM_Ramp_Mega_05",
+        "UCX_SM_Ramp_Mega_06",
+        "UCX_SM_Ramp_Mega_07",
+        "UCX_SM_Ramp_Mega_08",
+        "UCX_SM_Ramp_Mega_09",
+        "UCX_SM_Ramp_Mega_10",
+        "UCX_SM_Ramp_Mega_11",
+        "UCX_SM_Ramp_Mega_12",
+        "UCX_SM_Ramp_Mega_13",
+        "UCX_SM_Ramp_Mega_14",
+        "UCX_SM_Ramp_Mega_15",
+        "UCX_SM_Ramp_Mega_16",
+        "UCX_SM_Ramp_Mega_17",
+        "UCX_SM_Ramp_Mega_18",
+        "UCX_SM_Ramp_Mega_19",
+        "UCX_SM_Ramp_Mega_20",
+        "UCX_SM_Ramp_Mega_21",
+        "UCX_SM_Ramp_Mega_22"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_Mega.glb"
+    },
+    "SM_Ramp_TableTop": {
+      "height_m": 3.0,
+      "length_m": 40.0,
+      "width_m": 10.0,
+      "ucx_deck_check": {
+        "max_above_visual_cm": 1.38,
+        "max_below_visual_cm": 0.93,
+        "samples": 16441,
+        "uncovered": 0,
+        "grid_m": [
+          0.1,
+          0.25
+        ],
+        "note": "ray cast from above over the drivable deck (edges/rails excluded): UCX hull top minus visible surface; overlays (hazard bands) are 1 cm proud"
+      },
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_TableTop.fbx",
+      "tris": 686,
+      "materials": [
+        "M_Hazard",
+        "M_Road",
+        "M_RoadEdge",
+        "M_NeonEdge"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -500.0,
+          0.0
+        ],
+        "max": [
+          4000.0,
+          500.0,
+          301.0
+        ]
+      },
+      "sockets_ue": {
+        "Lip": {
+          "location_cm": [
+            1200.0,
+            0.0,
+            300.0
+          ],
+          "rotation_deg": {
+            "roll": 0.0,
+            "pitch": 26.565,
+            "yaw": 0.0
+          }
+        }
+      },
+      "ucx": [
+        "UCX_SM_Ramp_TableTop_00",
+        "UCX_SM_Ramp_TableTop_01",
+        "UCX_SM_Ramp_TableTop_02",
+        "UCX_SM_Ramp_TableTop_03",
+        "UCX_SM_Ramp_TableTop_04",
+        "UCX_SM_Ramp_TableTop_05",
+        "UCX_SM_Ramp_TableTop_06",
+        "UCX_SM_Ramp_TableTop_07",
+        "UCX_SM_Ramp_TableTop_08",
+        "UCX_SM_Ramp_TableTop_09",
+        "UCX_SM_Ramp_TableTop_10",
+        "UCX_SM_Ramp_TableTop_11",
+        "UCX_SM_Ramp_TableTop_12",
+        "UCX_SM_Ramp_TableTop_13",
+        "UCX_SM_Ramp_TableTop_14",
+        "UCX_SM_Ramp_TableTop_15",
+        "UCX_SM_Ramp_TableTop_16",
+        "UCX_SM_Ramp_TableTop_17"
+      ],
+      "collision": "UCX convex slabs/boxes",
+      "glb": "track_kit/ramps/meshes/SM_Ramp_TableTop.glb"
+    },
+    "SM_Ramp_WallRide_L": {
+      "radius_m": 6.0,
+      "length_m": 30.0,
+      "max_height_m": 6.1,
+      "base_height_m": 0.1,
+      "base_note": "surface starts at curb-top height (+0.10 m) with a 7 cm lip over the curb chamfer: flush with the road kit's curb, no step; pivot on the curb outer edge (UE Y = +/-875 cm on 4-lane pieces, +/-475 cm on 2-lane)",
+      "collision": "use complex collision as simple (concave)",
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_WallRide_L.fbx",
+      "tris": 1218,
+      "materials": [
+        "M_RoadEdge",
+        "M_Hazard",
+        "M_NeonEdge",
+        "M_Steel"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -670.0,
+          0.0
+        ],
+        "max": [
+          3000.0,
+          7.0,
+          622.0
+        ]
+      },
+      "sockets_ue": {},
+      "ucx": [],
+      "glb": "track_kit/ramps/meshes/SM_Ramp_WallRide_L.glb"
+    },
+    "SM_Ramp_WallRide_R": {
+      "radius_m": 6.0,
+      "length_m": 30.0,
+      "max_height_m": 6.1,
+      "base_height_m": 0.1,
+      "base_note": "surface starts at curb-top height (+0.10 m) with a 7 cm lip over the curb chamfer: flush with the road kit's curb, no step; pivot on the curb outer edge (UE Y = +/-875 cm on 4-lane pieces, +/-475 cm on 2-lane)",
+      "collision": "use complex collision as simple (concave)",
+      "fbx": "track_kit/ramps/meshes/SM_Ramp_WallRide_R.fbx",
+      "tris": 1218,
+      "materials": [
+        "M_RoadEdge",
+        "M_Hazard",
+        "M_NeonEdge",
+        "M_Steel"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -7.0,
+          0.0
+        ],
+        "max": [
+          3000.0,
+          670.0,
+          622.0
+        ]
+      },
+      "sockets_ue": {},
+      "ucx": [],
+      "glb": "track_kit/ramps/meshes/SM_Ramp_WallRide_R.glb"
+    }
+  }
+}

@@ -1,0 +1,3602 @@
+{
+  "id": "vanta",
+  "name": "Vanta",
+  "display_name": "Vanta GT-R",
+  "class": "A",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 454.0,
+    "width": 206.9,
+    "height": 115.8,
+    "width_body_no_mirrors": 201.5
+  },
+  "bounds_cm": {
+    "min": [
+      -223.0,
+      -103.45,
+      0.0
+    ],
+    "max": [
+      231.0,
+      103.45,
+      115.84
+    ]
+  },
+  "wheelbase_cm": 270.0,
+  "track_width_cm": {
+    "front": 170.0,
+    "rear": 168.0
+  },
+  "wheel_radius_cm": {
+    "front": 34.5,
+    "rear": 36.5
+  },
+  "wheel_width_cm": {
+    "front": 26.5,
+    "rear": 33.5
+  },
+  "rim_diameter_in": {
+    "front": 20,
+    "rear": 21
+  },
+  "wheel_style": "turbine",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      135.0,
+      -85.0,
+      34.5
+    ],
+    "wheel_fr": [
+      135.0,
+      85.0,
+      34.5
+    ],
+    "wheel_rl": [
+      -135.0,
+      -84.0,
+      36.5
+    ],
+    "wheel_rr": [
+      -135.0,
+      84.0,
+      36.5
+    ],
+    "caliper_fl": [
+      135.0,
+      -85.0,
+      34.5
+    ],
+    "caliper_fr": [
+      135.0,
+      85.0,
+      34.5
+    ],
+    "caliper_rl": [
+      -135.0,
+      -84.0,
+      36.5
+    ],
+    "caliper_rr": [
+      -135.0,
+      84.0,
+      36.5
+    ],
+    "exhaust_l": [
+      -221.1,
+      -21.5,
+      42.0
+    ],
+    "exhaust_r": [
+      -221.1,
+      21.5,
+      42.0
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      135.0,
+      -85.0,
+      34.5
+    ],
+    "wheel_fr": [
+      135.0,
+      85.0,
+      34.5
+    ],
+    "wheel_rl": [
+      -135.0,
+      -84.0,
+      36.5
+    ],
+    "wheel_rr": [
+      -135.0,
+      84.0,
+      36.5
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -221.1,
+        -7.5,
+        42.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "radius_cm": 4.2
+    },
+    {
+      "pos": [
+        -221.1,
+        7.5,
+        42.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "radius_cm": 4.2
+    },
+    {
+      "pos": [
+        -221.1,
+        -21.5,
+        42.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "radius_cm": 4.2
+    },
+    {
+      "pos": [
+        -221.1,
+        21.5,
+        42.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "radius_cm": 4.2
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -221.1,
+        -21.5,
+        42.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -221.1,
+        21.5,
+        42.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "headlights": [
+    [
+      203.46,
+      -66.0,
+      43.15
+    ],
+    [
+      203.46,
+      66.0,
+      43.15
+    ]
+  ],
+  "taillights": [
+    [
+      -218.75,
+      -57.0,
+      70.0
+    ],
+    [
+      -218.75,
+      57.0,
+      70.0
+    ]
+  ],
+  "brakelights": [
+    [
+      -218.77,
+      -20.0,
+      70.0
+    ],
+    [
+      -218.77,
+      20.0,
+      70.0
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#6A1EF2",
+      "metallic": 0.8,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#19E6FF",
+      "metallic": 0.4,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.42,
+      "coat": 0.15,
+      "coat_roughness": 0.06,
+      "specular": 0.15
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#24262C",
+      "metallic": 0.9,
+      "roughness": 0.3
+    },
+    "M_Brake": {
+      "color": "#5C5F66",
+      "metallic": 1.0,
+      "roughness": 0.42
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#19E6FF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#19E6FF",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#17171D",
+      "metallic": 0.0,
+      "roughness": 0.72
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Rift Violet",
+      "base_hex": "#6A1EF2",
+      "metallic": 0.8,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Neon Magenta",
+      "base_hex": "#FF2BD6",
+      "metallic": 0.55,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#FF2BD6"
+    },
+    {
+      "name": "Cyan Surge",
+      "base_hex": "#12C8F0",
+      "metallic": 0.55,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Hazard Amber",
+      "base_hex": "#FFB000",
+      "metallic": 0.45,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "accent_hex": "#161616",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Void Black",
+      "base_hex": "#0E0F16",
+      "metallic": 0.7,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#7A3CFF",
+      "underglow_hex": "#7A3CFF"
+    },
+    {
+      "name": "Ghost Pearl",
+      "base_hex": "#E8ECF4",
+      "metallic": 0.35,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#3FA9FF",
+      "underglow_hex": "#3FA9FF"
+    }
+  ],
+  "default_variant": "Rift Violet",
+  "mass_kg": 1320,
+  "top_speed_class": "A",
+  "stats": {
+    "speed": 9,
+    "acceleration": 9,
+    "handling": 7,
+    "braking": 8,
+    "nitro": 8,
+    "durability": 5
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "Vanta.glb",
+    "SK_LOD0": "SK_Vanta.fbx",
+    "SK_LOD1": "SK_Vanta_LOD1.fbx",
+    "SK_LOD2": "SK_Vanta_LOD2.fbx",
+    "SK_LOD3": "SK_Vanta_LOD3.fbx",
+    "SM_Vanta_Body": "SM_Vanta_Body.fbx",
+    "SM_Vanta_Body_LOD1": "SM_Vanta_Body_LOD1.fbx",
+    "SM_Vanta_Body_LOD2": "SM_Vanta_Body_LOD2.fbx",
+    "SM_Vanta_Body_LOD3": "SM_Vanta_Body_LOD3.fbx",
+    "SM_Vanta_Wheel": "SM_Vanta_Wheel.fbx",
+    "SM_Vanta_WheelR": "SM_Vanta_WheelR.fbx",
+    "SM_Vanta_Wheel_LOD1": "SM_Vanta_Wheel_LOD1.fbx",
+    "SM_Vanta_Wheel_LOD2": "SM_Vanta_Wheel_LOD2.fbx",
+    "SM_Vanta_Wheel_LOD3": "SM_Vanta_Wheel_LOD3.fbx",
+    "SM_Vanta_WheelR_LOD1": "SM_Vanta_WheelR_LOD1.fbx",
+    "SM_Vanta_WheelR_LOD2": "SM_Vanta_WheelR_LOD2.fbx",
+    "SM_Vanta_WheelR_LOD3": "SM_Vanta_WheelR_LOD3.fbx",
+    "SM_Vanta_WheelRear": "SM_Vanta_WheelRear.fbx",
+    "SM_Vanta_WheelRearR": "SM_Vanta_WheelRearR.fbx",
+    "SM_Vanta_WheelRear_LOD1": "SM_Vanta_WheelRear_LOD1.fbx",
+    "SM_Vanta_WheelRear_LOD2": "SM_Vanta_WheelRear_LOD2.fbx",
+    "SM_Vanta_WheelRear_LOD3": "SM_Vanta_WheelRear_LOD3.fbx",
+    "SM_Vanta_WheelRearR_LOD1": "SM_Vanta_WheelRearR_LOD1.fbx",
+    "SM_Vanta_WheelRearR_LOD2": "SM_Vanta_WheelRearR_LOD2.fbx",
+    "SM_Vanta_WheelRearR_LOD3": "SM_Vanta_WheelRearR_LOD3.fbx",
+    "SM_Vanta_Caliper": "SM_Vanta_Caliper.fbx",
+    "SM_Vanta_CaliperR": "SM_Vanta_CaliperR.fbx",
+    "SM_Vanta_CaliperRear": "SM_Vanta_CaliperRear.fbx",
+    "SM_Vanta_CaliperRearR": "SM_Vanta_CaliperRearR.fbx"
+  },
+  "notes": [],
+  "paint_setup": {
+    "base_hex": "#6A1EF2",
+    "metallic": 0.8,
+    "roughness": 0.27,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.35,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_Vanta_Trim_BC": {
+      "file": "T_Vanta_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Vanta_Trim_N": {
+      "file": "T_Vanta_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Vanta_Trim_ORM": {
+      "file": "T_Vanta_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Vanta_Carbon_N": {
+      "file": "T_Vanta_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_Vanta_Carbon_ORM": {
+      "file": "T_Vanta_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_Vanta_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_Vanta_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 28 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        135.0,
+        -85.0,
+        34.5
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_Vanta_Caliper",
+      "angle_deg": 140
+    },
+    "caliper_fr": {
+      "pos": [
+        135.0,
+        85.0,
+        34.5
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_Vanta_CaliperR",
+      "angle_deg": 140
+    },
+    "caliper_rl": {
+      "pos": [
+        -135.0,
+        -84.0,
+        36.5
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_Vanta_CaliperRear",
+      "angle_deg": 140
+    },
+    "caliper_rr": {
+      "pos": [
+        -135.0,
+        84.0,
+        36.5
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_Vanta_CaliperRearR",
+      "angle_deg": 140
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Vanta they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface: import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0312,
+      "min_gap_to_floor_m": 0.0145
+    },
+    "floor_min_z": 0.1
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    4.54,
+    2.069,
+    1.158
+  ],
+  "body_dims_m": [
+    4.54,
+    2.069,
+    1.073
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 8.6,
+    "floor_shell_min_z": 10.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 75400,
+      "LOD1": 37691,
+      "LOD2": 18842,
+      "LOD3": 7509
+    },
+    "wheel_front": {
+      "LOD0": 5834,
+      "LOD1": 4130,
+      "LOD2": 2134,
+      "LOD3": 1082
+    },
+    "wheel_rear": {
+      "LOD0": 5834,
+      "LOD1": 4130,
+      "LOD2": 2134,
+      "LOD3": 1082
+    },
+    "sk_total": {
+      "LOD0": 99920,
+      "LOD1": 55395,
+      "LOD2": 27522,
+      "LOD3": 11981
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 99920,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 75400,
+        "LOD1": 37691,
+        "LOD2": 18845,
+        "LOD3": 7537
+      },
+      "wheel_front": {
+        "LOD0": 5834,
+        "LOD1": 4130,
+        "LOD2": 2134,
+        "LOD3": 1082
+      },
+      "wheel_rear": {
+        "LOD0": 5834,
+        "LOD1": 4130,
+        "LOD2": 2134,
+        "LOD3": 1082
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 99920
+    }
+  },
+  "normal_check": {
+    "islands": 139,
+    "closed": 109,
+    "flipped": 0,
+    "open": 30
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_Vanta.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Vanta.fbx",
+        "ok": true,
+        "dims_m": [
+          4.54,
+          2.069,
+          1.158
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.158
+        ]
+      },
+      {
+        "file": "SK_Vanta.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Vanta_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Vanta_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.54,
+          2.069,
+          1.158
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.158
+        ]
+      },
+      {
+        "file": "SK_Vanta_LOD1.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Vanta_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Vanta_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.541,
+          2.069,
+          1.158
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.158
+        ]
+      },
+      {
+        "file": "SK_Vanta_LOD2.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Vanta_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Vanta_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.541,
+          2.069,
+          1.158
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.158
+        ]
+      },
+      {
+        "file": "SK_Vanta_LOD3.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          4.54,
+          2.069,
+          1.073
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.073
+        ]
+      },
+      {
+        "file": "SM_Vanta_Body.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.54,
+          2.069,
+          1.073
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.073
+        ]
+      },
+      {
+        "file": "SM_Vanta_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.541,
+          2.069,
+          1.072
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.073
+        ]
+      },
+      {
+        "file": "SM_Vanta_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.541,
+          2.069,
+          1.072
+        ],
+        "expected": [
+          4.54,
+          2.069,
+          1.073
+        ]
+      },
+      {
+        "file": "SM_Vanta_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_Wheel.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_WheelR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Vanta_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_Vanta_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Vanta_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0312,
+        "min_gap_to_floor_m": 0.0145
+      }
+    ],
+    "files": {
+      "SK_Vanta.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.561,
+              3.458,
+              0.42
+            ]
+          },
+          {
+            "name": "SK_Vanta_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.54,
+              2.069,
+              1.073
+            ],
+            "tris": 75400
+          },
+          {
+            "name": "SK_Vanta_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5834
+          },
+          {
+            "name": "SK_Vanta_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5834
+          },
+          {
+            "name": "SK_Vanta_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 5834
+          },
+          {
+            "name": "SK_Vanta_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 5834
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -221.1,
+              21.5,
+              42.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -221.1,
+              -21.5,
+              42.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.54,
+          2.069,
+          1.158
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "caliper_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -221.1,
+            21.5,
+            42.0
+          ],
+          "exhaust_r": [
+            -221.1,
+            -21.5,
+            42.0
+          ]
+        }
+      },
+      "SK_Vanta_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.561,
+              3.458,
+              0.42
+            ]
+          },
+          {
+            "name": "SK_Vanta_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.54,
+              2.069,
+              1.073
+            ],
+            "tris": 37691
+          },
+          {
+            "name": "SK_Vanta_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Vanta_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4130
+          },
+          {
+            "name": "SK_Vanta_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4130
+          },
+          {
+            "name": "SK_Vanta_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 4130
+          },
+          {
+            "name": "SK_Vanta_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 4130
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -221.1,
+              21.5,
+              42.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -221.1,
+              -21.5,
+              42.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.54,
+          2.069,
+          1.158
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "caliper_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -221.1,
+            21.5,
+            42.0
+          ],
+          "exhaust_r": [
+            -221.1,
+            -21.5,
+            42.0
+          ]
+        }
+      },
+      "SK_Vanta_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.561,
+              3.458,
+              0.42
+            ]
+          },
+          {
+            "name": "SK_Vanta_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.541,
+              2.069,
+              1.072
+            ],
+            "tris": 18842
+          },
+          {
+            "name": "SK_Vanta_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2134
+          },
+          {
+            "name": "SK_Vanta_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2134
+          },
+          {
+            "name": "SK_Vanta_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 2134
+          },
+          {
+            "name": "SK_Vanta_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 2134
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -221.1,
+              21.5,
+              42.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -221.1,
+              -21.5,
+              42.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.541,
+          2.069,
+          1.158
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "caliper_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -221.1,
+            21.5,
+            42.0
+          ],
+          "exhaust_r": [
+            -221.1,
+            -21.5,
+            42.0
+          ]
+        }
+      },
+      "SK_Vanta_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.561,
+              3.458,
+              0.42
+            ]
+          },
+          {
+            "name": "SK_Vanta_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.541,
+              2.069,
+              1.072
+            ],
+            "tris": 7509
+          },
+          {
+            "name": "SK_Vanta_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Vanta_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1082
+          },
+          {
+            "name": "SK_Vanta_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1082
+          },
+          {
+            "name": "SK_Vanta_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.338,
+              0.73
+            ],
+            "tris": 1082
+          },
+          {
+            "name": "SK_Vanta_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.338,
+              0.73
+            ],
+            "tris": 1082
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              135.0,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              135.0,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -135.0,
+              84.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -135.0,
+              -84.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -221.1,
+              21.5,
+              42.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -221.1,
+              -21.5,
+              42.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.541,
+          2.069,
+          1.158
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "caliper_fl": [
+            135.0,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            135.0,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -135.0,
+            84.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -135.0,
+            -84.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -221.1,
+            21.5,
+            42.0
+          ],
+          "exhaust_r": [
+            -221.1,
+            -21.5,
+            42.0
+          ]
+        }
+      },
+      "SM_Vanta_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.54,
+              2.069,
+              1.073
+            ],
+            "tris": 75400
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.54,
+          2.069,
+          1.073
+        ]
+      },
+      "SM_Vanta_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.54,
+              2.069,
+              1.073
+            ],
+            "tris": 37691
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.54,
+          2.069,
+          1.073
+        ]
+      },
+      "SM_Vanta_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.541,
+              2.069,
+              1.072
+            ],
+            "tris": 18842
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.541,
+          2.069,
+          1.072
+        ]
+      },
+      "SM_Vanta_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.541,
+              2.069,
+              1.072
+            ],
+            "tris": 7509
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.541,
+          2.069,
+          1.072
+        ]
+      },
+      "SM_Vanta_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5834
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5834
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4130
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2134
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1082
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4130
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2134
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1082
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Vanta_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 5834
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.339,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 5834
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.339,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 4130
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.339,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 2134
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.339,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.338,
+              0.73
+            ],
+            "tris": 1082
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.338,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 4130
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.339,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.339,
+              0.73
+            ],
+            "tris": 2134
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.339,
+          0.73
+        ]
+      },
+      "SM_Vanta_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.338,
+              0.73
+            ],
+            "tris": 1082
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.338,
+          0.73
+        ]
+      },
+      "SM_Vanta_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Vanta_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Vanta_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.172,
+          0.068,
+          0.182
+        ]
+      },
+      "SM_Vanta_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Vanta_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.172,
+          0.068,
+          0.182
+        ]
+      }
+    },
+    "ok": true
+  }
+}

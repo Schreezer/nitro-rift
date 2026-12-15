@@ -1,0 +1,934 @@
+{
+  "units": "pixels @2x (halve for 1080p UMG units)",
+  "pivot_note": "pivot is normalised (0..1) in the PNG",
+  "items": [
+    {
+      "path": "ui/hud/speedometer/T_UI_HUD_Speedo_Ring.png",
+      "w": 832,
+      "h": 832,
+      "art_box": [
+        0,
+        0,
+        832,
+        832
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "dial ring; pivot = image centre; all speedo layers 832x832"
+    },
+    {
+      "path": "ui/hud/speedometer/T_UI_HUD_Speedo_Ticks_Off.png",
+      "w": 832,
+      "h": 832,
+      "art_box": [
+        0,
+        0,
+        832,
+        832
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "54 segments, dim"
+    },
+    {
+      "path": "ui/hud/speedometer/T_UI_HUD_Speedo_Ticks_On.png",
+      "w": 832,
+      "h": 832,
+      "art_box": [
+        0,
+        0,
+        832,
+        832
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "54 segments lit (PNG finished by build_masks.py); reveal with AngleMask (segment IDs)"
+    },
+    {
+      "path": "ui/hud/speedometer/T_UI_HUD_Speedo_AngleMask.png",
+      "w": 832,
+      "h": 832,
+      "art_box": [
+        0,
+        0,
+        832,
+        832
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "data mask (build_masks.py): segment i = round((i+1)/54*255); lit if SpeedNorm >= Mask; sRGB off"
+    },
+    {
+      "path": "ui/hud/speedometer/T_UI_HUD_Speedo_Needle.png",
+      "w": 832,
+      "h": 832,
+      "art_box": [
+        0,
+        0,
+        832,
+        832
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "needle at 0 deg (up); rotate -135..+135 about centre"
+    },
+    {
+      "path": "ui/hud/speedometer/T_UI_HUD_Speedo_Hub.png",
+      "w": 832,
+      "h": 832,
+      "art_box": [
+        0,
+        0,
+        832,
+        832
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "centre disc for the digital speed"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Frame.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "frame + 3 tier dividers; fill area = inner parallelogram (x104..1048, y114..178)"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Fill_T1.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "fill tier 1 (#3FA9FF); clip L->R"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Glow_T1.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "active/full glow tier 1, same canvas as frame (no offset)"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Fill_T2.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "fill tier 2 (#19E6FF); clip L->R"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Glow_T2.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "active/full glow tier 2, same canvas as frame (no offset)"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Fill_T3.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "fill tier 3 (#FF2BD6); clip L->R"
+    },
+    {
+      "path": "ui/hud/nitro/T_UI_HUD_Nitro_Glow_T3.png",
+      "w": 1152,
+      "h": 288,
+      "art_box": [
+        64,
+        64,
+        1024,
+        160
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "active/full glow tier 3, same canvas as frame (no offset)"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_1.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "1ST"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_2.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "2ND"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_3.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "3RD"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_4.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "4TH"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_5.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "5TH"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_6.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "6TH"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_7.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "7TH"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_8.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "8TH"
+    },
+    {
+      "path": "ui/hud/position/T_UI_HUD_Position_Blank.png",
+      "w": 576,
+      "h": 352,
+      "art_box": [
+        32,
+        32,
+        512,
+        288
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "blank plate for UMG text"
+    },
+    {
+      "path": "ui/hud/lap/T_UI_HUD_LapFrame_Blank.png",
+      "w": 672,
+      "h": 208,
+      "art_box": [
+        16,
+        16,
+        640,
+        176
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "label cell x62..242, value cell x246..616"
+    },
+    {
+      "path": "ui/hud/lap/T_UI_HUD_LapFrame.png",
+      "w": 672,
+      "h": 208,
+      "art_box": [
+        16,
+        16,
+        640,
+        176
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "with LAP label; value text in UMG"
+    },
+    {
+      "path": "ui/hud/minimap/T_UI_HUD_Minimap_Frame.png",
+      "w": 576,
+      "h": 576,
+      "art_box": [
+        32,
+        32,
+        512,
+        512
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "576x576, centre pivot; map content inside r=216 (use Mask)"
+    },
+    {
+      "path": "ui/hud/minimap/T_UI_HUD_Minimap_Mask.png",
+      "w": 576,
+      "h": 576,
+      "art_box": [
+        32,
+        32,
+        512,
+        512
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "white disc r=218 on the same 576x576 canvas as the frame"
+    },
+    {
+      "path": "ui/hud/minimap/T_UI_HUD_Minimap_Player.png",
+      "w": 128,
+      "h": 128,
+      "art_box": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "player arrow, points up"
+    },
+    {
+      "path": "ui/hud/minimap/T_UI_HUD_Minimap_Rival.png",
+      "w": 64,
+      "h": 64,
+      "art_box": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "rival blip"
+    },
+    {
+      "path": "ui/hud/minimap/T_UI_HUD_Minimap_Target.png",
+      "w": 64,
+      "h": 64,
+      "art_box": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "target blip"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_NearMiss.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "NEAR MISS"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_Takedown.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "TAKEDOWN!"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_Drift.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "DRIFT"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_PerfectNitro.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "PERFECT NITRO"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_Airtime.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "AIRTIME"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_BarrelRoll.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "BARREL ROLL"
+    },
+    {
+      "path": "ui/hud/popups/T_UI_Popup_Ribbon_Blank.png",
+      "w": 1280,
+      "h": 256,
+      "art_box": [
+        0,
+        0,
+        1280,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "blank ribbon for +score / combo text"
+    },
+    {
+      "path": "ui/hud/countdown/T_UI_Countdown_3.png",
+      "w": 640,
+      "h": 640,
+      "art_box": [
+        64,
+        64,
+        512,
+        512
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "3"
+    },
+    {
+      "path": "ui/hud/countdown/T_UI_Countdown_2.png",
+      "w": 640,
+      "h": 640,
+      "art_box": [
+        64,
+        64,
+        512,
+        512
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "2"
+    },
+    {
+      "path": "ui/hud/countdown/T_UI_Countdown_1.png",
+      "w": 640,
+      "h": 640,
+      "art_box": [
+        64,
+        64,
+        512,
+        512
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "1"
+    },
+    {
+      "path": "ui/hud/countdown/T_UI_Countdown_Go.png",
+      "w": 1152,
+      "h": 640,
+      "art_box": [
+        64,
+        64,
+        1024,
+        512
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "GO!"
+    },
+    {
+      "path": "ui/hud/buttons/T_UI_Button_Normal.png",
+      "w": 672,
+      "h": 160,
+      "art_box": [
+        16,
+        16,
+        640,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "672x160; 9-slice: margins L/R 80 px, T/B 0 (stretch horizontally)"
+    },
+    {
+      "path": "ui/hud/buttons/T_UI_Button_Hover.png",
+      "w": 672,
+      "h": 160,
+      "art_box": [
+        16,
+        16,
+        640,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "672x160; 9-slice: margins L/R 80 px, T/B 0 (stretch horizontally)"
+    },
+    {
+      "path": "ui/hud/buttons/T_UI_Button_Pressed.png",
+      "w": 672,
+      "h": 160,
+      "art_box": [
+        16,
+        16,
+        640,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "672x160; 9-slice: margins L/R 80 px, T/B 0 (stretch horizontally)"
+    },
+    {
+      "path": "ui/hud/buttons/T_UI_Button_Disabled.png",
+      "w": 672,
+      "h": 160,
+      "art_box": [
+        16,
+        16,
+        640,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "672x160; 9-slice: margins L/R 80 px, T/B 0 (stretch horizontally)"
+    },
+    {
+      "path": "ui/hud/badges/T_UI_ClassBadge_C.png",
+      "w": 320,
+      "h": 320,
+      "art_box": [
+        32,
+        32,
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "class C"
+    },
+    {
+      "path": "ui/hud/badges/T_UI_ClassBadge_B.png",
+      "w": 320,
+      "h": 320,
+      "art_box": [
+        32,
+        32,
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "class B"
+    },
+    {
+      "path": "ui/hud/badges/T_UI_ClassBadge_A.png",
+      "w": 320,
+      "h": 320,
+      "art_box": [
+        32,
+        32,
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "class A"
+    },
+    {
+      "path": "ui/hud/badges/T_UI_ClassBadge_S.png",
+      "w": 320,
+      "h": 320,
+      "art_box": [
+        32,
+        32,
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "class S"
+    },
+    {
+      "path": "ui/hud/badges/T_UI_ClassBadge_Blank.png",
+      "w": 320,
+      "h": 320,
+      "art_box": [
+        32,
+        32,
+        256,
+        256
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "blank shield"
+    },
+    {
+      "path": "ui/hud/rating/T_UI_Star_Full.png",
+      "w": 128,
+      "h": 128,
+      "art_box": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "star filled"
+    },
+    {
+      "path": "ui/hud/rating/T_UI_Star_Empty.png",
+      "w": 128,
+      "h": 128,
+      "art_box": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "star empty"
+    },
+    {
+      "path": "ui/hud/rating/T_UI_Star_Half.png",
+      "w": 128,
+      "h": 128,
+      "art_box": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "star half"
+    },
+    {
+      "path": "ui/hud/rating/T_UI_Pip_On.png",
+      "w": 64,
+      "h": 112,
+      "art_box": [
+        8,
+        8,
+        48,
+        96
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "rating pip lit"
+    },
+    {
+      "path": "ui/hud/rating/T_UI_Pip_Off.png",
+      "w": 64,
+      "h": 112,
+      "art_box": [
+        8,
+        8,
+        48,
+        96
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "rating pip dim"
+    },
+    {
+      "path": "ui/hud/garage/T_UI_StatBar_Frame.png",
+      "w": 768,
+      "h": 64,
+      "art_box": [
+        0,
+        0,
+        768,
+        64
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "10 segments; segment i spans x=16+i*74.2"
+    },
+    {
+      "path": "ui/hud/garage/T_UI_StatBar_Fill.png",
+      "w": 768,
+      "h": 64,
+      "art_box": [
+        0,
+        0,
+        768,
+        64
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "all segments lit (clip in UMG)"
+    },
+    {
+      "path": "ui/hud/garage/T_UI_StatBar_Upgrade.png",
+      "w": 768,
+      "h": 64,
+      "art_box": [
+        0,
+        0,
+        768,
+        64
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "upgrade-preview segments (amber)"
+    },
+    {
+      "path": "ui/icons/cars/T_UI_CarCard_Frame.png",
+      "w": 704,
+      "h": 864,
+      "art_box": [
+        32,
+        32,
+        640,
+        800
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "note": "card template (704x864 incl. 32 px margin); slots in icons/cars/card_layout.json"
+    }
+  ]
+}
