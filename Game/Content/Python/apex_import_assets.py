@@ -896,6 +896,8 @@ def mesh_settings(e, plan):
     if tris is None and e.car_id:
         tris = car_tris(plan, e)
     nanite = (tris is not None and tris > NANITE_TRIS) or any(fnmatch.fnmatchcase(e.rel, p) for p in NANITE_PATTERNS)
+    if e.rel.startswith("cars/"):
+        nanite = False  # car bodies carry translucent glass (Nanite can't draw it) and keep their hand-made LODs
 
     combine = True
     pattern = r'combine meshes"?\s+on for everything except\s+`?([A-Za-z0-9_]+)`?'

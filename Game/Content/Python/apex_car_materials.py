@@ -275,6 +275,10 @@ class Car(object):
         for tname, path in sorted(self.textures.items()):
             if "flake" in tname.lower() and texture_role(tname) == "N":
                 return path
+        # Shared flake normal imported from assets-src/cars/_shared (not listed per car).
+        shared = "/Game/NeonApex/Imported/cars/_shared/T_CarPaint_Flake_N.T_CarPaint_Flake_N"
+        if unreal is not None and unreal.EditorAssetLibrary.does_asset_exist(shared.split(".")[0]):
+            return shared
         return None
 
     def default_variant(self):
