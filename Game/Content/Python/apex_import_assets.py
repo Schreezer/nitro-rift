@@ -1,60 +1,128 @@
-"""NEON APEX asset importer: assets-src/manifest.json -> /Game/NeonApex/Imported/... (Unreal Editor Python).
+"""NITRO RIFT asset importer: assets-src/MANIFEST.md -> /Game/NeonApex/Imported/... (Unreal Editor Python).
 
-Reads the asset repo's manifest, imports meshes (FBX, GLB, GLTF, OBJ) and textures (PNG, JPG, TGA, EXR,
-HDR) into /Game/NeonApex/Imported/<category>/<id>, then writes Game/Content/NeonApex/Data/imported_assets.json:
+What it does
+------------
+1. Parses assets-src/MANIFEST.md (owned by the asset thread, read-only here):
+   * the "Groups" table (Group | Folder | Manifest section | Status) says which groups are ready;
+   * every markdown table with a "Path" column inside a ready group's section is an asset table. Columns are
+     mapped by header name, so extra / missing / reordered columns are fine. Rows whose Status is "ready"
+     (case-insensitive, first word) become import entries. Path cells may hold one path, a comma list
+     ("ui/logo/A.png, B.png": later items are relative to the first item's folder), brace / range patterns
+     ("T_X_{A,B,1..3}.png", "Fill_T1..T3", "_LOD1..3", optional "[R]"), globs ("*.png") or a folder
+     ("environment/city/textures/": the names in the Asset cell pick the files, e.g. "T_Env_Sidewalk_BC/N/ORM").
+     Parenthetical remarks such as "(+ .glb)" are ignored.
+   * The rest of each section (intro text, usage notes, slot / emissive tables) is kept verbatim as the group's
+     usage notes.
+   * Cars: assets-src/cars/<id>/ folders are scanned (SM_<Name>_Body, _Wheel, _WheelR, _WheelRear,
+     _WheelRearR, their _LODn files, T_*.png, car.json). A car is imported when MANIFEST.md lists it as ready
+     (a ready group whose Folder is cars/ or cars/<id>/, or ready rows under cars/<id>/), or always with
+     --include-wip / --scan. SK_* skeletal meshes and *.glb are never imported (FBX static meshes are the UE
+     source); preview/, work/ and src/ folders are never imported.
+2. Imports into /Game/NeonApex/Imported/<assets-src relative folder>/<file stem>, e.g.
+   track_kit/roadside/barriers/SM_Roadside_JerseyBarrier_10m.fbx
+       -> /Game/NeonApex/Imported/track_kit/roadside/barriers/SM_Roadside_JerseyBarrier_10m
+   (the first folder level is the group's top-level slug: track_kit, environment, vfx, ui, cars, third_party).
+   _LODn files are imported into the LOD slots of their base mesh, never as separate assets.
+3. Static mesh FBX settings (legacy FBX importer, so SOCKET_ nodes become sockets and UCX_ nodes collision):
+   combine meshes (except where the manifest says otherwise), import materials, import textures only when the
+   FBX references images that the manifest does not ship as separate texture rows, auto-generate collision OFF
+   when the FBX contains UCX_ hulls (or the manifest says complex-as-simple / no collision), collision
+   complexity = UseComplexAsSimple when the manifest says complex-as-simple, Nanite for LOD0 > 20000 tris and
+   for the environment/city buildings + Rift Spire, LOD group from the manifest's auto-LOD notes.
+4. Textures: _N -> TC_Normalmap, sRGB off, flip green (OpenGL normals); _ORM / _M -> TC_Masks, sRGB off;
+   _BC / _E -> default, sRGB on; .exr / .hdr -> TC_HDR; ui/ -> UserInterface2D, Texture Group UI, no mips;
+   per-texture overrides from the usage notes (8K sky, UI angle mask, clamped VFX strips).
+5. Writes Game/Content/NeonApex/Data/imported_assets.json (merged with the previous file unless --fresh).
 
-    {
-      "version": 1,
-      "cars":        {"<car_id>": {"body": "/Game/...SM_X_Body.SM_X_Body", "wheel": "...", "wheel_r": "...",
-                                    "body_lods": 3, "scale": 1.0, "meta": {...car.json...}}},
-      "props":       {"<id>": "/Game/..."},
-      "environment": {"<id>": "/Game/..."},
-      "track":       {"<id>": "/Game/..."},
-      "vfx":         {"<id>": "/Game/..."},
-      "ui":          {"<id>": "/Game/..."},
-      "textures":    {"<id>": "/Game/..."},
-      "other":       {"<id>": "/Game/..."}
+imported_assets.json schema (read by C++; keys are stable, new keys may be added, never renamed)
+-----------------------------------------------------------------------------------------------
+{
+  "schema": 2,
+  "generated": "2026-12-15T12:00:00",                  # ISO 8601, local time, no microseconds
+  "source": "assets-src/MANIFEST.md",
+  "cars": {
+    "<car id>": {                                       # assets-src/cars/<id>/ folder name (or --alias target)
+      "body":          "/Game/.../SM_Vanta_Body.SM_Vanta_Body" | null,
+      "body_lods":     [{"index": 1, "source": "cars/vanta/SM_Vanta_Body_LOD1.fbx"}, ...],  # LOD slots filled
+      "wheel_front":   objpath | null,                  # SM_<Name>_Wheel      (left wheel, pivot at hub)
+      "wheel_front_r": objpath | null,                  # SM_<Name>_WheelR     (right; null -> mirror front, scale Y -1)
+      "wheel_rear":    objpath | null,                  # SM_<Name>_WheelRear  (null -> use wheel_front)
+      "wheel_rear_r":  objpath | null,                  # SM_<Name>_WheelRearR (null -> mirror wheel_rear)
+      "wheel_lods":    {"wheel_front": [{"index": 1, "source": ...}], ...},
+      "textures":      {"<texture name>": objpath},     # T_* in the car folder + cars/_shared
+      "car_json":      {...parsed car.json...} | null,  # UE-space metadata (dims, bones, exhausts, lights...)
+      "status":        "ready" | "wip",
+      "source_dir":    "cars/<id>"
     }
+  },
+  "assets": {
+    "<asset name = file stem>": {
+      "path":   objpath,                                # "/Game/NeonApex/Imported/<rel dir>/<name>.<name>"
+      "group":  "<group slug>",
+      "kind":   "mesh" | "texture",
+      "source": "<path relative to assets-src>",
+      "notes":  {"<manifest column header>": "<cell>", ..., "Asset": "<raw Asset cell>"},
+      "import": {                                       # what the importer did (meshes)
+        "collision": "ucx" | "complex_as_simple" | "auto" | "none",
+        "nanite": bool, "combine_meshes": bool, "tris_lod0": int | null,
+        "lods": [{"index": 1, "source": "..._LOD1.fbx"}], "lod_group": str | null,
+        "sockets": ["End", "Lip", ...],                 # UE socket names (FBX SOCKET_ prefix stripped)
+        "material_slots": ["M_Road", ...],
+        "parts": [objpath, ...]                         # only when combine_meshes is false (debris chunks)
+      }
+      # textures: "import": {"compression": "TC_Normalmap", "srgb": false, "flip_green": true, ...}
+    }
+  },
+  "groups": {
+    "<group slug>": {"usage_notes": "<raw markdown>", "title": "...", "folder": "track_kit/road/",
+                     "status": "ready"}
+  },
+  "data_files": {"<file name>": {"source": "track_kit/road/road_pieces.json", "group": "..."}}  # JSON metadata
+}
+Group slug = the group's Folder with "/" -> "_" (track_kit_road, track_kit_roadside, environment_city,
+environment_props, vfx, ui, cars_<id> for cars). Asset names are unique across groups; on a clash the second
+one is keyed "<name>@<group slug>" and a warning is printed.
 
-The C++ side (ApexCatalog) maps cars/<car_id>/body|wheel onto FApexCarSpec::BodyMesh/WheelMesh.
+Running
+-------
+Headless (scripts/setup_content.sh):
+  UnrealEditor-Cmd Game/NeonApex.uproject -run=pythonscript -script="<abs>/apex_import_assets.py --flags" -unattended
+Inside a live editor (Output Log, Python):
+  py "<abs>/apex_import_assets.py" --only Ramp
+  or: import apex_import_assets; apex_import_assets.main(["--dry-run"])
+Outside Unreal (plan only, nothing imported or written):
+  python3 -I Game/Content/Python/apex_import_assets.py --dry-run
 
-The manifest schema is owned by the asset thread, so the reader is tolerant. Accepted shapes:
-  * a list of entries, or {"assets": [...]}, or {"<category>": [...]}, or {"<id>": {...entry...}}
-  * entry fields (first match wins):
-      id / name / asset / key                 asset id
-      category / type / kind / group          car | wheel | prop | environment | track | ui | vfx | texture
-      path / file / files / src / source / mesh / model / fbx / glb / gltf / obj / texture / textures
-                                              file(s) relative to assets-src (string, list, or {"fbx": ...})
-      body / wheel / wheel_r                  per-part files for a car entry
-      lods                                    extra LOD files for the body mesh
-      scale                                   uniform import scale (default 1.0; FBX exports are already cm)
-      car_id / car / vehicle                  which game car a body/wheel belongs to
-      role / part                             body | wheel | wheel_r
-      status                                  "wip"/"draft"/"todo"/"broken" entries are skipped (see --include-wip)
+Flags (env var in brackets; env vars help when sys.argv is empty, e.g. the editor's py command):
+  --dry-run           [APEX_IMPORT_DRY_RUN=1]   print the plan only (always on outside Unreal)
+  --only <substr>     [APEX_IMPORT_ONLY]        only entries whose name / source path / group / car id contains it
+                                                (case-insensitive; comma-separated list = any of them)
+  --include-wip       [APEX_IMPORT_WIP=1]       also non-ready groups / rows, and every cars/<id>/ folder
+  --scan              [APEX_IMPORT_SCAN=1]      also every cars/<id>/ folder (cars only)
+  --fresh             [APEX_IMPORT_FRESH=1]     rebuild imported_assets.json instead of merging
+  --limit N           [APEX_IMPORT_LIMIT]       import at most N entries (after --only)
+  --no-lods           [APEX_IMPORT_NO_LODS=1]   don't import _LODn files into LOD slots
+  --interchange       [APEX_IMPORT_INTERCHANGE=1] keep the Interchange FBX importer (default: legacy for this run)
+  --no-staging        [APEX_IMPORT_NO_STAGING=1] import FBX straight from assets-src (default: copy to
+                                                Game/Saved/ApexImportStaging first, so the FBX SDK can never
+                                                extract .fbm media next to the source files)
+  --alias src=dst                               map an assets-src car id to a game car id (repeatable)
+  --plan-out <file>                             also write the would-be JSON (planned object paths) to <file>
+  --quiet                                       dry run: summary only, no per-entry lines
+  APEX_ASSETS_SRC=<dir>                         asset repo root (default <repo>/assets-src)
 
-It never writes inside assets-src: everything goes into /Game (the project's Content folder) and the JSON.
-
-Run headless (scripts/setup_content.sh does this):
-  UnrealEditor-Cmd Game/NeonApex.uproject -run=pythonscript -script="<abs path>/apex_import_assets.py" -unattended
-
-Options come from environment variables (inherited by the editor process) or, when run as
-"-script=\"apex_import_assets.py --flag\"", from argv:
-  APEX_ASSETS_SRC=<dir>     asset repo root (default <repo>/assets-src)
-  APEX_IMPORT_SCAN=1        --scan          no manifest.json: scan assets-src/cars/<id>/ for SM_*_Body/Wheel FBX
-  APEX_IMPORT_WIP=1         --include-wip   import entries whose status is wip/draft
-  APEX_IMPORT_FRESH=1       --fresh         drop previous imported_assets.json entries instead of merging
-  APEX_IMPORT_NO_LODS=1     --no-lods       skip importing SM_*_LODn files into body LOD slots
-  APEX_LEGACY_FBX=1         --legacy-fbx    force the legacy FBX importer (disables Interchange FBX for this run)
-                            --dry-run       print the plan only (also works outside Unreal: python3 apex_import_assets.py --dry-run)
-                            --alias src=dst map an asset-repo car id to a game car id (repeatable)
-
-Last log line: "APEX_IMPORT: OK ..." or "APEX_IMPORT: FAILED (<n> errors)".
+Last log line: "APEX_IMPORT: OK (...)" or "APEX_IMPORT: FAILED (<n>)".
+Never writes inside assets-src.
 """
 
+import argparse
 import datetime
+import fnmatch
+import glob
 import json
 import os
 import re
+import shutil
 import sys
 import traceback
 
@@ -67,47 +135,50 @@ except ImportError:
 
 PREFIX = "[apex_import]"
 IMPORT_ROOT = "/Game/NeonApex/Imported"
+SCHEMA_VERSION = 2
 
-MESH_EXTS = {".fbx", ".glb", ".gltf", ".obj"}
-TEXTURE_EXTS = {".png", ".jpg", ".jpeg", ".tga", ".exr", ".hdr", ".bmp", ".psd"}
-FILE_KEYS = ("path", "file", "files", "src", "source", "mesh", "meshes", "model", "fbx", "glb", "gltf", "obj",
-             "texture", "textures")
-ROLE_KEYS = {"body": "body", "body_mesh": "body", "wheel": "wheel", "wheel_mesh": "wheel", "wheel_l": "wheel",
-             "wheel_r": "wheel_r", "wheel_right": "wheel_r", "wheelr": "wheel_r"}
-ID_KEYS = ("id", "name", "asset", "key", "slug")
-CATEGORY_KEYS = ("category", "type", "kind", "group", "class")
-CAR_KEYS = ("car_id", "car", "vehicle", "vehicle_id")
-SKIP_STATUS = {"wip", "draft", "todo", "broken", "blocked", "missing"}
-META_KEYS = {"version", "schema", "generated", "updated", "conventions", "notes", "license", "licenses",
-             "sources", "third_party", "units", "author", "description", "title"}
+MESH_EXTS = {".fbx"}
+TEXTURE_EXTS = {".png", ".exr", ".hdr", ".tga", ".jpg", ".jpeg"}
+DATA_EXTS = {".json"}
+# Never imported: glTF (FBX is the UE source), vector masters, icons, docs, Blender files.
+SKIP_EXTS = {".glb", ".gltf", ".svg", ".icns", ".md", ".txt", ".blend", ".blend1", ".py", ".sh", ".gif", ".mp4"}
+EXCLUDED_DIRS = {"work", "src", "preview", "previews", "__pycache__"}
 
-CATEGORY_ALIASES = {
-    "car": "car", "cars": "car", "vehicle": "car", "vehicles": "car", "body": "car",
-    "wheel": "wheel", "wheels": "wheel", "tire": "wheel", "tyre": "wheel",
-    "prop": "prop", "props": "prop",
-    "environment": "environment", "env": "environment", "building": "environment", "buildings": "environment",
-    "scenery": "environment", "sky": "environment", "hdri": "environment",
-    "track": "track", "track_kit": "track", "trackkit": "track", "road": "track", "tracks": "track",
-    "ui": "ui", "hud": "ui", "icon": "ui", "icons": "ui", "logo": "ui",
-    "vfx": "vfx", "fx": "vfx", "particle": "vfx", "particles": "vfx",
-    "texture": "texture", "textures": "texture", "material": "texture", "materials": "texture",
+NANITE_TRIS = 20000
+# environment/city towers + the Rift Spire landmark always build Nanite (task brief).
+NANITE_PATTERNS = ["environment/city/buildings/SM_Env_Bld_*", "environment/city/landmark/SM_Env_RiftSpire.fbx"]
+# Meshes without UCX that must not get auto-generated box collision (sky, backdrops, holograms, cards, wheels).
+NO_COLLISION_PATTERNS = ["SM_Env_SkyDome", "SM_Env_Skyline*", "SM_Env_Mountain*", "*HoloRing*", "*_Beam",
+                         "*CrowdCard*", "*GrandstandCrowd*", "SM_Env_HarborWater", "*_Wheel", "SM_VFX_*",
+                         "SM_UI_*"]
+# Auto LODs requested in the roadside usage notes ("LOD Group LevelArchitecture").
+MESH_LOD_GROUP = {
+    "SM_Roadside_TireWall_10m": "LevelArchitecture",
+    "SM_Roadside_WaterBarrier_10m": "LevelArchitecture",
+    "SM_Roadside_StartFinishGantry": "LevelArchitecture",
+    "SM_Roadside_Grandstand_20m": "LevelArchitecture",
 }
-# Output JSON section per category.
-SECTION = {"car": "cars", "wheel": "cars", "prop": "props", "environment": "environment", "track": "track",
-           "ui": "ui", "vfx": "vfx", "texture": "textures", "other": "other"}
-
-# Game car ids (ApexCatalog) and words that identify them in asset-repo ids.
-GAME_CARS = {
-    "sparrow": ("sparrow",), "bulldog": ("bulldog",), "kestrel": ("kestrel",),
-    "hexrunner": ("hexrunner", "hex"), "vanta": ("vanta", "spectre"), "ironclad": ("ironclad", "tempest"),
-    "novazero": ("novazero", "nova"), "phantomx": ("phantomx", "phantom", "apexx"),
+# Per-texture settings quoted from the usage notes.
+TEXTURE_OVERRIDES = {
+    # environment/city: 8192x4096 sky, "Maximum Texture Size 8192 ... NoMipmaps and Texture Group UI (or Skybox)"
+    "T_Env_Sky_Neon_BC": {"max_texture_size": 8192, "mips": "none", "lod_group": "skybox"},
+    # ui: "AngleMask needs sRGB off and compression Grayscale, filter Nearest"
+    "T_UI_HUD_Speedo_AngleMask": {"compression": "grayscale", "srgb": False, "filter": "nearest"},
+    # vfx: "SkidMark_BC and MetalScrape_E wrap in U only; set V to clamp", Ramps_E is a lookup strip
+    "T_VFX_SkidMark_BC": {"address_y": "clamp"},
+    "T_VFX_MetalScrape_E": {"address_y": "clamp"},
+    "T_VFX_Ramps_E": {"address_x": "clamp", "address_y": "clamp", "mips": "none"},
 }
+
+CAR_ROLE_SUFFIX = {"Body": "body", "Wheel": "wheel_front", "WheelR": "wheel_front_r",
+                   "WheelRear": "wheel_rear", "WheelRearR": "wheel_rear_r"}
+LOD_RE = re.compile(r"^(?P<base>.+)_LOD(?P<idx>\d+)$", re.I)
 
 ERRORS = []
 WARNINGS = []
 
 
-# ----------------------------------------------------------------------------------------- logging / options
+# ----------------------------------------------------------------------------------------- logging
 
 def log(msg):
     if IN_UNREAL:
@@ -132,44 +203,76 @@ def error(msg):
         print("{} ERROR: {}".format(PREFIX, msg))
 
 
+# ----------------------------------------------------------------------------------------- options
+
 def env_flag(name):
     return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
 
 
-class Options(object):
-    def __init__(self, argv):
-        self.scan = env_flag("APEX_IMPORT_SCAN") or "--scan" in argv
-        self.include_wip = env_flag("APEX_IMPORT_WIP") or "--include-wip" in argv
-        self.fresh = env_flag("APEX_IMPORT_FRESH") or "--fresh" in argv
-        self.lods = not (env_flag("APEX_IMPORT_NO_LODS") or "--no-lods" in argv)
-        self.legacy_fbx = env_flag("APEX_LEGACY_FBX") or "--legacy-fbx" in argv
-        self.dry_run = "--dry-run" in argv or not IN_UNREAL
-        self.aliases = {}
-        for i, arg in enumerate(argv):
-            value = None
-            if arg == "--alias" and i + 1 < len(argv):
-                value = argv[i + 1]
-            elif arg.startswith("--alias="):
-                value = arg.split("=", 1)[1]
-            if value and "=" in value:
-                src, dst = value.split("=", 1)
-                self.aliases[norm_id(src)] = norm_id(dst)
+def parse_options(argv):
+    parser = argparse.ArgumentParser(prog="apex_import_assets.py", add_help=True)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--only", action="append", default=[])
+    parser.add_argument("--include-wip", action="store_true")
+    parser.add_argument("--scan", action="store_true")
+    parser.add_argument("--fresh", action="store_true")
+    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--no-lods", action="store_true")
+    parser.add_argument("--interchange", action="store_true")
+    parser.add_argument("--legacy-fbx", action="store_true", help="default anyway; kept for old callers")
+    parser.add_argument("--no-staging", action="store_true")
+    parser.add_argument("--alias", action="append", default=[])
+    parser.add_argument("--plan-out", default=None)
+    parser.add_argument("--quiet", action="store_true")
+    opts, unknown = parser.parse_known_args(argv)
+    for u in unknown:
+        if u.strip():
+            warn("ignoring unknown argument {!r}".format(u))
+
+    opts.dry_run = opts.dry_run or env_flag("APEX_IMPORT_DRY_RUN") or not IN_UNREAL
+    opts.include_wip = opts.include_wip or env_flag("APEX_IMPORT_WIP") or env_flag("APEX_IMPORT_INCLUDE_WIP")
+    opts.scan = opts.scan or env_flag("APEX_IMPORT_SCAN") or opts.include_wip
+    opts.fresh = opts.fresh or env_flag("APEX_IMPORT_FRESH")
+    opts.no_lods = opts.no_lods or env_flag("APEX_IMPORT_NO_LODS")
+    opts.interchange = opts.interchange or env_flag("APEX_IMPORT_INTERCHANGE")
+    opts.no_staging = opts.no_staging or env_flag("APEX_IMPORT_NO_STAGING")
+    only = list(opts.only)
+    if os.environ.get("APEX_IMPORT_ONLY"):
+        only.append(os.environ["APEX_IMPORT_ONLY"])
+    opts.only = [s.strip().lower() for chunk in only for s in chunk.split(",") if s.strip()]
+    if opts.limit is None and os.environ.get("APEX_IMPORT_LIMIT", "").strip():
+        try:
+            opts.limit = int(os.environ["APEX_IMPORT_LIMIT"])
+        except ValueError:
+            warn("APEX_IMPORT_LIMIT is not an integer: {!r}".format(os.environ["APEX_IMPORT_LIMIT"]))
+    opts.aliases = {}
+    for value in opts.alias:
+        if "=" in value:
+            src, dst = value.split("=", 1)
+            opts.aliases[src.strip().lower()] = dst.strip().lower()
+    return opts
 
 
 # ----------------------------------------------------------------------------------------- paths
 
 def resolve_paths():
-    """(project_dir, repo_dir, assets_src, output_json) as absolute OS paths."""
+    """(project_dir, assets_src, output_json, staging_dir) as absolute OS paths."""
+    project_dir = None
     if IN_UNREAL:
-        project_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    else:
+        try:
+            project_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+        except Exception:  # noqa: BLE001
+            project_dir = None
+    if not project_dir:
         # <repo>/Game/Content/Python/apex_import_assets.py
-        project_dir = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-    project_dir = os.path.normpath(project_dir)
+        project_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    project_dir = os.path.normpath(os.path.abspath(project_dir))
     repo_dir = os.path.dirname(project_dir)
-    assets_src = os.path.normpath(os.environ.get("APEX_ASSETS_SRC") or os.path.join(repo_dir, "assets-src"))
+    assets_src = os.path.normpath(os.path.abspath(os.environ.get("APEX_ASSETS_SRC")
+                                                  or os.path.join(repo_dir, "assets-src")))
     output = os.path.join(project_dir, "Content", "NeonApex", "Data", "imported_assets.json")
-    return project_dir, repo_dir, assets_src, output
+    staging = os.path.join(project_dir, "Saved", "ApexImportStaging")
+    return project_dir, assets_src, output, staging
 
 
 def is_inside(path, root):
@@ -178,502 +281,777 @@ def is_inside(path, root):
     return path == root or path.startswith(root + os.sep)
 
 
-def norm_id(text):
-    return re.sub(r"[^a-z0-9]+", "", str(text).lower())
+def rel_of(path, assets_src):
+    return os.path.relpath(path, assets_src).replace(os.sep, "/")
 
 
-def safe_name(text):
-    """Valid Unreal package path segment."""
-    s = re.sub(r"[^A-Za-z0-9_]+", "_", str(text)).strip("_")
-    return s or "asset"
+def safe_segment(text):
+    s = re.sub(r"[^A-Za-z0-9_]+", "_", str(text))
+    return s if s.strip("_") else "x"
 
 
-def normalize_category(value):
-    if value is None:
-        return None
-    return CATEGORY_ALIASES.get(str(value).strip().lower().replace("-", "_").replace(" ", "_"))
+def dest_folder(rel_path):
+    parts = [safe_segment(p) for p in rel_path.split("/")[:-1]]
+    return "/".join([IMPORT_ROOT] + parts)
 
 
-def map_car_id(raw, aliases):
-    """Asset-repo car id -> game car id when it clearly names one; otherwise the normalised raw id."""
-    n = norm_id(raw)
-    if n in aliases:
-        return aliases[n]
-    if n in GAME_CARS:
-        return n
-    for game_id, words in GAME_CARS.items():
-        if any(w in n for w in words):
-            return game_id
-    return n
+def object_path_for(rel_path, name):
+    folder = dest_folder(rel_path)
+    n = safe_segment(name)
+    return "{}/{}.{}".format(folder, n, n)
 
 
-# ----------------------------------------------------------------------------------------- manifest reading
+def has_excluded_dir(rel_path):
+    return any(p.lower() in EXCLUDED_DIRS for p in rel_path.split("/")[:-1])
+
+
+def clean_md(text):
+    """Strip markdown bold / code ticks from a cell (single '*' stays: it is a glob in Path cells)."""
+    return re.sub(r"`|\*\*", "", str(text or "")).strip()
+
+
+def status_word(text):
+    s = clean_md(text).lower()
+    m = re.match(r"[a-z\-]+", s)
+    return m.group(0) if m else ""
+
+
+def group_slug(folder):
+    f = clean_md(folder).strip().strip("/")
+    return re.sub(r"[^a-z0-9]+", "_", f.lower()).strip("_") or "misc"
+
+
+# ----------------------------------------------------------------------------------------- markdown parsing
+
+def split_row(line):
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|") and not s.endswith("\\|"):
+        s = s[:-1]
+    cells, cur, i = [], [], 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\" and i + 1 < len(s) and s[i + 1] == "|":
+            cur.append("|")
+            i += 2
+            continue
+        if c == "|":
+            cells.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    cells.append("".join(cur).strip())
+    return cells
+
+
+def is_separator(cells):
+    return bool(cells) and all(re.match(r"^:?-{2,}:?$", c.strip()) for c in cells if c.strip()) and \
+        any(c.strip() for c in cells)
+
+
+def find_tables(lines):
+    """Yield (start, end, headers, rows) for each markdown table; rows are lists of cells."""
+    i, n = 0, len(lines)
+    while i < n:
+        if lines[i].lstrip().startswith("|") and i + 1 < n and lines[i + 1].lstrip().startswith("|"):
+            headers = split_row(lines[i])
+            sep = split_row(lines[i + 1])
+            if is_separator(sep):
+                j = i + 2
+                rows = []
+                while j < n and lines[j].lstrip().startswith("|"):
+                    rows.append(split_row(lines[j]))
+                    j += 1
+                yield i, j, headers, rows
+                i = j
+                continue
+        i += 1
+
+
+def github_anchor(title):
+    s = title.strip().lower()
+    s = re.sub(r"[^\w\- ]", "", s)
+    return s.replace(" ", "-")
+
+
+class Section(object):
+    def __init__(self, title, lines):
+        self.title = title
+        self.lines = lines
+        self.asset_tables = []   # (headers, rows)
+        notes = []
+        last = 0
+        for start, end, headers, rows in find_tables(lines):
+            keys = [clean_md(h).lower() for h in headers]
+            if "path" in keys:
+                self.asset_tables.append((headers, rows))
+                notes.extend(lines[last:start])
+                last = end
+        notes.extend(lines[last:])
+        self.notes = "\n".join(notes).strip()
+
+
+class Group(object):
+    def __init__(self, title, folder, section_title, anchor, status):
+        self.title = title
+        self.folder = clean_md(folder)
+        self.section_title = section_title
+        self.anchor = anchor
+        self.status = status
+        self.slug = group_slug(self.folder)
+        self.section = None
+
+    @property
+    def ready(self):
+        return self.status == "ready"
+
+
+def parse_manifest(text):
+    lines = text.splitlines()
+    sections = []
+    cur_title, cur_lines = None, []
+    for line in lines:
+        m = re.match(r"^##\s+(?!#)(.*\S)\s*$", line)
+        if m:
+            if cur_title is not None:
+                sections.append(Section(cur_title, cur_lines))
+            cur_title, cur_lines = m.group(1), []
+        elif cur_title is not None:
+            cur_lines.append(line)
+    if cur_title is not None:
+        sections.append(Section(cur_title, cur_lines))
+
+    groups = []
+    groups_sec = next((s for s in sections if s.title.strip().lower() == "groups"), None)
+    if groups_sec is None:
+        error("MANIFEST.md has no '## Groups' section")
+        return groups, sections
+    for _s, _e, headers, rows in find_tables(groups_sec.lines):
+        keys = [clean_md(h).lower() for h in headers]
+        if "folder" not in keys or "status" not in keys:
+            continue
+        for cells in rows:
+            row = {keys[k]: (cells[k] if k < len(cells) else "") for k in range(len(keys))}
+            link = row.get("manifest section", "")
+            lm = re.match(r"^\s*\[(.*)\]\((#[^)]*)\)\s*$", link)
+            sec_title, anchor = (lm.group(1), lm.group(2)[1:]) if lm else (clean_md(link), "")
+            groups.append(Group(clean_md(row.get("group", "")), row.get("folder", ""), sec_title, anchor,
+                                status_word(row.get("status", ""))))
+        break
+
+    for g in groups:
+        for s in sections:
+            if s is groups_sec:
+                continue
+            if s.title.strip() == g.section_title.strip() or (g.anchor and github_anchor(s.title) == g.anchor):
+                g.section = s
+                break
+        if g.section is None:
+            for s in sections:
+                if s is not groups_sec and g.folder.strip("/") and g.folder.strip("/") in s.title:
+                    g.section = s
+                    break
+        if g.section is None:
+            warn("group '{}': manifest section '{}' not found".format(g.title, g.section_title))
+    return groups, sections
+
+
+# ----------------------------------------------------------------------------------------- path cell expansion
+
+RANGE_RE = re.compile(r"(\d+)\.\.([A-Za-z_]*?)(\d+)")
+OPT_RE = re.compile(r"\[([A-Za-z0-9_]+)\]")
+
+
+def split_top_level(text, sep=","):
+    out, depth, cur = [], 0, []
+    for c in text:
+        if c in "{[":
+            depth += 1
+        elif c in "}]":
+            depth = max(0, depth - 1)
+        if c == sep and depth == 0:
+            out.append("".join(cur))
+            cur = []
+        else:
+            cur.append(c)
+    out.append("".join(cur))
+    return [s.strip() for s in out if s.strip()]
+
+
+def expand_pattern(p):
+    """Brace alternatives, optional [X], numeric ranges (1..3, T1..T3). Returns concrete strings / globs."""
+    m = re.search(r"\{([^{}]*)\}", p)
+    if m:
+        out = []
+        for alt in split_top_level(m.group(1)):
+            out.extend(expand_pattern(p[:m.start()] + alt + p[m.end():]))
+        return out
+    m = OPT_RE.search(p)
+    if m:
+        return expand_pattern(p[:m.start()] + p[m.end():]) + expand_pattern(p[:m.start()] + m.group(1) + p[m.end():])
+    m = RANGE_RE.search(p)
+    if m:
+        a, b = int(m.group(1)), int(m.group(3))
+        width = len(m.group(1)) if m.group(1).startswith("0") else 0
+        out = []
+        for i in range(min(a, b), max(a, b) + 1):
+            out.extend(expand_pattern(p[:m.start()] + str(i).zfill(width) + p[m.end():]))
+        return out
+    return [p]
+
+
+def name_hints(asset_cell):
+    """'T_Env_Sidewalk_BC/N/ORM, T_Env_Concrete_BC/N/ORM' -> [T_Env_Sidewalk_BC, T_Env_Sidewalk_N, ...]."""
+    text = re.sub(r"\([^)]*\)", "", clean_md(asset_cell))
+    names = []
+    for token in split_top_level(text):
+        word = token.split()[0] if token.split() else ""
+        if not re.match(r"^[A-Za-z]{1,3}_[A-Za-z0-9_/]+$", word):
+            continue
+        parts = word.split("/")
+        first = parts[0]
+        names.append(first)
+        prefix = first.rsplit("_", 1)[0]
+        for alt in parts[1:]:
+            names.append(prefix + "_" + alt)
+    return names
+
+
+def resolve_path_cell(path_cell, asset_cell, assets_src):
+    """Returns (files, problems): files = absolute paths; problems = human-readable unresolved items."""
+    text = clean_md(path_cell)
+    text = re.sub(r"\([^)]*\)", "", text)          # "(+ .glb)", "(+ .svg, card_layout.json)"
+    files, problems = [], []
+    base_dir = None
+    for item in split_top_level(text):
+        item = item.strip().strip(",").strip()
+        if not item or item in ("-", "n/a"):
+            continue
+        if "/" not in item and base_dir is not None:
+            item = base_dir + "/" + item
+        elif "/" in item.rstrip("/"):
+            base_dir = item.rstrip("/") if item.endswith("/") else item.rsplit("/", 1)[0]
+        elif item.endswith("/"):
+            base_dir = item.rstrip("/")
+        candidates = expand_pattern(item)
+        item_files = []
+        for cand in candidates:
+            full = os.path.normpath(os.path.join(assets_src, cand))
+            if any(ch in cand for ch in "*?"):
+                item_files.extend(sorted(p for p in glob.glob(full) if os.path.isfile(p)))
+            elif cand.endswith("/") or os.path.isdir(full):
+                if not os.path.isdir(full):
+                    continue
+                listing = sorted(n for n in os.listdir(full) if os.path.isfile(os.path.join(full, n))
+                                 and not n.startswith("."))
+                hints = name_hints(asset_cell)
+                if hints:
+                    for h in hints:
+                        match = [n for n in listing if os.path.splitext(n)[0] == h]
+                        if match:
+                            item_files.extend(os.path.join(full, n) for n in match)
+                        else:
+                            problems.append("{} (named in Asset cell, not in {})".format(h, cand))
+                else:
+                    item_files.extend(os.path.join(full, n) for n in listing)
+            elif os.path.isfile(full):
+                item_files.append(full)
+            elif len(candidates) == 1:
+                problems.append(cand)
+        if not item_files and len(candidates) > 1:
+            problems.append("{} (pattern matched nothing)".format(item))
+        files.extend(item_files)
+    seen, out = set(), []
+    for f in files:
+        if f not in seen:
+            seen.add(f)
+            out.append(f)
+    return out, problems
+
+
+# ----------------------------------------------------------------------------------------- FBX inspection
+
+_FBX_CACHE = {}
+
+
+def fbx_info(path):
+    """Grep the FBX (binary or ASCII) for UCX hulls, sockets, material slots and texture references."""
+    if path in _FBX_CACHE:
+        return _FBX_CACHE[path]
+    info = {"ucx": 0, "sockets": [], "materials": [], "texture_refs": [], "models": 0, "readable": True}
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError as exc:
+        warn("cannot read {}: {}".format(path, exc))
+        info["readable"] = False
+        _FBX_CACHE[path] = info
+        return info
+    ucx = set(re.findall(rb"(UCX_[A-Za-z0-9_.]+)\x00\x01Model", data)) | set(re.findall(rb'Model::(UCX_[A-Za-z0-9_.]+)"', data))
+    info["ucx"] = len(ucx) or len(set(re.findall(rb"UCX_[A-Za-z0-9_.]+", data)))
+    info["sockets"] = sorted(set(m.decode("latin1")[len("SOCKET_"):]
+                                 for m in re.findall(rb"SOCKET_[A-Za-z0-9_]+", data)))
+    mats = set(re.findall(rb"([A-Za-z0-9_]+)\x00\x01Material", data))             # binary FBX
+    mats |= set(re.findall(rb'Material::([A-Za-z0-9_]+)"', data))                   # ASCII FBX
+    info["materials"] = sorted(m.decode("latin1") for m in mats)
+    models = set(re.findall(rb"([A-Za-z0-9_]+)\x00\x01Model", data)) | set(re.findall(rb'Model::([A-Za-z0-9_]+)"', data))
+    info["models"] = len([m for m in models if not m.startswith((b"UCX_", b"SOCKET_", b"UBX_", b"USP_", b"UCP_"))])
+    refs = set()
+    for m in re.findall(rb"[A-Za-z0-9_./\\:\- ]+\.(?:png|exr|jpg|jpeg|tga|hdr)", data, re.I):
+        refs.add(os.path.splitext(m.decode("latin1").replace("\\", "/").rsplit("/", 1)[-1])[0])
+    info["texture_refs"] = sorted(refs)
+    _FBX_CACHE[path] = info
+    return info
+
+
+# ----------------------------------------------------------------------------------------- entries
 
 class Entry(object):
-    def __init__(self, asset_id, category, files, scale, car_id, status, raw):
-        self.id = asset_id
-        self.category = category
-        self.files = files            # list of (abs_path, role_hint or None)
-        self.scale = scale
-        self.car_id = car_id
+    def __init__(self, abs_path, rel, group, cells=None, asset_label="", status="ready", group_notes=""):
+        self.abs = abs_path
+        self.rel = rel
+        self.name = os.path.splitext(os.path.basename(rel))[0]
+        self.ext = os.path.splitext(rel)[1].lower()
+        self.kind = "mesh" if self.ext in MESH_EXTS else "texture"
+        self.group = group                 # slug
+        self.cells = dict(cells or {})     # header -> cell (all non Path/Status columns)
+        self.asset_label = asset_label
         self.status = status
-        self.raw = raw
+        self.group_notes = group_notes
+        self.lods = []                     # [(index, rel, abs)]
+        self.car_id = None
+        self.car_role = None
+        self.key = self.name
+        self.settings = {}
 
-    def __repr__(self):
-        return "Entry({}, {}, car={}, files={})".format(self.id, self.category, self.car_id,
-                                                         [os.path.basename(f) for f, _ in self.files])
+    def dest(self):
+        return dest_folder(self.rel)
 
-
-def first(d, keys):
-    for k in keys:
-        if k in d and d[k] not in (None, ""):
-            return d[k]
-    return None
-
-
-def looks_like_entry(d):
-    if not isinstance(d, dict):
-        return False
-    for key in FILE_KEYS + tuple(ROLE_KEYS.keys()) + ("lods",):
-        v = d.get(key)
-        if isinstance(v, str) and v:
-            return True
-        if isinstance(v, list) and any(isinstance(x, (str, dict)) for x in v):
-            return True
-        if isinstance(v, dict) and any(isinstance(x, str) for x in v.values()):
-            return True
-    return False
+    def objpath(self):
+        return object_path_for(self.rel, self.name)
 
 
-def collect_raw_entries(data):
-    """Walk any reasonable manifest layout and return (entry_dict, category_hint, key_hint) tuples."""
-    found = []
-
-    def walk(obj, cat_hint, key_hint):
-        if isinstance(obj, list):
-            for item in obj:
-                walk(item, cat_hint, None)
-        elif isinstance(obj, dict):
-            if looks_like_entry(obj):
-                found.append((obj, cat_hint, key_hint))
-                return
-            for k, v in obj.items():
-                if str(k).lower() in META_KEYS or not isinstance(v, (list, dict)):
-                    continue
-                cat = normalize_category(k)
-                walk(v, cat or cat_hint, None if cat else k)
-
-    walk(data, None, None)
-    return found
-
-
-def file_values(value):
-    """Flatten a file field into a list of (path_string, role_hint)."""
-    out = []
-    if isinstance(value, str):
-        out.append((value, None))
-    elif isinstance(value, list):
-        for item in value:
-            if isinstance(item, str):
-                out.append((item, None))
-            elif isinstance(item, dict):
-                p = first(item, ("path", "file", "src", "source"))
-                if isinstance(p, str):
-                    role = item.get("role") or item.get("part")
-                    out.append((p, ROLE_KEYS.get(str(role).lower()) if role else None))
-    elif isinstance(value, dict):
-        for k, v in value.items():
-            if isinstance(v, str):
-                out.append((v, ROLE_KEYS.get(str(k).lower())))
-    return out
-
-
-def resolve_file(path_str, assets_src, manifest_dir):
-    if os.path.isabs(path_str):
-        candidates = [path_str]
-    else:
-        candidates = [os.path.join(assets_src, path_str), os.path.join(manifest_dir, path_str)]
-    for c in candidates:
-        c = os.path.normpath(c)
-        if os.path.exists(c):
-            return c
-    return None
-
-
-def expand_dir(path):
-    """A directory entry means: its meshes and textures (plus a textures/ subfolder)."""
-    files = []
-    for root in (path, os.path.join(path, "textures")):
-        if not os.path.isdir(root):
-            continue
-        for name in sorted(os.listdir(root)):
-            full = os.path.join(root, name)
-            ext = os.path.splitext(name)[1].lower()
-            if os.path.isfile(full) and (ext in MESH_EXTS or ext in TEXTURE_EXTS):
-                files.append(full)
-    return files
-
-
-def guess_category_from_path(path, assets_src):
-    rel = os.path.relpath(path, assets_src).replace("\\", "/").lower()
-    top = rel.split("/", 1)[0]
-    cat = normalize_category(top)
-    if cat:
-        return cat
-    if os.path.splitext(path)[1].lower() in TEXTURE_EXTS:
-        return "texture"
-    return None
-
-
-def car_folder_id(path, assets_src):
-    rel = os.path.relpath(path, assets_src).replace("\\", "/").split("/")
-    if len(rel) >= 2 and rel[0].lower() == "cars":
-        return rel[1]
-    return None
-
-
-def parse_entry(raw, cat_hint, key_hint, assets_src, manifest_dir, opts):
-    asset_id = first(raw, ID_KEYS) or key_hint
-    had_id = bool(asset_id)
-    files = []
-    for key in FILE_KEYS:
-        if key in raw:
-            files.extend(file_values(raw[key]))
-    for key, role in ROLE_KEYS.items():
-        v = raw.get(key)
-        if isinstance(v, str):
-            files.append((v, role))
-        elif isinstance(v, (list, dict)):
-            files.extend((p, role) for p, _ in file_values(v))
-    lods = raw.get("lods")
-    if lods is not None:
-        files.extend((p, "lod") for p, _ in file_values(lods))
-
-    resolved = []
-    seen = set()
-    for path_str, role in files:
-        full = resolve_file(path_str, assets_src, manifest_dir)
-        if full is None:
-            warn("{}: file not found: {}".format(asset_id or "?", path_str))
-            continue
-        expanded = expand_dir(full) if os.path.isdir(full) else [full]
-        for f in expanded:
-            if f not in seen:
-                seen.add(f)
-                resolved.append((f, role))
-
-    category = normalize_category(first(raw, CATEGORY_KEYS)) or cat_hint
-    if category is None and resolved:
-        category = guess_category_from_path(resolved[0][0], assets_src)
-    category = category or "other"
-
-    if not asset_id and resolved:
-        asset_id = os.path.splitext(os.path.basename(resolved[0][0]))[0]
-    asset_id = str(asset_id or "unnamed")
-
-    scale = raw.get("scale", raw.get("import_scale", 1.0))
+def tris_from_cell(text):
+    m = re.search(r"\d[\d,]*", clean_md(text or ""))
+    if not m:
+        return None
     try:
-        if isinstance(scale, (list, tuple)):
-            scale = float(scale[0])
-        scale = float(scale)
-    except (TypeError, ValueError):
-        warn("{}: bad scale {!r}, using 1.0".format(asset_id, scale))
-        scale = 1.0
-
-    car_raw = first(raw, CAR_KEYS)
-    if car_raw is None and category in ("car", "wheel"):
-        # Explicit entry id first ("kestrel_body" -> "kestrel"), then the cars/<folder>/ name.
-        stripped = re.sub(r"(?i)[_\-]?(body|wheel[_\-]?r?|wheels)$", "", asset_id) if had_id else ""
-        folder = car_folder_id(resolved[0][0], assets_src) if resolved else None
-        car_raw = stripped or folder or asset_id
-    car_id = map_car_id(car_raw, opts.aliases) if car_raw else None
-
-    role = raw.get("role") or raw.get("part")
-    if role:
-        r = ROLE_KEYS.get(str(role).lower())
-        resolved = [(f, rh or r) for f, rh in resolved]
-
-    status = str(raw.get("status", "")).strip().lower()
-    return Entry(asset_id, category, resolved, scale, car_id, status, raw)
-
-
-def scan_cars(assets_src, opts):
-    """Fallback when there is no manifest.json: one entry per assets-src/cars/<id>/ folder."""
-    entries = []
-    cars_dir = os.path.join(assets_src, "cars")
-    if not os.path.isdir(cars_dir):
-        return entries
-    for folder in sorted(os.listdir(cars_dir)):
-        d = os.path.join(cars_dir, folder)
-        if not os.path.isdir(d):
-            continue
-        files = []
-        for name in sorted(os.listdir(d)):
-            if name.lower().endswith(".fbx") and name.startswith("SM_"):
-                files.append((os.path.join(d, name), None))
-        if not files:
-            glbs = [n for n in sorted(os.listdir(d)) if n.lower().endswith((".glb", ".gltf"))]
-            files = [(os.path.join(d, n), "body") for n in glbs[:1]]
-        if files:
-            entries.append(Entry(folder, "car", files, 1.0, map_car_id(folder, opts.aliases), "", {}))
-    return entries
-
-
-def load_entries(assets_src, opts):
-    manifest = os.path.join(assets_src, "manifest.json")
-    if not os.path.isfile(manifest):
-        if opts.scan:
-            warn("no manifest.json in {}; scanning cars/ folders (--scan)".format(assets_src))
-            return scan_cars(assets_src, opts)
-        warn("no manifest.json in {} yet; nothing to import (pass --scan / APEX_IMPORT_SCAN=1 to scan "
-             "cars/<id>/ folders instead)".format(assets_src))
-        return []
-    try:
-        with open(manifest, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError) as exc:
-        error("could not read {}: {}".format(manifest, exc))
-        return []
-    entries = []
-    for raw, cat_hint, key_hint in collect_raw_entries(data):
-        try:
-            e = parse_entry(raw, cat_hint, key_hint, assets_src, os.path.dirname(manifest), opts)
-        except Exception as exc:  # noqa: BLE001 - one bad entry must not stop the rest
-            error("bad manifest entry {!r}: {}".format(raw, exc))
-            continue
-        if e.status in SKIP_STATUS and not opts.include_wip:
-            log("skip {} (status {})".format(e.id, e.status))
-            continue
-        if not e.files:
-            warn("skip {}: no importable files".format(e.id))
-            continue
-        entries.append(e)
-    log("manifest: {} importable entries".format(len(entries)))
-    return entries
-
-
-# ----------------------------------------------------------------------------------------- planning
-
-LOD_RE = re.compile(r"(?i)_LOD(\d+)$")
-
-
-def file_role(path, hint):
-    if hint:
-        return hint
-    stem = os.path.splitext(os.path.basename(path))[0].lower()
-    if LOD_RE.search(stem) and not stem.endswith("_lod0"):
-        return "lod"
-    if re.search(r"wheel_?r$|wheelright$|_wheel_r_", stem):
-        return "wheel_r"
-    if "wheel" in stem or "tire" in stem or "tyre" in stem:
-        return "wheel"
-    if "body" in stem:
-        return "body"
-    return None
-
-
-def plan_entry(entry):
-    """Return (imports, lods): imports = [(path, role)], lods = [(base_role, lod_index, path)]."""
-    meshes = [(f, r) for f, r in entry.files if os.path.splitext(f)[1].lower() in MESH_EXTS]
-    textures = [(f, r) for f, r in entry.files if os.path.splitext(f)[1].lower() in TEXTURE_EXTS]
-
-    # Skeletal meshes (SK_*) are for a future Chaos Vehicle path; the arcade vehicle uses static meshes.
-    meshes = [(f, r) for f, r in meshes if not os.path.basename(f).upper().startswith("SK_")]
-    # Prefer FBX over GLB/GLTF of the same asset (the FBX exports are cm-baked for UE).
-    if any(f.lower().endswith(".fbx") for f, _ in meshes):
-        meshes = [(f, r) for f, r in meshes if not f.lower().endswith((".glb", ".gltf"))]
-
-    imports, lods = [], []
-    for f, hint in meshes:
-        role = file_role(f, hint)
-        if role == "lod":
-            stem = os.path.splitext(os.path.basename(f))[0]
-            m = LOD_RE.search(stem)
-            if m:
-                base = file_role(LOD_RE.sub("", stem), None) or "body"
-                lods.append((base, int(m.group(1)), f))
-            continue
-        imports.append((f, role))
-    imports.extend((f, r or "texture") for f, r in textures)
-    lods.sort(key=lambda t: (t[0], t[1]))
-    return imports, lods
-
-
-# ----------------------------------------------------------------------------------------- Unreal import
-
-def object_path(asset):
-    """'/Game/Dir/Name.Name' for an asset object."""
-    try:
-        return asset.get_path_name()
-    except Exception:  # noqa: BLE001
+        return int(m.group(0).replace(",", ""))
+    except ValueError:
         return None
 
 
-def fbx_options(scale, category):
-    ui = unreal.FbxImportUI()
-    ui.set_editor_property("import_mesh", True)
-    ui.set_editor_property("import_as_skeletal", False)
-    ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_STATIC_MESH)
-    ui.set_editor_property("import_materials", True)
-    ui.set_editor_property("import_textures", True)
-    ui.set_editor_property("import_animations", False)
-    ui.set_editor_property("create_physics_asset", False)
-    ui.set_editor_property("automated_import_should_detect_type", False)
-    sm = ui.get_editor_property("static_mesh_import_data")
-    sm.set_editor_property("combine_meshes", True)
-    sm.set_editor_property("import_uniform_scale", float(scale))
-    # Cars use the box physics body; props and track pieces want collision (UCX_ hulls win when present).
-    sm.set_editor_property("auto_generate_collision", category not in ("car", "wheel"))
-    sm.set_editor_property("generate_lightmap_u_vs", False)  # Lumen only, no baked lighting
-    sm.set_editor_property("remove_degenerates", True)
-    for name, value in (("build_nanite", False), ("one_convex_hull_per_ucx", True)):
-        try:
-            sm.set_editor_property(name, value)  # UE-API-CHECK: build_nanite exists on FbxStaticMeshImportData in 5.8
-        except Exception:  # noqa: BLE001
-            pass
-    return ui
+def cell_by(cells, *names):
+    lower = {clean_md(k).lower(): v for k, v in cells.items()}
+    for n in names:
+        if n in lower:
+            return lower[n]
+    for k, v in lower.items():
+        if any(k.startswith(n) for n in names):
+            return v
+    return ""
 
 
-def make_task(path, dest, category, scale):
-    task = unreal.AssetImportTask()
-    task.set_editor_property("filename", path)
-    task.set_editor_property("destination_path", dest)
-    task.set_editor_property("automated", True)
-    task.set_editor_property("replace_existing", True)
-    task.set_editor_property("save", True)
-    try:
-        task.set_editor_property("replace_existing_settings", True)
-    except Exception:  # noqa: BLE001 - older engines
-        pass
-    if path.lower().endswith(".fbx"):
-        # UE-API-CHECK: with Interchange FBX on (5.5+ default), FbxImportUI is converted to pipeline settings.
-        task.set_editor_property("options", fbx_options(scale, category))
-    return task
+class Plan(object):
+    def __init__(self):
+        self.entries = []            # Entry, import order
+        self.cars = {}               # car_id -> dict(roles, textures, car_json_path, status, source_dir, group)
+        self.groups = {}             # slug -> dict(usage_notes, title, folder, status)
+        self.data_files = {}         # name -> dict(source, group)
+        self.skipped = []            # (rel, reason, group)
+        self.unresolved = []         # (group, asset label, problem)
+        self.by_rel = {}
 
 
-def configure_texture(tex, path):
-    stem = os.path.splitext(os.path.basename(path))[0]
-    suffix = stem.rsplit("_", 1)[-1].upper() if "_" in stem else ""
-    lower = stem.lower()
-    changed = False
-    try:
-        if suffix == "N" or "normal" in lower:
-            tex.set_editor_property("srgb", False)
-            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
-            # Asset repo bakes OpenGL normals (CONVENTIONS.md); UE is DirectX.
-            if not ("directx" in lower or "normaldx" in lower or lower.endswith("_dx")):
-                tex.set_editor_property("flip_green_channel", True)
-            changed = True
-        elif suffix in ("ORM", "M", "R", "AO") or "roughness" in lower or "ambientocclusion" in lower:
-            tex.set_editor_property("srgb", False)
-            tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
-            changed = True
-    except Exception as exc:  # noqa: BLE001 - e.g. HDR cubes have different settings
-        warn("texture settings for {}: {}".format(path, exc))
-    if changed:
-        unreal.EditorAssetLibrary.save_loaded_asset(tex, only_if_is_dirty=False)
+def collect(assets_src, opts):
+    plan = Plan()
+    manifest_path = os.path.join(assets_src, "MANIFEST.md")
+    if not os.path.isfile(manifest_path):
+        error("no MANIFEST.md in {}".format(assets_src))
+        return plan
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        groups, _sections = parse_manifest(fh.read())
+    log("MANIFEST.md: {} groups ({} ready)".format(len(groups), sum(1 for g in groups if g.ready)))
 
-
-def import_lod(mesh, lod_index, path):
-    """Import an extra LOD file into a static mesh slot. Returns True on success."""
-    for getter in (
-        lambda: unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem),
-        lambda: unreal.EditorStaticMeshLibrary,
-    ):
-        try:
-            lib = getter()
-            result = lib.import_lod(mesh, lod_index, path)  # UE-API-CHECK: import_lod(mesh, index, filename) -> int
-            if isinstance(result, int) and result < 0:
-                continue
-            return True
-        except Exception:  # noqa: BLE001
+    # Cars that MANIFEST.md marks ready.
+    ready_cars = set()
+    cars_dir = os.path.join(assets_src, "cars")
+    all_car_ids = sorted(d for d in (os.listdir(cars_dir) if os.path.isdir(cars_dir) else [])
+                         if os.path.isdir(os.path.join(cars_dir, d)) and not d.startswith((".", "_")))
+    for g in groups:
+        folder = g.folder.strip().strip("/")
+        if folder == "cars" or folder.startswith("cars/"):
+            if g.ready or opts.include_wip:
+                parts = folder.split("/")
+                ready_cars.update(all_car_ids if len(parts) == 1 else [parts[1]])
+    for g in groups:
+        if not (g.ready and g.section):
             continue
-    return False
-
-
-def import_entry(entry, opts, tools):
-    """Imports one entry. Returns {"role": object_path, ...} plus "<role>_lods" counts."""
-    imports, lods = plan_entry(entry)
-    dest = "{}/{}/{}".format(IMPORT_ROOT, safe_name(entry.category), safe_name(entry.id))
-    result = {}
-    tasks = [(make_task(f, dest, entry.category, entry.scale), f, role) for f, role in imports]
-    if not tasks:
-        return result
-    tools.import_asset_tasks([t for t, _, _ in tasks])
-
-    for task, path, role in tasks:
-        objs = []
-        for p in task.get_editor_property("imported_object_paths") or []:
-            a = unreal.EditorAssetLibrary.load_asset(str(p))
-            if a is not None:
-                objs.append(a)
-        if not objs:
-            # Interchange can leave imported_object_paths empty; fall back to listing the folder.
-            stem = safe_name(os.path.splitext(os.path.basename(path))[0]).lower()
-            for p in unreal.EditorAssetLibrary.list_assets(dest, recursive=True, include_folder=False):
-                if stem in p.lower():
-                    a = unreal.EditorAssetLibrary.load_asset(p)
-                    if a is not None:
-                        objs.append(a)
-        if not objs:
-            error("{}: import produced nothing for {}".format(entry.id, path))
-            continue
-
-        meshes = [o for o in objs if isinstance(o, unreal.StaticMesh)]
-        textures = [o for o in objs if isinstance(o, unreal.Texture)]
-        for t in textures:
-            configure_texture(t, path)
-        if meshes:
-            # Largest mesh wins if a GLB/OBJ split into several.
-            def size(m):
-                try:
-                    b = m.get_bounding_box()
-                    e = b.max - b.min
-                    return e.x * e.y * e.z
-                except Exception:  # noqa: BLE001
-                    return 0.0
-            mesh = max(meshes, key=size)
-            key = role or "mesh"
-            if key in result and key != "mesh":
-                warn("{}: two files claim role {}; keeping the first".format(entry.id, key))
-            else:
-                result[key] = object_path(mesh)
-            result.setdefault("_mesh_objs", {})[key] = mesh
-        elif textures:
-            result.setdefault("textures", {})[safe_name(os.path.splitext(os.path.basename(path))[0])] = \
-                object_path(textures[0])
-        log("  imported {} -> {}".format(os.path.basename(path), ", ".join(o.get_name() for o in objs[:4])))
-
-    mesh_objs = result.pop("_mesh_objs", {})
-    if opts.lods:
-        for base_role, lod_index, path in lods:
-            target = mesh_objs.get(base_role) or mesh_objs.get("body") or mesh_objs.get("mesh")
-            if target is None:
+        for headers, rows in g.section.asset_tables:
+            keys = [clean_md(h).lower() for h in headers]
+            if "path" not in keys or "status" not in keys:
                 continue
-            if import_lod(target, lod_index, path):
-                result["{}_lods".format(base_role)] = max(result.get("{}_lods".format(base_role), 0), lod_index)
-                log("  LOD{} <- {}".format(lod_index, os.path.basename(path)))
-            else:
-                warn("{}: could not import LOD{} from {}".format(entry.id, lod_index, path))
-        for m in mesh_objs.values():
-            unreal.EditorAssetLibrary.save_loaded_asset(m, only_if_is_dirty=True)
-    return result
+            for cells in rows:
+                row = {keys[k]: (cells[k] if k < len(cells) else "") for k in range(len(keys))}
+                m = re.match(r"^cars/([^/_.][^/]*)/", clean_md(row.get("path", "")))
+                if m and status_word(row.get("status", "")) == "ready":
+                    ready_cars.add(m.group(1))
+
+    # 1) cars (folder scan) first, so manifest rows under cars/<id>/ dedupe against them.
+    car_ids = sorted(set(ready_cars) | (set(all_car_ids) if opts.scan else set()))
+    shared_added = False
+    for cid in car_ids:
+        cdir = os.path.join(cars_dir, cid)
+        if not os.path.isdir(cdir):
+            plan.unresolved.append(("cars", cid, "cars/{}/ listed as ready but the folder is missing".format(cid)))
+            continue
+        status = "ready" if cid in ready_cars else "wip"
+        gslug = "cars_" + group_slug(cid)
+        game_id = opts.aliases.get(cid.lower(), cid)
+        add_car(plan, assets_src, cdir, cid, game_id, gslug, status)
+        if not shared_added:
+            shared = os.path.join(cars_dir, "_shared")
+            if os.path.isdir(shared):
+                for n in sorted(os.listdir(shared)):
+                    full = os.path.join(shared, n)
+                    if os.path.isfile(full) and os.path.splitext(n)[1].lower() in TEXTURE_EXTS:
+                        e = Entry(full, rel_of(full, assets_src), "cars_shared", status="ready",
+                                  asset_label="shared car texture")
+                        add_entry(plan, e)
+                plan.groups.setdefault("cars_shared", {"usage_notes": "", "title": "cars/_shared",
+                                                       "folder": "cars/_shared/", "status": "ready"})
+            shared_added = True
+
+    # 2) manifest groups.
+    for g in groups:
+        if not g.section:
+            continue
+        if not (g.ready or opts.include_wip):
+            log("group '{}' is {} -> skipped (use --include-wip)".format(g.slug, g.status or "not ready"))
+            continue
+        plan.groups[g.slug] = {"usage_notes": g.section.notes, "title": g.title, "folder": g.folder,
+                               "status": g.status}
+        for headers, rows in g.section.asset_tables:
+            keys_raw = [clean_md(h) for h in headers]
+            keys = [k.lower() for k in keys_raw]
+            for cells in rows:
+                row_raw = {keys_raw[k]: (cells[k] if k < len(cells) else "") for k in range(len(keys))}
+                row = {keys[k]: (cells[k] if k < len(cells) else "") for k in range(len(keys))}
+                label = clean_md(row.get("asset", "")) or clean_md(row.get("path", ""))
+                status = status_word(row.get("status", "")) if "status" in keys else g.status
+                if status != "ready" and not opts.include_wip:
+                    plan.skipped.append((clean_md(row.get("path", "")), "row status '{}'".format(status or "?"),
+                                         g.slug))
+                    continue
+                path_cell = row.get("path", "")
+                if not clean_md(path_cell):
+                    continue
+                if "not for import" in label.lower():
+                    plan.skipped.append((clean_md(path_cell), "marked 'not for import'", g.slug))
+                    continue
+                files, problems = resolve_path_cell(path_cell, row.get("asset", ""), assets_src)
+                for p in problems:
+                    plan.unresolved.append((g.slug, label, p))
+                notes = {k: clean_md(v) for k, v in row_raw.items() if k.lower() not in ("path", "status")}
+                for f in files:
+                    rel = rel_of(f, assets_src)
+                    if rel in plan.by_rel:
+                        continue
+                    ext = os.path.splitext(f)[1].lower()
+                    base = os.path.basename(f)
+                    if is_inside(f, assets_src) is False:
+                        plan.skipped.append((rel, "outside assets-src", g.slug))
+                        continue
+                    if has_excluded_dir(rel):
+                        plan.skipped.append((rel, "preview/work/src folder", g.slug))
+                        continue
+                    if ext in DATA_EXTS:
+                        plan.data_files.setdefault(base, {"source": rel, "group": g.slug})
+                        continue
+                    if base.upper().startswith("SK_"):
+                        plan.skipped.append((rel, "skeletal mesh (SK_*)", g.slug))
+                        continue
+                    if ext in SKIP_EXTS or (ext not in MESH_EXTS and ext not in TEXTURE_EXTS):
+                        plan.skipped.append((rel, "{} not imported".format(ext or "no extension"), g.slug))
+                        continue
+                    e = Entry(f, rel, g.slug, cells=notes, asset_label=label, status=status,
+                              group_notes=g.section.notes)
+                    add_entry(plan, e)
+
+    attach_lods(plan)
+    for e in plan.entries:
+        e.settings = mesh_settings(e, plan) if e.kind == "mesh" else texture_settings(e)
+    return plan
 
 
-# ----------------------------------------------------------------------------------------- output
+def add_entry(plan, e):
+    if e.rel in plan.by_rel:
+        return plan.by_rel[e.rel]
+    plan.by_rel[e.rel] = e
+    plan.entries.append(e)
+    return e
 
-def car_meta(entry, assets_src):
-    """car.json next to the car's files (wheel positions, exhausts, lights), if present and small."""
-    dirs = {os.path.dirname(f) for f, _ in entry.files}
-    for d in sorted(dirs):
-        candidate = os.path.join(d, "car.json")
-        if os.path.isfile(candidate) and os.path.getsize(candidate) < 256 * 1024:
+
+def add_car(plan, assets_src, cdir, cid, game_id, gslug, status):
+    car = {"roles": {}, "textures": [], "car_json": None, "status": status, "source_dir": rel_of(cdir, assets_src),
+           "group": gslug, "repo_id": cid}
+    notes = ""
+    part = os.path.join(cdir, "MANIFEST.part.md")
+    if os.path.isfile(part):
+        try:
+            with open(part, "r", encoding="utf-8") as fh:
+                notes = Section("cars/" + cid, fh.read().splitlines()).notes
+        except OSError:
+            notes = ""
+    plan.groups[gslug] = {"usage_notes": notes, "title": "cars/{}".format(cid), "folder": "cars/{}/".format(cid),
+                          "status": status}
+    names = sorted(os.listdir(cdir))
+    for n in names:
+        full = os.path.join(cdir, n)
+        if not os.path.isfile(full):
+            continue
+        stem, ext = os.path.splitext(n)
+        ext = ext.lower()
+        rel = rel_of(full, assets_src)
+        if n == "car.json":
+            car["car_json"] = full
+            plan.data_files.setdefault("{}/car.json".format(cid), {"source": rel, "group": gslug})
+            continue
+        if stem.upper().startswith("SK_"):
+            plan.skipped.append((rel, "skeletal mesh (SK_*)", gslug))
+            continue
+        if ext in MESH_EXTS and stem.startswith("SM_"):
+            m = re.match(r"^SM_(?P<car>[A-Za-z0-9]+)_(?P<role>Body|Wheel|WheelR|WheelRear|WheelRearR)(?:_LOD\d+)?$",
+                         stem)
+            e = Entry(full, rel, gslug, asset_label="car part", status=status, group_notes=notes)
+            e.car_id = game_id
+            if m:
+                e.car_role = CAR_ROLE_SUFFIX[m.group("role")]
+            add_entry(plan, e)
+        elif ext in TEXTURE_EXTS:
+            e = Entry(full, rel, gslug, asset_label="car texture", status=status, group_notes=notes)
+            e.car_id = game_id
+            add_entry(plan, e)
+            car["textures"].append(e)
+        elif ext in (".glb", ".gltf"):
+            plan.skipped.append((rel, "glTF (FBX is the UE source)", gslug))
+    plan.cars[game_id] = car
+
+
+def attach_lods(plan):
+    by_dir_stem = {}
+    for e in plan.entries:
+        by_dir_stem[(os.path.dirname(e.rel), e.name.lower())] = e
+    keep = []
+    for e in plan.entries:
+        m = LOD_RE.match(e.name) if e.kind == "mesh" else None
+        if m and int(m.group("idx")) > 0:
+            base = by_dir_stem.get((os.path.dirname(e.rel), m.group("base").lower()))
+            if base is not None and base is not e:
+                base.lods.append((int(m.group("idx")), e.rel, e.abs))
+                continue
+            warn("{}: no base mesh {} in the plan; importing the LOD as its own asset".format(e.rel, m.group("base")))
+        keep.append(e)
+    for e in keep:
+        e.lods.sort()
+        idx = [i for i, _r, _a in e.lods]
+        if idx and idx != list(range(1, len(idx) + 1)):
+            warn("{}: LOD indices {} are not contiguous from 1; UE needs LOD1 before LOD2".format(e.rel, idx))
+    plan.entries = keep
+
+
+# ----------------------------------------------------------------------------------------- per-entry settings
+
+def entry_text(e):
+    """Manifest text that talks about this entry: its row cells plus bullet lines naming it in the notes."""
+    parts = [" ".join(e.cells.values()), e.asset_label]
+    if e.group_notes:
+        for line in e.group_notes.splitlines():
+            if e.name in line and line.lstrip().startswith(("-", "*")):
+                parts.append(line)
+    return " ".join(parts).lower()
+
+
+def mesh_settings(e, plan):
+    info = fbx_info(e.abs)
+    text = entry_text(e)
+    cells = " ".join(e.cells.values()).lower()
+    complex_as_simple = bool(re.search(r"complex[- ]as[- ]simple|complex collision as simple", cells)) or \
+        bool(re.search(r"\*\*{}\*\*[^\n]*complex[- ]as[- ]simple".format(re.escape(e.name.lower())), text))
+    no_collision = bool(re.search(r"\bno collision\b|\(0 ucx", text)) or \
+        any(fnmatch.fnmatchcase(e.name, p) for p in NO_COLLISION_PATTERNS) or e.car_id is not None
+    if info["ucx"]:
+        collision = "ucx"
+    elif complex_as_simple:
+        collision = "complex_as_simple"
+    elif no_collision:
+        collision = "none"
+    else:
+        collision = "auto"
+
+    tris = tris_from_cell(cell_by(e.cells, "tris (lod0)", "tris"))
+    if tris is None and e.car_id:
+        tris = car_tris(plan, e)
+    nanite = (tris is not None and tris > NANITE_TRIS) or any(fnmatch.fnmatchcase(e.rel, p) for p in NANITE_PATTERNS)
+
+    combine = True
+    pattern = r'combine meshes"?\s+on for everything except\s+`?([A-Za-z0-9_]+)`?'
+    for m in re.finditer(pattern, (e.group_notes or "").lower()):
+        if m.group(1) == e.name.lower():
+            combine = False
+
+    import_textures = False
+    if info["texture_refs"]:
+        shipped = {x.name for x in plan.entries if x.kind == "texture"}
+        missing = [t for t in info["texture_refs"] if t not in shipped]
+        off = re.search(r'leave\s+"?import textures"?\s+off', (e.group_notes or "").lower())
+        import_textures = bool(missing) and not off
+
+    return {
+        "collision": collision,
+        "ucx_hulls": info["ucx"],
+        "auto_generate_collision": collision == "auto",
+        "complex_as_simple": collision == "complex_as_simple",
+        "nanite": bool(nanite),
+        "combine_meshes": combine,
+        "import_materials": True,
+        "import_textures": import_textures,
+        "tris_lod0": tris,
+        "lod_group": MESH_LOD_GROUP.get(e.name),
+        "sockets": info["sockets"],
+        "material_slots": info["materials"],
+    }
+
+
+def car_tris(plan, e):
+    car = plan.cars.get(e.car_id) or {}
+    path = car.get("car_json")
+    if not path:
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            tris = json.load(fh).get("tris", {})
+        key = "body" if e.car_role == "body" else ("wheel_rear" if (e.car_role or "").startswith("wheel_rear")
+                                                   else "wheel_front")
+        v = tris.get(key, {}).get("LOD0")
+        return int(v) if v is not None else None
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
+def texture_settings(e):
+    name = e.name
+    suffix = name.rsplit("_", 1)[-1].upper() if "_" in name else ""
+    fmt = " ".join([cell_by(e.cells, "format"), e.asset_label]).lower()
+    s = {"compression": "default", "srgb": True, "flip_green": False, "lod_group": None, "mips": None,
+         "filter": None, "max_texture_size": None, "address_x": None, "address_y": None}
+    if e.rel.startswith("ui/"):
+        # ui notes: every HUD PNG is UserInterface2D, sRGB on, group UI, no mips (the data mask is an override).
+        s.update(compression="ui", srgb=True, lod_group="ui", mips="none")
+    elif e.ext in (".exr", ".hdr"):
+        s.update(compression="hdr", srgb=False)
+    elif suffix in ("N", "NORMAL") or name.lower().endswith("_normaldx"):
+        s.update(compression="normalmap", srgb=False, flip_green=not ("directx" in fmt or name.lower().endswith("dx")))
+    elif suffix in ("ORM", "M", "MASK", "R", "AO"):
+        s.update(compression="masks", srgb=False)
+    s.update(TEXTURE_OVERRIDES.get(name, {}))
+    return s
+
+
+# ----------------------------------------------------------------------------------------- filtering
+
+def apply_filters(plan, opts):
+    entries = plan.entries
+    if opts.only:
+        def hit(e):
+            hay = " ".join([e.name, e.rel, e.group, e.car_id or ""]).lower()
+            return any(s in hay for s in opts.only)
+        entries = [e for e in entries if hit(e)]
+    # Textures first, so FBX materials can find them and the JSON lists them even if a mesh fails.
+    entries = sorted(entries, key=lambda e: 0 if e.kind == "texture" else 1)
+    if opts.limit is not None and opts.limit >= 0:
+        entries = entries[:opts.limit]
+    seen = {}
+    for e in entries:
+        if e.name in seen and seen[e.name] != e.rel:
+            e.key = "{}@{}".format(e.name, e.group)
+            warn("asset name clash: {} ({} vs {}); keyed as {}".format(e.name, seen[e.name], e.rel, e.key))
+        else:
+            seen[e.name] = e.rel
+    return entries
+
+
+# ----------------------------------------------------------------------------------------- output document
+
+def planned_doc(plan, entries, results, assets_src):
+    """Build the JSON document. results: rel -> dict(path, parts, lods, sockets, slots) from Unreal (or None)."""
+    doc = {"schema": SCHEMA_VERSION, "generated": datetime.datetime.now().replace(microsecond=0).isoformat(),
+           "source": "assets-src/MANIFEST.md", "cars": {}, "assets": {}, "groups": {}, "data_files": {}}
+    selected = {e.rel for e in entries}
+    for e in entries:
+        r = results.get(e.rel) if results is not None else {"path": e.objpath()}
+        if not r or not r.get("path"):
+            continue
+        rec = {"path": r["path"], "group": e.group, "kind": e.kind, "source": e.rel,
+               "notes": dict(e.cells, **({"Asset": e.asset_label} if e.asset_label else {}))}
+        st = dict(e.settings)
+        if e.kind == "mesh":
+            lods = r.get("lods") if results is not None else [{"index": i, "source": rel} for i, rel, _a in e.lods]
+            rec["import"] = {
+                "collision": st["collision"], "nanite": st["nanite"], "combine_meshes": st["combine_meshes"],
+                "tris_lod0": st["tris_lod0"], "lods": lods or [], "lod_group": st["lod_group"],
+                "sockets": r.get("sockets", st["sockets"]), "material_slots": r.get("material_slots",
+                                                                                     st["material_slots"]),
+            }
+            if r.get("parts"):
+                rec["import"]["parts"] = r["parts"]
+        else:
+            rec["import"] = {k: v for k, v in st.items() if v not in (None, False) or k in ("srgb", "flip_green")}
+        doc["assets"][e.key] = rec
+
+    for car_id, car in plan.cars.items():
+        parts = [e for e in entries if e.car_id == car_id]
+        if not parts:
+            continue
+        out = {"body": None, "body_lods": [], "wheel_front": None, "wheel_front_r": None, "wheel_rear": None,
+               "wheel_rear_r": None, "wheel_lods": {}, "textures": {}, "car_json": None, "status": car["status"],
+               "source_dir": car["source_dir"]}
+        for e in parts:
+            path = (results.get(e.rel) or {}).get("path") if results is not None else e.objpath()
+            if e.kind == "texture":
+                if path:
+                    out["textures"][e.name] = path
+                continue
+            if e.car_role and path:
+                out[e.car_role] = path
+                lods = doc["assets"].get(e.key, {}).get("import", {}).get("lods", [])
+                if e.car_role == "body":
+                    out["body_lods"] = lods
+                else:
+                    out["wheel_lods"][e.car_role] = lods
+        for e in entries:
+            if e.group == "cars_shared" and e.kind == "texture":
+                path = (results.get(e.rel) or {}).get("path") if results is not None else e.objpath()
+                if path:
+                    out["textures"][e.name] = path
+        if car.get("car_json"):
             try:
-                with open(candidate, "r", encoding="utf-8") as fh:
-                    return json.load(fh)
+                with open(car["car_json"], "r", encoding="utf-8") as fh:
+                    out["car_json"] = json.load(fh)
             except (OSError, ValueError) as exc:
-                warn("could not read {}: {}".format(candidate, exc))
-    return None
+                warn("could not read {}: {}".format(car["car_json"], exc))
+        doc["cars"][car_id] = out
+
+    used_groups = {e.group for e in entries}
+    for slug, g in plan.groups.items():
+        if slug in used_groups or not entries:
+            doc["groups"][slug] = g
+    for name, d in plan.data_files.items():
+        if d["group"] in used_groups or not selected:
+            doc["data_files"][name] = d
+    return doc
 
 
 def load_previous(output):
@@ -682,143 +1060,497 @@ def load_previous(output):
     try:
         with open(output, "r", encoding="utf-8") as fh:
             data = json.load(fh)
-        return data if isinstance(data, dict) else {}
+        return data if isinstance(data, dict) and data.get("schema") == SCHEMA_VERSION else {}
     except (OSError, ValueError):
         return {}
+
+
+def merge_docs(old, new):
+    if not old:
+        return new
+    merged = dict(new)
+    for section in ("cars", "assets", "groups", "data_files"):
+        combined = dict(old.get(section) or {})
+        combined.update(new.get(section) or {})
+        merged[section] = combined
+    return merged
 
 
 def asset_exists(obj_path):
     if not IN_UNREAL or not isinstance(obj_path, str):
         return True
-    return unreal.EditorAssetLibrary.does_asset_exist(obj_path.split(".", 1)[0])
+    try:
+        return unreal.EditorAssetLibrary.does_asset_exist(obj_path.split(".", 1)[0])
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def prune_missing(doc):
     """Drop entries whose asset no longer exists, so stale paths never reach the game."""
-    for section, items in list(doc.items()):
-        if not isinstance(items, dict):
-            continue
-        for key, value in list(items.items()):
-            if isinstance(value, str):
-                if not asset_exists(value):
-                    del items[key]
-            elif isinstance(value, dict):
-                for role in ("body", "wheel", "wheel_r", "mesh"):
-                    if role in value and not asset_exists(value[role]):
-                        del value[role]
-                if section == "cars" and "body" not in value and "wheel" not in value:
-                    del items[key]
+    for key, rec in list((doc.get("assets") or {}).items()):
+        if not asset_exists(rec.get("path")):
+            del doc["assets"][key]
+    for cid, car in list((doc.get("cars") or {}).items()):
+        for role in ("body", "wheel_front", "wheel_front_r", "wheel_rear", "wheel_rear_r"):
+            if car.get(role) and not asset_exists(car[role]):
+                car[role] = None
+        for tname, tpath in list((car.get("textures") or {}).items()):
+            if not asset_exists(tpath):
+                del car["textures"][tname]
+        if not car.get("body"):
+            del doc["cars"][cid]
 
 
-def write_output(doc, output, assets_src):
-    if is_inside(output, assets_src):
-        raise RuntimeError("refusing to write inside assets-src: {}".format(output))
-    os.makedirs(os.path.dirname(output), exist_ok=True)
-    tmp = output + ".tmp"
+def write_json(doc, path, assets_src):
+    if is_inside(path, assets_src):
+        raise RuntimeError("refusing to write inside assets-src: {}".format(path))
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2, sort_keys=True)
         fh.write("\n")
-    os.replace(tmp, output)
+    os.replace(tmp, path)
 
 
-# ----------------------------------------------------------------------------------------- main
+# ----------------------------------------------------------------------------------------- Unreal helpers
 
-def main(argv):
-    opts = Options(argv)
-    project_dir, repo_dir, assets_src, output = resolve_paths()
-    log("assets-src: {}".format(assets_src))
-    log("output:     {}".format(output))
-    if is_inside(output, assets_src) or is_inside(project_dir, assets_src):
-        error("project or output path is inside assets-src; refusing to run")
-        return finish()
-    if not os.path.isdir(assets_src):
-        warn("assets-src not found at {} (set APEX_ASSETS_SRC); nothing to import".format(assets_src))
+def uenum(enum_name, *members):
+    cls = getattr(unreal, enum_name, None)
+    if cls is None:
+        return None
+    for m in members:
+        v = getattr(cls, m, None)
+        if v is not None:
+            return v
+    return None
 
-    entries = load_entries(assets_src, opts) if os.path.isdir(assets_src) else []
 
-    if opts.dry_run:
-        for e in entries:
-            imports, lods = plan_entry(e)
-            log("{} [{}] car={} scale={} -> {}/{}/{}".format(e.id, e.category, e.car_id, e.scale,
-                                                             IMPORT_ROOT, safe_name(e.category), safe_name(e.id)))
-            for f, role in imports:
-                log("    {:8} {}".format(role or "-", os.path.relpath(f, assets_src)))
-            for base, idx, f in lods:
-                log("    {}_LOD{} {}".format(base, idx, os.path.relpath(f, assets_src)))
-        log("dry run: nothing imported, nothing written")
-        return finish()
-
-    if opts.legacy_fbx:
-        # UE-API-CHECK: Interchange feature-flag cvar name for FBX in 5.8
-        unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
-        log("legacy FBX importer forced for this run")
-
-    doc = {} if opts.fresh else load_previous(output)
-    for section in set(SECTION.values()):
-        doc.setdefault(section, {})
-
-    tools = unreal.AssetToolsHelpers.get_asset_tools()
-    imported = 0
-    for e in entries:
-        log("{} [{}]{}".format(e.id, e.category, " car=" + e.car_id if e.car_id else ""))
+def set_prop(obj, names, value, what=None):
+    """set_editor_property with alternative names (Python names differ between UE versions). True on success."""
+    if isinstance(names, str):
+        names = (names,)
+    for n in names:
         try:
-            res = import_entry(e, opts, tools)
-        except Exception as exc:  # noqa: BLE001
-            error("{}: {}\n{}".format(e.id, exc, traceback.format_exc()))
+            obj.set_editor_property(n, value)
+            return True
+        except Exception:  # noqa: BLE001
             continue
-        if not res:
-            continue
-        imported += 1
-        section = SECTION.get(e.category, "other")
-        if section == "cars" and e.car_id:
-            car = doc["cars"].setdefault(e.car_id, {})
-            for role in ("body", "wheel", "wheel_r", "body_lods"):
-                if role in res:
-                    car[role] = res[role]
-            if "mesh" in res:
-                # An unlabelled mesh on a car entry is the body; on a wheel entry it is the wheel.
-                car.setdefault("wheel" if e.category == "wheel" else "body", res["mesh"])
-            if e.scale != 1.0:
-                car["scale"] = e.scale
-            meta = car_meta(e, assets_src)
-            if meta is not None:
-                car["meta"] = meta
-            if res.get("textures"):
-                car.setdefault("textures", {}).update(res["textures"])
-        else:
-            key = safe_name(e.id).lower()
-            mesh = res.get("mesh") or res.get("body") or res.get("wheel")
-            texs = res.get("textures") or {}
-            if mesh:
-                doc[section][key] = mesh
-            if not mesh and len(texs) == 1:
-                doc[section][key] = list(texs.values())[0]
-            else:
-                # Textures that came with a mesh go to "textures"; a texture-only entry keeps its section.
-                tsection = "textures" if mesh else section
-                for tname, tpath in texs.items():
-                    doc[tsection][tname.lower()] = tpath
+    if what:
+        warn("{}: none of {} exists on {}".format(what, list(names), type(obj).__name__))
+    return False
 
-    prune_missing(doc)
-    doc["version"] = 1
-    doc["generated"] = datetime.datetime.now().replace(microsecond=0).isoformat()
-    doc["source"] = "assets-src/manifest.json"
+
+def get_prop(obj, names, default=None):
+    if isinstance(names, str):
+        names = (names,)
+    for n in names:
+        try:
+            return obj.get_editor_property(n)
+        except Exception:  # noqa: BLE001
+            continue
+    return default
+
+
+def mesh_subsystem():
     try:
-        write_output(doc, output, assets_src)
-        log("wrote {} ({} cars, {} props)".format(output, len(doc["cars"]), len(doc["props"])))
+        return unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def console(cmd):
+    try:
+        unreal.SystemLibrary.execute_console_command(None, cmd)
+        return True
     except Exception as exc:  # noqa: BLE001
-        error("could not write {}: {}".format(output, exc))
-    log("imported {}/{} entries".format(imported, len(entries)))
-    return finish()
+        warn("console command '{}' failed: {}".format(cmd, exc))
+        return False
 
 
-def finish():
+INTERCHANGE_FBX_CVAR = "Interchange.FeatureFlags.Import.FBX"   # present in UE 5.9 (UnrealEd + InterchangeImport)
+
+
+def force_legacy_fbx():
+    """Disable Interchange for FBX for this run. Returns the previous value (or None if unknown)."""
+    prev = None
+    try:
+        prev = unreal.SystemLibrary.get_console_variable_bool_value(INTERCHANGE_FBX_CVAR)
+    except Exception:  # noqa: BLE001
+        prev = None
+    if console("{} 0".format(INTERCHANGE_FBX_CVAR)):
+        log("legacy FBX importer forced ({} 0, was {})".format(INTERCHANGE_FBX_CVAR, prev))
+    return prev
+
+
+def restore_fbx(prev):
+    if prev is not None:
+        console("{} {}".format(INTERCHANGE_FBX_CVAR, 1 if prev else 0))
+
+
+def stage_file(e, staging, opts):
+    """Copy an FBX outside assets-src before import (the FBX SDK may extract .fbm media next to its input)."""
+    if opts.no_staging or e.ext not in MESH_EXTS:
+        return e.abs
+    dst = os.path.join(staging, e.rel)
+    try:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if not os.path.isfile(dst) or os.path.getmtime(dst) < os.path.getmtime(e.abs) or \
+                os.path.getsize(dst) != os.path.getsize(e.abs):
+            shutil.copy2(e.abs, dst)
+        return dst
+    except OSError as exc:
+        warn("staging {} failed ({}); importing from assets-src".format(e.rel, exc))
+        return e.abs
+
+
+def fbx_options(e):
+    st = e.settings
+    ui = unreal.FbxImportUI()
+    set_prop(ui, "import_mesh", True)
+    set_prop(ui, "import_as_skeletal", False)
+    set_prop(ui, "mesh_type_to_import", uenum("FBXImportType", "FBXIT_STATIC_MESH"))
+    set_prop(ui, "import_materials", st["import_materials"])
+    set_prop(ui, "import_textures", st["import_textures"])
+    set_prop(ui, "import_animations", False)
+    set_prop(ui, "create_physics_asset", False)
+    set_prop(ui, "automated_import_should_detect_type", False)
+    set_prop(ui, ("reset_to_fbx_on_material_conflict",), False)
+    sm = get_prop(ui, "static_mesh_import_data")
+    if sm is None:
+        warn("{}: FbxImportUI has no static_mesh_import_data".format(e.name))
+        return ui
+    set_prop(sm, "combine_meshes", st["combine_meshes"], e.name)
+    set_prop(sm, "auto_generate_collision", st["auto_generate_collision"], e.name)
+    set_prop(sm, "one_convex_hull_per_ucx", True)
+    set_prop(sm, "build_nanite", st["nanite"], e.name)
+    set_prop(sm, ("generate_lightmap_u_vs", "generate_lightmap_uvs"), False)   # Lumen, no baked lighting
+    set_prop(sm, "remove_degenerates", True)
+    set_prop(sm, "import_uniform_scale", 1.0)          # export_ue_fbx already writes cm
+    set_prop(sm, "convert_scene_unit", False)
+    set_prop(sm, ("import_mesh_lo_ds", "import_mesh_lods"), False)   # LODs come from separate _LODn files
+    if not st["combine_meshes"]:
+        set_prop(sm, "transform_vertex_to_absolute", False)
+        set_prop(sm, "bake_pivot_in_vertex", False)
+    if st["lod_group"]:
+        set_prop(sm, "static_mesh_lod_group", st["lod_group"], e.name)
+    return ui
+
+
+def make_task(e, filename):
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", filename)
+    task.set_editor_property("destination_path", e.dest())
+    if e.kind != "mesh" or e.settings.get("combine_meshes", True):
+        # Non-combined FBX: UE names each part after its node (SM_X_Chunk01...); a fixed name would collide.
+        task.set_editor_property("destination_name", safe_segment(e.name))
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", True)
+    set_prop(task, "replace_existing_settings", True)
+    if e.kind == "mesh":
+        task.set_editor_property("options", fbx_options(e))
+    return task
+
+
+def find_imported(task, e):
+    objs = []
+    try:
+        paths = list(task.get_editor_property("imported_object_paths") or [])
+    except Exception:  # noqa: BLE001
+        paths = []
+    for p in paths:
+        a = unreal.EditorAssetLibrary.load_asset(str(p))
+        if a is not None:
+            objs.append(a)
+    if not objs:
+        pkg = "{}/{}".format(e.dest(), safe_segment(e.name))
+        if unreal.EditorAssetLibrary.does_asset_exist(pkg):
+            a = unreal.EditorAssetLibrary.load_asset(pkg)
+            if a is not None:
+                objs.append(a)
+    if not objs and e.kind == "mesh" and not e.settings.get("combine_meshes", True):
+        for p in unreal.EditorAssetLibrary.list_assets(e.dest(), recursive=False, include_folder=False):
+            if p.rsplit("/", 1)[-1].startswith(safe_segment(e.name)):
+                a = unreal.EditorAssetLibrary.load_asset(p)
+                if a is not None:
+                    objs.append(a)
+    return objs
+
+
+TEX_COMPRESSION = {
+    "default": ("TC_DEFAULT",), "normalmap": ("TC_NORMALMAP",), "masks": ("TC_MASKS",),
+    "grayscale": ("TC_GRAYSCALE",), "hdr": ("TC_HDR", "TC_HDR_F32"), "ui": ("TC_EDITOR_ICON",),
+}
+TEX_GROUP = {"ui": ("TEXTUREGROUP_UI",), "skybox": ("TEXTUREGROUP_SKYBOX",)}
+
+
+def configure_texture(tex, e):
+    s = e.settings
+    ok = True
+    comp = uenum("TextureCompressionSettings", *TEX_COMPRESSION.get(s["compression"], ("TC_DEFAULT",)))
+    if comp is not None:
+        ok &= set_prop(tex, "compression_settings", comp, e.name)
+    ok &= set_prop(tex, "srgb", bool(s["srgb"]), e.name)
+    if s["flip_green"]:
+        ok &= set_prop(tex, "flip_green_channel", True, e.name)
+    if s["lod_group"]:
+        v = uenum("TextureGroup", *TEX_GROUP.get(s["lod_group"], ()))
+        if v is not None:
+            set_prop(tex, "lod_group", v, e.name)
+    if s["mips"] == "none":
+        v = uenum("TextureMipGenSettings", "TMGS_NO_MIPMAPS")
+        if v is not None:
+            set_prop(tex, "mip_gen_settings", v, e.name)
+    if s["filter"] == "nearest":
+        v = uenum("TextureFilter", "TF_NEAREST")
+        if v is not None:
+            set_prop(tex, "filter", v, e.name)
+    if s["max_texture_size"]:
+        set_prop(tex, "max_texture_size", int(s["max_texture_size"]), e.name)
+    for axis in ("address_x", "address_y"):
+        if s.get(axis) == "clamp":
+            v = uenum("TextureAddress", "TA_CLAMP")
+            if v is not None:
+                set_prop(tex, axis, v, e.name)
+    unreal.EditorAssetLibrary.save_loaded_asset(tex, only_if_is_dirty=False)
+    return ok
+
+
+def import_lod(mesh, index, filename):
+    sub = mesh_subsystem()
+    for lib in (sub, getattr(unreal, "EditorStaticMeshLibrary", None)):
+        if lib is None or not hasattr(lib, "import_lod"):
+            continue
+        try:
+            result = lib.import_lod(mesh, index, filename)
+            if isinstance(result, int) and result < 0:
+                continue
+            return True
+        except Exception as exc:  # noqa: BLE001
+            warn("import_lod({}, {}) via {}: {}".format(mesh.get_name(), index, type(lib).__name__, exc))
+    return False
+
+
+def apply_complex_as_simple(mesh, e):
+    body = get_prop(mesh, "body_setup")
+    flag = uenum("CollisionTraceFlag", "CTF_USE_COMPLEX_AS_SIMPLE")
+    if body is None or flag is None:
+        warn("{}: cannot set UseComplexAsSimple (no body_setup / CollisionTraceFlag)".format(e.name))
+        return False
+    ok = set_prop(body, "collision_trace_flag", flag, e.name)
+    try:
+        mesh.modify()
+    except Exception:  # noqa: BLE001
+        pass
+    return ok
+
+
+def ensure_nanite(mesh, e):
+    settings = get_prop(mesh, "nanite_settings")
+    if settings is None:
+        warn("{}: no nanite_settings on StaticMesh".format(e.name))
+        return False
+    if get_prop(settings, "enabled", False):
+        return True
+    set_prop(settings, "enabled", True, e.name)
+    sub = mesh_subsystem()
+    if sub is not None and hasattr(sub, "set_nanite_settings"):
+        try:
+            sub.set_nanite_settings(mesh, settings, True)
+            return True
+        except Exception:  # noqa: BLE001
+            pass
+    return set_prop(mesh, "nanite_settings", settings, e.name)
+
+
+def mesh_facts(mesh):
+    sockets, slots = [], []
+    for s in get_prop(mesh, "sockets", []) or []:
+        n = get_prop(s, "socket_name")
+        if n is not None:
+            sockets.append(str(n))
+    for m in get_prop(mesh, "static_materials", []) or []:
+        n = get_prop(m, ("material_slot_name", "imported_material_slot_name"))
+        if n is not None:
+            slots.append(str(n))
+    return sockets, slots
+
+
+def unreal_import(entries, opts, staging):
+    """Imports entries; returns rel -> result dict."""
+    results = {}
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    prev_fbx = None
+    if any(e.kind == "mesh" for e in entries) and not opts.interchange:
+        if not hasattr(unreal, "FbxImportUI"):
+            warn("unreal.FbxImportUI is missing; falling back to Interchange (sockets/UCX still import)")
+        else:
+            prev_fbx = force_legacy_fbx()
+    try:
+        chunk = 20
+        for start in range(0, len(entries), chunk):
+            batch = entries[start:start + chunk]
+            tasks = []
+            for e in batch:
+                try:
+                    tasks.append((make_task(e, stage_file(e, staging, opts)), e))
+                except Exception as exc:  # noqa: BLE001
+                    error("{}: could not build import task: {}".format(e.rel, exc))
+            if not tasks:
+                continue
+            try:
+                tools.import_asset_tasks([t for t, _e in tasks])
+            except Exception as exc:  # noqa: BLE001
+                error("import batch {}..{} failed: {}".format(start, start + len(batch), exc))
+                continue
+            for task, e in tasks:
+                try:
+                    results[e.rel] = post_import(task, e, opts, staging)
+                except Exception as exc:  # noqa: BLE001
+                    error("{}: post-import failed: {}\n{}".format(e.rel, exc, traceback.format_exc()))
+    finally:
+        restore_fbx(prev_fbx)
+    return results
+
+
+def post_import(task, e, opts, staging):
+    objs = find_imported(task, e)
+    if not objs:
+        error("{}: import produced nothing".format(e.rel))
+        return None
+    if e.kind == "texture":
+        tex = next((o for o in objs if isinstance(o, unreal.Texture)), None)
+        if tex is None:
+            error("{}: imported object is not a texture ({})".format(e.rel, type(objs[0]).__name__))
+            return None
+        configure_texture(tex, e)
+        log("  texture {} -> {}".format(e.rel, tex.get_path_name()))
+        return {"path": tex.get_path_name()}
+
+    meshes = [o for o in objs if isinstance(o, unreal.StaticMesh)]
+    if not meshes:
+        error("{}: no StaticMesh among {}".format(e.rel, [type(o).__name__ for o in objs]))
+        return None
+    expected = "{}/{}".format(e.dest(), safe_segment(e.name))
+    mesh = next((m for m in meshes if m.get_path_name().split(".")[0] == expected), meshes[0])
+    st = e.settings
+    if st["complex_as_simple"]:
+        apply_complex_as_simple(mesh, e)
+    if st["nanite"]:
+        ensure_nanite(mesh, e)
+    lods = []
+    if e.lods and not opts.no_lods:
+        for idx, rel, abs_path in e.lods:
+            src = abs_path
+            if not opts.no_staging:
+                tmp = Entry(abs_path, rel, e.group)
+                src = stage_file(tmp, staging, opts)
+            if import_lod(mesh, idx, src):
+                lods.append({"index": idx, "source": rel})
+                log("    LOD{} <- {}".format(idx, rel))
+            else:
+                warn("{}: LOD{} import unavailable/failed ({}); skipped".format(e.name, idx, rel))
+                break   # later LOD slots need this one
+    sockets, slots = mesh_facts(mesh)
+    for m in meshes:
+        unreal.EditorAssetLibrary.save_loaded_asset(m, only_if_is_dirty=False)
+    if st["ucx_hulls"] and not sockets and st["sockets"]:
+        warn("{}: FBX has SOCKET_ nodes {} but the mesh has no sockets".format(e.name, st["sockets"]))
+    result = {"path": mesh.get_path_name(), "lods": lods, "sockets": sockets or st["sockets"],
+              "material_slots": slots or st["material_slots"]}
+    if len(meshes) > 1:
+        result["parts"] = sorted(m.get_path_name() for m in meshes)
+    log("  mesh {} -> {} (collision {}, nanite {}, {} LODs, sockets {})".format(
+        e.rel, mesh.get_path_name(), st["collision"], st["nanite"], len(lods), ",".join(sockets) or "-"))
+    return result
+
+
+# ----------------------------------------------------------------------------------------- reporting
+
+def print_plan(plan, entries, opts, assets_src):
+    if not opts.quiet:
+        log("{:<10} {:<20} {:<42} {}".format("kind", "group", "asset", "details"))
+        for e in entries:
+            st = e.settings
+            if e.kind == "mesh":
+                bits = ["col=" + st["collision"] + ("({})".format(st["ucx_hulls"]) if st["ucx_hulls"] else "")]
+                if st["nanite"]:
+                    bits.append("nanite")
+                if not st["combine_meshes"]:
+                    bits.append("no-combine")
+                if st["import_textures"]:
+                    bits.append("fbx-textures")
+                if e.lods:
+                    bits.append("LODs=" + ",".join(str(i) for i, _r, _a in e.lods))
+                if st["lod_group"]:
+                    bits.append("lodgroup=" + st["lod_group"])
+                if st["sockets"]:
+                    bits.append("sockets=" + ",".join(st["sockets"][:6]) + ("..." if len(st["sockets"]) > 6 else ""))
+                if e.car_role:
+                    bits.append("car={}:{}".format(e.car_id, e.car_role))
+            else:
+                bits = [st["compression"], "sRGB" if st["srgb"] else "linear"]
+                if st["flip_green"]:
+                    bits.append("flipG")
+                for k in ("lod_group", "mips", "filter", "max_texture_size", "address_x", "address_y"):
+                    if st.get(k):
+                        bits.append("{}={}".format(k, st[k]))
+            log("{:<10} {:<20} {:<42} {}  <- {}".format(e.kind, e.group, e.key, " ".join(bits), e.rel))
+
+    # Summary table per group.
+    rows = {}
+    for e in entries:
+        r = rows.setdefault(e.group, {"mesh": 0, "texture": 0, "lods": 0, "nanite": 0, "ucx": 0, "cas": 0})
+        r[e.kind] += 1
+        r["lods"] += len(e.lods)
+        if e.kind == "mesh":
+            r["nanite"] += 1 if e.settings["nanite"] else 0
+            r["ucx"] += 1 if e.settings["collision"] == "ucx" else 0
+            r["cas"] += 1 if e.settings["collision"] == "complex_as_simple" else 0
+    skipped = {}
+    for _rel, _why, g in plan.skipped:
+        if g in rows or not (opts.only or opts.limit is not None):
+            skipped[g] = skipped.get(g, 0) + 1
+    log("")
+    log("{:<22} {:>6} {:>8} {:>6} {:>5} {:>5} {:>7} {:>8}".format(
+        "group", "meshes", "textures", "LODs", "UCX", "CaS", "nanite", "skipped"))
+    tot = {"mesh": 0, "texture": 0, "lods": 0, "ucx": 0, "cas": 0, "nanite": 0, "skipped": 0}
+    for g in sorted(set(rows) | set(skipped)):
+        r = rows.get(g, {"mesh": 0, "texture": 0, "lods": 0, "nanite": 0, "ucx": 0, "cas": 0})
+        log("{:<22} {:>6} {:>8} {:>6} {:>5} {:>5} {:>7} {:>8}".format(
+            g, r["mesh"], r["texture"], r["lods"], r["ucx"], r["cas"], r["nanite"], skipped.get(g, 0)))
+        for k in ("mesh", "texture", "lods", "ucx", "cas", "nanite"):
+            tot[k] += r[k]
+        tot["skipped"] += skipped.get(g, 0)
+    log("{:<22} {:>6} {:>8} {:>6} {:>5} {:>5} {:>7} {:>8}".format(
+        "TOTAL", tot["mesh"], tot["texture"], tot["lods"], tot["ucx"], tot["cas"], tot["nanite"], tot["skipped"]))
+    if plan.cars:
+        for cid, car in plan.cars.items():
+            roles = sorted({e.car_role for e in entries if e.car_id == cid and e.car_role})
+            log("car {} [{}]: roles {} car.json {}".format(cid, car["status"], ",".join(roles) or "-",
+                                                           "yes" if car.get("car_json") else "no"))
+    if plan.data_files:
+        log("data files (not imported, listed in JSON): {}".format(", ".join(sorted(plan.data_files))))
+    reasons = {}
+    for rel, why, _g in plan.skipped:
+        reasons[why] = reasons.get(why, 0) + 1
+    if reasons:
+        log("skipped: " + "; ".join("{} x{}".format(k, v) for k, v in sorted(reasons.items())))
+    if plan.unresolved:
+        log("unresolved manifest items ({}):".format(len(plan.unresolved)))
+        for g, label, problem in plan.unresolved:
+            log("  [{}] {}: {}".format(g, label, problem))
+
+
+def finish(raise_on_fail=False):
     if ERRORS:
-        line = "APEX_IMPORT: FAILED ({} errors)".format(len(ERRORS))
+        line = "APEX_IMPORT: FAILED ({})".format(len(ERRORS))
         if IN_UNREAL:
             unreal.log_error(line)
-            raise RuntimeError(line)
-        print(line)
+            if raise_on_fail:
+                raise RuntimeError(line)
+        else:
+            print(line)
         return 1
     line = "APEX_IMPORT: OK ({} warnings)".format(len(WARNINGS))
     if IN_UNREAL:
@@ -828,8 +1560,73 @@ def finish():
     return 0
 
 
-# Unreal's -script runner executes the file as __main__; never run on a plain "import apex_import_assets".
+# ----------------------------------------------------------------------------------------- main
+
+def main(argv=None, raise_on_fail=False):
+    del ERRORS[:]
+    del WARNINGS[:]
+    _FBX_CACHE.clear()
+    if argv is None:
+        argv = [a for a in sys.argv[1:] if a and a.strip()]
+    elif isinstance(argv, str):
+        argv = argv.split()
+    try:
+        opts = parse_options(argv)
+    except SystemExit as exc:      # argparse --help / bad args must not kill the editor
+        return int(exc.code or 0)
+
+    project_dir, assets_src, output, staging = resolve_paths()
+    log("assets-src: {}".format(assets_src))
+    log("output:     {}".format(output))
+    for p in (output, staging, project_dir):
+        if is_inside(p, assets_src):
+            error("{} is inside assets-src; refusing to run".format(p))
+            return finish(raise_on_fail)
+    if not os.path.isdir(assets_src):
+        error("assets-src not found at {} (set APEX_ASSETS_SRC)".format(assets_src))
+        return finish(raise_on_fail)
+
+    try:
+        plan = collect(assets_src, opts)
+    except Exception as exc:  # noqa: BLE001
+        error("manifest parsing failed: {}\n{}".format(exc, traceback.format_exc()))
+        return finish(raise_on_fail)
+    entries = apply_filters(plan, opts)
+    if opts.only or opts.limit is not None:
+        log("filters: only={} limit={} -> {} of {} entries".format(opts.only or "-", opts.limit, len(entries),
+                                                                  len(plan.entries)))
+
+    if opts.dry_run:
+        print_plan(plan, entries, opts, assets_src)
+        if opts.plan_out:
+            try:
+                write_json(planned_doc(plan, entries, None, assets_src), os.path.abspath(opts.plan_out), assets_src)
+                log("plan written to {}".format(os.path.abspath(opts.plan_out)))
+            except Exception as exc:  # noqa: BLE001
+                error("could not write plan: {}".format(exc))
+        log("dry run: nothing imported, {} not written".format(os.path.basename(output)))
+        return finish(raise_on_fail)
+
+    results = unreal_import(entries, opts, staging)
+    doc = planned_doc(plan, entries, results, assets_src)
+    if not opts.fresh:
+        doc = merge_docs(load_previous(output), doc)
+    prune_missing(doc)
+    try:
+        write_json(doc, output, assets_src)
+        log("wrote {} ({} cars, {} assets)".format(output, len(doc["cars"]), len(doc["assets"])))
+    except Exception as exc:  # noqa: BLE001
+        error("could not write {}: {}".format(output, exc))
+    opts.quiet = True
+    print_plan(plan, entries, opts, assets_src)
+    ok = sum(1 for e in entries if results.get(e.rel))
+    log("imported {}/{} entries".format(ok, len(entries)))
+    return finish(raise_on_fail)
+
+
+# Unreal's -script runner and the editor's "py file.py" execute the file as __main__; a plain
+# "import apex_import_assets" only defines main().
 if __name__ != "apex_import_assets":
-    _code = main(sys.argv[1:])
+    _code = main(raise_on_fail=IN_UNREAL)
     if not IN_UNREAL:
         sys.exit(_code)
