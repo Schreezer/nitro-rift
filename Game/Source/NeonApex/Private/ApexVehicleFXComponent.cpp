@@ -44,6 +44,11 @@ namespace
 	const FLinearColor GDustColor(0.62f, 0.57f, 0.5f);
 	const FLinearColor GHeadlightColor(0.86f, 0.93f, 1.0f);
 	const FLinearColor GTailColor(1.0f, 0.03f, 0.02f);
+	const TCHAR* GFlameMaterialPath = TEXT("/Game/NeonApex/Materials/Car/M_Apex_ExhaustFlame.M_Apex_ExhaustFlame");
+	const FName GParamOuterColor(TEXT("OuterColor"));
+	const FName GParamIntensity(TEXT("Intensity"));
+	const FName GParamCoreSharpness(TEXT("CoreSharpness"));
+	const FName GParamSeed(TEXT("Seed"));
 
 	constexpr float GPunchStiffness = 45.f;
 	constexpr float GPunchDamping = 6.5f;
@@ -260,8 +265,26 @@ void UApexVehicleFXComponent::Build()
 		return Pool;
 	};
 
-	FlameMID = ApexAssets::MakeGlow(this, GetFlameColor(EApexNitroTier::Normal, false), 70.f);
-	FlameCoreMID = ApexAssets::MakeGlow(this, GetFlameColor(EApexNitroTier::Normal, true), 160.f);
+	// Nitro cones: the authored flame (noise flicker, hot core, soft depth-faded base) when the car material
+	// script has run; a plain glow otherwise.
+	bFlameAuthored = ApexAssets::HasAuthoredMaterial(GFlameMaterialPath);
+	if (bFlameAuthored)
+	{
+		UMaterialInterface* FlameBase = ApexAssets::LoadMaterial(GFlameMaterialPath);
+		FlameMID = UMaterialInstanceDynamic::Create(FlameBase, this);
+		FlameCoreMID = UMaterialInstanceDynamic::Create(FlameBase, this);
+		FlameMID->SetScalarParameterValue(GParamIntensity, 22.f);
+		FlameMID->SetScalarParameterValue(GParamSeed, 0.31f);
+		FlameCoreMID->SetScalarParameterValue(GParamIntensity, 45.f);
+		FlameCoreMID->SetScalarParameterValue(GParamCoreSharpness, 5.f);
+		FlameCoreMID->SetScalarParameterValue(GParamSeed, 0.77f);
+		SetFlameTierColors(FlameMID, FlameCoreMID, EApexNitroTier::Normal);
+	}
+	else
+	{
+		FlameMID = ApexAssets::MakeGlow(this, GetFlameColor(EApexNitroTier::Normal, false), 70.f);
+		FlameCoreMID = ApexAssets::MakeGlow(this, GetFlameColor(EApexNitroTier::Normal, true), 160.f);
+	}
 	DiamondMID = ApexAssets::MakeGlow(this, FMath::Lerp(GFlameCoreHot, GFlamePerfect, 0.25f), 220.f);
 	// M_Apex_Emissive multiplies Color by the per-instance colour, so embers / pops get a white base and carry their
 	// own colour. Without the authored material the pool colour is all there is: tint it per tier instead.
@@ -894,6 +917,23 @@ void UApexVehicleFXComponent::UpdateLights(float Dt)
 	}
 }
 
+void UApexVehicleFXComponent::SetFlameTierColors(UMaterialInstanceDynamic* Outer, UMaterialInstanceDynamic* Core, EApexNitroTier Tier) const
+{
+	// M_Apex_ExhaustFlame blends Color (core) into OuterColor (edge) itself; the core cone gets a hotter edge.
+	const FLinearColor Edge = GetFlameColor(Tier, false);
+	const FLinearColor Hot = GetFlameColor(Tier, true);
+	if (Outer)
+	{
+		Outer->SetVectorParameterValue(ApexConst::ParamColor, Hot);
+		Outer->SetVectorParameterValue(GParamOuterColor, Edge);
+	}
+	if (Core)
+	{
+		Core->SetVectorParameterValue(ApexConst::ParamColor, FLinearColor::White);
+		Core->SetVectorParameterValue(GParamOuterColor, FMath::Lerp(Edge, Hot, 0.6f));
+	}
+}
+
 FLinearColor UApexVehicleFXComponent::GetFlameColor(EApexNitroTier Tier, bool bCore) const
 {
 	// Outer plume: nitro blue -> electric violet-blue (Perfect) -> violet / accent (Shockwave).
@@ -939,8 +979,15 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 	if (F.Tier != LastFlameTier)
 	{
 		const FLinearColor Outer = GetFlameColor(F.Tier, false);
-		if (FlameMID) { FlameMID->SetVectorParameterValue(ApexConst::ParamColor, Outer); }
-		if (FlameCoreMID) { FlameCoreMID->SetVectorParameterValue(ApexConst::ParamColor, GetFlameColor(F.Tier, true)); }
+		if (bFlameAuthored)
+		{
+			SetFlameTierColors(FlameMID, FlameCoreMID, F.Tier);
+		}
+		else
+		{
+			if (FlameMID) { FlameMID->SetVectorParameterValue(ApexConst::ParamColor, Outer); }
+			if (FlameCoreMID) { FlameCoreMID->SetVectorParameterValue(ApexConst::ParamColor, GetFlameColor(F.Tier, true)); }
+		}
 		if (DiamondMID)
 		{
 			DiamondMID->SetVectorParameterValue(ApexConst::ParamColor, FMath::Lerp(GFlameCoreHot, Outer, 0.3f));

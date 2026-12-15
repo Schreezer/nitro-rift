@@ -166,6 +166,7 @@ private:
 
 	UStaticMeshComponent* MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name);
 	FLinearColor GetFlameColor(EApexNitroTier Tier, bool bCore) const;
+	void SetFlameTierColors(UMaterialInstanceDynamic* Outer, UMaterialInstanceDynamic* Core, EApexNitroTier Tier) const;
 	FVector ExhaustWorld(int32 Index) const;
 	FVector ExhaustDirWorld(int32 Index) const;
 
@@ -221,6 +222,7 @@ private:
 	FVector ExhaustAvgDir = FVector(-1.f, 0.f, 0.f);
 	const FApexCarImport* BuiltImport = nullptr;
 	bool bEmissiveAuthored = false;
+	bool bFlameAuthored = false;
 
 	// ---- per-frame snapshot of vehicle state ----
 	FApexFXFrame F;
