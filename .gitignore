@@ -1,0 +1,18 @@
+# Owned by the asset-swarm thread (has its own repo)
+/assets-src/
+
+# Unreal generated
+Game/Binaries/
+Game/Intermediate/
+Game/Saved/
+Game/DerivedDataCache/
+Game/Build/
+Game/Plugins/*/Binaries/
+Game/Plugins/*/Intermediate/
+Game/*.xcworkspace
+Game/*.xcodeproj
+Game/.vscode/
+Game/.idea/
+Game/*.code-workspace
+Packaged/
+.DS_Store

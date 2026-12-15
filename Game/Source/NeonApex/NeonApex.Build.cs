@@ -1,0 +1,21 @@
+using UnrealBuildTool;
+
+public class NeonApex : ModuleRules
+{
+	public NeonApex(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		PublicDependencyModuleNames.AddRange(new string[]
+		{
+			"Core", "CoreUObject", "Engine", "InputCore",
+			"EnhancedInput", "PhysicsCore", "ProceduralMeshComponent",
+			"UMG", "Slate", "SlateCore", "AudioMixer", "SignalProcessing"
+		});
+
+		PrivateDependencyModuleNames.AddRange(new string[]
+		{
+			"RenderCore", "ApplicationCore", "AudioExtensions"
+		});
+	}
+}
