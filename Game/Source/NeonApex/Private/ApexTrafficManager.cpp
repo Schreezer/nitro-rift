@@ -44,7 +44,7 @@ AApexTrafficManager* AApexTrafficManager::Get(const UObject* WorldContext)
 	{
 		return nullptr;
 	}
-	for (TActorIterator<AApexTrafficManager> It(World); It; ++It)
+	if (TActorIterator<AApexTrafficManager> It(World); It)
 	{
 		return *It;
 	}

@@ -210,7 +210,7 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-	struct FFrame
+	struct FApexTrackFrame
 	{
 		FVector Location = FVector::ZeroVector;
 		FVector Forward = FVector::ForwardVector;
@@ -230,7 +230,7 @@ private:
 	void ApplyFeatureZonesToSamples();
 	void ComputeDriveData(FApexTrackRoad& Road);
 	void BuildRoadMeshes(int32 RoadIndex);
-	void BuildWallChunk(int32 RoadIndex, const TArray<FFrame>& Frames, int32 ChunkId);
+	void BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId);
 	void BuildTunnels();
 	void BuildRamps();
 	void BuildRampMesh(const FApexTrackFeature& F);
@@ -245,7 +245,7 @@ private:
 
 	// helpers
 	void SampleSpline(USplineComponent* Spline, const TArray<FApexTrackPoint>& Points, FApexTrackRoad& Road);
-	FFrame FrameAt(int32 RoadIndex, float Distance) const;
+	FApexTrackFrame FrameAt(int32 RoadIndex, float Distance) const;
 	float WrapMain(float Distance) const;
 	int32 FindNearestSample(const FApexTrackRoad& Road, const FVector& WorldLoc, float& OutMetric) const;
 	float ProjectToRoad(const FApexTrackRoad& Road, int32 SampleIndex, const FVector& WorldLoc) const;

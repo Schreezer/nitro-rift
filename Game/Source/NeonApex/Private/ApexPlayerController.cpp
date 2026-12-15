@@ -139,9 +139,9 @@ float AApexPlayerController::GetAxis(const UInputAction* Action) const
 	{
 		return EIC->GetBoundActionValue(Action).Get<float>(); // UE-API-CHECK: UEnhancedInputComponent::GetBoundActionValue
 	}
-	if (const UEnhancedPlayerInput* PI = Cast<UEnhancedPlayerInput>(PlayerInput))
+	if (const UEnhancedPlayerInput* EPI = Cast<UEnhancedPlayerInput>(PlayerInput))
 	{
-		return PI->GetActionValue(Action).Get<float>();
+		return EPI->GetActionValue(Action).Get<float>();
 	}
 	return 0.f;
 }
@@ -156,9 +156,9 @@ bool AApexPlayerController::GetButton(const UInputAction* Action) const
 	{
 		return EIC->GetBoundActionValue(Action).Get<bool>();
 	}
-	if (const UEnhancedPlayerInput* PI = Cast<UEnhancedPlayerInput>(PlayerInput))
+	if (const UEnhancedPlayerInput* EPI = Cast<UEnhancedPlayerInput>(PlayerInput))
 	{
-		return PI->GetActionValue(Action).Get<bool>();
+		return EPI->GetActionValue(Action).Get<bool>();
 	}
 	return false;
 }

@@ -539,7 +539,7 @@ void AApexTrack::BuildShortcutRoads()
 		// Anchors run alongside the main road (overlapping its edge by 1 m, 3 cm higher so nothing z-fights).
 		auto Anchor = [&](float D) -> FApexTrackPoint
 		{
-			const FFrame F = FrameAt(0, WrapMain(D));
+			const FApexTrackFrame F = FrameAt(0, WrapMain(D));
 			const float Off = SL.Side * (F.HalfWidth + HalfSc - 100.f);
 			FApexTrackPoint P;
 			P.Location = F.Location + F.Right * Off + F.Up * 3.f;
@@ -655,7 +655,7 @@ void AApexTrack::BuildFeatures()
 {
 	auto AddForPoint = [this](int32 RoadIndex, const FApexTrackPoint& P, float D)
 	{
-		const FFrame F = FrameAt(RoadIndex, D);
+		const FApexTrackFrame F = FrameAt(RoadIndex, D);
 		const float W = F.HalfWidth * 2.f;
 		const bool bShortcut = RoadIndex > 0;
 
@@ -964,9 +964,9 @@ void AApexTrack::ComputeDriveData(FApexTrackRoad& Road)
 
 // ------------------------------------------------------------------------------------------------- frames
 
-AApexTrack::FFrame AApexTrack::FrameAt(int32 RoadIndex, float Distance) const
+AApexTrack::FApexTrackFrame AApexTrack::FrameAt(int32 RoadIndex, float Distance) const
 {
-	FFrame F;
+	FApexTrackFrame F;
 	if (!Roads.IsValidIndex(RoadIndex) || Roads[RoadIndex].Samples.Num() == 0)
 	{
 		F.Location = GetActorLocation();
@@ -1026,7 +1026,7 @@ float AApexTrack::CrownHeight(float Lateral, float HalfWidth) const
 
 FTransform AApexTrack::GetRoadTransform(int32 Road, float Distance, float LateralOffset) const
 {
-	const FFrame F = FrameAt(Road, Distance);
+	const FApexTrackFrame F = FrameAt(Road, Distance);
 	const FVector Loc = F.Location + F.Right * LateralOffset + F.Up * CrownHeight(LateralOffset, F.HalfWidth);
 	return FTransform(FRotationMatrix::MakeFromXZ(F.Forward, F.Up).ToQuat(), Loc);
 }
@@ -1155,7 +1155,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 	const FLinearColor RoadTag(0.f, 0.f, bMain ? 1.f : 0.f, 1.f);
 	constexpr int32 Cols = 9;
 
-	TArray<FFrame> Frames;
+	TArray<FApexTrackFrame> Frames;
 	int32 ChunkId = 0;
 	for (const FInterval& Iv : Intervals)
 	{
@@ -1179,7 +1179,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			Frames.Reset();
 			for (int32 k = Start; k <= End; ++k)
 			{
-				FFrame F = FrameAt(RoadIndex, Dists[k]);
+				FApexTrackFrame F = FrameAt(RoadIndex, Dists[k]);
 				F.Distance = Dists[k]; // keep unwrapped for UVs (the loop seam sits under the start line)
 				Frames.Add(F);
 			}
@@ -1190,7 +1190,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			const int32 NF = Frames.Num();
 			for (int32 k = 0; k < NF; ++k)
 			{
-				const FFrame& F = Frames[k];
+				const FApexTrackFrame& F = Frames[k];
 				const float Hw = F.HalfWidth;
 				const float V = F.Distance / 100.f;
 				// Road surface: 9 columns with a slight crown.
@@ -1242,7 +1242,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 				Edge.AddQuad(E0 + 2, E0 + 3, E1 + 3, E1 + 2, Up);
 			}
 			// End caps where the road stops at a jump gap (reads as a slab edge).
-			auto Cap = [&](const FFrame& F, const FVector& Facing)
+			auto Cap = [&](const FApexTrackFrame& F, const FVector& Facing)
 			{
 				const FVector Lt = F.Location - F.Right * F.HalfWidth;
 				const FVector Rt = F.Location + F.Right * F.HalfWidth;
@@ -1258,8 +1258,8 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 				const float Period = 1200.f, DashLen = 300.f, DashHalfW = 7.f;
 				for (float S = FMath::CeilToFloat(D0 / Period) * Period; S + DashLen <= D1; S += Period)
 				{
-					const FFrame A = FrameAt(RoadIndex, S);
-					const FFrame B = FrameAt(RoadIndex, S + DashLen);
+					const FApexTrackFrame A = FrameAt(RoadIndex, S);
+					const FApexTrackFrame B = FrameAt(RoadIndex, S + DashLen);
 					const int32 NumLanes = bMain ? 3 : 1;
 					for (int32 l = 0; l < NumLanes; ++l)
 					{
@@ -1284,7 +1284,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 	}
 }
 
-void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FFrame>& Frames, int32 ChunkId)
+void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId)
 {
 	const FApexTrackRoad& R = Roads[RoadIndex];
 	FApexMeshBuilder Body, TopStrip, Stripe;
@@ -1317,7 +1317,7 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FFrame>& Frames, i
 				const int32 SBase = Stripe.Vertices.Num();
 				for (int32 i = k; i <= End; ++i)
 				{
-					const FFrame& F = Frames[i];
+					const FApexTrackFrame& F = Frames[i];
 					const FApexTrackSample& S = R.Samples[F.SampleIndex];
 					const float H = Side < 0 ? S.WallHeightL : S.WallHeightR;
 					const FVector Out = F.Right * (float)Side;            // away from the road
@@ -1345,7 +1345,7 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FFrame>& Frames, i
 				}
 				for (int32 i = 0; i < End - k; ++i)
 				{
-					const FFrame& F = Frames[k + i];
+					const FApexTrackFrame& F = Frames[k + i];
 					const FVector Out = F.Right * (float)Side;
 					const int32 A = Base + i * 6, B = Base + (i + 1) * 6;
 					Body.AddQuad(A + 0, A + 1, B + 1, B + 0, -Out);
@@ -1362,7 +1362,7 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FFrame>& Frames, i
 					}
 				}
 				// End caps so the wall reads as a solid block where it stops.
-				auto Cap = [&](const FFrame& F, const FVector& Facing)
+				auto Cap = [&](const FApexTrackFrame& F, const FVector& Facing)
 				{
 					const FApexTrackSample& S = R.Samples[F.SampleIndex];
 					const float H = Side < 0 ? S.WallHeightL : S.WallHeightR;
@@ -1407,14 +1407,14 @@ void AApexTrack::BuildTunnels()
 	for (const FVector2D& Z : TunnelZones)
 	{
 		const float A = (float)Z.X, B = (float)Z.Y;
-		TArray<FFrame> Frames;
+		TArray<FApexTrackFrame> Frames;
 		for (float D = A; D < B; D += Main.Spacing)
 		{
-			FFrame F = FrameAt(0, D);
+			FApexTrackFrame F = FrameAt(0, D);
 			F.Distance = D;
 			Frames.Add(F);
 		}
-		FFrame FE = FrameAt(0, B);
+		FApexTrackFrame FE = FrameAt(0, B);
 		FE.Distance = B;
 		Frames.Add(FE);
 		const int32 NF = Frames.Num();
@@ -1426,7 +1426,7 @@ void AApexTrack::BuildTunnels()
 		FApexMeshBuilder SlabB, Lights, Center;
 		for (int32 k = 0; k < NF; ++k)
 		{
-			const FFrame& F = Frames[k];
+			const FApexTrackFrame& F = Frames[k];
 			const float W = F.HalfWidth + WallThickness;
 			const float V = F.Distance / 100.f;
 			const FVector L0 = F.Location - F.Right * W + F.Up * H;
@@ -1453,12 +1453,12 @@ void AApexTrack::BuildTunnels()
 		}
 		for (int32 k = 0; k + 1 < NF; ++k)
 		{
-			const FFrame& F = Frames[k];
-			const int32 A = k * 8, B = (k + 1) * 8;
-			SlabB.AddQuad(A + 0, A + 1, B + 1, B + 0, -F.Up);
-			SlabB.AddQuad(A + 2, A + 3, B + 3, B + 2, F.Up);
-			SlabB.AddQuad(A + 4, A + 5, B + 5, B + 4, -F.Right);
-			SlabB.AddQuad(A + 6, A + 7, B + 7, B + 6, F.Right);
+			const FApexTrackFrame& F = Frames[k];
+			const int32 SA = k * 8, SB = (k + 1) * 8;
+			SlabB.AddQuad(SA + 0, SA + 1, SB + 1, SB + 0, -F.Up);
+			SlabB.AddQuad(SA + 2, SA + 3, SB + 3, SB + 2, F.Up);
+			SlabB.AddQuad(SA + 4, SA + 5, SB + 5, SB + 4, -F.Right);
+			SlabB.AddQuad(SA + 6, SA + 7, SB + 7, SB + 6, F.Right);
 			const int32 LA = k * 4, LB = (k + 1) * 4;
 			Lights.AddQuad(LA + 0, LA + 1, LB + 1, LB + 0, -F.Up);
 			Lights.AddQuad(LA + 2, LA + 3, LB + 3, LB + 2, -F.Up);
@@ -1472,7 +1472,7 @@ void AApexTrack::BuildTunnels()
 		// Light ribs every 25 m: they strobe past at speed, which sells the velocity.
 		for (float D = A + 1200.f; D < B - 600.f; D += 2500.f)
 		{
-			const FFrame F = FrameAt(0, D);
+			const FApexTrackFrame F = FrameAt(0, D);
 			const float Hw = F.HalfWidth;
 			Ribs.Add(BoxXform(F.Location - F.Right * (Hw - 10.f) + F.Up * (H * 0.5f), F.Forward, F.Up, FVector(40.f, 18.f, H)));
 			Ribs.Add(BoxXform(F.Location + F.Right * (Hw - 10.f) + F.Up * (H * 0.5f), F.Forward, F.Up, FVector(40.f, 18.f, H)));
@@ -1482,7 +1482,7 @@ void AApexTrack::BuildTunnels()
 		for (int32 End = 0; End < 2; ++End)
 		{
 			const float D = End == 0 ? A : B;
-			const FFrame F = FrameAt(0, D);
+			const FApexTrackFrame F = FrameAt(0, D);
 			const float Hw = F.HalfWidth + WallThickness;
 			const float Out = End == 0 ? -1.f : 1.f;
 			const FVector Mouth = F.Location + F.Forward * (Out * 60.f);
@@ -1559,14 +1559,14 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 
 	// Grid of surface points and their road-surface footprints.
 	TArray<FVector> Surf, Foot;
-	TArray<FFrame> Frames;
+	TArray<FApexTrackFrame> Frames;
 	Surf.SetNum((NS + 1) * (NU + 1));
 	Foot.SetNum((NS + 1) * (NU + 1));
 	Frames.SetNum(NS + 1);
 	for (int32 i = 0; i <= NS; ++i)
 	{
 		const float S = (float)i / (float)NS;
-		const FFrame Fr = FrameAt(F.Road, D0 + S * Len);
+		const FApexTrackFrame Fr = FrameAt(F.Road, D0 + S * Len);
 		Frames[i] = Fr;
 		for (int32 j = 0; j <= NU; ++j)
 		{
@@ -1669,7 +1669,7 @@ void AApexTrack::BuildObstacle(const FApexTrackFeature& F)
 	// A row of shipping containers (12.2 x 2.44 x 2.6 m) lying along the road, filling the width.
 	const float ContL = 1220.f, ContW = 244.f, ContH = 260.f;
 	const float Center = F.Distance + ObstacleGapAfterLip + F.ObstacleLength * 0.5f;
-	const FFrame Fr = FrameAt(F.Road, Center);
+	const FApexTrackFrame Fr = FrameAt(F.Road, Center);
 	const int32 Count = FMath::Max(1, FMath::FloorToInt((Fr.HalfWidth * 2.f - 60.f) / (ContW + 8.f)));
 	const float Span = Count * (ContW + 8.f);
 	const float Along = FMath::Max(F.ObstacleLength, ContL) / ContL;
@@ -1691,7 +1691,7 @@ void AApexTrack::BuildObstacle(const FApexTrackFeature& F)
 	}
 	// Glowing hazard bar along the leading top edge so it reads from a distance.
 	UInstancedStaticMeshComponent* Hazard = NewInstancedComponent(TEXT("ObstacleHazard"), CubeMesh, GlowAccentMID, false);
-	const FFrame Lead = FrameAt(F.Road, Center - F.ObstacleLength * 0.5f);
+	const FApexTrackFrame Lead = FrameAt(F.Road, Center - F.ObstacleLength * 0.5f);
 	TArray<FTransform> X;
 	X.Add(BoxXform(Lead.Location + Lead.Up * (ContH + 6.f) - Lead.Forward * 5.f, Lead.Forward, Lead.Up, FVector(20.f, Span, 14.f)));
 	X.Add(BoxXform(Lead.Location + Lead.Up * (ContH * 0.5f) - Lead.Forward * 8.f, Lead.Forward, Lead.Up, FVector(8.f, Span, 16.f)));
@@ -1702,7 +1702,7 @@ void AApexTrack::BuildObstacle(const FApexTrackFeature& F)
 
 void AApexTrack::BuildStartGantry()
 {
-	const FFrame F = FrameAt(0, 0.f);
+	const FApexTrackFrame F = FrameAt(0, 0.f);
 	const FVector Fh = F.Forward.GetSafeNormal2D();
 	const FVector Rh = FVector::CrossProduct(FVector::UpVector, Fh).GetSafeNormal();
 	const FVector Up = FVector::UpVector;
@@ -1788,7 +1788,7 @@ void AApexTrack::BuildStartGantry()
 	for (int32 Row = 0; Row < 3; ++Row)
 	{
 		const float D = -150.f + (Row + 0.5f) * 100.f;
-		const FFrame R = FrameAt(0, D);
+		const FApexTrackFrame R = FrameAt(0, D);
 		for (int32 c = 0; c < NumSq; ++c)
 		{
 			if (((Row + c) & 1) == 0)
@@ -1962,7 +1962,7 @@ void AApexTrack::SpawnPieces()
 		{
 			// Anything that drops into the gap respawns at once (on the landing side, see GetRespawnTransform).
 			const FTransform X = GetRoadTransform(F.Road, F.Distance + F.Gap * 0.5f, 0.f);
-			const FFrame Fr = FrameAt(F.Road, F.Distance + F.Gap * 0.5f);
+			const FApexTrackFrame Fr = FrameAt(F.Road, F.Distance + F.Gap * 0.5f);
 			const float Depth = 6000.f;
 			const FVector Loc = X.GetLocation() - FVector::UpVector * (500.f + Depth);
 			if (AApexRespawnZone* Zone = World->SpawnActor<AApexRespawnZone>(AApexRespawnZone::StaticClass(), FTransform(FRotationMatrix::MakeFromXZ(Fr.Forward.GetSafeNormal2D(), FVector::UpVector).ToQuat(), Loc), P))
@@ -2092,8 +2092,8 @@ void AApexTrack::ValidateLayout() const
 		}
 		const float Th = FMath::DegreesToRadians(F.ExitPitchDeg);
 		const float G1 = 980.f, G085 = 833.f;
-		const FFrame Lip = FrameAt(F.Road, F.Distance);
-		const FFrame Far = FrameAt(F.Road, F.Distance + F.Gap);
+		const FApexTrackFrame Lip = FrameAt(F.Road, F.Distance);
+		const FApexTrackFrame Far = FrameAt(F.Road, F.Distance + F.Gap);
 		const float Target = (float)(Far.Location.Z - Lip.Location.Z) + F.LandingHeight - F.Height; // z needed at x = gap, rel. lip
 		const float Denom = F.Gap * FMath::Tan(Th) - Target;
 		const float VMin = Denom > 0.f ? FMath::Sqrt(G1 * F.Gap * F.Gap / (2.f * FMath::Square(FMath::Cos(Th)) * Denom)) : -1.f;
@@ -2110,7 +2110,7 @@ void AApexTrack::ValidateLayout() const
 		float Straight = 0.f;
 		for (float D = 0.f; D < 50000.f; D += 500.f)
 		{
-			const FFrame Fr = FrameAt(F.Road, F.Distance + D);
+			const FApexTrackFrame Fr = FrameAt(F.Road, F.Distance + D);
 			if (FMath::Abs(FMath::RadiansToDegrees(FMath::FindDeltaAngleRadians(Yaw0, FMath::Atan2((float)Fr.Forward.Y, (float)Fr.Forward.X)))) > 4.f)
 			{
 				break;
@@ -2331,7 +2331,7 @@ float AApexTrack::GetLateralOffset(const FVector& WorldLoc) const
 	{
 		return 0.f;
 	}
-	const FFrame F = FrameAt(0, ProjectToRoad(Roads[0], I, WorldLoc));
+	const FApexTrackFrame F = FrameAt(0, ProjectToRoad(Roads[0], I, WorldLoc));
 	return (float)FVector::DotProduct(WorldLoc - F.Location, F.Right);
 }
 
@@ -2349,7 +2349,7 @@ bool AApexTrack::IsOffTrack(const FVector& WorldLoc) const
 		{
 			return false;
 		}
-		const FFrame F = FrameAt(r, ProjectToRoad(Roads[r], I, WorldLoc));
+		const FApexTrackFrame F = FrameAt(r, ProjectToRoad(Roads[r], I, WorldLoc));
 		const FVector Rel = WorldLoc - F.Location;
 		const float Lat = FMath::Abs((float)FVector::DotProduct(Rel, F.Right));
 		const float H = (float)FVector::DotProduct(Rel, F.Up);
@@ -2534,6 +2534,6 @@ float AApexTrack::GetCeilingHeight(float Distance) const
 	{
 		return 0.f;
 	}
-	const FFrame F = FrameAt(0, Distance);
+	const FApexTrackFrame F = FrameAt(0, Distance);
 	return Roads[0].Samples[F.SampleIndex].bTunnel ? TunnelHeight : 0.f;
 }

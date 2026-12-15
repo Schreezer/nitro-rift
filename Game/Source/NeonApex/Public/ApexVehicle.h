@@ -108,6 +108,7 @@ public:
 
 	void RequestRespawn();
 	void Wreck(AActor* InstigatorActor);
+	using AActor::TeleportTo;
 	void TeleportTo(const FTransform& T, bool bKeepSpeed = false);
 	void AddNitro(float Amount01);                     // pickups, rewards
 	void ApplyBoostPad(float ExtraSpeedKmh, float Seconds);
@@ -216,7 +217,7 @@ protected:
 
 private:
 	// ------------------------------------------------------------------ per-tick frame cache
-	struct FFrame
+	struct FApexDriveFrame
 	{
 		float Dt = 0.f;
 		float Now = 0.f;
@@ -245,26 +246,26 @@ private:
 	void ResetDynamicState();
 
 	// simulation
-	void BuildFrame(FFrame& F, float Dt) const;
-	void UpdateSuspension(FFrame& F);
-	void UpdateAirState(FFrame& F);
-	void UpdateNitro(const FFrame& F);
-	void FireShockwave(const FFrame& F);
-	void ApplyGroundForces(FFrame& F);
-	void ApplyDriftForces(FFrame& F, float VTopEff);
-	void UpdateDriftState(const FFrame& F);
+	void BuildFrame(FApexDriveFrame& F, float Dt) const;
+	void UpdateSuspension(FApexDriveFrame& F);
+	void UpdateAirState(FApexDriveFrame& F);
+	void UpdateNitro(const FApexDriveFrame& F);
+	void FireShockwave(const FApexDriveFrame& F);
+	void ApplyGroundForces(FApexDriveFrame& F);
+	void ApplyDriftForces(FApexDriveFrame& F, float VTopEff);
+	void UpdateDriftState(const FApexDriveFrame& F);
 	void EndDrift(bool bPayout);
 	void FlushDriftChain(bool bPayout);
-	void ApplyAirControl(const FFrame& F);
-	void ApplyIdleHold(const FFrame& F);
-	void UpdateProximity(const FFrame& F);
-	void RefreshProximityList(const FFrame& F);
-	void UpdateAutoRespawn(const FFrame& F);
-	void UpdateWreck(const FFrame& F);
-	void UpdateGhost(const FFrame& F);
-	void UpdateVisuals(const FFrame& F);
-	void UpdateCamera(const FFrame& F);
-	void UpdateEngineRPM(const FFrame& F);
+	void ApplyAirControl(const FApexDriveFrame& F);
+	void ApplyIdleHold(const FApexDriveFrame& F);
+	void UpdateProximity(const FApexDriveFrame& F);
+	void RefreshProximityList(const FApexDriveFrame& F);
+	void UpdateAutoRespawn(const FApexDriveFrame& F);
+	void UpdateWreck(const FApexDriveFrame& F);
+	void UpdateGhost(const FApexDriveFrame& F);
+	void UpdateVisuals(const FApexDriveFrame& F);
+	void UpdateCamera(const FApexDriveFrame& F);
+	void UpdateEngineRPM(const FApexDriveFrame& F);
 	void UpdateSlowMo();
 	float ComputeEffectiveTopSpeed() const;
 	float LateralAccelLimit(float Speed) const;

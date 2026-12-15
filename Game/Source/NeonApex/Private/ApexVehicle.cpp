@@ -637,7 +637,7 @@ void AApexVehicle::BuildWheels(UStaticMesh* ImportedWheel)
 		if (ImportedWheel)
 		{
 			const FBoxSphereBounds B = ImportedWheel->GetBounds();
-			const float SrcR = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Z, 1.f);
+			const float SrcR = FMath::Max3((float)B.BoxExtent.X, (float)B.BoxExtent.Z, 1.f);
 			const float S = R / SrcR;
 			// Assume the mesh axle is along Y with the face toward +Y; flip the left side so the face points out.
 			AddPart(ImportedWheel, Spin, -B.Origin * S, FVector(S * 100.f), W.bLeft ? FRotator(0.f, 180.f, 0.f) : FRotator::ZeroRotator, nullptr);
@@ -1132,7 +1132,7 @@ void AApexVehicle::UpdateSlowMo()
 // Tick
 // =====================================================================================================
 
-void AApexVehicle::BuildFrame(FFrame& F, float Dt) const
+void AApexVehicle::BuildFrame(FApexDriveFrame& F, float Dt) const
 {
 	F.Dt = Dt;
 	F.Now = GetWorld()->GetTimeSeconds();
@@ -1178,7 +1178,7 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	TrackLookupCooldown -= Dt;
 	RespawnCooldown -= Dt;
 
-	FFrame F;
+	FApexDriveFrame F;
 	BuildFrame(F, Dt);
 	PreHitVelocity = F.Vel;
 	PreHitAngularVelocity = F.AngVelDeg;
@@ -1237,7 +1237,7 @@ void AApexVehicle::Tick(float DeltaSeconds)
 // -----------------------------------------------------------------------------------------------------
 // Suspension: 4 raycasts, spring + damper force at each attach point.
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateSuspension(FFrame& F)
+void AApexVehicle::UpdateSuspension(FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	UWorld* World = GetWorld();
@@ -1301,7 +1301,7 @@ void AApexVehicle::UpdateSuspension(FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Airborne / landing / stunts
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateAirState(FFrame& F)
+void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 
@@ -1393,7 +1393,7 @@ void AApexVehicle::UpdateAirState(FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Nitro: normal hold, perfect re-tap, full-bar shockwave
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateNitro(const FFrame& F)
+void AApexVehicle::UpdateNitro(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	const bool bHeld = bNitroHeldInput && bInputEnabled && !bWrecked;
@@ -1475,7 +1475,7 @@ void AApexVehicle::UpdateNitro(const FFrame& F)
 	NitroBonusSmoothed = FMath::FInterpTo(NitroBonusSmoothed, TargetBonus, F.Dt, TargetBonus > NitroBonusSmoothed ? 8.f : 2.f);
 }
 
-void AApexVehicle::FireShockwave(const FFrame& F)
+void AApexVehicle::FireShockwave(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	NitroTier = EApexNitroTier::Shockwave;
@@ -1546,7 +1546,7 @@ float AApexVehicle::LateralAccelLimit(float Speed) const
 	return ApexVeh::Gravity * (1.8f + 1.2f * Handling) * (1.f + 0.5f * SpeedFrac); // downforce grows grip with speed
 }
 
-void AApexVehicle::ApplyIdleHold(const FFrame& F)
+void AApexVehicle::ApplyIdleHold(const FApexDriveFrame& F)
 {
 	// Input disabled (countdown / after the finish): hold still on the grid, coast gently to a stop otherwise.
 	const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
@@ -1561,7 +1561,7 @@ void AApexVehicle::ApplyIdleHold(const FFrame& F)
 	}
 }
 
-void AApexVehicle::ApplyGroundForces(FFrame& F)
+void AApexVehicle::ApplyGroundForces(FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	const float Dt = F.Dt;
@@ -1754,7 +1754,7 @@ void AApexVehicle::ApplyGroundForces(FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Drift: velocity follows a commanded arc, heading holds a target slip angle
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateDriftState(const FFrame& F)
+void AApexVehicle::UpdateDriftState(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
@@ -1830,7 +1830,7 @@ void AApexVehicle::UpdateDriftState(const FFrame& F)
 	}
 }
 
-void AApexVehicle::ApplyDriftForces(FFrame& F, float VTopEff)
+void AApexVehicle::ApplyDriftForces(FApexDriveFrame& F, float VTopEff)
 {
 	using namespace ApexVeh;
 	const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
@@ -1899,7 +1899,7 @@ void AApexVehicle::FlushDriftChain(bool bPayout)
 // -----------------------------------------------------------------------------------------------------
 // Air control, lighter gravity, pre-landing levelling
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::ApplyAirControl(const FFrame& F)
+void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 
@@ -1997,7 +1997,7 @@ FApexProximityEntry* AApexVehicle::FindProximity(const AActor* Actor)
 	return nullptr;
 }
 
-void AApexVehicle::RefreshProximityList(const FFrame& F)
+void AApexVehicle::RefreshProximityList(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	UWorld* World = GetWorld();
@@ -2047,7 +2047,7 @@ void AApexVehicle::RefreshProximityList(const FFrame& F)
 	}
 }
 
-void AApexVehicle::UpdateProximity(const FFrame& F)
+void AApexVehicle::UpdateProximity(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	ProximityRefreshTimer -= F.Dt;
@@ -2141,7 +2141,7 @@ void AApexVehicle::UpdateProximity(const FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Auto-respawn + last good position
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateAutoRespawn(const FFrame& F)
+void AApexVehicle::UpdateAutoRespawn(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 	AApexTrack* Track = GetTrack();
@@ -2202,7 +2202,7 @@ void AApexVehicle::UpdateAutoRespawn(const FFrame& F)
 	}
 }
 
-void AApexVehicle::UpdateWreck(const FFrame& F)
+void AApexVehicle::UpdateWreck(const FApexDriveFrame& F)
 {
 	WreckTimer -= F.Dt;
 	if (bCameraHeld && SpringArm)
@@ -2223,7 +2223,7 @@ void AApexVehicle::UpdateWreck(const FFrame& F)
 	}
 }
 
-void AApexVehicle::UpdateGhost(const FFrame& F)
+void AApexVehicle::UpdateGhost(const FApexDriveFrame& F)
 {
 	if (!bGhosted)
 	{
@@ -2268,7 +2268,7 @@ void AApexVehicle::UpdateGhost(const FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Visuals: wheels, body lean, tail lights
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateVisuals(const FFrame& F)
+void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 {
 	const float Dt = F.Dt;
 	const float SpeedFrac = FMath::Clamp(FMath::Abs(F.FwdSpeed) / FMath::Max(TopSpeedCms, 1.f), 0.f, 1.f);
@@ -2338,7 +2338,7 @@ void AApexVehicle::UpdateVisuals(const FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Camera: level chase cam that swings toward the direction of travel in drifts and jumps
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateCamera(const FFrame& F)
+void AApexVehicle::UpdateCamera(const FApexDriveFrame& F)
 {
 	if (!bIsPlayer || !SpringArm || bCameraHeld)
 	{
@@ -2383,7 +2383,7 @@ void AApexVehicle::UpdateCamera(const FFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Engine RPM (fake 6-speed box; dips on every upshift)
 // -----------------------------------------------------------------------------------------------------
-void AApexVehicle::UpdateEngineRPM(const FFrame& F)
+void AApexVehicle::UpdateEngineRPM(const FApexDriveFrame& F)
 {
 	static const float GearTop[6] = { 0.16f, 0.30f, 0.46f, 0.63f, 0.81f, 1.0f };
 	const float Ref = FMath::Max(TopSpeedCms * TopSpeedMultiplier * 1.08f, 1.f);

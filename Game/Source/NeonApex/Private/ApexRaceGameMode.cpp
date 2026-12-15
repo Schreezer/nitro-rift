@@ -103,12 +103,7 @@ void AApexRaceGameMode::SetupRace()
 	LapLength = FMath::Max(Track->GetLapLength(), 1000.f);
 
 	// --- Environment (sky, lights, fog, post) if the map has none.
-	bool bHasEnvironment = false;
-	for (TActorIterator<AApexEnvironment> It(World); It; ++It)
-	{
-		bHasEnvironment = true;
-		break;
-	}
+	const bool bHasEnvironment = static_cast<bool>(TActorIterator<AApexEnvironment>(World));
 	if (!bHasEnvironment)
 	{
 		FActorSpawnParameters P;
