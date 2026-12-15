@@ -9,6 +9,7 @@
 #include "ApexMenuWidgets.h"
 
 #include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -204,6 +205,20 @@ void AApexHUD::BuildFonts()
 		}
 	}
 
+	if (!CanvasFont)
+	{
+		// RobotoDistanceField is an offline (pre-baked) distance-field font: scales cleanly and avoids the runtime font cache.
+		UFont* DF = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/RobotoDistanceField.RobotoDistanceField"));
+		if (!DF && GEngine)
+		{
+			DF = GEngine->GetLargeFont();
+		}
+		if (DF && DF->FontCacheType == EFontCacheType::Offline && DF->GetMaxCharHeight() > 1.f)
+		{
+			CanvasFont = DF;
+		}
+	}
+
 	for (int32 F = 0; F < FontNum; ++F)
 	{
 		// Rasterise at the real pixel size (crisp at any resolution); Item.Scale is only used for animation.
@@ -211,11 +226,27 @@ void AApexHUD::BuildFonts()
 		FApexHudFont& Font = Fonts[F];
 		Font.Info = ApexUI::Font(Defs[F].Face, Size);
 		Font.DigitAdvance = 0.f;
+		Font.CanvasScale = 0.f;
 		for (int32 C = 0; C < 128; ++C)
 		{
 			Font.Advance[C] = 0.f;
 		}
-		if (Measure.IsValid())
+		if (CanvasFont)
+		{
+			// Slate sizes are points at 96 dpi; a line is about 1.33 px per point.
+			const float Native = CanvasFont->GetMaxCharHeight();
+			Font.CanvasScale = (float(Size) * 1.33f) / Native;
+			// Display faces are condensed in the Slate design; tighten the advance a little to keep the layout.
+			const float Tight = (Defs[F].Face == EApexFont::Display) ? 0.92f : 1.f;
+			for (int32 C = 32; C < 127; ++C)
+			{
+				float GlyphW = 0.f, GlyphH = 0.f;
+				CanvasFont->GetCharSize(TCHAR(C), GlyphW, GlyphH);
+				Font.Advance[C] = GlyphW * Font.CanvasScale * Tight;
+			}
+			Font.Height = Native * Font.CanvasScale;
+		}
+		else if (Measure.IsValid())
 		{
 			for (int32 C = 32; C < 127; ++C)
 			{
@@ -875,6 +906,26 @@ void AApexHUD::FlushTris(ESimpleElementBlendMode Blend)
 FVector2D AApexHUD::MeasureText(const FText& Text, int32 Font) const
 {
 	const FApexHudFont& F = Fonts[FMath::Clamp(Font, 0, FontNum - 1)];
+	if (CanvasFont && F.CanvasScale > 0.f)
+	{
+		const FString TextStr = Text.ToString();
+		float TextW = 0.f;
+		for (const TCHAR Ch : TextStr)
+		{
+			const int32 C = int32(Ch);
+			if (C >= 32 && C < 127)
+			{
+				TextW += F.Advance[C];
+			}
+			else
+			{
+				float GlyphW = 0.f, GlyphH = 0.f;
+				CanvasFont->GetCharSize(Ch, GlyphW, GlyphH);
+				TextW += GlyphW * F.CanvasScale;
+			}
+		}
+		return FVector2D(TextW, F.Height);
+	}
 	if (FSlateApplication::IsInitialized())
 	{
 		if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
@@ -897,6 +948,13 @@ void AApexHUD::DrawTextAt(const FText& Text, int32 Font, float X, float Y, const
 	// UE-API-CHECK: FCanvasTextItem(FVector2D, FText, FSlateFontInfo, FLinearColor) ctor (runtime-font path)
 	FCanvasTextItem Item(FVector2D(X - Size.X * AlignX, Y - Size.Y * AlignY), Text, F.Info, Color);
 	Item.Scale = FVector2D(Scale, Scale);
+	if (CanvasFont && F.CanvasScale > 0.f)
+	{
+		Item.Font = CanvasFont;
+		Item.SlateFontInfo.Reset();
+		Item.Scale = FVector2D(Scale * F.CanvasScale, Scale * F.CanvasScale);
+		Item.BlendMode = CanvasFont->ImportOptions.bUseDistanceFieldAlpha ? SE_BLEND_MaskedDistanceField : SE_BLEND_Translucent;
+	}
 	if (bShadow)
 	{
 		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.02f, 0.75f * Color.A), FVector2D(2.f, 2.f) * S);
@@ -946,6 +1004,13 @@ float AApexHUD::DrawAscii(const TCHAR* Text, int32 Font, float X, float Y, const
 			const float Off = bDigit ? (Adv - F.Advance[C] * Scale) * 0.5f : 0.f;
 			FCanvasTextItem Item(FVector2D(PX + Off, PY), AsciiText[C], F.Info, Color);
 			Item.Scale = FVector2D(Scale, Scale);
+			if (CanvasFont && F.CanvasScale > 0.f)
+			{
+				Item.Font = CanvasFont;
+				Item.SlateFontInfo.Reset();
+				Item.Scale = FVector2D(Scale * F.CanvasScale, Scale * F.CanvasScale);
+				Item.BlendMode = CanvasFont->ImportOptions.bUseDistanceFieldAlpha ? SE_BLEND_MaskedDistanceField : SE_BLEND_Translucent;
+			}
 			if (bShadow)
 			{
 				Item.EnableShadow(ShadowCol, FVector2D(2.f, 2.f) * S);

@@ -144,9 +144,10 @@ DATA_EXTS = {".json"}
 SKIP_EXTS = {".glb", ".gltf", ".svg", ".icns", ".md", ".txt", ".blend", ".blend1", ".py", ".sh", ".gif", ".mp4"}
 EXCLUDED_DIRS = {"work", "src", "preview", "previews", "__pycache__"}
 
-NANITE_TRIS = 20000
-# environment/city towers + the Rift Spire landmark always build Nanite (task brief).
-NANITE_PATTERNS = ["environment/city/buildings/SM_Env_Bld_*", "environment/city/landmark/SM_Env_RiftSpire.fbx"]
+NANITE_TRIS = 5000
+# Low-poly city towers (98-1.3k tris) keep their hand-made LOD chains; Nanite would drop them. Only heavy meshes
+# (facade buildings, set pieces, grandstands) and the Rift Spire landmark build Nanite.
+NANITE_PATTERNS = ["environment/city/landmark/SM_Env_RiftSpire.fbx"]
 # Meshes without UCX that must not get auto-generated box collision (sky, backdrops, holograms, cards, wheels).
 NO_COLLISION_PATTERNS = ["SM_Env_SkyDome", "SM_Env_Skyline*", "SM_Env_Mountain*", "*HoloRing*", "*_Beam",
                          "*CrowdCard*", "*GrandstandCrowd*", "SM_Env_HarborWater", "*_Wheel", "SM_VFX_*",
@@ -1101,10 +1102,30 @@ def prune_missing(doc):
             del doc["cars"][cid]
 
 
-def write_json(doc, path, assets_src):
+def stage_data_files(doc, path, assets_src):
+    """Copy every data file (traffic.json, props.json, placement lists...) next to imported_assets.json so packaged
+    builds can read them (Content/NeonApex/Data is staged as UFS). Adds "staged": "NeonApex/Data/src/<group>/<name>"."""
+    data_dir = os.path.dirname(os.path.abspath(path))
+    for name, d in doc.get("data_files", {}).items():
+        src = os.path.join(assets_src, d.get("source", ""))
+        if not os.path.isfile(src):
+            warn("data file missing: {}".format(src))
+            continue
+        rel = os.path.join("src", d.get("group", "misc"), name)
+        dst = os.path.join(data_dir, rel)
+        if is_inside(dst, assets_src):
+            raise RuntimeError("refusing to write inside assets-src: {}".format(dst))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+        d["staged"] = "NeonApex/Data/" + rel.replace(os.sep, "/")
+
+
+def write_json(doc, path, assets_src, stage=True):
     if is_inside(path, assets_src):
         raise RuntimeError("refusing to write inside assets-src: {}".format(path))
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    if stage:
+        stage_data_files(doc, path, assets_src)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2, sort_keys=True)
@@ -1600,7 +1621,7 @@ def main(argv=None, raise_on_fail=False):
         print_plan(plan, entries, opts, assets_src)
         if opts.plan_out:
             try:
-                write_json(planned_doc(plan, entries, None, assets_src), os.path.abspath(opts.plan_out), assets_src)
+                write_json(planned_doc(plan, entries, None, assets_src), os.path.abspath(opts.plan_out), assets_src, stage=False)
                 log("plan written to {}".format(os.path.abspath(opts.plan_out)))
             except Exception as exc:  # noqa: BLE001
                 error("could not write plan: {}".format(exc))

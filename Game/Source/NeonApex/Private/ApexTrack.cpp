@@ -387,13 +387,16 @@ void AApexTrack::CreateMaterials()
 	RoadMID = MakeSurface(ApexConst::RoadMaterial, T.RoadColor, 0.f, T.bNight ? 0.28f : 0.45f);
 	ShortcutRoadMID = MakeSurface(ApexConst::RoadMaterial, T.RoadColor * 1.35f + T.GlowAccent * 0.01f, 0.f, 0.5f);
 	UndersideMID = ApexAssets::MakePaint(this, T.UndersideColor, 0.1f, 0.75f);
-	WallMID = ApexAssets::MakePaint(this, T.WallColor, 0.55f, 0.3f);
+	// Rough, low-metal concrete: a glossy wall mirrors the edge neon into a bright slab beside the camera.
+	WallMID = ApexAssets::MakePaint(this, T.WallColor, 0.1f, 0.65f);
 	RampMID = ApexAssets::MakePaint(this, T.WallColor * 0.6f + T.GlowAccent * 0.06f, 0.7f, 0.22f);
 	DarkMetalMID = ApexAssets::MakePaint(this, FLinearColor(0.03f, 0.03f, 0.036f), 0.8f, 0.3f);
 	GlowPrimaryMID = ApexAssets::MakeGlow(this, T.GlowPrimary, T.GlowStrength);
 	GlowSecondaryMID = ApexAssets::MakeGlow(this, T.GlowSecondary, T.GlowStrength * 0.85f);
 	GlowAccentMID = ApexAssets::MakeGlow(this, T.GlowAccent, T.GlowStrength * 1.2f);
 	GlowWhiteMID = ApexAssets::MakeGlow(this, FLinearColor(0.9f, 0.95f, 1.f), T.GlowStrength * 1.3f);
+	// Wall-top neon sits right beside the chase camera: dimmer than the road-edge glow so bloom doesn't swamp the frame.
+	WallGlowMID = ApexAssets::MakeGlow(this, T.GlowPrimary, T.GlowStrength * 0.6f);
 	LaneDashMID = ApexAssets::MakeGlow(this, FLinearColor(0.75f, 0.8f, 0.9f), T.bNight ? 0.7f : 1.5f);
 
 	const FLinearColor ContainerColors[] = {
@@ -1322,8 +1325,9 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 				// Neon edge lines just inside each edge.
 				for (int32 Side = -1; Side <= 1; Side += 2)
 				{
-					const float LatA = Side * (Hw - 62.f);
-					const float LatB = Side * (Hw - 38.f);
+					// 12 cm line: wider strips bloom and mirror into the wall as one solid cyan sheet.
+					const float LatA = Side * (Hw - 56.f);
+					const float LatB = Side * (Hw - 44.f);
 					Edge.AddVertex(F.Location + F.Right * LatA + F.Up * (CrownHeight(LatA, Hw) + 1.2f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
 					Edge.AddVertex(F.Location + F.Right * LatB + F.Up * (CrownHeight(LatB, Hw) + 1.2f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
 				}
@@ -1378,7 +1382,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			UProceduralMeshComponent* PMC = NewMeshComponent(bMain ? TEXT("RoadChunk") : TEXT("ShortcutChunk"), true, true);
 			// Non-colliding sections first: every CreateMeshSection call re-cooks the component's collision.
 			Under.Commit(PMC, 0, false, UndersideMID);
-			Edge.Commit(PMC, 1, false, GlowPrimaryMID);
+			Edge.Commit(PMC, 1, false, WallGlowMID ? WallGlowMID.Get() : GlowPrimaryMID.Get());
 			Dash.Commit(PMC, 2, false, LaneDashMID);
 			Top.Commit(PMC, 3, true, bMain ? RoadMID : ShortcutRoadMID);
 
@@ -1454,8 +1458,9 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 					Body.AddVertex(O + F.Up * H, Out, FVector2D(0.f, V), FLinearColor::White, F.Forward);
 					Body.AddVertex(O - F.Up * RoadThickness, Out, FVector2D((H + RoadThickness) / 100.f, V), FLinearColor::White, F.Forward);
 					// neon strip on top
-					TopStrip.AddVertex(E + Out * 7.f + F.Up * (H + 1.5f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
-					TopStrip.AddVertex(O - Out * 7.f + F.Up * (H + 1.5f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+					// A thin 8 cm line on the road-side edge: a full-width strip blooms into a solid slab next to the camera.
+					TopStrip.AddVertex(E + Out * 4.f + F.Up * (H + 1.5f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					TopStrip.AddVertex(E + Out * 12.f + F.Up * (H + 1.5f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
 					// thin stripe low on the inner face (and a second one halfway up tall walls / tunnels)
 					const float S0 = 30.f, S1 = 43.f;
 					const float M0 = FMath::Max(H * 0.5f, S1 + 20.f), M1 = M0 + 14.f;
@@ -1522,7 +1527,7 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 		return;
 	}
 	UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("WallChunk"), true, false);
-	TopStrip.Commit(PMC, 0, false, GlowPrimaryMID);
+	TopStrip.Commit(PMC, 0, false, WallGlowMID ? WallGlowMID.Get() : GlowPrimaryMID.Get());
 	Stripe.Commit(PMC, 1, false, GlowSecondaryMID);
 	Body.Commit(PMC, 2, true, WallMID);
 }

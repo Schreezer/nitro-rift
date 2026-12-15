@@ -15,7 +15,7 @@ public class NeonApex : ModuleRules
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]
-		{
+		{ "Json",
 			"RenderCore", "ApplicationCore", "AudioExtensions"
 		});
 	}

@@ -142,6 +142,12 @@ UMaterialInstanceDynamic* ApexAssets::MakePaint(UObject* Outer, const FLinearCol
 		MID->SetVectorParameterValue(ApexConst::ParamColor, Color);
 		MID->SetScalarParameterValue(ApexConst::ParamMetallic, Metallic);
 		MID->SetScalarParameterValue(ApexConst::ParamRoughness, Roughness);
+		// M_Apex_Paint defaults to a mirror clear coat (ClearCoat 1, coat roughness 0.04), which suits car paint but turns
+		// rough surfaces (walls, tyres, rock, concrete) into mirrors that smear every neon line across them. Fade the
+		// coat out for rough inputs and soften it with the base roughness.
+		const float Coat = 1.f - FMath::SmoothStep(0.25f, 0.45f, Roughness);
+		MID->SetScalarParameterValue(TEXT("ClearCoat"), Coat);
+		MID->SetScalarParameterValue(TEXT("ClearCoatRoughness"), FMath::Lerp(0.04f, 0.3f, FMath::Clamp(Roughness, 0.f, 1.f)));
 	}
 	return MID;
 }

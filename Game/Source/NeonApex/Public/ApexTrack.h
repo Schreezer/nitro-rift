@@ -287,6 +287,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WallMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RampMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowPrimaryMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WallGlowMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowSecondaryMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowAccentMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowWhiteMID;

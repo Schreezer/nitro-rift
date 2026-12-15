@@ -17,6 +17,7 @@ class AApexRaceGameState;
 class SApexPauseMenu;
 class SApexResultsScreen;
 class SWidget;
+class UFont;
 struct FApexResultRow;
 
 /** One event popup ("NEAR MISS +150") in the centre-right stack. */
@@ -39,6 +40,8 @@ struct FApexHudFont
 	float Advance[128] = {};
 	float DigitAdvance = 0.f;
 	float Height = 0.f;
+	/** Scale applied to CanvasFont glyphs (0 = draw with the Slate runtime font path). */
+	float CanvasScale = 0.f;
 };
 
 /** Static HUD labels, built once in BeginPlay (no LOCTEXT in the per-frame path). */
@@ -174,6 +177,9 @@ private:
 	// --- Fonts / text ---
 	FApexHudFont Fonts[FontNum];
 	float FontScaleBuilt = -1.f;
+	/** Offline distance-field font used for all HUD text. Canvas text through the Slate runtime font cache draws nothing
+	 *  on Metal SM6 here (UE 5.9, verified in PIE and -game), so HUD text goes through a pre-baked UFont instead. */
+	UPROPERTY(Transient) TObjectPtr<UFont> CanvasFont;
 	TArray<FText> AsciiText;          // one FText per printable ASCII char, built once
 
 	FApexHudStrings Str;

@@ -11,9 +11,58 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
+#include "ApexTrack.h"
+#include "ApexTrackLayouts.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/HUD.h"
+#include "EngineUtils.h"
 
 namespace
 {
+	/** A beauty camera defined from track data only, so it frames the same spot before and after a world pass. */
+	struct FBeautyCam
+	{
+		const TCHAR* Name;
+		int32 Road;        // 0 main, 1 shortcut; -1 aerial over the track centre
+		int32 Point;       // control point index (shortcut interior j -> j + 2)
+		float OffsetM;     // along the road from the point
+		float LatM;        // camera lateral offset (+ right)
+		float HeightM;     // camera height above the road surface
+		float LookAheadM;  // look target distance ahead of the camera
+		float LookLatM;
+		float LookHeightM;
+	};
+
+	const FBeautyCam HarborCams[] = {
+		{ TEXT("grid"),        0,  0,  -40.f,  -6.f,  1.6f, 60.f,   0.f,  2.f },
+		{ TEXT("boulevard"),   0, 63,    0.f,   0.f,  4.f,  80.f,   0.f,  3.f },
+		{ TEXT("expressway"),  0,  5,    0.f,   0.f,  4.f, 100.f,   0.f,  5.f },
+		{ TEXT("jump_appr"),   0, 10, -120.f,   0.f,  3.f, 100.f,   0.f,  4.f },
+		{ TEXT("midair"),      0, 10,   30.f,   0.f,  9.f,  80.f,   0.f,  0.f },
+		{ TEXT("fork"),        0, 17,  -60.f,   0.f,  3.f,  80.f,  -6.f,  2.f },
+		{ TEXT("yard"),        1,  4,  -50.f,   0.f,  3.f,  70.f,   0.f,  3.f },
+		{ TEXT("roll"),        0, 24,  -60.f,   0.f,  3.f,  70.f,   3.f,  4.f },
+		{ TEXT("tunnel"),      0, 38,  -50.f,   0.f,  3.f,  80.f,   0.f,  3.f },
+		{ TEXT("hairpin"),     0, 47,    0.f,   0.f,  6.f,  80.f,   0.f,  0.f },
+		{ TEXT("sidewalk"),    0, 64,    0.f,  18.f,  1.5f, 40.f, -40.f, 10.f },
+		{ TEXT("aerial"),     -1,  0,    0.f,   0.f,  0.f,   0.f,   0.f,  0.f },
+	};
+	const FBeautyCam CanyonCams[] = {
+		{ TEXT("grid"),        0,  0,  -40.f,  -6.f,  1.6f, 60.f,   0.f,  2.f },
+		{ TEXT("sweeper"),     0,  5,    0.f,   0.f,  4.f,  90.f,   0.f,  3.f },
+		{ TEXT("jump_appr"),   0,  9, -120.f,   0.f,  3.f, 100.f,   0.f,  4.f },
+		{ TEXT("midair"),      0,  9,   35.f,   0.f, 10.f,  80.f,   0.f,  0.f },
+		{ TEXT("fork"),        0, 16,  -60.f,   0.f,  3.f,  80.f,   6.f,  2.f },
+		{ TEXT("quarry"),      1,  6,    0.f,   0.f,  3.f,  70.f,   0.f,  3.f },
+		{ TEXT("roll"),        0, 29,  -60.f,   0.f,  3.f,  70.f,   3.f,  4.f },
+		{ TEXT("jump2_appr"),  0, 39, -100.f,   0.f,  3.f, 100.f,   0.f,  4.f },
+		{ TEXT("rim_roll"),    0, 48,  -60.f,   0.f,  3.f,  70.f,  -3.f,  4.f },
+		{ TEXT("rim_sweeper"), 0, 54,    0.f,   0.f,  4.f,  90.f,   0.f,  3.f },
+		{ TEXT("downhill"),    0, 58,    0.f,   0.f,  4.f,  90.f,   0.f,  0.f },
+		{ TEXT("aerial"),     -1,  0,    0.f,   0.f,  0.f,   0.f,   0.f,  0.f },
+	};
+
 	bool HasAnyApexFlag()
 	{
 		const TCHAR* Cmd = FCommandLine::Get();
@@ -96,6 +145,7 @@ AApexDirector* AApexDirector::MaybeSpawn(UWorld* World, bool bIsRaceMap)
 		Director->ShotPrefix = TEXT("apex");
 	}
 	Director->NextShot = Director->ShotEvery;
+	Director->bBeauty = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexBeautyShots"));
 	float Dilation = 1.f;
 	if (FParse::Value(Cmd, TEXT("ApexTimeDilation="), Dilation) && Dilation > 0.f)
 	{
@@ -160,6 +210,10 @@ void AApexDirector::Tick(float DeltaSeconds)
 	}
 
 	TryAttachAutoplay();
+	if (bBeauty)
+	{
+		TickBeauty(RealDt);
+	}
 
 	// Slow-mo end, RestartRace etc. reset global dilation to 1; restore the soak-test dilation when no slow-mo is active.
 	if (!FMath::IsNearlyEqual(FlagTimeDilation, 1.f) && FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(this), 1.f))
@@ -187,5 +241,100 @@ void AApexDirector::Tick(float DeltaSeconds)
 		{
 			FPlatformMisc::RequestExit(false);
 		}
+	}
+}
+
+void AApexDirector::TickBeauty(float RealDt)
+{
+	if (bBeautyDone)
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	TActorIterator<AApexTrack> TrackIt(World);
+	AApexTrack* Track = TrackIt ? *TrackIt : nullptr;
+	// Give the world a few seconds to build and Lumen / TSR to converge on the first frame.
+	if (!PC || !Track || !Track->GetLayout() || Elapsed < 5.f)
+	{
+		return;
+	}
+	const bool bCanyon = Track->GetLayout()->Id == FName(TEXT("solar_canyon"));
+	const FBeautyCam* Cams = bCanyon ? CanyonCams : HarborCams;
+	const int32 NumCams = bCanyon ? UE_ARRAY_COUNT(CanyonCams) : UE_ARRAY_COUNT(HarborCams);
+
+	if (!BeautyCam)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		BeautyCam = World->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, P);
+		if (!BeautyCam)
+		{
+			bBeautyDone = true;
+			return;
+		}
+		BeautyCam->GetCameraComponent()->SetFieldOfView(80.f);
+		BeautyCam->GetCameraComponent()->bConstrainAspectRatio = false;
+		if (PC->MyHUD)
+		{
+			PC->MyHUD->bShowHUD = false;
+		}
+		BeautyIndex = -1;
+		BeautyTimer = 0.f;
+	}
+
+	BeautyTimer -= RealDt;
+	if (BeautyIndex < 0 || (bBeautyShotTaken && BeautyTimer <= 0.f))
+	{
+		++BeautyIndex;
+		bBeautyShotTaken = false;
+		if (BeautyIndex >= NumCams)
+		{
+			bBeautyDone = true;
+			UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty shots done"));
+			PC->ConsoleCommand(TEXT("quit"));
+			return;
+		}
+		const FBeautyCam& C = Cams[BeautyIndex];
+		FVector Loc, Look;
+		if (C.Road < 0)
+		{
+			const FBox2D B = Track->GetRoad(0).Bounds;
+			const FVector2D Ctr = B.GetCenter();
+			const float Span = FMath::Max(B.GetSize().X, B.GetSize().Y);
+			const float Z = Track->GetTransformAtDistance(0.f).GetLocation().Z;
+			Look = FVector(Ctr.X, Ctr.Y, Z);
+			Loc = Look + FVector(0.f, -Span * 0.55f, 35000.f);
+		}
+		else
+		{
+			const int32 Road = FMath::Min(C.Road, Track->GetNumRoads() - 1);
+			const TArray<float>& CD = Track->GetRoad(Road).ControlDistances;
+			const float Base = CD.IsValidIndex(C.Point) ? CD[C.Point] : 0.f;
+			const float D = Base + C.OffsetM * 100.f;
+			const FTransform T = Track->GetRoadTransform(Road, D, C.LatM * 100.f);
+			Loc = T.GetLocation() + T.GetRotation().GetUpVector() * (C.HeightM * 100.f);
+			const FTransform TL = Track->GetRoadTransform(Road, D + C.LookAheadM * 100.f, C.LookLatM * 100.f);
+			Look = TL.GetLocation() + TL.GetRotation().GetUpVector() * (C.LookHeightM * 100.f);
+		}
+		BeautyCam->SetActorLocationAndRotation(Loc, (Look - Loc).Rotation());
+		BeautyTimer = 2.0f; // settle: TSR history, Lumen surface cache, VSM pages
+	}
+
+	// Re-assert every tick: the pre-race orbit and the vehicle camera both try to take the view.
+	if (PC->GetViewTarget() != BeautyCam)
+	{
+		PC->SetViewTarget(BeautyCam);
+	}
+
+	if (!bBeautyShotTaken && BeautyTimer <= 0.f)
+	{
+		const bool bCanyonId = bCanyon;
+		const FString Name = FString::Printf(TEXT("%s_%s_%02d_%s.png"), *ShotPrefix, bCanyonId ? TEXT("solar_canyon") : TEXT("neon_harbor"),
+			BeautyIndex + 1, Cams[BeautyIndex].Name);
+		FScreenshotRequest::RequestScreenshot(Name, /*bShowUI=*/false, /*bAddFilenameSuffix=*/false);
+		UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty %s"), *Name);
+		bBeautyShotTaken = true;
+		BeautyTimer = 0.6f;
 	}
 }
