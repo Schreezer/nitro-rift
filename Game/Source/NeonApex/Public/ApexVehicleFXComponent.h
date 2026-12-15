@@ -193,6 +193,8 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FlameCones;   // outer plume per exhaust
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FlameCores;   // blue-white core per exhaust (player)
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> ShockDiamonds; // DiamondsPerExhaust per exhaust
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlasmaHalos;   // plasma: nozzle glow disc per exhaust (reads end-on)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PlasmaHaloMID;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ExhaustLight;          // player: flame / pop flicker
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ReverseLight;          // player: white glow when reversing
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeatShimmer;           // player, if a refraction material exists

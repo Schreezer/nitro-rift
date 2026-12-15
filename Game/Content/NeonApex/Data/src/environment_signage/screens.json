@@ -1,5 +1,50 @@
 {
   "frame": "Blender metres; wall pieces: wall = XZ plane at y=0, display faces -Y (UE +Y); pivot wall plane bottom centre",
+  "holo_card_clips": {
+    "rule": "16:9 clips -> 16:9 cards (SM_Holo_Card_16x9, SM_Holo_Card_16x9_S, SM_Holo_Billboard panel 8x4.5 m); square clips -> square card SM_Holo_Cards. Every shipped T_Screen_* clip is 16:9, none is square. 1:2 T_Facade_* clips and the 16:1 ticker are for M_Screen meshes only, never holo cards.",
+    "SM_Holo_Card_16x9": [
+      "T_Screen_NitroPromo_E",
+      "T_Screen_CitySting_E",
+      "T_Screen_CarSweep_E",
+      "T_Screen_Waves_E",
+      "T_Screen_NekoNoodleAd_E",
+      "T_Screen_JoulvexSoda_E",
+      "T_Screen_NightCircuit_E",
+      "T_Screen_HoloKoi_E",
+      "T_Screen_Bassline_E",
+      "T_Screen_GlyphRain_E"
+    ],
+    "SM_Holo_Card_16x9_S": [
+      "T_Screen_NitroPromo_E",
+      "T_Screen_CitySting_E",
+      "T_Screen_CarSweep_E",
+      "T_Screen_Waves_E",
+      "T_Screen_NekoNoodleAd_E",
+      "T_Screen_JoulvexSoda_E",
+      "T_Screen_NightCircuit_E",
+      "T_Screen_HoloKoi_E",
+      "T_Screen_Bassline_E",
+      "T_Screen_GlyphRain_E"
+    ],
+    "SM_Holo_Billboard": [
+      "T_Screen_NitroPromo_E",
+      "T_Screen_CitySting_E",
+      "T_Screen_CarSweep_E",
+      "T_Screen_Waves_E",
+      "T_Screen_NekoNoodleAd_E",
+      "T_Screen_JoulvexSoda_E",
+      "T_Screen_NightCircuit_E",
+      "T_Screen_HoloKoi_E",
+      "T_Screen_Bassline_E",
+      "T_Screen_GlyphRain_E"
+    ],
+    "SM_Holo_Cards": [],
+    "SM_Holo_Cards_centre_crop_fallback": [
+      "T_Screen_Waves_E",
+      "T_Screen_Bassline_E",
+      "T_Screen_HoloKoi_E"
+    ]
+  },
   "screens": {
     "SM_Screen_Wall16x9_L": {
       "kind": "screen",
@@ -462,7 +507,7 @@
       "ucx": [
         "UCX_SM_Holo_Projector_00"
       ],
-      "notes": "lens top at z=1.26 m; attach SM_Holo_Cone + SM_Holo_Cards at the same pivot",
+      "notes": "lens top at z=1.26 m; attach SM_Holo_Cone + SM_Holo_Cards (square card) or SM_Holo_Beam_16x9 + SM_Holo_Card_16x9 (or the _S pair) at the same pivot",
       "fbx": "environment/signage/screens/SM_Holo_Projector.fbx"
     },
     "SM_Holo_Cone": {
@@ -518,7 +563,7 @@
         "M_HoloCard"
       ],
       "ucx": [],
-      "notes": "2 crossed 5x5 m cards centred 5.8 m up, each card two back-to-back one-sided quads with front-reading UVs; one-sided additive M_HoloCard. Text-free flipbooks read best on crossed cards (T_Screen_Waves_E, T_Screen_Bassline_E); or rotate the actor slowly",
+      "notes": "2 crossed SQUARE 5x5 m (1:1) cards centred 5.8 m up, each card two back-to-back one-sided quads with front-reading UVs; one-sided additive M_HoloCard. No shipped clip is square: every T_Screen_* clip is 16:9 and goes on SM_Holo_Card_16x9 / _16x9_S. Kept for existing placements; with a 16:9 clip, crop the centre square in the MI (U 0.21875..0.78125 of the frame, i.e. U scale 0.5625, offset 0.21875) and use text-free clips (T_Screen_Waves_E, T_Screen_Bassline_E, T_Screen_HoloKoi_E)",
       "display_bounds_blender_m": [
         [
           -2.5,
@@ -531,7 +576,215 @@
           8.3
         ]
       ],
+      "aspect": "1:1",
+      "card_m": [
+        5.0,
+        5.0
+      ],
+      "clips": [],
+      "clips_crop": [
+        "T_Screen_Waves_E",
+        "T_Screen_Bassline_E",
+        "T_Screen_HoloKoi_E"
+      ],
       "fbx": "environment/signage/screens/SM_Holo_Cards.fbx"
+    },
+    "SM_Holo_Card_16x9": {
+      "kind": "holo",
+      "mount": "same pivot as SM_Holo_Projector (ground, bottom centre)",
+      "tris": 4,
+      "size_m": [
+        8.0,
+        0.01,
+        4.5
+      ],
+      "bounds_blender_m": [
+        [
+          -4.0,
+          -0.005,
+          3.0
+        ],
+        [
+          4.0,
+          0.005,
+          7.5
+        ]
+      ],
+      "slots": [
+        "M_HoloCard"
+      ],
+      "ucx": [],
+      "notes": "flat 16:9 card 8x4.5 m, bottom edge 3 m / top 7.5 m above the pivot (lens top 1.26 m); two back-to-back one-sided quads 1 cm apart, UV 0..1 across the card on each side (reads un-mirrored from -Y and +Y); one-sided additive M_HoloCard; spawn with SM_Holo_Projector + SM_Holo_Beam_16x9 at the same transform",
+      "display_bounds_blender_m": [
+        [
+          -4.0,
+          -0.005,
+          3.0
+        ],
+        [
+          4.0,
+          0.005,
+          7.5
+        ]
+      ],
+      "aspect": "16:9",
+      "card_m": [
+        8.0,
+        4.5
+      ],
+      "card_z_m": [
+        3.0,
+        7.5
+      ],
+      "beam": "SM_Holo_Beam_16x9",
+      "clips": [
+        "T_Screen_NitroPromo_E",
+        "T_Screen_CitySting_E",
+        "T_Screen_CarSweep_E",
+        "T_Screen_Waves_E",
+        "T_Screen_NekoNoodleAd_E",
+        "T_Screen_JoulvexSoda_E",
+        "T_Screen_NightCircuit_E",
+        "T_Screen_HoloKoi_E",
+        "T_Screen_Bassline_E",
+        "T_Screen_GlyphRain_E"
+      ],
+      "clips_suggested": [
+        "T_Screen_NitroPromo_E",
+        "T_Screen_CitySting_E",
+        "T_Screen_CarSweep_E",
+        "T_Screen_Waves_E",
+        "T_Screen_HoloKoi_E"
+      ],
+      "fbx": "environment/signage/screens/SM_Holo_Card_16x9.fbx"
+    },
+    "SM_Holo_Beam_16x9": {
+      "kind": "holo",
+      "mount": "same pivot as SM_Holo_Projector (ground, bottom centre)",
+      "tris": 384,
+      "size_m": [
+        8.2,
+        0.7,
+        2.74
+      ],
+      "bounds_blender_m": [
+        [
+          -4.1,
+          -0.35,
+          1.26
+        ],
+        [
+          4.1,
+          0.35,
+          4.0
+        ]
+      ],
+      "slots": [
+        "M_HoloCone"
+      ],
+      "ucx": [],
+      "notes": "open double-sided projection beam for SM_Holo_Card_16x9: flares from the 0.3 m lens (z 1.26 m) to 8.2x0.7 m at the card bottom (3 m, V 0.64), straight skirt to 4 m; U around 0..1, V 0 at lens -> 1 at top (fade by V, same T_HoloCone_M as SM_Holo_Cone); use instead of SM_Holo_Cone with the 16:9 card",
+      "card": "SM_Holo_Card_16x9",
+      "fbx": "environment/signage/screens/SM_Holo_Beam_16x9.fbx"
+    },
+    "SM_Holo_Card_16x9_S": {
+      "kind": "holo",
+      "mount": "same pivot as SM_Holo_Projector (ground, bottom centre)",
+      "tris": 4,
+      "size_m": [
+        3.2,
+        0.01,
+        1.8
+      ],
+      "bounds_blender_m": [
+        [
+          -1.6,
+          -0.005,
+          2.0
+        ],
+        [
+          1.6,
+          0.005,
+          3.8
+        ]
+      ],
+      "slots": [
+        "M_HoloCard"
+      ],
+      "ucx": [],
+      "notes": "flat 16:9 card 3.2x1.8 m, bottom edge 2 m / top 3.8 m above the pivot (lens top 1.26 m); two back-to-back one-sided quads 1 cm apart, UV 0..1 across the card on each side (reads un-mirrored from -Y and +Y); one-sided additive M_HoloCard; spawn with SM_Holo_Projector + SM_Holo_Beam_16x9_S at the same transform",
+      "display_bounds_blender_m": [
+        [
+          -1.6,
+          -0.005,
+          2.0
+        ],
+        [
+          1.6,
+          0.005,
+          3.8
+        ]
+      ],
+      "aspect": "16:9",
+      "card_m": [
+        3.2,
+        1.8
+      ],
+      "card_z_m": [
+        2.0,
+        3.8
+      ],
+      "beam": "SM_Holo_Beam_16x9_S",
+      "clips": [
+        "T_Screen_NitroPromo_E",
+        "T_Screen_CitySting_E",
+        "T_Screen_CarSweep_E",
+        "T_Screen_Waves_E",
+        "T_Screen_NekoNoodleAd_E",
+        "T_Screen_JoulvexSoda_E",
+        "T_Screen_NightCircuit_E",
+        "T_Screen_HoloKoi_E",
+        "T_Screen_Bassline_E",
+        "T_Screen_GlyphRain_E"
+      ],
+      "clips_suggested": [
+        "T_Screen_HoloKoi_E",
+        "T_Screen_NekoNoodleAd_E",
+        "T_Screen_JoulvexSoda_E",
+        "T_Screen_NightCircuit_E",
+        "T_Screen_Bassline_E",
+        "T_Screen_GlyphRain_E"
+      ],
+      "fbx": "environment/signage/screens/SM_Holo_Card_16x9_S.fbx"
+    },
+    "SM_Holo_Beam_16x9_S": {
+      "kind": "holo",
+      "mount": "same pivot as SM_Holo_Projector (ground, bottom centre)",
+      "tris": 384,
+      "size_m": [
+        3.4,
+        0.6,
+        1.19
+      ],
+      "bounds_blender_m": [
+        [
+          -1.7,
+          -0.3,
+          1.26
+        ],
+        [
+          1.7,
+          0.3,
+          2.45
+        ]
+      ],
+      "slots": [
+        "M_HoloCone"
+      ],
+      "ucx": [],
+      "notes": "open double-sided projection beam for SM_Holo_Card_16x9_S: flares from the 0.3 m lens (z 1.26 m) to 3.4x0.4 m at the card bottom (2 m, V 0.62), straight skirt to 2.45 m; U around 0..1, V 0 at lens -> 1 at top (fade by V, same T_HoloCone_M as SM_Holo_Cone); use instead of SM_Holo_Cone with the 16:9 card",
+      "card": "SM_Holo_Card_16x9_S",
+      "fbx": "environment/signage/screens/SM_Holo_Beam_16x9_S.fbx"
     },
     "SM_Holo_Billboard": {
       "kind": "holo",
@@ -576,6 +829,23 @@
           0.01,
           7.5
         ]
+      ],
+      "aspect": "16:9",
+      "card_m": [
+        8.0,
+        4.5
+      ],
+      "clips": [
+        "T_Screen_NitroPromo_E",
+        "T_Screen_CitySting_E",
+        "T_Screen_CarSweep_E",
+        "T_Screen_Waves_E",
+        "T_Screen_NekoNoodleAd_E",
+        "T_Screen_JoulvexSoda_E",
+        "T_Screen_NightCircuit_E",
+        "T_Screen_HoloKoi_E",
+        "T_Screen_Bassline_E",
+        "T_Screen_GlyphRain_E"
       ],
       "fbx": "environment/signage/screens/SM_Holo_Billboard.fbx"
     }

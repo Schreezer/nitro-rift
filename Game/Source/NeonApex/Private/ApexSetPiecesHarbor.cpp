@@ -358,9 +358,9 @@ namespace ApexSetPiecesHarbor
 
 	/**
 	 * ROOFTOP LEAP on the expressway jump (point 9): SM_SP_Rooftop_Takeoff with its kicker lip on the track's lip,
-	 * SM_SP_Rooftop_Landing + _Runout on the landing edge (42 m gap), both decks fitted onto the ribbon. A speed-window
-	 * pad on roof A puts every car (AI included) between 165 and 270 km/h before the ramp; a launch governor over the
-	 * lip holds the climb to the ramp's angle.
+	 * SM_SP_Rooftop_Landing + _Runout on the landing edge (42 m gap), both decks fitted onto the ribbon. A speed-floor
+	 * pad on roof A tops every car (AI included) up to 165 km/h before the ramp; a launch governor over the lip holds
+	 * the climb to 6.5 deg and the flight to 300 km/h.
 	 * False when the meshes are missing: the severed bridge span is built instead.
 	 */
 	bool RooftopLeap(FB& B)
@@ -425,9 +425,9 @@ namespace ApexSetPiecesHarbor
 			ClaimRect(B, B0 + AxB * 21000.f, AxB, 11000.f, 1200.f);
 		}
 
-		// Speed window pad 39 m before the lip (A-local X 15, flat roof, just ahead of the ramp): chevrons; slower cars
-		// are topped up to 165 km/h (MANIFEST minimum 115), faster ones trimmed to 270 (nitro still takes them to ~310 at
-		// the lip). The cars leave the lip at ~20 deg (suspension rebound off the ramp's curvature), not 10: a launch
+		// Speed floor pad 39 m before the lip (A-local X 15, flat roof, just ahead of the ramp): chevrons; slower cars
+		// are topped up to 165 km/h (MANIFEST minimum 115). No upper trim any more: it slowed the player down on the
+		// run-up, and the launch governor below already caps the flight at 300 km/h. The cars leave the lip at ~20 deg (suspension rebound off the ramp's curvature), not 10: a launch
 		// governor over the lip holds airborne cars to 8 deg and 300 km/h. At 11.5 deg (run spc_h4) every jumper hit the
 		// hotel sign's hull (B-local X 82, 22 m up, ~124 m past the lip, 0.85 g air gravity); at 8 deg / 300 km/h the
 		// car is ~14 m above B's deck there and lands ~270 m past the lip (runout ends 362 m past it); 165 km/h lands ~100 m.
@@ -437,7 +437,7 @@ namespace ApexSetPiecesHarbor
 			if (AApexBoostPad* Pad = B.SpeedPad(XPad, 1300.f, 900.f, 165.f, Cyan))
 			{
 				Pad->ExtraSpeedKmh = 0.f;
-				Pad->MaxExitSpeedKmh = 270.f;
+				Pad->MaxExitSpeedKmh = 0.f;
 			}
 			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
 			// Review: 8 -> 6.5 deg (spc_h5: 3 of 16 wrecked at 8 deg, the player after rolling near the sign at 1.5 s air).
@@ -635,20 +635,29 @@ namespace ApexSetPiecesHarbor
 				ClaimRect(B, Y0 + AxY * 4000.f, AxY, 3200.f, 2200.f);
 				B.Light(XY.TransformPosition(FVector(4000.f, 0.f, 1800.f)), Magenta, 5000.f, 3500.f);
 			}
-			// Speed cap in the channel (25 m in) and a launch governor over the kicker lip: the kicker threw cars at ~2x its
-			// 14 deg (suspension rebound) and nitro took them to 330-350 km/h, so they flew ~550 m into the rejoin walls
-			// (run spc_h4: wrecks 4.5-6 s after the lip). Airborne cars are held to 8 deg / 290 km/h: ~250 m of air,
-			// landing mid-way along the 740 m straight after the kicker.
+			// Chevron pad in the channel (25 m in, nitro top-up only) and a launch governor over the kicker lip: the kicker
+			// threw cars at ~2x its 14 deg (suspension rebound) and nitro took them to 330-350 km/h, so they flew ~550 m
+			// into the rejoin walls (run spc_h4: wrecks 4.5-6 s after the lip). Airborne cars are held to a shallow climb,
+			// a speed ceiling and the channel's heading (see below). The pad's old 300 km/h trim is gone
+			// (it slowed the player on the ground; the governor alone bounds the flight).
 			{
 				const FTransform XP = B.Track->GetRoadTransform(SR, YardD0 + 2500.f);
 				const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);
 				if (AApexBoostPad* Pad = B.SpeedPad(XPad, 800.f, 900.f, 0.f, Magenta))
 				{
 					Pad->ExtraSpeedKmh = 0.f;
-					Pad->MaxExitSpeedKmh = 300.f;
+					Pad->MaxExitSpeedKmh = 0.f;
 				}
 				const FVector GL = XY.TransformPosition(FVector(10300.f, 0.f, 650.f));
-				B.Governor(TEXT("yard"), FTransform(FRotator(0.f, YawX(AxY), 0.f), GL), FVector(450.f, 500.f, 450.f), 8.f, 290.f);
+				// 8 deg / 290 km/h still flew ~250 m and put cars off the shortcut or into its dressing (run trk_h1, 2 of 6 yard
+				// jumpers); 6 deg / 270 km/h is ~180 m of air with a 2 m lower apex. The governor holds the flight's heading,
+				// so aim it at the shortcut ~180 m past the lip, not along the channel: the shortcut bends right after the
+				// yard and the channel heading landed every jumper outside its left wall, where they slid along it to the
+				// rejoin and wrecked behind the main road's wall (run trk_h3: 4 wrecks at 3096-3133 m).
+				const FVector LandP = B.Track->GetRoadTransform(SR, FMath::Min(YardD0 + 9980.f + 18000.f, Road.Length - 100.f)).GetLocation();
+				const FVector2D AimY = FVector2D(LandP.X - GL.X, LandP.Y - GL.Y).GetSafeNormal();
+				const FVector2D GovAx = AimY.IsNearlyZero() ? AxY : AimY;
+				B.Governor(TEXT("yard"), FTransform(FRotator(0.f, YawX(GovAx), 0.f), GL), FVector(450.f, 500.f, 450.f), 6.f, 270.f);
 			}
 			B.Light(XY.TransformPosition(FVector(1500.f, 0.f, 900.f)), FLinearColor(1.f, 0.85f, 0.65f), 3500.f, 2800.f);
 			B.Light(XY.TransformPosition(FVector(9000.f, 0.f, 900.f)), L.Theme.GlowAccent, 3500.f, 2800.f);

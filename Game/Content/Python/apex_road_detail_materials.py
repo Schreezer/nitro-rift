@@ -19,6 +19,7 @@ DECAL_MODE = "masked" swaps the master to a lit masked surface material (opaque 
 decals on ISMs ever misbehave on a platform; the C++ side does not care which one it gets.
 """
 
+import os
 import traceback
 
 import unreal
@@ -27,13 +28,19 @@ PREFIX = "[apex_road_detail]"
 GROUP = "environment_road_detail"
 MASTER = "M_Apex_RoadDecal"
 DECAL_MODE = "dbuffer"   # "dbuffer" (mesh decal, preferred) or "masked" (lit masked surface fallback)
+# APEX_DECAL_DEBUG=1 in the environment: every decal draws flat magenta (full where BC.a > 0.02, 35 % over the rest of
+# its quad), to prove on screen that the decal pass renders. Never leave it on for a real setup.
+DEBUG = os.environ.get("APEX_DECAL_DEBUG", "") == "1"
 
 # One MI per atlas: slot name -> (texture prefix, scalar overrides).
 ATLASES = (
     ("M_Decal_Damage", "T_Decal_Damage", {"Opacity": 0.95, "RoughnessScale": 1.0}),
-    ("M_Decal_Puddles", "T_Decal_Puddles", {"Opacity": 1.0, "IsPuddle": 1.0, "RoughnessScale": 1.0}),
+    # The water's alpha is authored at ~0.6 (so the ribbon shows through), but a DBuffer decal blends roughness with the
+    # same opacity: at 0.6 the road's ~0.2 stayed in and the puddle blurred. x1.7 makes the water core opaque (BC ~0.11
+    # sRGB is the wet ribbon's own darkness, so the colour barely moves) and keeps the feathered shoreline.
+    ("M_Decal_Puddles", "T_Decal_Puddles", {"Opacity": 1.7, "IsPuddle": 1.0, "RoughnessScale": 1.0}),
     ("M_Decal_Markings", "T_Decal_Markings", {"Opacity": 0.92, "RoughnessScale": 1.0}),
-    ("M_Decal_Skids", "T_Decal_Skids", {"Opacity": 0.9, "RoughnessScale": 1.0}),
+    ("M_Decal_Skids", "T_Decal_Skids", {"Opacity": 1.0, "RoughnessScale": 1.0}),
     ("M_Decal_Metal", "T_RoadDetail_Metal", {"Opacity": 1.0, "RoughnessScale": 1.0}),
 )
 
@@ -113,6 +120,10 @@ def build_decal_master(ctx, mat, w):
                       [("N", nrm), ("R", ripple), ("PM", pm), ("Rain", w.mpc("RainAmount")), ("IsPuddle", is_puddle),
                        ("NormalStrength", w.scalar("NormalStrength", 1.0)),
                        ("RippleStrength", w.scalar("RippleStrength", 1.2))], 3, col=1)
+    if DEBUG:
+        warn("APEX_DECAL_DEBUG: {} draws flat magenta".format(MASTER))
+        base = w.custom("DecalDebugBase", "return float3(1.0, 0.0, 1.0);", [("BC", bc)], 3, col=1)
+        opacity = w.custom("DecalDebugOpacity", "return BC.a > 0.02 ? 1.0 : 0.35;", [("BC", bc)], 1, col=1)
     w.out(base, "MP_BASE_COLOR")
     w.out(rough, "MP_ROUGHNESS")
     w.out(metal, "MP_METALLIC")

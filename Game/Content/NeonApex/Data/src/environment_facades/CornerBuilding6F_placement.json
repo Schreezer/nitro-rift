@@ -23,7 +23,7 @@
     11
   ],
   "tris_lod0": 40850,
-  "tris_lod1": 10196,
+  "tris_lod1": 19449,
   "module_counts": {
     "SM_Env_Fac_AC_Unit": 20,
     "SM_Env_Fac_AC_Unit_Big": 2,
@@ -4695,5 +4695,88 @@
         -1.0
       ]
     }
-  ]
+  ],
+  "tris_lod2": 7496,
+  "tris_lod3": 1143,
+  "lods": {
+    "about": "Non-Nanite LOD chain for SM5 (Nanite fallback). Per-LOD FBX next to LOD0 plus one combined <Name>_LODGroup.fbx (FBX LodGroup node, children LOD0..LOD3, UCX at the root) for UE 'Import Mesh LODs'. Pivot, axes and bounds match LOD0 (1 % per axis). LOD1-3 carry no UCX (UE uses LOD0 collision).",
+    "nanite_note": "disable Nanite on these for SM5 or set Fallback Target to Percent Triangles 100% if Nanite stays on",
+    "levels": [
+      {
+        "lod": 0,
+        "file": "environment/facades/buildings/SM_Env_FacBld_CornerBuilding6F.fbx",
+        "tris": 40850,
+        "ratio": 1.0,
+        "screen_size": 1.0,
+        "materials": [
+          "M_FacadeTrim",
+          "M_FacadeNeon",
+          "M_FacadeGlass",
+          "M_FacadeInterior"
+        ],
+        "recipe": [
+          "all modules at lod=0 (unchanged LOD0 FBX)"
+        ]
+      },
+      {
+        "lod": 1,
+        "file": "environment/facades/buildings/SM_Env_FacBld_CornerBuilding6F_LOD1.fbx",
+        "tris": 19449,
+        "ratio": 0.4761,
+        "screen_size": 0.35,
+        "materials": [
+          "M_FacadeTrim",
+          "M_FacadeNeon",
+          "M_FacadeGlass",
+          "M_FacadeInterior"
+        ],
+        "recipe": [
+          "window planters -> lod=1 (pot + foliage box)",
+          "AC units, pipes, conduits, ducts, cables, meters, lamps, Juliet rails, roof vents -> lod=1",
+          "corner posts -> lod=1",
+          "balconies, fire escapes, awnings -> lod=1",
+          "cornices, parapets, ledges -> lod=1",
+          "plain / party / corrugated walls -> lod=1",
+          "roof slabs, roof hut, signs, screens -> lod=1",
+          "back facade windows / ground floor -> lod=1"
+        ]
+      },
+      {
+        "lod": 2,
+        "file": "environment/facades/buildings/SM_Env_FacBld_CornerBuilding6F_LOD2.fbx",
+        "tris": 7496,
+        "ratio": 0.1835,
+        "screen_size": 0.12,
+        "materials": [
+          "M_FacadeTrim",
+          "M_FacadeNeon",
+          "M_FacadeGlass",
+          "M_FacadeInterior"
+        ],
+        "recipe": [
+          "all lod=1; AC units, planters, pipes, conduits, cables, meters, lamps, Juliet rails, roof vents dropped",
+          "ledges dropped",
+          "corner posts -> neon cards",
+          "plain/party walls -> cards",
+          "back facade -> cards"
+        ]
+      },
+      {
+        "lod": 3,
+        "file": "environment/facades/buildings/SM_Env_FacBld_CornerBuilding6F_LOD3.fbx",
+        "tris": 1143,
+        "ratio": 0.028,
+        "screen_size": 0.04,
+        "materials": [
+          "M_FacadeTrim",
+          "M_FacadeNeon",
+          "M_FacadeInterior"
+        ],
+        "recipe": [
+          "shell: facades/corners/cornices carded + roof cap with roof floor, balcony / fire-escape proxies, neon bands as flat tubes, signs/screens/awnings/roof hut/ducts at lod1, clutter and ledges dropped"
+        ]
+      }
+    ],
+    "lodgroup_file": "environment/facades/buildings/SM_Env_FacBld_CornerBuilding6F_LODGroup.fbx"
+  }
 }

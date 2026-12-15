@@ -9,6 +9,8 @@
 #include "Components/SplineComponent.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -71,6 +73,13 @@ void UApexAIDriverComponent::BeginPlay()
 		}
 		Vehicle->OnRespawned.AddDynamic(this, &UApexAIDriverComponent::HandleRespawned);
 		bRespawnBound = true;
+		const TCHAR* Cmd = FCommandLine::Get();
+		bWreckLog = FParse::Param(Cmd, TEXT("ApexAutoplay")) || FParse::Param(Cmd, TEXT("ApexSetPieceLog"));
+		if (bWreckLog)
+		{
+			Vehicle->OnWrecked.AddDynamic(this, &UApexAIDriverComponent::HandleWrecked);
+			bWreckBound = true;
+		}
 	}
 }
 
@@ -86,8 +95,12 @@ void UApexAIDriverComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		{
 			Vehicle->OnRespawned.RemoveDynamic(this, &UApexAIDriverComponent::HandleRespawned);
 		}
+		if (bWreckBound)
+		{
+			Vehicle->OnWrecked.RemoveDynamic(this, &UApexAIDriverComponent::HandleWrecked);
+		}
 	}
-	bScoreBound = bRespawnBound = false;
+	bScoreBound = bRespawnBound = bWreckBound = false;
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -125,6 +138,53 @@ void UApexAIDriverComponent::HandleRespawned()
 	ResetDrivingState();
 }
 
+void UApexAIDriverComponent::RecordTrace(float Dt, float Dist, float Lateral, float SpeedKmh)
+{
+	TraceTimer -= Dt;
+	if (!bWreckLog || TraceTimer > 0.f)
+	{
+		return;
+	}
+	TraceTimer = 0.2f;
+	FTraceSample& T = Trace[TraceHead];
+	T.Time = LifeTime;
+	T.Dist = Dist;
+	T.Lateral = Lateral;
+	T.Kmh = SpeedKmh;
+	T.TargetKmh = TargetSpeedKmh;
+	T.Steer = CurrentSteer;
+	T.Throttle = LastThrottle;
+	T.Brake = LastBrake;
+	T.bAir = Vehicle && Vehicle->IsAirborne();
+	TraceHead = (TraceHead + 1) % TraceLen;
+	TraceCount = FMath::Min(TraceCount + 1, TraceLen);
+}
+
+void UApexAIDriverComponent::HandleWrecked(AActor* ByWhom)
+{
+	if (!Vehicle || !Track)
+	{
+		return;
+	}
+	const FVector Loc = Vehicle->GetActorLocation();
+	const AApexVehicle* Other = Cast<AApexVehicle>(ByWhom);
+	const FString By = Other ? FString::Printf(TEXT("car '%s'"), *Other->RacerName.ToString())
+		: (ByWhom ? ByWhom->GetClass()->GetName() : FString(TEXT("world")));
+	const AApexRaceGameMode* GM = GameMode.Get();
+	UE_LOG(LogApex, Warning, TEXT("ApexAI: WRECK '%s'%s at %.0f m (lat %.1f m, z %.1f m) %.0f km/h, target %.0f, up.z %.2f, by %s, race %.1f s%s"),
+		*Vehicle->RacerName.ToString(), Vehicle->IsPlayerCar() ? TEXT(" (player)") : TEXT(""), Track->GetDistanceAlongTrack(Loc) / 100.f,
+		Track->GetLateralOffset(Loc) / 100.f, Loc.Z / 100.f, Vehicle->GetSpeedKmh(), TargetSpeedKmh, Vehicle->GetActorUpVector().Z, *By,
+		GM ? GM->GetRaceTime() : 0.f, ActiveShortcut != INDEX_NONE ? TEXT(" [shortcut]") : TEXT(""));
+	for (int32 k = TraceCount; k >= 1; --k)
+	{
+		const FTraceSample& T = Trace[(TraceHead - k + TraceLen) % TraceLen];
+		UE_LOG(LogApex, Log, TEXT("ApexAI:   %s t-%.1f D %.0f lat %.1f v %.0f tgt %.0f steer %+.2f thr %.2f brk %.2f%s"),
+			*Vehicle->RacerName.ToString(), LifeTime - T.Time, T.Dist / 100.f, T.Lateral / 100.f, T.Kmh, T.TargetKmh, T.Steer,
+			T.Throttle, T.Brake, T.bAir ? TEXT(" AIR") : TEXT(""));
+	}
+	TraceCount = 0;
+}
+
 void UApexAIDriverComponent::ResetDrivingState()
 {
 	CurrentSteer = 0.f;
@@ -145,6 +205,8 @@ void UApexAIDriverComponent::ResetDrivingState()
 
 void UApexAIDriverComponent::ApplyInputs(float Throttle, float Brake, float Steer, bool bHandbrake, bool bNitro)
 {
+	LastThrottle = Throttle;
+	LastBrake = Brake;
 	Vehicle->SetThrottle(FMath::Clamp(Throttle, 0.f, 1.f));
 	Vehicle->SetBrake(FMath::Clamp(Brake, 0.f, 1.f));
 	Vehicle->SetSteering(FMath::Clamp(Steer, -1.f, 1.f));
@@ -236,6 +298,7 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	const float HalfWidth = FMath::Max(Track->GetWidthAtDistance(Dist) * 0.5f, 400.f);
 	const float MyLateral = Track->GetLateralOffset(Loc);
 	const FVector TrackFwd = Track->GetTransformAtDistance(Dist).GetRotation().GetForwardVector();
+	RecordTrace(Dt, Dist, MyLateral, SpeedKmh);
 
 	// Airborne: wheels straight, throttle pinned; the vehicle auto-levels for the landing.
 	if (Vehicle->IsAirborne())
@@ -251,17 +314,28 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 
 	FVector Target = FVector::ZeroVector;
 	float ShortcutKmh = 0.f;
-	const bool bOnShortcut = UpdateShortcut(Dist, Loc, Fwd, LookAhead, Target, ShortcutKmh);
+	const bool bOnShortcut = UpdateShortcut(Dist, Loc, Fwd, LookAhead, MyLateral, HalfWidth, Target, ShortcutKmh);
 	if (bOnShortcut && ShortcutKmh > 0.f)
 	{
 		TargetKmh = ShortcutKmh;
 	}
 
-	float AttackLateral = 0.f;
-	const bool bAttacking = !bOnShortcut && UpdateAttack(Dt, Loc, Fwd, Right, SpeedKmh, MyLateral, AttackLateral);
+	// Ramps ahead on the main road: hold a fixed line well before them and over the lip (no dodging, wander or
+	// swipes): dead centre for big jumps and set-piece launch ramps, clear beside barrel rolls and kickers. Cars that
+	// crossed a lip mid-swerve or on a ramp's edge flew off the landing deck, rolled off the barrel roll's low edge or
+	// landed on the roof (run trk_h1).
+	float RampLateral = 0.f;
+	const bool bRampLine = !bOnShortcut && FindRampLine(Dist, SpeedCms, RampLateral);
 
-	const float AvoidTarget = ComputeAvoidance(Loc, Fwd, Right, Vel, MyLateral, HalfWidth, bAttacking, TargetKmh);
-	AvoidOffset = FMath::FInterpTo(AvoidOffset, AvoidTarget, Dt, FMath::IsNearlyZero(AvoidTarget) ? 1.2f : 3.5f);
+	float AttackLateral = 0.f;
+	const bool bAttacking = !bOnShortcut && !bRampLine && UpdateAttack(Dt, Loc, Fwd, Right, SpeedKmh, MyLateral, AttackLateral);
+
+	// On a ramp line the lateral dodge is dropped, but the avoidance pass still runs for its speed caps (following
+	// gap, boxed-in): with the whole pack funnelled onto one line and no gap control, lap-1 cars rear-ended each other
+	// on the canyon jump-1 run-up and in the air (review run trk_rc1: 5 wrecks at 1000-1400 m on lap 1).
+	const float AvoidShift = ComputeAvoidance(Loc, Fwd, Right, Vel, MyLateral, HalfWidth, bAttacking, TargetKmh);
+	const float AvoidTarget = bRampLine ? 0.f : AvoidShift;
+	AvoidOffset = FMath::FInterpTo(AvoidOffset, AvoidTarget, Dt, bRampLine ? 4.f : (FMath::IsNearlyZero(AvoidTarget) ? 1.2f : 3.5f));
 
 	if (!bOnShortcut)
 	{
@@ -271,7 +345,7 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		const float Wander = FMath::Sin(LifeTime * 0.21f + LineWanderPhase) * 140.f * (1.1f - NormSkill());
 		float Lateral = bAttacking
 			? AttackLateral
-			: Track->GetRacingLineOffset(TargetDist) + PersonalOffset + Wander + AvoidOffset;
+			: (bRampLine ? RampLateral + AvoidOffset : Track->GetRacingLineOffset(TargetDist) + PersonalOffset + Wander + AvoidOffset);
 		Lateral = FMath::Clamp(Lateral, -(HalfWidthT - 230.f), HalfWidthT - 230.f);
 		Target = Track->GetTransformAtDistance(TargetDist, Lateral).GetLocation();
 	}
@@ -423,20 +497,108 @@ float UApexAIDriverComponent::PlanSpeedKmh(float Dist, float SpeedCms) const
 	const float CornerScale = Skill * (bAutopilot ? 0.92f : 1.f);
 	constexpr int32 Samples = 10;
 
+	const float Z0 = (float)Track->GetTransformAtDistance(Dist).GetLocation().Z;
 	float Best = BigSpeed;
 	for (int32 i = 0; i < Samples; ++i)
 	{
 		const float S = Horizon * (float)i / (float)(Samples - 1);
-		const float RecCms = Track->GetRecommendedSpeedKmh(WrapDist(Dist + S)) * CornerScale * ApexConst::KmhToCms;
-		const float Allowed = FMath::Sqrt(RecCms * RecCms + 2.f * Decel * S);
+		const float Di = WrapDist(Dist + S);
+		const float RecCms = Track->GetRecommendedSpeedKmh(Di) * CornerScale * ApexConst::KmhToCms;
+		// Braking downhill: the average grade to that point takes g * sin(grade) off the deceleration.
+		const float Drop = S > 500.f ? (Z0 - (float)Track->GetTransformAtDistance(Di).GetLocation().Z) / S : 0.f;
+		const float DecelHere = FMath::Max(Decel - 980.f * FMath::Clamp(Drop, 0.f, 0.3f), 0.5f * Decel);
+		const float Allowed = FMath::Sqrt(RecCms * RecCms + 2.f * DecelHere * S);
 		Best = FMath::Min(Best, Allowed);
 	}
 	return Best * ApexConst::CmsToKmh;
 }
 
-bool UApexAIDriverComponent::UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, FVector& OutTarget, float& OutSpeedCapKmh)
+bool UApexAIDriverComponent::FindRampLine(float Dist, float SpeedCms, float& OutLateral) const
+{
+	const float LineUp = FMath::Clamp(SpeedCms * 2.5f, 12000.f, 25000.f);   // ~2.5 s of approach
+	for (const FApexTrackFeature& F : Track->GetFeatures())
+	{
+		if (F.Road != 0)
+		{
+			continue;
+		}
+		float Start = 0.f, End = 0.f;
+		switch (F.Type)
+		{
+		case EApexTrackFeatureType::BigJump:
+			Start = F.Distance - F.Length;
+			End = F.Distance + F.Gap + 1500.f;
+			break;
+		case EApexTrackFeatureType::BarrelRoll:
+		case EApexTrackFeatureType::Kicker:
+			Start = F.Distance - F.Length;
+			End = F.Distance + 200.f;
+			break;
+		default:
+			continue;
+		}
+		const float ToStart = WrapDist(Start - Dist);   // ahead of the ramp: <= LineUp
+		const float Into = WrapDist(Dist - Start);      // on it / in the air: <= End - Start
+		if (ToStart <= LineUp || Into <= End - Start)
+		{
+			if (F.Type == EApexTrackFeatureType::BigJump || (F.Type == EApexTrackFeatureType::Kicker && FMath::IsNearlyZero(F.Lateral)))
+			{
+				// Big jumps, and full-width kickers (no room beside them): dead centre.
+				OutLateral = 0.f;
+			}
+			else
+			{
+				// Barrel rolls and side kickers: pass beside them. Lined up dead-centre (run trk_h2) the AI still landed
+				// 4 of 7 rolls on the roof, and a kicker taken at 330+ km/h threw the car 2-4 s; both are the player's
+				// trick to try, the AI keeps a clear 3 m from the ramp's edge.
+				const float Side = F.Lateral >= 0.f ? -1.f : 1.f;
+				OutLateral = F.Lateral + Side * (F.Width * 0.5f + 300.f);
+			}
+			return true;
+		}
+	}
+	for (const FVector& R : Track->GetRampLines())
+	{
+		if (WrapDist((float)R.X - Dist) <= LineUp || WrapDist(Dist - (float)R.X) <= (float)(R.Y - R.X))
+		{
+			OutLateral = (float)R.Z;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UApexAIDriverComponent::UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, float MainLateral, float MainHalfWidth, FVector& OutTarget, float& OutSpeedCapKmh)
 {
 	OutSpeedCapKmh = 0.f;
+
+	// Off the main road's asphalt and on a shortcut's (landed from a shortcut jump, pushed over at a fork, or the
+	// shortcut state dropped early): follow that shortcut again. Steering at the main road's line from there pinned
+	// cars against the dividing wall until they wrecked at its end, or slid them down the trench behind the main
+	// road's wall into the tunnel portal (run trk_h1). Not over its last 4 m: past the end, the state would drop again
+	// on the same tick (run trk_h3 logged hundreds of leave / rejoin pairs there).
+	if (ActiveShortcut == INDEX_NONE && FMath::Abs(MainLateral) > MainHalfWidth + 150.f && !Vehicle->IsAirborne())
+	{
+		for (int32 Idx = 0; USplineComponent* Sp = Track->GetShortcutSpline(Idx); ++Idx)
+		{
+			const float Key = Sp->FindInputKeyClosestToWorldLocation(Loc);
+			const float Len = Sp->GetSplineLength();
+			const float At = Sp->GetDistanceAlongSplineAtSplineInputKey(Key);
+			if (At > 100.f && At < Len - 400.f && FVector::Dist2D(Sp->GetLocationAtSplineInputKey(Key, ESplineCoordinateSpace::World), Loc) < 1200.f)
+			{
+				if (bWreckLog)
+				{
+					UE_LOG(LogApex, Log, TEXT("ApexAI: '%s' rejoins shortcut %d at %.0f / %.0f m (main lat %.1f m)"), *Vehicle->RacerName.ToString(), Idx, At / 100.f, Len / 100.f, MainLateral / 100.f);
+				}
+				ActiveShortcut = Idx;
+				ConsideredShortcut = Idx;
+				ShortcutSpline = Sp;
+				ShortcutLength = Len;
+				ShortcutExitDist = Track->GetDistanceAlongTrack(Sp->GetLocationAtDistanceAlongSpline(Len, ESplineCoordinateSpace::World));
+				break;
+			}
+		}
+	}
 
 	if (ActiveShortcut == INDEX_NONE)
 	{
@@ -492,15 +654,48 @@ bool UApexAIDriverComponent::UpdateShortcut(float Dist, const FVector& Loc, cons
 
 	const bool bMissedEntrance = Along < 50.f && FVector::DotProduct(Start - Loc, Fwd) < -500.f;
 	const bool bKnockedOff = Along > 100.f && FVector::Dist2D(Closest, Loc) > 2500.f;
-	if (bMissedEntrance || bKnockedOff || Along >= ShortcutLength - 400.f)
+	// The end of the shortcut only counts once we are back on the main road's asphalt: before, the state dropped while
+	// the car was still on the shortcut's parallel merge lane, ~22 m left of the main line, and it steered into the
+	// dividing wall (runs trk_h1 / trk_h2: 4 wrecks at the yard shortcut's rejoin).
+	const bool bDone = Along >= ShortcutLength - 100.f || (Along >= ShortcutLength - 400.f && FMath::Abs(MainLateral) <= MainHalfWidth + 150.f);
+	if (bMissedEntrance || bKnockedOff || bDone)
 	{
+		if (bWreckLog)
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexAI: '%s' leaves shortcut %d (%s) at %.0f / %.0f m, main lat %.1f m"), *Vehicle->RacerName.ToString(), ActiveShortcut,
+				bMissedEntrance ? TEXT("missed entrance") : (bKnockedOff ? TEXT("knocked off") : TEXT("end")), Along / 100.f, ShortcutLength / 100.f, MainLateral / 100.f);
+		}
 		ActiveShortcut = INDEX_NONE;
 		ShortcutSpline = nullptr;
 		return false;
 	}
 
+	// Merge: the shortcut's asphalt ends beside the main road (its last anchor overlaps the main edge by 1 m and the
+	// main wall comes back 3 m later), so over its last stretch aim for the main road's near lane instead of the
+	// shortcut's centre. Following the centre to the end left cars 14-22 m out with ~3 m to get across: they hit the
+	// wall end (runs trk_h1 / trk_h2 / trk_c1: 6 wrecks at the two rejoins).
+	float MergeSide = 0.f, MergeLen = 5000.f;
+	for (int32 r = 1; r < Track->GetNumRoads(); ++r)
+	{
+		if (Track->GetRoad(r).ShortcutIndex == ActiveShortcut)
+		{
+			MergeSide = Track->GetRoad(r).Side >= 0.f ? 1.f : -1.f;
+			MergeLen = Track->GetRoad(r).ParallelLength + 4000.f;
+			break;
+		}
+	}
 	const float TargetAlong = Along + LookAhead;
-	if (TargetAlong <= ShortcutLength)
+	if (MergeSide != 0.f && TargetAlong > ShortcutLength - MergeLen)
+	{
+		const float RejoinDist = WrapDist(ShortcutExitDist + (TargetAlong - ShortcutLength));
+		const float Hw = FMath::Max(Track->GetWidthAtDistance(RejoinDist) * 0.5f, 400.f);
+		const float Near = MergeSide * (Hw - 260.f);
+		const float Line = Track->GetRacingLineOffset(RejoinDist);
+		// Near lane while still beside the main road, then ease onto the racing line past the rejoin.
+		const float Blend = FMath::Clamp((TargetAlong - ShortcutLength) / 6000.f, 0.f, 1.f);
+		OutTarget = Track->GetTransformAtDistance(RejoinDist, FMath::Lerp(Near, Line, Blend)).GetLocation();
+	}
+	else if (TargetAlong <= ShortcutLength)
 	{
 		OutTarget = S->GetLocationAtDistanceAlongSpline(TargetAlong, ESplineCoordinateSpace::World);
 	}
@@ -510,24 +705,31 @@ bool UApexAIDriverComponent::UpdateShortcut(float Dist, const FVector& Loc, cons
 		OutTarget = Track->GetTransformAtDistance(RejoinDist, Track->GetRacingLineOffset(RejoinDist)).GetLocation();
 	}
 
-	// Speed plan from the shortcut's own curvature (the main-spline table does not describe it).
+	// Speed plan from the shortcut's own curvature (the main-spline table does not describe it), over the whole braking
+	// horizon and on past the rejoin into the main road's table: it used to look 40 m ahead, so cars reached the
+	// shortcut's last bend and the right-hander after the rejoin far too fast (run trk_h1).
 	const float Decel = FMath::Lerp(850.f, 1200.f, NormSkill());
 	const float LatAccel = 1800.f * Skill; // cm/s^2, arcade grip
+	const float SpeedCms = Vehicle->GetVelocity().Size();
+	const float Horizon = FMath::Clamp(SpeedCms * SpeedCms / (2.f * Decel) + 2500.f, 3000.f, 22000.f);
 	float MinCms = BigSpeed;
-	for (int32 i = 0; i < 4; ++i)
+	for (float Ahead = 0.f; Ahead <= Horizon; Ahead += 1000.f)
 	{
-		const float S0 = FMath::Min(Along + 1000.f * i, ShortcutLength);
-		const float S1 = FMath::Min(S0 + 1000.f, ShortcutLength);
-		if (S1 - S0 < 100.f)
+		const float S0 = Along + Ahead;
+		float CornerCms = BigSpeed;
+		if (S0 + 1000.f <= ShortcutLength)
 		{
-			break;
+			const FVector T0 = S->GetDirectionAtDistanceAlongSpline(S0, ESplineCoordinateSpace::World);
+			const FVector T1 = S->GetDirectionAtDistanceAlongSpline(S0 + 1000.f, ESplineCoordinateSpace::World);
+			const float Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(T0, T1), -1.f, 1.f));
+			const float Kappa = Angle / 1000.f;
+			CornerCms = Kappa > 1.e-6f ? FMath::Sqrt(LatAccel / Kappa) : BigSpeed;
 		}
-		const FVector T0 = S->GetDirectionAtDistanceAlongSpline(S0, ESplineCoordinateSpace::World);
-		const FVector T1 = S->GetDirectionAtDistanceAlongSpline(S1, ESplineCoordinateSpace::World);
-		const float Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(T0, T1), -1.f, 1.f));
-		const float Kappa = Angle / (S1 - S0);
-		const float CornerCms = Kappa > 1.e-6f ? FMath::Sqrt(LatAccel / Kappa) : BigSpeed;
-		const float Allowed = FMath::Sqrt(CornerCms * CornerCms + 2.f * Decel * (S0 - Along));
+		else
+		{
+			CornerCms = Track->GetRecommendedSpeedKmh(WrapDist(ShortcutExitDist + FMath::Max(S0 - ShortcutLength, 0.f))) * Skill * ApexConst::KmhToCms;
+		}
+		const float Allowed = FMath::Sqrt(CornerCms * CornerCms + 2.f * Decel * Ahead);
 		MinCms = FMath::Min(MinCms, Allowed);
 	}
 	OutSpeedCapKmh = MinCms * ApexConst::CmsToKmh;
@@ -551,12 +753,40 @@ float UApexAIDriverComponent::ComputeAvoidance(const FVector& Loc, const FVector
 	{
 		const FVector Rel = Other->GetActorLocation() - Loc;
 		const float X = FVector::DotProduct(Rel, Fwd);
+		const float Y = FVector::DotProduct(Rel, Right);
+		const float LatClear = OtherHalfWidth + MyHalfWidth + 90.f;
+		if (X < 0.f && X > -500.f && !bTraffic && FMath::Abs(Y) < LatClear && FMath::Abs(Rel.Z) < 300.f)
+		{
+			// Rival alongside (door to door, or its nose at our rear wheels): ease away from it. Side contact at speed is
+			// a takedown, and the pack used to lean into each other in the corners (run trk_h1: 3 AI-on-AI wrecks).
+			float Away = Y > 0.f ? -1.f : 1.f;
+			if ((Away < 0.f && RoomLeft < 450.f) || (Away > 0.f && RoomRight < 450.f))
+			{
+				Away = -Away;
+			}
+			const float Urgency = 0.5f;
+			if (Urgency > BestUrgency)
+			{
+				BestUrgency = Urgency;
+				BestShift = Away * (LatClear - FMath::Abs(Y) + 80.f);
+			}
+			return;
+		}
 		if (X < 0.f || X > Range || FMath::Abs(Rel.Z) > 500.f)
 		{
 			return;
 		}
-		const float Y = FVector::DotProduct(Rel, Right);
-		const float LatClear = OtherHalfWidth + MyHalfWidth + 90.f;
+		// Rival in our lane: keep ~0.35 s of gap. A leader braking for a corner was rear-ended at 10-20 km/h of closing
+		// speed, which the takedown rules count as a wreck (run trk_c1: 4 of 12 AI-on-AI wrecks).
+		if (!bTraffic && FMath::Abs(Y) < LatClear)
+		{
+			const float Gap = 500.f + 0.35f * SpeedCms;
+			if (X < Gap)
+			{
+				const float OtherFwdKmh = FVector::DotProduct(OtherVel, Fwd) * ApexConst::CmsToKmh;
+				InOutTargetKmh = FMath::Min(InOutTargetKmh, OtherFwdKmh - 4.f - FMath::Min((Gap - X) * 0.015f, 30.f));
+			}
+		}
 		if (FMath::Abs(Y) > LatClear + 150.f)
 		{
 			return;

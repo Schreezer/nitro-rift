@@ -31,6 +31,14 @@
 #include "ApexTrafficCar.h"
 #include "ApexWorldLife.h"
 #include "ShaderCompiler.h"
+#include "CoreGlobals.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "HighResScreenshot.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/Paths.h"
+#include "UnrealEngine.h"
+#include "Widgets/SWindow.h"
 
 namespace
 {
@@ -78,41 +86,49 @@ namespace
 		// Long lens down the neon boulevard toward the start gantry, car in the foreground.
 		{ TEXT("boulevard"),  0, 62, 32.f, {   0.f,   3.f,   0.9f }, { 570.f,   0.f,  6.f }, { true,  24.f, -1.5f, 0.f,   0.f,  0.f,   0.f } },
 		{ TEXT("expressway"), 0,  5, 70.f, {  -6.f,  -5.f,   0.8f }, { 100.f,   0.f,  8.f }, { true,   4.f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
-		// Low on the bridge deck behind the car, pylons framing the jump.
-		{ TEXT("jump_appr"),  0, 10, 65.f, { -80.f,  -6.f,   0.6f }, {  20.f,   0.f,  7.f }, { true, -64.f, -2.f,  0.f,   0.f,  0.f,   0.f } },
-		// From over the bay, level with the deck: the car mid-gap against the downtown towers.
-		{ TEXT("midair"),     0, 10, 40.f, {  62.f, -28.f,   3.f  }, {  30.f,   0.f,  8.f }, { true,  32.f,  0.f,  8.f,   0.f, -3.f,   0.f } },
+		// Rooftop leap (lip at point 9, 42 m gap to tower B): low on tower A's roof deck behind the car, the lip, the
+		// checkpoint ring over the gap and B's sky deck ahead.
+		{ TEXT("jump_appr"),  0,  9, 62.f, { -62.f,  -5.f,   0.6f }, {  15.f,   0.f,  6.f }, { true, -48.f, -2.f,  0.f,   0.f,  0.f,   0.f } },
+		// In the gap between the towers, level with the car: mid-leap through the checkpoint ring (21 m past the lip,
+		// ~6 m over the lip line) against the downtown towers.
+		{ TEXT("midair"),     0,  9, 45.f, {  33.f, -21.f,   5.5f }, {  18.f,   0.f,  5.f }, { true,  21.f,  0.f,  6.f,   0.f,  1.f,   0.f } },
 		{ TEXT("fork"),       0, 17, 60.f, { -52.f,  -1.f,   0.6f }, {  40.f,  -4.f,  3.f }, { true, -41.f, -3.f,  0.f,  -4.f,  0.f,   0.f } },
-		// Past the kicker, looking down the container yard with the car ahead. (A scenery building box sits over the
-		// shortcut road just before the kicker, so the old approach angle stared into it.)
-		{ TEXT("yard"),       1,  4, 55.f, {  38.f,   3.f,   5.f  }, { 140.f,   0.f,  4.f }, { true,  56.f, -1.f,  0.f,   0.f,  0.f,   0.f } },
+		// Container yard (SM_SP_ContainerYard from 5 m past SC1, tipped-container lip ~10 m before point 4): low in the
+		// open shortcut past the yard, looking back; the car ~14 m out, just clear of the kicker and flying at the lens,
+		// the tipped containers, gantry crane and stacks behind it. (Car at -11: 19 m, small; at -3: 10.7 m, cropped.)
+		{ TEXT("yard"),       1,  4, 55.f, {   8.f,   3.5f,  2.2f }, { -30.f,   0.f,  5.f }, { true,  -6.f,  1.f,  4.2f,  0.f, -2.f,   0.f } },
 		// Low across the road: the car mid-roll off the twisted ramp.
 		{ TEXT("roll"),       0, 24, 60.f, { -10.f,  -7.f,   0.8f }, {  12.f,   3.f,  4.f }, { true,  11.f,  5.f,  4.2f,  0.f,  4.f, 115.f } },
-		{ TEXT("tunnel"),     0, 38, 60.f, { -40.f,   6.f,   0.7f }, {  60.f,   0.f,  1.f }, { true, -22.f,  2.5f, 0.f,   0.f,  0.f,   0.f } },
+		{ TEXT("tunnel"),     0, 38, 60.f, { -40.f,   6.f,   0.7f }, {  60.f,   0.f,  1.f }, { true, -29.f,  2.5f, 0.f,   0.f,  0.f,   0.f } },
 		// From outside the hairpin apex, raised: the car drifting past the neon market.
 		{ TEXT("hairpin"),    0, 52, 60.f, {   5.f, -15.f,   4.5f }, {  -8.f,   6.f,  3.f }, { true,  -8.f, -2.f,  0.f,  30.f,  0.f,  -2.f } },
-		// Street level at the right kerb: storefronts and blade signs down the boulevard, the car passing.
-		{ TEXT("sidewalk"),   0, 63, 58.f, {   0.f,   9.5f,  1.1f }, {  60.f,  16.f,  4.5f}, { true,  17.f,  4.f,  0.f,   0.f,  0.f,   0.f } },
+		// Low at the right kerb looking across the boulevard: the car close in front, the storefronts, neon plaza and the
+		// arch down the street behind it.
+		{ TEXT("sidewalk"),   0, 63, 55.f, {   0.f,   9.f,   0.8f }, {  40.f,  -2.f,  3.f }, { true,  12.f,  3.f,  0.f,  -6.f,  0.f,   0.f } },
 		// Over the east bay: the jump bridge in front, the layered downtown across the water.
 		{ TEXT("aerial"),    -2,  0, 60.f, { 1100.f, 600.f, 200.f }, { 150.f, 150.f,  0.f }, NoCar },
 	};
 	const FBeautyCam CanyonCams[] = {
 		// Ahead of the grid looking back into the low sun: the car backlit under the start gantry.
 		{ TEXT("grid"),        0,  0, 65.f, {   28.f,   1.5f, 0.8f }, {  -20.f,  0.f, 3.f }, { true,  16.f, -1.5f, 0.f,  0.f,  0.f,    0.f } },
-		{ TEXT("sweeper"),     0,  5, 70.f, {   -2.f,   5.f,  1.f  }, {   90.f,  0.f, 3.f }, { true,  20.f, -3.f,  0.f,  0.f,  0.f,    0.f } },
-		{ TEXT("jump_appr"),   0,  9, 65.f, { -112.f,  -3.f,  0.6f }, {   20.f,  0.f, 6.f }, { true, -99.f,  0.5f,  0.f,  0.f,  0.f,    0.f } },
-		// Beside the ravine with the sun behind: the car mid-gap against the sky.
-		{ TEXT("midair"),      0,  9, 60.f, {   28.f,  40.f,  2.f  }, {   35.f,  0.f, 7.f }, { true,  35.f,  0.f,  7.f,  0.f, -2.f,    0.f } },
+		{ TEXT("sweeper"),     0,  5, 70.f, {   -2.f,   5.f,  1.f  }, {   90.f,  0.f, 3.f }, { true,  14.f,  1.5f, 0.f,  0.f,  0.f,    0.f } },
+		{ TEXT("jump_appr"),   0,  9, 65.f, { -112.f,  -3.f,  0.6f }, {   20.f,  0.f, 6.f }, { true, -104.f, -0.5f, 0.f,  0.f,  0.f,    0.f } },
+		// Solar gate (twin lattice towers at mid-gap, 22 m out, panel truss overhead): low on the landing run looking
+		// back, the car through the gate and coming down at the lens.
+		{ TEXT("midair"),      0,  9, 55.f, {   78.f,   4.f,  4.5f }, {   35.f,  0.f, 11.f }, { true,  60.f,  0.f,  4.5f, 0.f, -1.f,    0.f } },
 		{ TEXT("fork"),        0, 16, 60.f, {  -55.f,  -4.f,  0.8f }, {   40.f,  5.f, 3.f }, { true, -38.f,  4.5f, 0.f,  3.f,  0.f,    0.f } },
-		{ TEXT("quarry"),      1,  6, 65.f, {  -30.f,  -3.5f, 5.f  }, {   40.f,  1.f, 2.f }, { true, -14.f,  1.f,  0.f,  0.f,  0.f,    0.f } },
+		// Construction site on the cliffside shortcut (plank ramp from 5 m past SC2, the road through the tower's ground
+		// floor, the plank kicker off the level-1 slab): out past the tower looking back, the car leaving the ground floor.
+		{ TEXT("quarry"),      1,  6, 58.f, {    2.f,   3.5f, 1.5f }, {  -50.f,  0.f, 6.f }, { true, -10.f,  2.f,  0.f,  0.f,  0.f,    0.f } },
 		// Into the sun: the car silhouetted mid-roll.
-		{ TEXT("roll"),        0, 29, 55.f, {  -28.f,  -7.f,  0.6f }, {   12.f,  4.f, 4.f }, { true,  11.f,  6.f,  4.2f, 0.f,  4.f,  115.f } },
+		{ TEXT("roll"),        0, 29, 58.f, {  -12.f,  -7.f,  0.8f }, {   12.f,  4.f, 4.f }, { true,  11.f,  6.f,  4.2f, 0.f,  4.f,  115.f } },
 		// Reverse angle from the landing run: the car flying at the camera, lit by the sun behind it.
-		{ TEXT("jump2_appr"),  0, 39, 40.f, {   72.f,  10.f,  7.f  }, {   30.f,  0.f, 7.5f}, { true,  28.f,  0.f,  7.f,  0.f,  3.f,    0.f } },
-		{ TEXT("rim_roll"),    0, 48, 55.f, {  -22.f,   7.f,  0.7f }, {   14.f, -4.f, 4.f }, { true,  12.f, -6.f,  4.2f, 0.f,  4.f, -115.f } },
-		{ TEXT("rim_sweeper"), 0, 54, 65.f, {    0.f,  -5.f,  1.f  }, {   90.f,  0.f, 3.f }, { true,  22.f,  2.f,  0.f,  0.f,  0.f,    0.f } },
-		// Long lens down the neon strip to the start.
-		{ TEXT("downhill"),    0, 58, 34.f, {    0.f,   2.f,  0.9f }, {  290.f,  0.f, 6.f }, { true,  26.f, -2.f,  0.f,  0.f,  0.f,    0.f } },
+		{ TEXT("jump2_appr"),  0, 39, 45.f, {   52.f,   7.f,  5.f  }, {   25.f,  0.f, 7.f }, { true,  33.f,  0.f,  6.5f, 0.f,  2.f,    0.f } },
+		{ TEXT("rim_roll"),    0, 48, 58.f, {   -8.f,   7.f,  0.8f }, {   14.f, -4.f, 4.f }, { true,  12.f, -6.f,  4.2f, 0.f,  4.f, -115.f } },
+		{ TEXT("rim_sweeper"), 0, 54, 65.f, {    0.f,  -5.f,  1.f  }, {   90.f,  0.f, 3.f }, { true,  14.f, -1.f,  0.f,  0.f,  0.f,    0.f } },
+		// Breakthrough billboard on the downhill (launch ramp lip at point 57, lat -6.5 m; panel 24 m on, 3..15 m up):
+		// low behind-left, the car just off the ramp and about to smash the panel.
+		{ TEXT("downhill"),    0, 57, 62.f, {   -6.f, -10.5f, 1.2f }, {   24.f, -1.f, 8.f }, { true,   6.f, -6.5f, 4.8f, 0.f,  8.f,    0.f } },
 		{ TEXT("aerial"),     -1,  0, 80.f, {    0.f,   0.f,  0.f  }, {    0.f,  0.f, 0.f }, NoCar },
 	};
 
@@ -278,6 +294,49 @@ namespace
 		}
 	}
 
+	/** -ResX/-ResY from the command line, (0, 0) when absent. */
+	FIntPoint CommandLineWindowRes()
+	{
+		int32 X = 0;
+		int32 Y = 0;
+		const TCHAR* Cmd = FCommandLine::Get();
+		if (FParse::Value(Cmd, TEXT("ResX="), X) && FParse::Value(Cmd, TEXT("ResY="), Y) && X > 0 && Y > 0)
+		{
+			return FIntPoint(X, Y);
+		}
+		return FIntPoint::ZeroValue;
+	}
+
+	/** Size every screenshot should have: -ApexShotRes=WxH, else -ResX/-ResY, else (0, 0) = whatever the window is. */
+	FIntPoint WantedShotRes()
+	{
+		FString Value;
+		if (FParse::Value(FCommandLine::Get(), TEXT("ApexShotRes="), Value))
+		{
+			FString W;
+			FString H;
+			if (Value.Split(TEXT("x"), &W, &H, ESearchCase::IgnoreCase))
+			{
+				const FIntPoint Res(FCString::Atoi(*W), FCString::Atoi(*H));
+				if (Res.X >= 320 && Res.Y >= 200 && Res.X <= 7680 && Res.Y <= 4320)
+				{
+					return Res;
+				}
+			}
+			UE_LOG(LogApex, Warning, TEXT("ApexDirector: ignoring -ApexShotRes=%s (want e.g. 2560x1440)"), *Value);
+		}
+		return CommandLineWindowRes();
+	}
+
+	FViewport* GameViewport()
+	{
+		return GEngine && GEngine->GameViewport ? GEngine->GameViewport->Viewport : nullptr;
+	}
+
+	/** One window fix per process (the director is spawned again in every map). */
+	bool GWindowResChecked = false;
+	bool GHighResShotUsed = false;
+
 	bool HasAnyApexFlag()
 	{
 		const TCHAR* Cmd = FCommandLine::Get();
@@ -362,6 +421,7 @@ AApexDirector* AApexDirector::MaybeSpawn(UWorld* World, bool bIsRaceMap)
 	Director->NextShot = Director->ShotEvery;
 	Director->bBeauty = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexBeautyShots"));
 	Director->bPerfLog = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexPerfLog"));
+	Director->bLensTest = Director->bBeauty && FParse::Param(Cmd, TEXT("ApexLensTest"));
 	float Dilation = 1.f;
 	FParse::Value(Cmd, TEXT("ApexBeautySettle="), BeautySettleSeconds);
 	if (FParse::Value(Cmd, TEXT("ApexTimeDilation="), Dilation) && Dilation > 0.f)
@@ -426,6 +486,30 @@ void AApexDirector::Tick(float DeltaSeconds)
 		}
 	}
 
+	// The engine fitted a -windowed -ResX/-ResY window into the desktop work area at startup (1920x1080 -> 1280x720 on a
+	// small Retina desktop). Ask for the command-line size once more: r.setres does not re-run that fit.
+	if (!GWindowResChecked && Elapsed > 0.5f)
+	{
+		FViewport* VP = GameViewport();
+		const FIntPoint Want = CommandLineWindowRes();
+		if (VP && VP->GetSizeXY().X > 0)
+		{
+			GWindowResChecked = true;
+			const FIntPoint Have = VP->GetSizeXY();
+			const bool bWindowed = GEngine->GameViewport->GetWindow().IsValid() && GEngine->GameViewport->GetWindow()->GetWindowMode() == EWindowMode::Windowed;
+			if (Want.X > 0 && Have != Want && bWindowed)
+			{
+				UE_LOG(LogApex, Display, TEXT("ApexDirector: window is %dx%d but -ResX/-ResY ask for %dx%d; requesting %dx%d windowed"),
+					Have.X, Have.Y, Want.X, Want.Y, Want.X, Want.Y);
+				FSystemResolution::RequestResolutionChange(Want.X, Want.Y, EWindowMode::Windowed);
+			}
+			else
+			{
+				UE_LOG(LogApex, Display, TEXT("ApexDirector: viewport %dx%d"), Have.X, Have.Y);
+			}
+		}
+	}
+
 	TryAttachAutoplay();
 	if (bBeauty)
 	{
@@ -446,8 +530,7 @@ void AApexDirector::Tick(float DeltaSeconds)
 	{
 		NextShot += ShotEvery;
 		const FString Name = FString::Printf(TEXT("%s_%s_%03d.png"), *ShotPrefix, bRaceMap ? TEXT("race") : TEXT("menu"), ShotIndex++);
-		FScreenshotRequest::RequestScreenshot(Name, /*bShowUI=*/true, /*bAddFilenameSuffix=*/false);
-		UE_LOG(LogApex, Display, TEXT("ApexDirector: screenshot %s"), *Name);
+		TakeShot(Name, /*bShowUI=*/true);
 	}
 
 	if (QuitAfter > 0.f && Elapsed >= QuitAfter)
@@ -463,6 +546,119 @@ void AApexDirector::Tick(float DeltaSeconds)
 			FPlatformMisc::RequestExit(false);
 		}
 	}
+}
+
+bool AApexDirector::ShotPending()
+{
+	return GIsHighResScreenshot || FScreenshotRequest::IsScreenshotRequested();
+}
+
+void AApexDirector::TakeShot(const FString& Name, bool bShowUI)
+{
+	FViewport* VP = GameViewport();
+	const FIntPoint Have = VP ? VP->GetSizeXY() : FIntPoint::ZeroValue;
+	const FIntPoint Want = WantedShotRes();
+	if (VP && Want.X > 0 && Have != Want)
+	{
+		// The window is not the size asked for: render the view at exactly that size (HighResShot). It renders a few
+		// frames at the new size first so TSR / Lumen history settles (r.HighResScreenshotDelay, raised for this).
+		if (!GHighResShotUsed)
+		{
+			GHighResShotUsed = true;
+			if (IConsoleVariable* Delay = IConsoleManager::Get().FindConsoleVariable(TEXT("r.HighResScreenshotDelay")))
+			{
+				Delay->Set(12, ECVF_SetByCode);
+			}
+		}
+		FHighResScreenshotConfig& HRS = GetHighResScreenshotConfig();
+		HRS.SetResolution(uint32(Want.X), uint32(Want.Y));
+		HRS.SetFilename(FPaths::ConvertRelativePathToFull(FPaths::ScreenShotDir() / Name));
+		HRS.SetMaskEnabled(false);
+		HRS.SetHDRCapture(false);
+		HRS.bDateTimeBasedNaming = false;
+		VP->TakeHighResScreenShot();
+		UE_LOG(LogApex, Display, TEXT("ApexDirector: screenshot %s (HighResShot %dx%d, viewport %dx%d)"), *Name, Want.X, Want.Y, Have.X, Have.Y);
+		return;
+	}
+	FScreenshotRequest::RequestScreenshot(Name, bShowUI, /*bAddFilenameSuffix=*/false);
+	UE_LOG(LogApex, Display, TEXT("ApexDirector: screenshot %s (%dx%d)"), *Name, Have.X, Have.Y);
+}
+
+bool AApexDirector::TickLensTest(float RealDt)
+{
+	struct FPhase
+	{
+		bool bCar;
+		bool bClear;
+		const TCHAR* Tag;
+	};
+	static const FPhase Phases[] = {
+		{ false, true,  TEXT("lens_flyer_on") },
+		{ false, false, TEXT("lens_flyer_off") },
+		{ true,  true,  TEXT("lens_car_on") },
+		{ true,  false, TEXT("lens_car_off") },
+	};
+	constexpr int32 NumPhases = UE_ARRAY_COUNT(Phases);
+	UWorld* World = GetWorld();
+	AApexWorldLife* Life = AApexWorldLife::Find(World);
+	if (!Life || !BeautyCam)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexDirector: lens test skipped (no world life)"));
+		return true;
+	}
+	LensTimer -= RealDt;
+	if (LensPhase < 0 || (bLensShotTaken && LensTimer <= 0.f && !ShotPending()))
+	{
+		if (LensPhase >= 0 && Phases[LensPhase].bClear)
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexDirector: lens test %s: %d flyer / car updates hidden"), Phases[LensPhase].Tag, Life->GetLensHiddenCount());
+		}
+		++LensPhase;
+		bLensShotTaken = false;
+		LensTimer = 2.5f;
+		if (LensPhase >= NumPhases)
+		{
+			Life->ClearLensClearance();
+			UE_LOG(LogApex, Display, TEXT("ApexDirector: lens test done, %d flyers / cars restored after the clearance"), Life->GetLensRestoredCount());
+			return true;
+		}
+		if (!Phases[LensPhase].bClear)
+		{
+			Life->ClearLensClearance();
+		}
+	}
+	const FPhase& Ph = Phases[LensPhase];
+	FVector Subject;
+	FVector Dir;
+	if (!Life->GetLensTestSubject(Ph.bCar, 0, Subject, Dir))
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexDirector: lens test %s: no subject"), Ph.Tag);
+		bLensShotTaken = true;
+		LensTimer = 0.f;
+		return false;
+	}
+	// Chase the subject every frame from 9 m behind, so it stays inside the 15 m lens radius for the whole phase.
+	Dir.Z = 0.f;
+	Dir = Dir.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Dir);
+	const FVector Cam = Subject - Dir * 900.f + Right * 250.f + FVector::UpVector * (Ph.bCar ? 150.f : 120.f);
+	const FVector Look = Subject + Dir * 300.f;
+	BeautyCam->GetCameraComponent()->SetFieldOfView(70.f);
+	BeautyCam->SetActorLocationAndRotation(Cam, (Look - Cam).Rotation());
+	if (Ph.bClear)
+	{
+		Life->SetLensClearance(Cam, Look, 1500.f, 500.f);
+	}
+	if (!bLensShotTaken && LensTimer <= 0.f)
+	{
+		const FString Name = FString::Printf(TEXT("%s_%s.png"), *ShotPrefix, Ph.Tag);
+		TakeShot(Name, /*bShowUI=*/false);
+		UE_LOG(LogApex, Display, TEXT("ApexDirector: lens test %s: subject at %s, %.1f m from the lens"), Ph.Tag, *Subject.ToString(),
+			FVector::Dist(Subject, Cam) / 100.f);
+		bLensShotTaken = true;
+		LensTimer = 0.8f;
+	}
+	return false;
 }
 
 void AApexDirector::TickBeauty(float RealDt)
@@ -556,8 +752,23 @@ void AApexDirector::TickBeauty(float RealDt)
 		}
 	}
 
+	if (bInLensTest)
+	{
+		if (PC->GetViewTarget() != BeautyCam)
+		{
+			PC->SetViewTarget(BeautyCam);
+		}
+		if (TickLensTest(RealDt))
+		{
+			bBeautyDone = true;
+			UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty shots done"));
+			PC->ConsoleCommand(TEXT("quit"));
+		}
+		return;
+	}
+
 	BeautyTimer -= RealDt;
-	if (BeautyIndex < 0 || (bBeautyShotTaken && BeautyTimer <= 0.f))
+	if (BeautyIndex < 0 || (bBeautyShotTaken && BeautyTimer <= 0.f && !ShotPending()))
 	{
 		++BeautyIndex;
 		while (BeautyIndex < NumCams && !BeautyCamWanted(Cams[BeautyIndex].Name))
@@ -567,6 +778,18 @@ void AApexDirector::TickBeauty(float RealDt)
 		bBeautyShotTaken = false;
 		if (BeautyIndex >= NumCams)
 		{
+			UnhideBlockers(World);
+			if (bLensTest)
+			{
+				bInLensTest = true;
+				if (AApexVehicle* Parked = GBeautyCar.Car.Get())
+				{
+					const FTransform T = Track->GetRoadTransform(0, -900.f, 0.f);
+					Parked->SetActorLocationAndRotation(T.GetLocation() + T.GetRotation().GetUpVector() * GBeautyCar.RideOffsetCm, T.GetRotation(),
+						false, nullptr, ETeleportType::TeleportPhysics);
+				}
+				return;
+			}
 			bBeautyDone = true;
 			UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty shots done"));
 			PC->ConsoleCommand(TEXT("quit"));
@@ -606,6 +829,7 @@ void AApexDirector::TickBeauty(float RealDt)
 				// Roll about the car's centre, not its wheels: lift the origin along the car's own up axis.
 				const FVector Centre = Wheels + RoadRot.GetUpVector() * GBeautyCar.RideOffsetCm;
 				Car->SetActorLocationAndRotation(Centre, Rot, false, nullptr, ETeleportType::TeleportPhysics);
+				UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty %s: car %.1f m from the camera"), C.Name, FVector::Dist(Loc, Centre) / 100.f);
 				LogBlocker(World, Loc, Centre, Car, TEXT("car"), C.Name);
 			}
 		}
@@ -653,7 +877,7 @@ void AApexDirector::TickBeauty(float RealDt)
 		const bool bCanyonId = bCanyon;
 		const FString Name = FString::Printf(TEXT("%s_%s_%02d_%s.png"), *ShotPrefix, bCanyonId ? TEXT("solar_canyon") : TEXT("neon_harbor"),
 			BeautyIndex + 1, Cams[BeautyIndex].Name);
-		FScreenshotRequest::RequestScreenshot(Name, /*bShowUI=*/false, /*bAddFilenameSuffix=*/false);
+		TakeShot(Name, /*bShowUI=*/false);
 		UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty %s"), *Name);
 		if (FParse::Param(FCommandLine::Get(), TEXT("ApexBeautyProbe")))
 		{

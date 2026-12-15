@@ -416,6 +416,27 @@ private:
 	float LastLandingSpeed = 0.f;
 	float LastLandingTime = -100.f;
 	FVector PrevVelocity = FVector::ZeroVector;
+	// takeoff: launches follow the surface the car leaves (see UpdateAirState)
+	FVector LastGroundN = FVector::UpVector;        // averaged contact normal of the last grounded frame
+	FVector TakeoffN = FVector::UpVector;           // surface normal at the lip, held for the takeoff window
+	float TakeoffClampTimer = 0.f;                  // > 0: bounce off the lip is still being trimmed
+	float LiftKickTime = -100.f;                    // world time of the last external upward kick (rival shockwave): not trimmed
+	bool bOldLaunch = false;                        // -ApexOldLaunch(AB) test switch: pre-fix launch / flight
+	bool bAirSteerArmed = true;                     // steer held over the lip only spins the car once re-pressed
+	FVector PendingAirSpin = FVector::ZeroVector;   // ramp-trigger spin that arrived while wheels still touched
+	float PendingAirSpinTimer = 0.f;
+	bool bAirRollAssisted = false;                  // a ramp-trigger spin was applied in this flight
+	float AirRollTotal = 0.f;                       // signed roll this flight (deg), not wrapped
+	// air telemetry (-ApexSetPieceLog / -ApexAirLog)
+	struct FAirLog
+	{
+		float SpeedKmh = 0.f, RampDeg = 0.f, RawDeg = 0.f, LaunchDeg = 0.f, Removed = 0.f;
+		float MaxRollDeg = 0.f, MaxYawOffDeg = 0.f, MaxRollAt = 0.f, MaxYawAt = 0.f, NextSample = 0.f;
+		int32 Rolls = 0, Spins = 0;
+		bool bTrick = false, bActive = false;
+		FVector Loc = FVector::ZeroVector;
+	} AirLog;
+	void LogAirSample(const FApexDriveFrame& F, bool bTrickInput);
 	FVector SmoothedLocalAccel = FVector::ZeroVector;
 
 	// drift
@@ -492,6 +513,7 @@ private:
 	float CameraInterpSpeed = 9.f;
 	FRotator CameraRotation = FRotator::ZeroRotator;
 	bool bCameraRotationInit = false;
+	float DebugCamYaw = 0.f;        // -ApexCamYaw=<deg> / -ApexCamOrbit=<deg/s>: chase camera swung around the car (test shots)
 
 	// visuals
 	float EngineRPM01 = 0.f;

@@ -65,8 +65,11 @@ namespace ApexCity
 			Down.StallEveryM = 45.f;
 			Down.Bikes = Bikes;
 			Down.BikeRowEveryM = 70.f;
+			Down.Planters = { FNW{ TEXT("SM_Street_Planter_Hedge_3m"), 1.f }, FNW{ TEXT("SM_Street_Hedge_2m"), 0.8f }, FNW{ TEXT("SM_Street_Planter_Flowers_3m"), 0.5f } };
+			Down.PlanterEveryM = 28.f;
 			Down.Clusters = Clusters;
 			Down.ScreenChance = 0.45f;
+			Down.bLanterns = true;    // neon lantern / festoon strings over the cross streets
 
 			FZoneProfile& Docks = Z[(int32)EZone::Docks];
 			Docks.Label = TEXT("Docks");
@@ -84,6 +87,8 @@ namespace ApexCity
 			Docks.SignsPerBack = 1;
 			Docks.Clusters = { FNW{ TEXT("SM_Street_Cluster_BackAlley"), 1.f }, FNW{ TEXT("SM_Street_Cluster_MotoParking"), 0.4f } };
 			Docks.bUtilityPoles = true;
+			Docks.Planters = { FNW{ TEXT("SM_Street_Hedge_2m"), 1.f } };
+			Docks.PlanterEveryM = 90.f;
 			Docks.ScreenChance = 0.05f;
 
 			FZoneProfile& Market = Z[(int32)EZone::Market];
@@ -106,6 +111,8 @@ namespace ApexCity
 			Market.StallEveryM = 22.f;
 			Market.Bikes = Bikes;
 			Market.BikeRowEveryM = 40.f;
+			Market.Planters = { FNW{ TEXT("SM_Street_Planter_Flowers_3m"), 1.f }, FNW{ TEXT("SM_Street_Hedge_2m"), 0.6f } };
+			Market.PlanterEveryM = 50.f;
 			Market.Clusters = { FNW{ TEXT("SM_Street_Cluster_NoodleCorner"), 1.2f }, FNW{ TEXT("SM_Street_Cluster_MotoParking"), 1.f }, FNW{ TEXT("SM_Street_Cluster_BackAlley"), 0.6f },
 				FNW{ TEXT("SM_Street_Cluster_CafeTerrace"), 0.6f } };
 			Market.bUtilityPoles = true;

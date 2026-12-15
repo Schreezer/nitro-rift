@@ -232,6 +232,13 @@ public:
 	bool Built(EApexSetPiece Id) const;
 	/** True once Build gave every barrel roll of the track a landmark (the scenery then skips its own). */
 	bool HandlesBarrelRollLandmarks() const;
+	/**
+	 * True when a set piece lays its own drivable ramp + landing deck on this jump (neon_harbor's rooftop leap on
+	 * the expressway jump, when the SM_SP_Rooftop_* meshes are imported). The track then builds no procedural
+	 * ramp / landing there: they stood above and through the imported decks. Callable before Build (the track
+	 * asks while it builds, before the scenery exists); uses the same anchors and mesh checks as the piece.
+	 */
+	static bool OwnsJumpRamp(const AApexTrack& Track, const FApexTrackFeature& F);
 	/** Returns Expected if that point carries Flag, else the nearest point with Flag (logs a warning), else INDEX_NONE (piece skipped). */
 	static int32 ResolvePoint(const FApexTrackLayout& L, int32 Expected, uint8 Flag);
 	/** Same for interior point Expected of shortcut ShortcutIndex. */

@@ -22,17 +22,30 @@ What it does
    track_kit/roadside/barriers/SM_Roadside_JerseyBarrier_10m.fbx
        -> /Game/NeonApex/Imported/track_kit/roadside/barriers/SM_Roadside_JerseyBarrier_10m
    (the first folder level is the group's top-level slug: track_kit, environment, vfx, ui, cars, third_party).
-   _LODn files are imported into the LOD slots of their base mesh, never as separate assets.
-3. Static mesh FBX settings (legacy FBX importer, so SOCKET_ nodes become sockets and UCX_ nodes collision):
+   _LODn files are imported into the LOD slots of their base mesh, never as separate assets; <Name>_LODGroup.fbx
+   (the same chain as one FBX LodGroup) is skipped when <Name>.fbx exists. LOD screen sizes come from the manifest
+   ("Screen size LOD0/1/2/3" table columns, "Suggested LOD screen sizes: ..." lines), else the engine auto-computes.
+3. Static mesh FBX settings (legacy FBX importer, so SOCKET_ nodes become sockets and UCX_ nodes collision;
+   both root-level SOCKET_ empties (street kit) and SOCKET_ empties parented to the mesh (road kit) import):
    combine meshes (except where the manifest says otherwise), import materials, import textures only when the
    FBX references images that the manifest does not ship as separate texture rows, auto-generate collision OFF
    when the FBX contains UCX_ hulls (or the manifest says complex-as-simple / no collision), collision
    complexity = UseComplexAsSimple when the manifest says complex-as-simple, Nanite for LOD0 > 20000 tris and
    for the environment/city buildings + Rift Spire, LOD group from the manifest's auto-LOD notes.
-4. Textures: _N -> TC_Normalmap, sRGB off, flip green (OpenGL normals); _ORM / _M -> TC_Masks, sRGB off;
+   Sockets that a data JSON lists but the FBX does not carry (rooftops.json sockets_ue_cm: pole wire_top_* /
+   sign_face / end ..., props.json sockets_cm) are added as mesh sockets after import (UE cm, relative to the pivot,
+   "dir" -> socket X axis). Sockets are read back with GetSocketsByTag/FindSocket (StaticMesh.Sockets is protected
+   in Python) and listed in the JSON as they are on the asset.
+   _LODn files (manifest rows, or <Name>_LODn siblings of a mesh row on disk) are imported with ImportLOD on a
+   StaticMeshEditorSubsystem object made with new_object (the subsystem has no instance under -run=pythonscript, so
+   the deprecated EditorStaticMeshLibrary returns -1 there); a failed LOD is an error, and the JSON "lods" lists only
+   slots that really exist.
+4. Textures: _N -> TC_Normalmap, sRGB off, flip green (OpenGL normals); _ORM / _M / _WetMask -> TC_Masks, sRGB off;
    _BC / _E -> default, sRGB on; .exr / .hdr -> TC_HDR; ui/ -> UserInterface2D, Texture Group UI, no mips;
    per-texture overrides from the usage notes (8K sky, UI angle mask, clamped VFX strips).
-5. Writes Game/Content/NeonApex/Data/imported_assets.json (merged with the previous file unless --fresh).
+5. Writes Game/Content/NeonApex/Data/imported_assets.json (merged with the previous file unless --fresh). Entries
+   whose source file left assets-src are pruned from the JSON (the .uasset is not deleted), as are entries whose
+   asset no longer exists.
 
 imported_assets.json schema (read by C++; keys are stable, new keys may be added, never renamed)
 -----------------------------------------------------------------------------------------------
@@ -102,6 +115,9 @@ Flags (env var in brackets; env vars help when sys.argv is empty, e.g. the edito
   --fresh             [APEX_IMPORT_FRESH=1]     rebuild imported_assets.json instead of merging
   --limit N           [APEX_IMPORT_LIMIT]       import at most N entries (after --only)
   --no-lods           [APEX_IMPORT_NO_LODS=1]   don't import _LODn files into LOD slots
+  --fixup             [APEX_IMPORT_FIXUP=1]     no re-import: on existing assets re-apply texture settings, fill
+                                                missing LOD slots, add data-JSON sockets, refresh the JSON facts
+                                                (entries without an asset are imported normally)
   --interchange       [APEX_IMPORT_INTERCHANGE=1] keep the Interchange FBX importer (default: legacy for this run)
   --no-staging        [APEX_IMPORT_NO_STAGING=1] import FBX straight from assets-src (default: copy to
                                                 Game/Saved/ApexImportStaging first, so the FBX SDK can never
@@ -120,6 +136,7 @@ import datetime
 import fnmatch
 import glob
 import json
+import math
 import os
 import re
 import shutil
@@ -171,6 +188,9 @@ TEXTURE_OVERRIDES = {
     "T_VFX_Ramps_E": {"address_x": "clamp", "address_y": "clamp", "mips": "none"},
 }
 
+# Data textures (linear, TC_Masks): ORM packs, masks, wet masks (T_Road_Ribbon_WetMask, T_Road_Ribbon2L_WetMask), AO.
+LINEAR_MASK_SUFFIXES = ("ORM", "M", "MASK", "R", "AO", "WETMASK")
+
 CAR_ROLE_SUFFIX = {"Body": "body", "Wheel": "wheel_front", "WheelR": "wheel_front_r",
                    "WheelRear": "wheel_rear", "WheelRearR": "wheel_rear_r"}
 LOD_RE = re.compile(r"^(?P<base>.+)_LOD(?P<idx>\d+)$", re.I)
@@ -219,6 +239,7 @@ def parse_options(argv):
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--no-lods", action="store_true")
+    parser.add_argument("--fixup", action="store_true")
     parser.add_argument("--interchange", action="store_true")
     parser.add_argument("--legacy-fbx", action="store_true", help="default anyway; kept for old callers")
     parser.add_argument("--no-staging", action="store_true")
@@ -235,6 +256,7 @@ def parse_options(argv):
     opts.scan = opts.scan or env_flag("APEX_IMPORT_SCAN") or opts.include_wip
     opts.fresh = opts.fresh or env_flag("APEX_IMPORT_FRESH")
     opts.no_lods = opts.no_lods or env_flag("APEX_IMPORT_NO_LODS")
+    opts.fixup = opts.fixup or env_flag("APEX_IMPORT_FIXUP")
     opts.interchange = opts.interchange or env_flag("APEX_IMPORT_INTERCHANGE")
     opts.no_staging = opts.no_staging or env_flag("APEX_IMPORT_NO_STAGING")
     only = list(opts.only)
@@ -626,6 +648,8 @@ class Entry(object):
         self.car_role = None
         self.key = self.name
         self.settings = {}
+        self.data_sockets = {}             # socket -> {"loc", "dir", "source"} from the group's data JSON
+        self.screen_sizes = None           # [LOD0, LOD1, ...] screen sizes from the manifest (None = engine auto)
 
     def dest(self):
         return dest_folder(self.rel)
@@ -774,6 +798,12 @@ def collect(assets_src, opts):
                     if base.upper().startswith("SK_"):
                         plan.skipped.append((rel, "skeletal mesh (SK_*)", g.slug))
                         continue
+                    stem = os.path.splitext(base)[0]
+                    if ext in MESH_EXTS and stem.endswith("_LODGroup") and \
+                            os.path.isfile(os.path.join(os.path.dirname(f), stem[:-len("_LODGroup")] + ext)):
+                        # Same LOD chain as <Name>.fbx + <Name>_LODn.fbx, which we import (one asset per mesh name).
+                        plan.skipped.append((rel, "_LODGroup.fbx (imported as <Name>.fbx + _LODn files)", g.slug))
+                        continue
                     if ext in SKIP_EXTS or (ext not in MESH_EXTS and ext not in TEXTURE_EXTS):
                         plan.skipped.append((rel, "{} not imported".format(ext or "no extension"), g.slug))
                         continue
@@ -782,9 +812,126 @@ def collect(assets_src, opts):
                     add_entry(plan, e)
 
     attach_lods(plan)
+    sizes_by_name, sizes_by_group = collect_screen_sizes(groups, opts)
+    data_sockets = collect_data_sockets(plan, assets_src)
     for e in plan.entries:
         e.settings = mesh_settings(e, plan) if e.kind == "mesh" else texture_settings(e)
+        if e.kind == "mesh" and e.name in data_sockets:
+            e.data_sockets = data_sockets[e.name]
+        if e.kind == "mesh" and e.car_role == "body":
+            e.data_sockets = car_body_sockets(plan, e)
+        if e.kind == "mesh" and e.lods:
+            e.screen_sizes = sizes_by_name.get(e.name) or sizes_by_group.get(e.group)
     return plan
+
+
+SIZES_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)(?:\s*/\s*(\d+(?:\.\d+)?))+\s*$")
+
+
+def parse_sizes(text):
+    s = clean_md(text)
+    if not SIZES_RE.match(s):
+        return None
+    vals = [float(x) for x in s.split("/")]
+    return vals if all(vals[i] > vals[i + 1] for i in range(len(vals) - 1)) else None
+
+
+def collect_screen_sizes(groups, opts):
+    """LOD screen sizes the manifest asks for: tables with a "Screen size LOD0/1/2/3" column (first column = asset name,
+    facades / rooftops) and a "Suggested LOD screen sizes: **1.0 / 0.35 / 0.12 / 0.04**" line (group default, street).
+    Returns ({asset: [sizes]}, {group slug: [sizes]})."""
+    by_name, by_group = {}, {}
+    for g in groups:
+        if not g.section or not (g.ready or opts.include_wip):
+            continue
+        for _s, _e, headers, rows in find_tables(g.section.lines):
+            keys = [clean_md(h).lower() for h in headers]
+            col = next((i for i, k in enumerate(keys) if k.startswith("screen size")), None)
+            if col is None:
+                continue
+            for cells in rows:
+                if col < len(cells) and cells:
+                    sizes = parse_sizes(cells[col])
+                    name = clean_md(cells[0]).split()[0] if clean_md(cells[0]) else ""
+                    if sizes and name.startswith("SM_"):
+                        by_name[name] = sizes
+        m = re.search(r"suggested lod screen sizes:?\s*\**\s*([0-9.]+(?:\s*/\s*[0-9.]+)+)", "\n".join(g.section.lines),
+                      re.I)
+        if m and parse_sizes(m.group(1)):
+            by_group[g.slug] = parse_sizes(m.group(1))
+    return by_name, by_group
+
+
+def car_body_sockets(plan, e):
+    """Body mesh sockets from car.json (UE space, car pivot): exhaust_l/_r, headlight_l/_r, taillight_l/_r. The car
+    FBX files carry no SOCKET_ nodes. All car sockets stay unrotated (identity, the car's +X): the vfx manifest
+    attaches SM_VFX_NitroCone (flame along its -X) to exhaust_l/_r "with no rotation", so turning the socket X axis
+    to car.json's exhaust dir (-X) would point the flame forward through the car."""
+    car = plan.cars.get(e.car_id) or {}
+    path = car.get("car_json")
+    if not path:
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            cj = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    src = rel_of(path, os.path.dirname(os.path.dirname(os.path.dirname(path))))
+    out = {}
+    for name, spec in sorted((cj.get("exhaust_bones") or {}).items()):
+        if isinstance(spec, dict) and isinstance(spec.get("pos"), list) and len(spec["pos"]) == 3:
+            out[name] = {"loc": [float(x) for x in spec["pos"]], "dir": None, "source": src}
+    for key, base in (("headlights", "headlight"), ("taillights", "taillight")):
+        pts = [p for p in (cj.get(key) or []) if isinstance(p, list) and len(p) == 3]
+        if len(pts) == 2:
+            left, right = sorted(pts, key=lambda p: p[1])   # UE +Y is right
+            out[base + "_l"] = {"loc": [float(x) for x in left], "dir": None, "source": src}
+            out[base + "_r"] = {"loc": [float(x) for x in right], "dir": None, "source": src}
+    return out
+
+
+DATA_SOCKET_KEYS = ("sockets_ue_cm", "sockets_cm")
+
+
+def collect_data_sockets(plan, assets_src):
+    """Sockets that a group's data JSON gives in UE space (cm, X fwd, Y right, Z up, relative to the pivot) but its FBX
+    does not carry as SOCKET_ nodes: rooftops.json assets.<SM>.sockets_ue_cm {name: {loc, dir?}} and props.json
+    props.<SM>.sockets_cm {name: [x, y, z]}. Returns {mesh name: {socket: {"loc": [..], "dir": [..] | None,
+    "source": json rel}}}. Sockets that already exist on the mesh (from the FBX) are never touched."""
+    out = {}
+
+    def walk(node, source):
+        if isinstance(node, dict):
+            for key, val in node.items():
+                if isinstance(key, str) and key.startswith("SM_") and isinstance(val, dict):
+                    for skey in DATA_SOCKET_KEYS:
+                        socks = val.get(skey)
+                        if not isinstance(socks, dict):
+                            continue
+                        for sname, spec in socks.items():
+                            loc = spec.get("loc") if isinstance(spec, dict) else spec
+                            if not (isinstance(loc, (list, tuple)) and len(loc) == 3):
+                                continue
+                            d = spec.get("dir") if isinstance(spec, dict) else None
+                            out.setdefault(key, {})[str(sname)] = {
+                                "loc": [float(x) for x in loc],
+                                "dir": [float(x) for x in d] if isinstance(d, (list, tuple)) and len(d) == 3 else None,
+                                "source": source}
+                walk(val, source)
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, source)
+
+    for _name, d in sorted(plan.data_files.items()):
+        path = os.path.join(assets_src, d.get("source", ""))
+        if not path.lower().endswith(".json") or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                walk(json.load(fh), d.get("source", ""))
+        except (OSError, ValueError) as exc:
+            warn("data sockets: cannot read {}: {}".format(path, exc))
+    return out
 
 
 def add_entry(plan, e):
@@ -856,6 +1003,19 @@ def attach_lods(plan):
             warn("{}: no base mesh {} in the plan; importing the LOD as its own asset".format(e.rel, m.group("base")))
         keep.append(e)
     for e in keep:
+        if e.kind == "mesh" and not LOD_RE.match(e.name):
+            # Sibling <Name>_LODn files that the manifest names only inside a cell (signage: "LODs LOD1 ... (path)")
+            # and not as their own rows, so they never became plan entries.
+            have = set(i for i, _r, _a in e.lods)
+            rel_dir = e.rel.rsplit("/", 1)[0] if "/" in e.rel else ""
+            for i in range(1, 8):
+                if i in have:
+                    continue
+                fname = "{}_LOD{}{}".format(e.name, i, os.path.splitext(e.abs)[1])
+                cand = os.path.join(os.path.dirname(e.abs), fname)
+                if not os.path.isfile(cand):
+                    break
+                e.lods.append((i, "{}/{}".format(rel_dir, fname) if rel_dir else fname, cand))
         e.lods.sort()
         idx = [i for i, _r, _a in e.lods]
         if idx and idx != list(range(1, len(idx) + 1)):
@@ -957,7 +1117,7 @@ def texture_settings(e):
         s.update(compression="hdr", srgb=False)
     elif suffix in ("N", "NORMAL") or name.lower().endswith("_normaldx"):
         s.update(compression="normalmap", srgb=False, flip_green=not ("directx" in fmt or name.lower().endswith("dx")))
-    elif suffix in ("ORM", "M", "MASK", "R", "AO"):
+    elif suffix in LINEAR_MASK_SUFFIXES:
         s.update(compression="masks", srgb=False)
     s.update(TEXTURE_OVERRIDES.get(name, {}))
     return s
@@ -1088,6 +1248,33 @@ def asset_exists(obj_path):
         return True
 
 
+def prune_stale_sources(doc, assets_src):
+    """Drop entries whose source file is gone from assets-src (renamed / retired assets, e.g. the retired
+    T_Ad_{Volta,Skydash,Qubyte,RocketRamen}_BC), so a merged JSON never keeps them. The .uasset itself is left alone
+    (it may still be referenced); the dropped object paths are logged. Returns the dropped keys."""
+    dropped = []
+    for key, rec in list((doc.get("assets") or {}).items()):
+        src = rec.get("source")
+        if src and not os.path.isfile(os.path.join(assets_src, src)):
+            dropped.append(key)
+            log("prune: {} (source {} is gone; asset {} not deleted)".format(key, src, rec.get("path")))
+            del doc["assets"][key]
+    gone_paths = set()
+    for key in dropped:
+        gone_paths.add(key.split("@")[0])
+    for car in (doc.get("cars") or {}).values():
+        for tname in list((car.get("textures") or {}).keys()):
+            if tname in gone_paths:
+                del car["textures"][tname]
+    for name, d in list((doc.get("data_files") or {}).items()):
+        src = d.get("source")
+        if src and not os.path.isfile(os.path.join(assets_src, src)):
+            dropped.append(name)
+            log("prune: data file {} (source {} is gone)".format(name, src))
+            del doc["data_files"][name]
+    return dropped
+
+
 def prune_missing(doc):
     """Drop entries whose asset no longer exists, so stale paths never reach the game."""
     for key, rec in list((doc.get("assets") or {}).items()):
@@ -1174,11 +1361,23 @@ def get_prop(obj, names, default=None):
     return default
 
 
+_SUBSYSTEM = []
+
+
 def mesh_subsystem():
-    try:
-        return unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
-    except Exception:  # noqa: BLE001
-        return None
+    """StaticMeshEditorSubsystem, or None (it has no instance under -run=pythonscript: its module loads after the
+    editor subsystems are created). Looked up once per run."""
+    if not _SUBSYSTEM:
+        sub = None
+        try:
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+        except Exception:  # noqa: BLE001
+            sub = None
+        _SUBSYSTEM.append(sub)
+    return _SUBSYSTEM[0]
 
 
 def console(cmd):
@@ -1339,10 +1538,44 @@ def configure_texture(tex, e):
     return ok
 
 
+_LOD_LIBS = []
+
+
+def lod_libraries():
+    """Objects that implement ImportLOD, best first. Under -run=pythonscript the StaticMeshEditorSubsystem has no
+    instance and the deprecated EditorStaticMeshLibrary forwards to that missing instance (every call returns -1,
+    which is why no LOD1 was ever imported headless). ImportLOD keeps no subsystem state, so a free-standing
+    UStaticMeshEditorSubsystem object created with new_object runs it fine."""
+    if not _LOD_LIBS:
+        libs = []
+        sub = mesh_subsystem()
+        if sub is not None:
+            libs.append(sub)
+        try:
+            libs.append(unreal.new_object(unreal.StaticMeshEditorSubsystem))
+        except Exception as exc:  # noqa: BLE001
+            warn("cannot create a StaticMeshEditorSubsystem object: {}".format(exc))
+        esml = getattr(unreal, "EditorStaticMeshLibrary", None)
+        if esml is not None:
+            libs.append(esml)
+        _LOD_LIBS.extend(libs)
+    return _LOD_LIBS
+
+
+def texture_matches(tex, e):
+    """True when the texture already has the planned sRGB flag and compression (nothing to re-apply)."""
+    s = e.settings
+    comp = uenum("TextureCompressionSettings", *TEX_COMPRESSION.get(s["compression"], ("TC_DEFAULT",)))
+    try:
+        return bool(tex.get_editor_property("srgb")) == bool(s["srgb"]) and \
+            (comp is None or tex.get_editor_property("compression_settings") == comp)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def import_lod(mesh, index, filename):
-    sub = mesh_subsystem()
-    for lib in (sub, getattr(unreal, "EditorStaticMeshLibrary", None)):
-        if lib is None or not hasattr(lib, "import_lod"):
+    for lib in lod_libraries():
+        if not hasattr(lib, "import_lod"):
             continue
         try:
             result = lib.import_lod(mesh, index, filename)
@@ -1386,12 +1619,151 @@ def ensure_nanite(mesh, e):
     return set_prop(mesh, "nanite_settings", settings, e.name)
 
 
-def mesh_facts(mesh):
-    sockets, slots = [], []
-    for s in get_prop(mesh, "sockets", []) or []:
-        n = get_prop(s, "socket_name")
-        if n is not None:
-            sockets.append(str(n))
+def mesh_sockets(mesh, expected=()):
+    """Socket names on the mesh. UStaticMesh.Sockets is a protected property in UE 5.9 Python (get_editor_property
+    raises), so read them through GetSocketsByTag("") (every socket without a tag) plus FindSocket for the names we
+    expect (FBX SOCKET_ nodes, data-file sockets)."""
+    names = []
+    try:
+        for s in mesh.get_sockets_by_tag("") or []:
+            n = str(s.get_editor_property("socket_name"))
+            if n not in names:
+                names.append(n)
+    except Exception as exc:  # noqa: BLE001
+        warn("{}: get_sockets_by_tag failed: {}".format(mesh.get_name(), exc))
+    for n in expected:
+        if n in names:
+            continue
+        try:
+            if mesh.find_socket(n) is not None:
+                names.append(n)
+        except Exception:  # noqa: BLE001
+            pass
+    return names
+
+
+def data_socket_rotation(spec):
+    """Socket rotation for a data-JSON socket: "dir" -> socket X axis (yaw, pitch), else identity."""
+    rot = unreal.Rotator()
+    d = spec.get("dir")
+    if d and any(abs(c) > 1e-6 for c in d):
+        rot.yaw = math.degrees(math.atan2(d[1], d[0]))
+        rot.pitch = math.degrees(math.atan2(d[2], math.hypot(d[0], d[1])))
+        rot.roll = 0.0
+    return rot
+
+
+def apply_data_sockets(mesh, e):
+    """Add the data-JSON sockets (collect_data_sockets) that the mesh does not have yet, and re-sync the location /
+    rotation of data sockets added by an earlier run (never FBX SOCKET_ sockets). Returns the names added/changed."""
+    added, synced = [], []
+    fbx_sockets = set(e.settings.get("sockets") or [])
+    for sname, spec in sorted(e.data_sockets.items()):
+        try:
+            loc = spec["loc"]
+            want_loc = unreal.Vector(loc[0], loc[1], loc[2])
+            want_rot = data_socket_rotation(spec)
+            sock = mesh.find_socket(sname)
+            if sock is not None:
+                if sname in fbx_sockets:
+                    continue
+                have_loc = sock.get_editor_property("relative_location")
+                have_rot = sock.get_editor_property("relative_rotation")
+                if all(abs(a - b) < 0.01 for a, b in ((have_loc.x, want_loc.x), (have_loc.y, want_loc.y),
+                                                      (have_loc.z, want_loc.z), (have_rot.pitch, want_rot.pitch),
+                                                      (have_rot.yaw, want_rot.yaw), (have_rot.roll, want_rot.roll))):
+                    continue
+                sock.set_editor_property("relative_location", want_loc)
+                sock.set_editor_property("relative_rotation", want_rot)
+                synced.append(sname)
+                continue
+            sock = unreal.new_object(unreal.StaticMeshSocket, outer=mesh)
+            sock.set_editor_property("socket_name", sname)
+            sock.set_editor_property("relative_location", want_loc)
+            sock.set_editor_property("relative_rotation", want_rot)
+            mesh.add_socket(sock)
+            added.append(sname)
+        except Exception as exc:  # noqa: BLE001
+            warn("{}: could not add data socket {} ({}): {}".format(e.name, sname, spec.get("source"), exc))
+    if added or synced:
+        try:
+            mesh.modify()
+        except Exception:  # noqa: BLE001
+            pass
+    if added:
+        log("    + {} socket(s) from {}: {}".format(len(added), e.data_sockets[added[0]]["source"], ",".join(added)))
+    if synced:
+        log("    ~ {} socket(s) re-synced from {}: {}".format(len(synced), e.data_sockets[synced[0]]["source"],
+                                                           ",".join(synced)))
+    return added + synced
+
+
+def snapshot_sockets(mesh):
+    """[(name, location, rotation, scale, tag)] of every socket. ImportLOD (legacy FBX LOD import) rebuilds the
+    mesh and dropped the SOCKET_ sockets of the street clusters; restore_sockets puts them back."""
+    out = []
+    try:
+        socks = list(mesh.get_sockets_by_tag("") or [])
+    except Exception:  # noqa: BLE001
+        socks = []
+    for s in socks:
+        try:
+            out.append((str(s.get_editor_property("socket_name")), s.get_editor_property("relative_location"),
+                        s.get_editor_property("relative_rotation"), s.get_editor_property("relative_scale"),
+                        str(s.get_editor_property("tag"))))
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+def restore_sockets(mesh, e, kept):
+    restored = []
+    for name, loc, rot, scale, tag in kept:
+        try:
+            if mesh.find_socket(name) is not None:
+                continue
+            sock = unreal.new_object(unreal.StaticMeshSocket, outer=mesh)
+            sock.set_editor_property("socket_name", name)
+            sock.set_editor_property("relative_location", loc)
+            sock.set_editor_property("relative_rotation", rot)
+            sock.set_editor_property("relative_scale", scale)
+            if tag:
+                sock.set_editor_property("tag", tag)
+            mesh.add_socket(sock)
+            restored.append(name)
+        except Exception as exc:  # noqa: BLE001
+            warn("{}: could not restore socket {} after the LOD import: {}".format(e.name, name, exc))
+    if restored:
+        log("    sockets restored after the LOD import: {}".format(",".join(restored)))
+    return restored
+
+
+def apply_screen_sizes(mesh, e):
+    """Manifest LOD screen sizes (Auto Compute LOD Screen Size off). True when the mesh changed."""
+    if not e.screen_sizes:
+        return False
+    n = lod_count(mesh)
+    if n < 2 or len(e.screen_sizes) < n:
+        return False
+    want = [float(x) for x in e.screen_sizes[:n]]
+    for lib in lod_libraries():
+        if not hasattr(lib, "set_lod_screen_sizes"):
+            continue
+        try:
+            have = [float(x) for x in (lib.get_lod_screen_sizes(mesh) or [])]
+            if len(have) == n and all(abs(a - b) < 1e-4 for a, b in zip(have, want)) and \
+                    not get_prop(mesh, "auto_compute_lod_screen_size", False):
+                return False
+            if lib.set_lod_screen_sizes(mesh, want):
+                log("    LOD screen sizes {}".format(" / ".join("{:g}".format(x) for x in want)))
+                return True
+        except Exception as exc:  # noqa: BLE001
+            warn("{}: set_lod_screen_sizes via {}: {}".format(e.name, type(lib).__name__, exc))
+    return False
+
+
+def mesh_facts(mesh, expected_sockets=()):
+    sockets, slots = mesh_sockets(mesh, expected_sockets), []
     for m in get_prop(mesh, "static_materials", []) or []:
         n = get_prop(m, ("material_slot_name", "imported_material_slot_name"))
         if n is not None:
@@ -1454,38 +1826,111 @@ def post_import(task, e, opts, staging):
     if not meshes:
         error("{}: no StaticMesh among {}".format(e.rel, [type(o).__name__ for o in objs]))
         return None
+    return finish_mesh(meshes, e, opts, staging, fresh=True)
+
+
+def lod_count(mesh):
+    try:
+        return int(mesh.get_num_lods())
+    except Exception:  # noqa: BLE001
+        lib = getattr(unreal, "EditorStaticMeshLibrary", None)
+        return int(lib.get_lod_count(mesh)) if lib is not None else 1
+
+
+def import_lods(mesh, e, opts, staging, fresh):
+    """Fill LOD slots 1..n from the _LODn files. A fresh base import replaces the LOD chain, so every file is
+    imported; in --fixup mode only the slots the mesh is missing are. Returns the LOD list for the JSON."""
+    lods = []
+    if not e.lods or opts.no_lods:
+        return lods
+    have = lod_count(mesh)
+    for idx, rel, abs_path in e.lods:
+        if not fresh and idx < have:
+            lods.append({"index": idx, "source": rel})
+            continue
+        src = abs_path
+        if not opts.no_staging:
+            src = stage_file(Entry(abs_path, rel, e.group), staging, opts)
+        if import_lod(mesh, idx, src) and lod_count(mesh) > idx:
+            lods.append({"index": idx, "source": rel})
+            log("    LOD{} <- {}".format(idx, rel))
+        else:
+            error("{}: LOD{} import failed ({}); mesh has {} LOD(s)".format(e.name, idx, rel, lod_count(mesh)))
+            break   # later LOD slots need this one
+    return lods
+
+
+def finish_mesh(meshes, e, opts, staging, fresh):
+    """Post-import (or --fixup) steps on an imported mesh: collision flag, LODs, Nanite, data sockets, facts, save."""
     expected = "{}/{}".format(e.dest(), safe_segment(e.name))
     mesh = next((m for m in meshes if m.get_path_name().split(".")[0] == expected), meshes[0])
     st = e.settings
-    if st["complex_as_simple"]:
+    if st["complex_as_simple"] and fresh:
         apply_complex_as_simple(mesh, e)
+    kept = snapshot_sockets(mesh)
+    lods_before = lod_count(mesh)
+    lods = import_lods(mesh, e, opts, staging, fresh)
+    lods_changed = fresh or lod_count(mesh) != lods_before
+    restored = restore_sockets(mesh, e, kept) if lods else []
+    sized = apply_screen_sizes(mesh, e)
     if st["nanite"]:
         ensure_nanite(mesh, e)
-    lods = []
-    if e.lods and not opts.no_lods:
-        for idx, rel, abs_path in e.lods:
-            src = abs_path
-            if not opts.no_staging:
-                tmp = Entry(abs_path, rel, e.group)
-                src = stage_file(tmp, staging, opts)
-            if import_lod(mesh, idx, src):
-                lods.append({"index": idx, "source": rel})
-                log("    LOD{} <- {}".format(idx, rel))
-            else:
-                warn("{}: LOD{} import unavailable/failed ({}); skipped".format(e.name, idx, rel))
-                break   # later LOD slots need this one
-    sockets, slots = mesh_facts(mesh)
-    for m in meshes:
-        unreal.EditorAssetLibrary.save_loaded_asset(m, only_if_is_dirty=False)
-    if st["ucx_hulls"] and not sockets and st["sockets"]:
-        warn("{}: FBX has SOCKET_ nodes {} but the mesh has no sockets".format(e.name, st["sockets"]))
-    result = {"path": mesh.get_path_name(), "lods": lods, "sockets": sockets or st["sockets"],
+    added = apply_data_sockets(mesh, e) if e.data_sockets else []
+    added = added + restored + (["(screen sizes)"] if sized else [])
+    sockets, slots = mesh_facts(mesh, list(st["sockets"]) + sorted(e.data_sockets))
+    if lods_changed or added:
+        for m in meshes:
+            unreal.EditorAssetLibrary.save_loaded_asset(m, only_if_is_dirty=False)
+    missing_socks = [s for s in st["sockets"] if s not in sockets]
+    if missing_socks:
+        warn("{}: FBX SOCKET_ nodes {} did not become mesh sockets (has {})".format(e.name, missing_socks, sockets))
+    result = {"path": mesh.get_path_name(), "lods": lods, "sockets": sockets,
               "material_slots": slots or st["material_slots"]}
     if len(meshes) > 1:
         result["parts"] = sorted(m.get_path_name() for m in meshes)
-    log("  mesh {} -> {} (collision {}, nanite {}, {} LODs, sockets {})".format(
-        e.rel, mesh.get_path_name(), st["collision"], st["nanite"], len(lods), ",".join(sockets) or "-"))
+    log("  mesh {} -> {} (collision {}, nanite {}, {} LOD(s) total, sockets {})".format(
+        e.rel, mesh.get_path_name(), st["collision"], st["nanite"], lod_count(mesh), ",".join(sockets) or "-"))
     return result
+
+
+def unreal_fixup(entries, opts, staging):
+    """--fixup: no re-import. For entries whose asset already exists: re-apply texture settings, fill missing LOD slots
+    from the _LODn files, add data-JSON sockets, and refresh the JSON facts. Entries without an asset are imported."""
+    results = {}
+    todo = []
+    prev_fbx = force_legacy_fbx() if (not opts.interchange and hasattr(unreal, "FbxImportUI")) else None
+    try:
+        for e in entries:
+            pkg = "{}/{}".format(e.dest(), safe_segment(e.name))
+            if e.kind == "mesh" and not e.settings.get("combine_meshes", True):
+                parts = [p for p in unreal.EditorAssetLibrary.list_assets(e.dest(), recursive=False, include_folder=False)
+                         if p.rsplit("/", 1)[-1].startswith(safe_segment(e.name) + "_")]
+                if parts:
+                    results[e.rel] = {"path": parts[0], "parts": sorted(parts), "lods": [],
+                                      "sockets": [], "material_slots": e.settings["material_slots"]}
+                    continue
+            if not unreal.EditorAssetLibrary.does_asset_exist(pkg):
+                todo.append(e)
+                continue
+            try:
+                obj = unreal.EditorAssetLibrary.load_asset(pkg)
+                if e.kind == "texture":
+                    if isinstance(obj, unreal.Texture):
+                        if not texture_matches(obj, e):
+                            configure_texture(obj, e)
+                            log("  texture {}: settings re-applied".format(e.name))
+                        results[e.rel] = {"path": obj.get_path_name()}
+                    continue
+                if isinstance(obj, unreal.StaticMesh):
+                    results[e.rel] = finish_mesh([obj], e, opts, staging, fresh=False)
+            except Exception as exc:  # noqa: BLE001
+                error("{}: fixup failed: {}\n{}".format(e.rel, exc, traceback.format_exc()))
+    finally:
+        restore_fbx(prev_fbx)
+    if todo:
+        log("fixup: {} entries have no asset yet; importing them".format(len(todo)))
+        results.update(unreal_import(todo, opts, staging))
+    return results
 
 
 # ----------------------------------------------------------------------------------------- reporting
@@ -1588,6 +2033,8 @@ def finish(raise_on_fail=False):
 def main(argv=None, raise_on_fail=False):
     del ERRORS[:]
     del WARNINGS[:]
+    del _SUBSYSTEM[:]
+    del _LOD_LIBS[:]
     _FBX_CACHE.clear()
     if argv is None:
         argv = [a for a in sys.argv[1:] if a and a.strip()]
@@ -1630,10 +2077,11 @@ def main(argv=None, raise_on_fail=False):
         log("dry run: nothing imported, {} not written".format(os.path.basename(output)))
         return finish(raise_on_fail)
 
-    results = unreal_import(entries, opts, staging)
+    results = unreal_fixup(entries, opts, staging) if opts.fixup else unreal_import(entries, opts, staging)
     doc = planned_doc(plan, entries, results, assets_src)
     if not opts.fresh:
         doc = merge_docs(load_previous(output), doc)
+    prune_stale_sources(doc, assets_src)
     prune_missing(doc)
     try:
         write_json(doc, output, assets_src)

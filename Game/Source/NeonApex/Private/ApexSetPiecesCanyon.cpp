@@ -133,6 +133,12 @@ namespace ApexSetPiecesCanyon
 		B.Light(XC.TransformPosition(FVector(5500.f, 0.f, 900.f)), FLinearColor(0.6f, 0.95f, 1.f), 3500.f, 2600.f);
 		B.Light(XC.TransformPosition(FVector(6000.f, 0.f, 250.f)), FLinearColor(1.f, 0.8f, 0.55f), 3000.f, 2200.f);
 		B.Light(XC.TransformPosition(FVector(7600.f, PlankY, 700.f)), B.Layout->Theme.GlowAccent, 3000.f, 2200.f);
+		// Launch governor over the plank ramp's crest (40 m S-curve to the 6 m flat deck at slab height): cars over
+		// ~170 km/h left the crest at about twice its 8.5 deg (suspension rebound), met the level-2 soffit 7.7 m up and
+		// wrecked ~1 s after the toe gate (runs rd_c1 / rd_c2). Held to 2 deg they stay under 2 m over the slab.
+		const FVector GC = XC.TransformPosition(FVector(4300.f, PlankY, 550.f));
+		const FVector GX = XC.GetRotation().GetForwardVector();
+		B.Governor(TEXT("construction.crest"), FTransform(FRotator(0.f, YawX(FVector2D(GX.X, GX.Y)), 0.f), GC), FVector(400.f, 520.f, 300.f), 2.f);
 		RoadProbe(B, TEXT("construction.toe"), SR, DToe + 800.f, 500.f);
 		RoadProbe(B, TEXT("construction.exit"), SR, DToe + 7800.f, 900.f);
 		RoadProbe(B, TEXT("construction.after"), SR, DToe + 20000.f, 1200.f);
@@ -160,6 +166,8 @@ namespace ApexSetPiecesCanyon
 		O.bCollision = true;
 		O.bDrivable = true;
 		B.Named(FName(TEXT("SM_SP_BreakBillboard_LaunchRamp")), B.DeckOnRoad(0, DR - 1600.f, DR, KLat, 542.f), O);
+		// The AI (and -ApexAutoplay) lines up on the ramp: the gag is every car going through the panel.
+		B.Track->AddRampLine(DR - 1600.f, DR + 300.f, KLat);
 
 		// Frame: upright (yaw only) on the road centre 24 m past the lip; posts stand outside the walls.
 		const float DF = DR + 2400.f;

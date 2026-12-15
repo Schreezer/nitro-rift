@@ -20,6 +20,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Math/RotationMatrix.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace
 {
@@ -49,11 +51,46 @@ namespace
 	const FName GParamIntensity(TEXT("Intensity"));
 	const FName GParamCoreSharpness(TEXT("CoreSharpness"));
 	const FName GParamSeed(TEXT("Seed"));
+	const FName GParamNoiseAmount(TEXT("NoiseAmount"));
+	const FName GParamFlickerAmount(TEXT("FlickerAmount"));
+	const FName GParamScrollSpeed(TEXT("ScrollSpeed"));
+	const FName GParamEdgeSoftness(TEXT("EdgeSoftness"));
 
 	constexpr float GPunchStiffness = 45.f;
 	constexpr float GPunchDamping = 6.5f;
 	constexpr float GKickStiffness = 140.f;
 	constexpr float GKickDamping = 13.f;
+
+	// -ApexPerfLog: game-thread cost of every car's FX tick, summed per frame and logged by the player car.
+	// -ApexNoCarFX: no car FX at all (A/B the GPU and frame cost of lights, flames and particles).
+	bool PerfLogOn()
+	{
+		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexPerfLog"));
+		return b;
+	}
+	bool NoCarFX()
+	{
+		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexNoCarFX"));
+		return b;
+	}
+	uint64 GFXCycles = 0;
+	int32 GFXTicks = 0;
+	int32 GFXFrames = 0;
+	float GFXLogTimer = 0.f;
+
+	struct FFXTickTimer
+	{
+		uint64 Start;
+		FFXTickTimer() : Start(PerfLogOn() ? FPlatformTime::Cycles64() : 0) {}
+		~FFXTickTimer()
+		{
+			if (Start)
+			{
+				GFXCycles += FPlatformTime::Cycles64() - Start;
+				++GFXTicks;
+			}
+		}
+	};
 
 	FORCEINLINE float Noise1D(float T, float Seed)
 	{
@@ -281,6 +318,22 @@ void UApexVehicleFXComponent::Build()
 		FlameCoreMID->SetScalarParameterValue(GParamCoreSharpness, 5.f);
 		FlameCoreMID->SetScalarParameterValue(GParamSeed, 0.77f);
 		SetFlameTierColors(FlameMID, FlameCoreMID, EApexNitroTier::Normal);
+		if (bPlasma)
+		{
+			// A plasma jet streams instead of licking: little breakup and flicker, fast scroll, a softer sheath edge.
+			for (UMaterialInstanceDynamic* M : { FlameMID.Get(), FlameCoreMID.Get() })
+			{
+				if (!M)
+				{
+					continue;
+				}
+				M->SetScalarParameterValue(GParamNoiseAmount, 0.25f);
+				M->SetScalarParameterValue(GParamFlickerAmount, 0.12f);
+				M->SetScalarParameterValue(GParamScrollSpeed, 16.f);
+			}
+			FlameMID->SetScalarParameterValue(GParamIntensity, 30.f);
+			FlameMID->SetScalarParameterValue(GParamEdgeSoftness, 1.f);
+		}
 	}
 	else
 	{
@@ -542,6 +595,40 @@ void UApexVehicleFXComponent::Build()
 			}
 		}
 	}
+	// Plasma nozzle glow: a soft additive disc on each nozzle mouth, flattened along the jet. The jet is a thin
+	// column, and the flame shader lights surfaces that face the camera, so from the chase cam (looking down the
+	// jet) the cones read as almost nothing but a glow on the road; this disc faces straight back and carries it.
+	PlasmaHaloMID = nullptr;
+	if (bPlasma)
+	{
+		if (bFlameAuthored)
+		{
+			PlasmaHaloMID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GFlameMaterialPath), this);
+			if (PlasmaHaloMID)
+			{
+				PlasmaHaloMID->SetScalarParameterValue(GParamIntensity, 26.f);
+				PlasmaHaloMID->SetScalarParameterValue(GParamCoreSharpness, 2.f);
+				PlasmaHaloMID->SetScalarParameterValue(GParamEdgeSoftness, 2.5f);
+				PlasmaHaloMID->SetScalarParameterValue(GParamNoiseAmount, 0.2f);
+				PlasmaHaloMID->SetScalarParameterValue(GParamFlickerAmount, 0.1f);
+				PlasmaHaloMID->SetScalarParameterValue(GParamSeed, 0.53f);
+				SetFlameTierColors(PlasmaHaloMID, nullptr, EApexNitroTier::Normal);
+			}
+		}
+		else
+		{
+			PlasmaHaloMID = ApexAssets::MakeGlow(this, GetFlameColor(EApexNitroTier::Normal, true), 90.f);
+		}
+		for (int32 e = 0; e < NumExhausts; ++e)
+		{
+			if (UStaticMeshComponent* H = MakeMeshPart(Sphere, PlasmaHaloMID, TEXT("FX_PlasmaHalo")))
+			{
+				H->SetRelativeLocationAndRotation(ExhaustLocal[e], ExhaustRotLocal[e]);
+				H->SetVisibility(false);
+				PlasmaHalos.Add(H);
+			}
+		}
+	}
 	bConesVisible = false;
 	bDiamondsVisible = false;
 	LastFlameTier = EApexNitroTier::Normal;
@@ -649,6 +736,8 @@ void UApexVehicleFXComponent::Teardown()
 	DestroyAll(FlameCones);
 	DestroyAll(FlameCores);
 	DestroyAll(ShockDiamonds);
+	DestroyAll(PlasmaHalos);
+	PlasmaHaloMID = nullptr;
 	if (IsValid(ExhaustLight)) { ExhaustLight->DestroyComponent(); }
 	ExhaustLight = nullptr;
 	if (IsValid(ReverseLight)) { ReverseLight->DestroyComponent(); }
@@ -699,9 +788,28 @@ void UApexVehicleFXComponent::Teardown()
 void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!Vehicle)
+	if (!Vehicle || NoCarFX())
 	{
+		if (NoCarFX())
+		{
+			SetComponentTickEnabled(false);
+		}
 		return;
+	}
+	const FFXTickTimer TickTimer;
+	if (PerfLogOn() && Vehicle->IsPlayerCar())
+	{
+		++GFXFrames;
+		GFXLogTimer += DeltaTime;
+		if (GFXLogTimer >= 10.f && GFXFrames > 0)
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexFXPerf: car FX game thread %.3f ms/frame (%.1f car FX ticks/frame) over %d frames"),
+				FPlatformTime::ToMilliseconds64(GFXCycles) / (double)GFXFrames, (float)GFXTicks / (float)GFXFrames, GFXFrames);
+			GFXCycles = 0;
+			GFXTicks = 0;
+			GFXFrames = 0;
+			GFXLogTimer = 0.f;
+		}
 	}
 
 	// SetupFromSpec runs after BeginPlay (and the garage can re-run it), so (re)build lazily.
@@ -825,6 +933,15 @@ void UApexVehicleFXComponent::GatherFrameState(float Dt)
 	F.bGhosted = Vehicle->IsGhosted();
 	F.bDrifting = Vehicle->IsDrifting();
 	F.bBurning = F.Tier != EApexNitroTier::Off && !F.bWrecked;
+	{
+		// -ApexFXForceNitro: the player's nitro FX stay lit (visual only; for checking the flame / plasma shapes in shots).
+		static const bool bForce = FParse::Param(FCommandLine::Get(), TEXT("ApexFXForceNitro"));
+		if (bForce && bBuiltAsPlayer && !F.bWrecked)
+		{
+			F.bBurning = true;
+			F.Tier = F.Tier == EApexNitroTier::Off ? EApexNitroTier::Normal : F.Tier;
+		}
+	}
 
 	// CONTRACT-REQUEST: AApexVehicle::IsPreviewMode() const. Until then a body that does not simulate physics
 	// is treated as the menu showroom preview (SetPreviewMode disables physics): lights only, no particles/camera.
@@ -1023,6 +1140,7 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 	{
 		for (UStaticMeshComponent* C : FlameCones) { C->SetVisibility(bShow); }
 		for (UStaticMeshComponent* C : FlameCores) { C->SetVisibility(bShow); }
+		for (UStaticMeshComponent* C : PlasmaHalos) { C->SetVisibility(bShow); }
 		bConesVisible = bShow;
 	}
 	if (bDiamonds != bDiamondsVisible)
@@ -1042,6 +1160,10 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 		if (bFlameAuthored)
 		{
 			SetFlameTierColors(FlameMID, FlameCoreMID, F.Tier);
+			if (PlasmaHaloMID)
+			{
+				SetFlameTierColors(PlasmaHaloMID, nullptr, F.Tier);
+			}
 		}
 		else
 		{
@@ -1084,9 +1206,10 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 			}
 
 			// Outer violet-blue plume: wide base on the pipe lip, flaring a little with the tier. Plasma: a long,
-			// tight column the width of the nozzle.
-			const float OuterLen = 80.f * SizeK * Boost * ThrottleK * FlickO * (bPlasma ? 1.4f : 1.f);
-			const float OuterR = R * (bPlasma ? 1.15f : 1.9f) * (0.92f + 0.14f * FlickO) * (bShock ? 1.25f : 1.f);
+			// tight column a little wider than the nozzle that stretches out with speed (~1.5 m parked, ~2.3 m flat out).
+			const float PlasmaLenK = 1.75f * (1.f + 0.5f * FMath::Clamp(F.SpeedFrac, 0.f, 1.f));
+			const float OuterLen = 80.f * SizeK * Boost * ThrottleK * FlickO * (bPlasma ? PlasmaLenK : 1.f);
+			const float OuterR = R * (bPlasma ? 1.45f : 1.9f) * (0.92f + 0.14f * FlickO) * (bShock ? 1.25f : 1.f);
 			// The pipes are on the leaning / lifted body shell, the flame parts on the actor root: carry the shell
 			// transform so the plume stays centred on the tip under squat, dive and roll.
 			FlameCones[e]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (OuterLen * 0.5f + 1.f),
@@ -1095,10 +1218,19 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 			// Blue-white core: shorter, pipe-sized, steadier.
 			if (e < NumCores)
 			{
-				const float CoreLen = OuterLen * (bPlasma ? 0.78f : 0.52f) * (FlickC / FMath::Max(FlickO, 0.1f));
-				const float CoreR = R * (bPlasma ? 0.62f : 0.85f);
+				const float CoreLen = OuterLen * (bPlasma ? 0.85f : 0.52f) * (FlickC / FMath::Max(FlickO, 0.1f));
+				const float CoreR = R * (bPlasma ? 0.7f : 0.85f);
 				FlameCores[e]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (CoreLen * 0.5f + 0.5f),
 					FVector(CoreR * 0.02f, CoreR * 0.02f, CoreLen * 0.01f)) * F.LeanXf);
+			}
+
+			// Plasma nozzle glow: a disc ~3.6x the nozzle radius just behind the lip, breathing with the hum.
+			if (e < PlasmaHalos.Num())
+			{
+				const float Dia = R * 3.6f * Boost * (0.94f + 0.06f * FlickO);
+				const float Depth = R * 1.3f;
+				PlasmaHalos[e]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (Depth * 0.5f + 1.f),
+					FVector(Dia * 0.01f, Dia * 0.01f, Depth * 0.01f)) * F.LeanXf);
 			}
 
 			// Shock diamonds: bright mach discs standing in the plume, shrinking downstream, buzzing.
@@ -1115,7 +1247,7 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 					const float Travel = bPlasma ? FMath::Fmod(Time * 2.2f, 1.f) * 0.19f : 0.f;
 					const float Frac = (bPlasma ? 0.08f : 0.16f) + 0.19f * (float)k + Travel;
 					const float Pulse = 0.75f + 0.35f * (0.5f + 0.5f * Noise1D(Time * 47.f, Seed + 5.f + (float)k));
-					const float Dia = bPlasma ? R * (1.25f - 0.12f * (float)k) * (0.9f + 0.1f * Pulse)
+					const float Dia = bPlasma ? R * (1.45f - 0.14f * (float)k) * (0.9f + 0.1f * Pulse)
 						: R * (1.5f - 0.22f * (float)k) * Pulse * (bShock ? 1.2f : 1.f);
 					const float Thick = bPlasma ? R * 0.22f : R * 0.6f * Pulse;
 					ShockDiamonds[Index]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (OuterLen * Frac),
@@ -1128,7 +1260,7 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 	// Embers streaming off the tips (inherit car velocity so they hug the plume, then fall behind).
 	if (FlamePool && F.bNear && NumExhausts > 0)
 	{
-		FlameAccum += (bBuiltAsPlayer ? FlameEmberRate : FlameEmberRate * 0.4f) * Boost * Dt;
+		FlameAccum += (bBuiltAsPlayer ? FlameEmberRate : FlameEmberRate * 0.4f) * Boost * Dt * (bPlasma ? 1.6f : 1.f);
 		while (FlameAccum >= 1.f)
 		{
 			FlameAccum -= 1.f;
@@ -1137,6 +1269,23 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 			const float SizeK = FMath::Sqrt(ExhaustRadius[Ex] / 5.f);
 			FApexParticleSpawn S;
 			S.Location = ExhaustWorld(Ex) + Dir * 6.f;
+			if (bPlasma)
+			{
+				// Ion sparks: thin streaks shed from the jet that hang back behind the car in a short tail.
+				S.Location += Dir * Rand.FRandRange(0.f, 80.f);
+				S.Velocity = F.Velocity * 0.8f + Dir * Rand.FRandRange(300.f, 700.f) * Boost + Rand.GetUnitVector() * 45.f;
+				S.Life = Rand.FRandRange(0.12f, 0.24f);
+				S.Size0 = Rand.FRandRange(4.f, 7.f) * SizeK;
+				S.Size1 = 1.5f;
+				S.Aspect = 3.f;
+				S.StretchPerSpeed = 0.01f;
+				S.Color = Rand.FRand() < 0.5f ? GetFlameColor(F.Tier, true) : GetFlameColor(F.Tier, false);
+				S.Align = EApexParticleAlign::Velocity;
+				S.FadeIn = 0.f;
+				S.FadeOut = 0.7f;
+				FlamePool->Spawn(S);
+				continue;
+			}
 			S.Velocity = F.Velocity + Dir * Rand.FRandRange(500.f, 900.f) * Boost + Rand.GetUnitVector() * 70.f;
 			S.Life = Rand.FRandRange(0.07f, 0.15f);
 			S.Size0 = Rand.FRandRange(14.f, 22.f) * Boost * SizeK;

@@ -2,7 +2,7 @@
 
 (The code module and project file keep the working name `NeonApex`.)
 
-An original arcade racer for macOS, built in Unreal Engine 5.9 with C++. You race eight cars through a neon
+An original arcade racer for macOS, built in Unreal Engine 5.9 with C++. You race ten cars through a neon
 port city at night or a desert canyon at sunset, at speeds over 300 km/h. Nitro, drifts, jumps, barrel rolls,
 near misses and takedowns all refill the nitro bar, so aggressive driving is how you go faster.
 
@@ -40,7 +40,7 @@ Nitro has three tiers. Hold it for a normal boost. Release it, then tap again wh
 
 ### Installing UE 5.9 with a small footprint
 
-In the Epic Games Launcher, go to Unreal Engine > Library, click **+** next to Engine Versions, pick 5.8, then
+In the Epic Games Launcher, go to Unreal Engine > Library, click **+** next to Engine Versions, pick 5.9, then
 open **Options** before you install:
 
 - Keep **Core Components**. Mac is the host platform, so it is always included.
@@ -91,12 +91,56 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | Flag | Effect |
 |---|---|
 | `-ApexQuickRace` | skip the menus and start a race |
-| `-ApexTrack=<id>` / `-ApexCar=<id>` / `-ApexOpponents=<n>` | pick the track (`neon_harbor`, `solar_canyon`), car and AI count |
-| `-ApexAutoplay` | an AI drives the player car |
-| `-ApexShotEvery=<s>` / `-ApexShotPrefix=<p>` | take a screenshot every few seconds |
-| `-ApexBeautyShots` | fly 12 fixed cameras per track, hide the HUD, take one shot each, then quit |
+| `-ApexTrack=<id>` / `-ApexCar=<id>` / `-ApexOpponents=<n>` / `-ApexLaps=<n>` | pick the track (`neon_harbor`, `solar_canyon`), car (ids under [Asset pipeline](#asset-pipeline-assets-src)), AI count and laps. A car you do not own is bought for you. |
+| `-ApexNoTraffic` | no race traffic cars (the world's side traffic still runs) |
+| `-ApexAutoplay` | an AI drives the player car. Also turns on the set-piece logs below. |
+| `-ApexShotEvery=<s>` / `-ApexShotPrefix=<p>` | take a screenshot every few seconds, named `<p>_race_000.png` and so on |
+| `-ApexShotRes=<W>x<H>` | screenshot size, for example `2560x1440`. Defaults to `-ResX`/`-ResY`. When the window is not that size, shots go through `HighResShot`, which renders the view at exactly that size. |
+| `-ApexBeautyShots` | fly 12 fixed cameras per track (the hero car posed in each), hide the HUD, take one shot each, then quit. Shots are `<p>_<track>_<nn>_<camera>.png`. |
+| `-ApexBeautyOnly=<a,b>` | shoot only the named beauty cameras (for tuning one shot) |
+| `-ApexBeautySettle=<s>` | seconds each beauty camera renders before its shot (default 5, the first camera gets 6) |
+| `-ApexBeautyProbe` | beauty run diagnostics: log every mesh the camera sits inside, what blocks the line to the car or the look target, and the pooled lights lit at each shot |
+| `-ApexLensTest` | beauty run: after the cameras, four more shots (`<p>_lens_{flyer,car}_{on,off}.png`) that chase a flyer and a side-traffic car with the lens clearance on and off. The log says how many updates were hidden and how many instances were restored. |
+| `-ApexSetPieceLog` | log the set-piece gates (road probes at each lip and landing, boost and launch governors), AI wrecks, and takeoff and landing lines. `-ApexAirLog` adds player flight samples every 0.1 s. |
 | `-ApexPerfLog` | log `ApexPerf:` frame, game, render and GPU times every 5 s, and dump a `ProfileGPU` pass breakdown at 30 s and on slow frames |
 | `-ApexQuitAfter=<s>` | quit after that many seconds |
+| `-ApexTimeDilation=<x>` | run the game faster or slower (soak tests) |
+| `-ApexRain` | start with rain on (`apex.World.Rain` -1 honours it) |
+| `-ApexWorldDensity=<x>` | sets `apex.World.Density` at startup |
+| `-ApexNoRoadDecals` | no road decals or drains (same as `apex.RoadDecals 0`) |
+| `-ApexMenuScreen=<main\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
+| `-ApexGarageCycle=<s>` | menu map, on the garage screen: step to the next car every few seconds |
+
+A menu screenshot run looks like this: `-ApexMenuScreen=garage -ApexGarageCycle=3 -ApexShotEvery=3 -ApexQuitAfter=40`.
+
+**Window size.** In windowed mode the engine shrinks a `-ResX`/`-ResY` window that does not fit the desktop work
+area. On a Retina laptop desktop, 1920x1080 became 1280x720, every shot came out at 1280x720, and the 1280x720 was
+then saved in `Game/Saved/Config/MacEditor/GameUserSettings.ini`. The director asks for the `-ResX`/`-ResY` size
+again once the game is up (`r.setres`, which skips that fit), and logs `ApexDirector: viewport WxH` or the resize
+it asked for. If the window still is not the right size, shots fall back to `HighResShot`. Adding `-ForceRes` to
+the command line skips the fit from the start. Perf numbers are only comparable at the same window size.
+
+### Console variables
+
+Set them with `-ExecCmds="apex.World.Flights 0"` on the command line, or in the console. "Build" means the value
+is read when the track is built, so it applies from the next race.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `apex.World.Density` | 1 | build: instance density for the city, set pieces and life. 0.7 is the first knob to turn when over budget. |
+| `apex.World.Life` | 1 | 0 hides all world life (side traffic, flights, crowds, steam, rain, pooled lights) at runtime |
+| `apex.World.Traffic` | 1 | build: side-traffic density multiplier (0 = none) |
+| `apex.World.LightPool` | 24 | pooled unshadowed point lights that follow the best light anchors near the camera (8 at most by day) |
+| `apex.World.Rain` | -1 | -1 auto (on with `-ApexRain` or when the game asks), 0 off, 1 on |
+| `apex.World.Flights` | 1 | build: traffic drones, airships, helicopters, balloons, birds, dust devils and the metro train. 0 skips them. |
+| `apex.World.DroneShow` | 1 | build: the harbor's night drone show over the bay. 0 skips it. |
+| `apex.World.Searchlights` | 1 | build: the searchlight beams on the harbor spire at night. 0 skips them. |
+| `apex.World.DroneShowColors` | 1 | diagnostic: 0 keeps the drone show's first colours instead of changing them per formation |
+| `apex.World.TrafficTeleport` | 1 | side-traffic lanes that were not updated for 0.25 s (out of range, over budget, after a camera jump), cars that wrap, and flyers or cars hidden or shown by the lens clearance are moved without motion vectors. 0 restores the old behaviour, which smeared flat colour and black blocks over beauty shots after a camera jump. |
+| `apex.World.NightVolumetricFog` | 1 | night tracks: volumetric fog (the neon halos). 0 turns it off. |
+| `apex.World.MoonShadows` | 0 | night tracks: 1 lets the moon cast virtual shadows |
+| `apex.World.StaticSkyCapture` | 1 | day tracks: capture the sky light once after the world spawns. 0 captures every frame. |
+| `apex.RoadDecals` | 1 | build: road decals and drains on the ribbon. 0 turns them off; the ribbon textures still apply. |
 
 Screenshots go to `Game/Saved/Screenshots/MacEditor/`. Add `-stdout -FullStdOutLogOutput` and grep the output
 for `ApexPerf`; `-log=` does not write a file in `-game` runs. `scripts/capture_world_shots.sh <phase>` runs
@@ -177,16 +221,40 @@ Source, config, content and `assets-src/` are never touched.
 
 ### World and car materials
 
-Two more scripts run from `apex_setup.py` after the seven base materials:
+More scripts run from `apex_setup.py` after the seven base materials, in this order. Each can also run on its own
+headless (`-run=pythonscript -script=<file>`).
 
 - `apex_world_materials.py` builds 13 world masters (`M_W_*`: building facades, glass, neon signs, road, rock,
   foliage and more) and about 144 instances named `MI_W_<group>__<slot>`, falling back to `MI_W_<slot>`.
+- `apex_city_kit_materials.py` builds the city kit masters (`M_Apex_KitSurface`, `KitSurfaceMasked`, `KitNeon`,
+  `KitScreen`, `KitScreenAdd`) and an `MI_W_<group>__<slot>` for every slot of the facades, signage, rooftops,
+  street and set-piece meshes. Wet surfaces follow `MPC_ApexWorld` Wetness and RainAmount; neon flickers and
+  pulses with NeonPulse; LED screens play flipbooks chosen by the screen's own aspect.
+- `apex_road_detail_materials.py` builds `M_Apex_RoadDecal` (a DBuffer mesh-decal master, so road decals can be
+  instanced) and one `MI_W_environment_road_detail__Decal_*` per decal atlas. Puddles follow Wetness.
 - `apex_car_materials.py` builds the car masters (paint with flakes and a clear coat, glass, chrome, carbon,
   lights, exhaust heat) and `MI_Car_<Car>_<Slot>`, falling back to `MI_Car_<Slot>`.
 - `apex_bind_slots.py` runs last. It points every imported mesh's material slots at those instances and saves
   the meshes. Without it the meshes keep references to per-FBX materials that were never imported, which
   gives about 1100 `LoadErrors` at startup and breaks a clean cook. To run it on its own, headless:
   `UnrealEditor Game/NeonApex.uproject -run=pythonscript -script=<file that imports apex_bind_slots and calls run()> -nullrhi`.
+
+### Road ribbon and decals
+
+`ApexRoadDecals` (called by `AApexTrack::BuildTrack` once the scenery exists) dresses the road from the
+`environment_road_detail` group:
+
+- **Ribbon**: picks a `T_Road_Ribbon*` texture set per road and swaps it into the track's road material
+  (`M_Apex_Road`, `UseRibbon` branch): neon curbs for the night four-lane road, an amber centre line for night
+  two-lane roads, clean worn paint with dust by day. The main loop's tile length is fitted so the lap holds a whole
+  number of 40 m wet-mask tiles, so there is no seam at the start line.
+- **Decals**: mesh decals from `decals.json`, placed the same way every run (seeded from the track id), one ISM per
+  decal mesh: skid marks in braking zones, puddles on wet night tracks, cracks, patches and oil, manholes, gutter
+  drains, trench drains at tunnel portals, arrows before forks and merges, nitro chevrons before boost pads, a SLOW
+  legend before the tightest corner, and crosswalks on the harbor street. Each piece is tilted to the crown and bank
+  under it and dropped if it would need more than 4 cm of lift.
+
+Without the group, with `apex.RoadDecals 0` or with `-ApexNoRoadDecals`, the road keeps the master's defaults.
 
 ## Asset pipeline (assets-src)
 
@@ -216,7 +284,8 @@ Two more scripts run from `apex_setup.py` after the seven base materials:
    ```
 
    Car ids are matched to the game's garage ids (`sparrow`, `bulldog`, `kestrel`, `hexrunner`, `vanta`,
-   `ironclad`, `novazero`, `phantomx`) by name. A manifest `car_id` field, or `--alias src=dst` on the
+   `aurora`, `ironclad`, `novazero`, `spectre`, `phantomx`) by name. `aurora` is the AURORA GT and `spectre` is
+   the UMBRA LT. A manifest `car_id` field, or `--alias src=dst` on the
    script, overrides the match. At startup, C++ reads the file and sets each car's `BodyMesh` and `WheelMesh`.
    Cars without an entry keep their placeholder body.
 

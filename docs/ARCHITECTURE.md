@@ -1,6 +1,6 @@
 # NEON APEX: technical architecture and system contracts
 
-Engine: Unreal Engine 5.8, C++ module `NeonApex` (prefix `Apex`), Mac (Apple silicon, Metal SM6).
+Engine: Unreal Engine 5.9, C++ module `NeonApex` (prefix `Apex`), Mac (Apple silicon, Metal SM6).
 Project root: `Game/` (`Game/NeonApex.uproject`).
 
 ## Guiding rule: playable from code
@@ -232,3 +232,55 @@ The full plan and contracts are in `docs/world-pass-plan.md`. In short:
   light is captured once after spawn (`apex.World.StaticSkyCapture`). Night AI lights fade out past 90 m.
   Lumen card captures are capped at 48 a frame. Use `-ApexPerfLog` to check a change; it dumps `ProfileGPU`
   on slow frames.
+- Road detail: `ApexRoadDecals::Build` (called by `AApexTrack::BuildTrack` after the scenery) swaps the
+  `T_Road_Ribbon*` variant into the road MIDs and places instanced mesh decals (skids, puddles, cracks, drains,
+  arrows, chevrons, crosswalks) in road space. `apex.RoadDecals 0` or `-ApexNoRoadDecals` turns the decals off.
+- Materials for the imported world come from `apex_world_materials.py` (`M_W_*` masters), then
+  `apex_city_kit_materials.py` (kit surface, masked, neon tube, LED screen masters and an
+  `MI_W_<group>__<slot>` per facade, signage, rooftop, street and set-piece slot) and
+  `apex_road_detail_materials.py` (`M_Apex_RoadDecal` and the decal atlas MIs), then the car materials and the
+  slot binder. `apex_setup.py` runs them in that order and must end with `APEX_SETUP: OK`.
+- Build-time switches for bisecting the world: `apex.World.Flights`, `apex.World.DroneShow`,
+  `apex.World.Searchlights` (life layer), `apex.World.Density`, `apex.World.Traffic`, `apex.RoadDecals`.
+  Runtime: `apex.World.Life`, `apex.World.LightPool`, `apex.World.Rain`, `apex.World.NightVolumetricFog`,
+  `apex.World.MoonShadows`, `apex.World.StaticSkyCapture`. Diagnostics: `apex.World.DroneShowColors`,
+  `apex.World.TrafficTeleport`. The README has the full table.
+
+### Life layer and motion vectors
+
+An ISM instance's previous transform on the GPU is whatever it was at its last push. `AApexWorldLife` therefore pushes
+with `bTeleport` (no motion vectors) whenever an instance jumps rather than moves: a side-traffic lane that was not
+pushed for 0.25 s (out of range, over the update budget, or after a camera jump), a car or train that wraps to the
+start of an open path, and any flyer or lane car that the lens clearance hides or shows again. Without it TSR and
+the post chain saw minutes of travel as one frame of motion and smeared flat colour and black blocks over the next
+frames (the harbor beauty-shot artifact). Hidden instances are squashed to a point, never scaled to zero (a zero
+scale gives the GPU scene a NaN inverse transform).
+
+Lens clearance (beauty director only): `SetLensClearance(Lens, Subject, LensRadiusCm, LineRadiusCm)` collapses
+flyers and side-traffic cars within the radius of the lens or of the segment to the subject, from the next tick,
+until `ClearLensClearance()`. `GetLensHiddenCount()` and `GetLensRestoredCount()` report what it did, and
+`GetLensTestSubject()` hands the director a flyer or lane car to chase for `-ApexLensTest`.
+
+## Test director: `ApexDirector.h/.cpp`
+
+`AApexDirector` is spawned by both game modes when any `-Apex*` flag is on the command line. It applies the
+selection flags, starts a quick race, attaches an autopilot, takes timed screenshots, logs perf and runs the
+beauty cameras. The flags are listed in the header and in the README.
+
+- **Beauty cameras** are data, not placed actors: `FBeautyCam` gives a road (0 main, 1 shortcut, -1 legacy aerial,
+  -2 world metres), a control point, and the camera, look target and car pose as metres along the road from that
+  point, lateral offset (right +) and height above the surface. A layout edit that keeps point indices keeps
+  every shot. Harbor and canyon have 12 each, and the names and slots must stay as they are, because before/after
+  comparisons pair shots by `<nn>_<name>` (`docs/screens/world-pass/before/`). When a set piece moves to another
+  point, move the camera's anchor point with it, not the offsets.
+- The player car is frozen with `SetPreviewMode(true)` and posed for each shot (on the road, mid-jump or mid-roll;
+  rolled about its centre using the measured ride height). It is parked under the start for shots without it.
+- Each shot: traffic actors and rivals near the lens or the line to the car are hidden, the life layer's lens
+  clearance is set, the view settles (`-ApexBeautySettle`, default 5 s), texture streaming is flushed, and the shot
+  is taken with the HUD hidden. `-ApexBeautyProbe` logs what the camera sits inside and what blocks it.
+- **Shot size**: shots are taken at `-ApexShotRes`, or else `-ResX`/`-ResY`. The engine shrinks a windowed
+  `-ResX`/`-ResY` that does not fit the desktop work area (1920x1080 became 1280x720 on this Mac), so the director
+  asks for the size again with `FSystemResolution::RequestResolutionChange` once the viewport exists. If the
+  viewport still differs, `TakeShot` uses `HighResShot` at the wanted size with `r.HighResScreenshotDelay` 12, so
+  TSR and Lumen history settle at the new size before the capture.
+

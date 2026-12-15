@@ -444,6 +444,10 @@ void AApexSmashBillboard::Restore()
 	}
 	if (Panel)
 	{
+		if (!Panel->IsVisible() && SmashCount > 0)
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexSmashBillboard: panel restored after smash %d"), SmashCount);
+		}
 		Panel->SetVisibility(true);
 	}
 	BurstTime = -1.f;
@@ -687,6 +691,23 @@ void AApexLaunchGovernor::Tick(float DeltaSeconds)
 			Vel.Y *= MaxHoriz / Horiz;
 			Horiz = MaxHoriz;
 			bChanged = true;
+		}
+		if (MaxYawDeg > 0.f && Horiz > 100.f)
+		{
+			// Heading clamp about the launch axis (horizontal speed kept).
+			const FVector Axis = GetActorForwardVector().GetSafeNormal2D();
+			const FVector Dir(Vel.X / Horiz, Vel.Y / Horiz, 0.f);
+			const float Cos = (float)FVector::DotProduct(Dir, Axis);
+			const float MaxRad = FMath::DegreesToRadians(MaxYawDeg);
+			if (Cos < FMath::Cos(MaxRad))
+			{
+				const float Side = (float)FVector::CrossProduct(Axis, Dir).Z >= 0.f ? 1.f : -1.f;
+				const FVector Left(-Axis.Y, Axis.X, 0.f);   // +90 deg about Z
+				const FVector NewDir = Axis * FMath::Cos(MaxRad) + Left * (Side * FMath::Sin(MaxRad));
+				Vel.X = NewDir.X * Horiz;
+				Vel.Y = NewDir.Y * Horiz;
+				bChanged = true;
+			}
 		}
 		const float MaxVz = Horiz * TanMax;
 		if (Vel.Z > MaxVz)

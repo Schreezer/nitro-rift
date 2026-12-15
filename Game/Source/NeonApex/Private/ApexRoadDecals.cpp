@@ -97,6 +97,7 @@ namespace ApexRoadDecalsLocal
 		float Puddles = 1.f;
 		float DampCoat = 0.25f;
 		float LineEmissive = 0.f;
+		float ColorReference = 0.04f;   // M_Apex_Road: albedo tint = Color / ColorReference (master default 0.04)
 		FLinearColor DustColor = FLinearColor(0.3f, 0.17f, 0.09f);
 		FLinearColor LineColor = FLinearColor(0.85f, 0.85f, 0.9f);
 	};
@@ -140,6 +141,7 @@ namespace ApexRoadDecalsLocal
 		MID->SetScalarParameterValue(TEXT("PuddleAmount"), L.Puddles);
 		MID->SetScalarParameterValue(TEXT("DampCoat"), L.DampCoat);
 		MID->SetScalarParameterValue(TEXT("LineEmissive"), L.LineEmissive);
+		MID->SetScalarParameterValue(TEXT("ColorReference"), L.ColorReference);
 		MID->SetVectorParameterValue(TEXT("DustColor"), L.DustColor);
 		MID->SetVectorParameterValue(TEXT("LineColor"), L.LineColor);
 	}
@@ -1135,6 +1137,18 @@ namespace ApexRoadDecalsLocal
 	};
 }
 
+float ApexRoadDecals::RibbonUVPeriodCm(const AApexTrack& Track, int32 RoadIndex)
+{
+	constexpr float DefaultPeriodCm = 4000.f;   // 4 x 10 m BC tiles
+	if (RoadIndex != 0 || Track.GetNumRoads() == 0 || !Track.GetRoad(0).bClosed)
+	{
+		return DefaultPeriodCm;
+	}
+	const float LenCm = Track.GetRoad(0).Length;
+	const int32 Periods = FMath::Max(1, FMath::RoundToInt(LenCm / DefaultPeriodCm));
+	return LenCm / (float)Periods;
+}
+
 void ApexRoadDecals::Build(const AApexTrack& Track, AActor* Owner, UMaterialInstanceDynamic* MainRoadMID, UMaterialInstanceDynamic* ShortcutRoadMID)
 {
 	using namespace ApexRoadDecalsLocal;
@@ -1162,12 +1176,8 @@ void ApexRoadDecals::Build(const AApexTrack& Track, AActor* Owner, UMaterialInst
 		const FRibbonVariant& V = *Variants[r];
 		FRoadLook L;
 		const float LenM = Track.GetRoad(r).Length / 100.f;
-		if (r == 0 && Track.GetRoad(0).bClosed)
-		{
-			// A whole number of 40 m wet-mask tiles (4 BC tiles each) per lap: no seam under the start line.
-			const int32 Tiles = FMath::Max(4, FMath::RoundToInt(LenM / 40.f) * 4);
-			L.TileM = LenM / (float)Tiles;
-		}
+		// One wet-mask tile = 4 BC tiles (a whole number of them per lap on the main loop: no seam under the start line).
+		L.TileM = RibbonUVPeriodCm(Track, r) / 400.f;
 		FRandomStream R(int32(Seed + uint32(r) * 977u));
 		L.Seed = R.FRand();
 		if (Theme.bNight)
@@ -1186,6 +1196,10 @@ void ApexRoadDecals::Build(const AApexTrack& Track, AActor* Owner, UMaterialInst
 			L.LineColor = FLinearColor(0.62f, 0.58f, 0.48f);
 			L.Puddles = 0.f;
 			L.DampCoat = 0.f;
+			// Sun-bleached asphalt: the canyon RoadColor (0.05) over the master's 0.04 reference left the ribbon at ~0.025
+			// linear albedo, so the near-black skid marks, cracks and patch seams had nothing to darken. ~0.042 is aged
+			// desert asphalt and gives the decals their contrast.
+			L.ColorReference = 0.024f;
 		}
 		// The shortcut MID is shared by every shortcut road; the first one decides its look (all are narrow).
 		ApplyRibbon(r == 0 ? MainRoadMID : ShortcutRoadMID, Registry, V, L);

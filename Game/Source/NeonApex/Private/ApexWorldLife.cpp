@@ -168,7 +168,7 @@ void AApexWorldLife::ClearLensClearance()
 {
 	if (bLensClear && NumLensHidden > 0)
 	{
-		UE_LOG(LogApex, Log, TEXT("ApexLife: lens clearance kept %d flyer / car updates out of the shot"), NumLensHidden);
+		UE_LOG(LogApex, Display, TEXT("ApexLife: lens clearance kept %d flyer / car updates out of the shot"), NumLensHidden);
 	}
 	bLensClear = false;
 	NumLensHidden = 0;
@@ -1151,6 +1151,14 @@ void AApexWorldLife::Tick(float DeltaSeconds)
 		PushDirtyBatches();
 	}
 
+	if (NumLensRestored > 0)
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexLife: lens clearance released %d flyers / cars, %d of them pushed as teleports"), NumLensRestored,
+			NumLensRestoredTeleport);
+		NumLensRestoredTotal += NumLensRestored;
+		NumLensRestored = 0;
+		NumLensRestoredTeleport = 0;
+	}
 	if (NumTeleportPushes > 0 && Now - LastTeleportLog > 30.0)
 	{
 		UE_LOG(LogApex, Log, TEXT("ApexLife: %d stale or wrapped lane pushes sent as teleports in the last %.0f s"), NumTeleportPushes, Now - LastTeleportLog);

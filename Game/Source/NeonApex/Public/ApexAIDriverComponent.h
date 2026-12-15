@@ -52,6 +52,9 @@ public:
 private:
 	UFUNCTION() void HandleScoreEvent(EApexScoreEvent Event, float Value);
 	UFUNCTION() void HandleRespawned();
+	/** -ApexSetPieceLog / -ApexAutoplay: logs where and how the car wrecked, with its last ~3 s of driving. */
+	UFUNCTION() void HandleWrecked(AActor* ByWhom);
+	void RecordTrace(float Dt, float Dist, float Lateral, float SpeedKmh);
 
 	bool ResolveRefs();
 	void ApplyInputs(float Throttle, float Brake, float Steer, bool bHandbrake, bool bNitro);
@@ -64,7 +67,9 @@ private:
 	/** Max speed (km/h) we can carry right now so we can still slow down for every corner within the braking horizon. */
 	float PlanSpeedKmh(float Dist, float SpeedCms) const;
 	/** Updates shortcut commitment; returns true and the pursuit target if following a shortcut. */
-	bool UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, FVector& OutTarget, float& OutSpeedCapKmh);
+	bool UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, float MainLateral, float MainHalfWidth, FVector& OutTarget, float& OutSpeedCapKmh);
+	/** True while a main-road ramp (big jump, roll, kicker, set-piece launch line) is close ahead or under us; OutLateral = the line to hold (centre, or clear beside rolls / kickers). */
+	bool FindRampLine(float Dist, float SpeedCms, float& OutLateral) const;
 	/** Lateral dodge (cm, track-right +) away from cars/traffic we are closing on. Also limits speed when boxed in. */
 	float ComputeAvoidance(const FVector& Loc, const FVector& Fwd, const FVector& Right, const FVector& Vel, float MyLateral, float HalfWidth, bool bIgnorePlayer, float& InOutTargetKmh);
 	/** Takedown logic against the player. Returns true and a lateral target when attacking. */
@@ -125,6 +130,22 @@ private:
 
 	// Rubber band: eased top-speed multiplier pushed to the vehicle
 	float TopSpeedMult = 1.f;
+
+	// Wreck diagnostics (-ApexSetPieceLog / -ApexAutoplay)
+	struct FTraceSample
+	{
+		float Time = 0.f, Dist = 0.f, Lateral = 0.f, Kmh = 0.f, TargetKmh = 0.f, Steer = 0.f, Throttle = 0.f, Brake = 0.f;
+		bool bAir = false;
+	};
+	static constexpr int32 TraceLen = 16;   // 0.2 s apart: the last ~3 s
+	FTraceSample Trace[TraceLen];
+	int32 TraceHead = 0;
+	int32 TraceCount = 0;
+	float TraceTimer = 0.f;
+	bool bWreckLog = false;
+	bool bWreckBound = false;
+	float LastThrottle = 0.f;
+	float LastBrake = 0.f;
 
 	// Stuck recovery
 	float StuckTimer = 0.f;

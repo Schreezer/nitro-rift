@@ -277,6 +277,10 @@ public:
 	/** Horizontal speed ceiling for airborne held cars (km/h, 0 = off): keeps the landing inside the runout. */
 	UPROPERTY(EditAnywhere, Category = "Apex|Launch") float MaxSpeedKmh = 0.f;
 
+	/** Heading clamp (deg, 0 = off): airborne held cars fly within this angle of the box's X axis, so a car that
+	 *  crossed the lip still swerving (dodging, line wander) does not drift off the landing deck over a long flight. */
+	UPROPERTY(EditAnywhere, Category = "Apex|Launch") float MaxYawDeg = 0.f;
+
 	int32 GetClampCount() const { return Clamps; }
 
 protected:

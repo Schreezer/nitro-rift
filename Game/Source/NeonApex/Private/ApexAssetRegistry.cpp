@@ -73,7 +73,8 @@ namespace ApexRegistryLocal
 		// signage kit first, then the facade kit's own blade / lightbox modules, then the ground pole signs
 		{ EApexPiece::BladeSign,       TEXT("SM_Sign_Blade_*|SM_Env_Fac_BladeSign*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
 		{ EApexPiece::BoxSign,         TEXT("SM_Sign_Box_*|SM_Env_Fac_LightboxSign_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
-		{ EApexPiece::IconSign,        TEXT("SM_Sign_Icon_*,SM_Sign_Arrow_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
+		// no SM_Sign_Arrow_Chevrons: on a facade it reads as a track turn marker
+		{ EApexPiece::IconSign,        TEXT("SM_Sign_Icon_*,SM_Sign_Arrow_Bent,SM_Sign_Arrow_Straight|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
 		// the signage kit also ships SM_Sign_Word_* (word marks): same use as the script signs
 		{ EApexPiece::ScriptSign,      TEXT("SM_Sign_Script_*,SM_Sign_Word_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
 		{ EApexPiece::StreetLight,     TEXT("SM_Prop_StreetlightSingle,SM_Prop_StreetlightDouble") },

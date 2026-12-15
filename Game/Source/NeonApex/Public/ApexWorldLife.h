@@ -16,6 +16,8 @@
 // CVars (owned here): apex.World.Life, apex.World.Rain, apex.World.LightPool, apex.World.Traffic. Flag: -ApexRain.
 // Per-feature switches read at world build (bisecting): apex.World.Flights, apex.World.DroneShow, apex.World.Searchlights.
 // Diagnostics: apex.World.DroneShowColors (0 freezes the show's colours), apex.World.TrafficTeleport (0 = old lane pushes).
+// Lens clearance (beauty director): flyers and lane cars near the lens are squashed; hiding and restoring both push as
+// teleports (lane cars track it per car in FLane::LensHidden). -ApexLensTest exercises it via GetLensTestSubject().
 //
 // Motion vectors: an ISM instance's previous transform on the GPU is whatever it was at its last push. Lanes that sat
 // unpushed (out of range, over the update budget, or after a camera jump: respawn, beauty cameras) are therefore pushed
@@ -109,6 +111,7 @@ namespace ApexLife
 		TArray<int32> CabinInst;
 		TArray<int32> WheelInst;                       // first of 4
 		TArray<int32> LightInst;                       // first of 2 (head, tail), INDEX_NONE if none
+		TArray<uint8> LensHidden;                      // 1: collapsed by the lens clearance at the last update
 		TArray<FRange> Ranges;
 		int32 InstancesPerUpdate = 0;
 		float CamDist = 0.f;
@@ -183,6 +186,16 @@ public:
 	 */
 	void SetLensClearance(const FVector& Lens, const FVector& Subject, float LensRadiusCm, float LineRadiusCm);
 	void ClearLensClearance();
+
+	/**
+	 * Diagnostics (-ApexLensTest): where a flyer (bCar false: the Pick-th drone / airship / balloon / heli mover) or a
+	 * side-traffic car (bCar true: the Pick-th car of the first lane with bodies) is right now, and its heading.
+	 * False when there is none.
+	 */
+	bool GetLensTestSubject(bool bCar, int32 Pick, FVector& OutLoc, FVector& OutDir) const;
+	/** Updates kept out of the shot since the clearance was set, and hidden -> shown restores (all sent as teleports). */
+	int32 GetLensHiddenCount() const { return NumLensHidden; }
+	int32 GetLensRestoredCount() const { return NumLensRestoredTotal; }
 
 	/** Logs the pooled lights that are lit right now (anchor, distance to View, intensity, radius). Diagnostics. */
 	void LogLightPool(const FVector& View, const TCHAR* Tag) const;
@@ -343,6 +356,9 @@ private:
 	float LensRadius = 0.f;
 	float LensLineRadius = 0.f;
 	int32 NumLensHidden = 0;
+	int32 NumLensRestored = 0;                         // hidden -> shown since the last log (movers and lane cars)
+	int32 NumLensRestoredTotal = 0;
+	int32 NumLensRestoredTeleport = 0;                 // ...of which pushed without motion vectors
 	int32 NumTeleportPushes = 0;                       // lane pushes sent with bTeleport (logged every 30 s)
 	double LastTeleportLog = 0.0;
 

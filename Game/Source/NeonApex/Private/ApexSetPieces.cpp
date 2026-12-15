@@ -95,6 +95,28 @@ bool FApexSetPieces::HandlesBarrelRollLandmarks() const
 	return bRollLandmarks;
 }
 
+bool FApexSetPieces::OwnsJumpRamp(const AApexTrack& Track, const FApexTrackFeature& F)
+{
+	const FApexTrackLayout* L = Track.GetLayout();
+	if (!L || F.Road != 0 || F.Type != EApexTrackFeatureType::BigJump || Track.GetNumRoads() == 0)
+	{
+		return false;
+	}
+	if (L->Id == FName(TEXT("neon_harbor")))
+	{
+		// RooftopLeap (ApexSetPiecesHarbor.cpp): same anchor (point 9, BigJump, 6 m tolerance) and the same meshes.
+		UApexAssetRegistry* Registry = UApexAssetRegistry::Get(&Track);
+		if (!Registry || !Registry->GetMesh(FName(TEXT("SM_SP_Rooftop_Takeoff"))) || !Registry->GetMesh(FName(TEXT("SM_SP_Rooftop_Landing"))))
+		{
+			return false;
+		}
+		const int32 P = ResolvePoint(*L, 9, EApexTrackFlag::BigJump);
+		const TArray<float>& CD = Track.GetRoad(0).ControlDistances;
+		return P != INDEX_NONE && CD.IsValidIndex(P) && FMath::Abs(CD[P] - F.Distance) <= 600.f;
+	}
+	return false;
+}
+
 int32 FApexSetPieces::ResolvePoint(const FApexTrackLayout& L, int32 Expected, uint8 Flag)
 {
 	const int32 N = L.Points.Num();
@@ -606,8 +628,11 @@ void FApexSetPieceBuilder::Governor(const FString& Label, const FTransform& X, c
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (AApexLaunchGovernor* G = W->SpawnActor<AApexLaunchGovernor>(AApexLaunchGovernor::StaticClass(), X, P))
 	{
-		G->Configure(Label, HalfExtent, MaxPitchDeg, 0.45f);
+		// Hold 1 s: the car only counts as airborne ~0.15 s after leaving the lip, so with 0.45 s a 350 km/h car was
+		// already 30 m past the lip and never clamped (run trk_h1: NIGHTJAR flew into the rooftop hotel sign).
+		G->Configure(Label, HalfExtent, MaxPitchDeg, 1.f);
 		G->MaxSpeedKmh = MaxSpeedKmh;
+		G->MaxYawDeg = 1.5f;
 	}
 }
 

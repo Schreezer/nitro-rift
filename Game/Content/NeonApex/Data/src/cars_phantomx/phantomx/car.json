@@ -225,16 +225,16 @@
   ],
   "materials": {
     "M_Paint": {
-      "color": "#E8ECF5",
-      "metallic": 0.35,
-      "roughness": 0.2,
+      "color": "#08607E",
+      "metallic": 0.85,
+      "roughness": 0.22,
       "coat": 1.0,
       "coat_roughness": 0.03
     },
     "M_PaintAccent": {
-      "color": "#19E6FF",
-      "metallic": 0.4,
-      "roughness": 0.3,
+      "color": "#D9742E",
+      "metallic": 0.6,
+      "roughness": 0.28,
       "coat": 1.0,
       "coat_roughness": 0.03
     },
@@ -301,10 +301,10 @@
       "brake_strength": 4.0
     },
     "M_NeonUnderglow": {
-      "color": "#19E6FF",
+      "color": "#FF7A1F",
       "metallic": 0.0,
       "roughness": 0.3,
-      "emission": "#19E6FF",
+      "emission": "#FF7A1F",
       "strength": 35.0
     },
     "M_Interior": {
@@ -324,6 +324,15 @@
     }
   },
   "paint_variants": [
+    {
+      "name": "Kingfisher",
+      "base_hex": "#08607E",
+      "metallic": 0.85,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#D9742E",
+      "underglow_hex": "#FF7A1F"
+    },
     {
       "name": "Ghost Pearl",
       "base_hex": "#E8ECF5",
@@ -361,15 +370,6 @@
       "underglow_hex": "#FF2BD6"
     },
     {
-      "name": "Plasma Teal",
-      "base_hex": "#0B86A8",
-      "metallic": 0.7,
-      "roughness": 0.24,
-      "coat": 1.0,
-      "accent_hex": "#E8ECF5",
-      "underglow_hex": "#19E6FF"
-    },
-    {
       "name": "Rift Magenta",
       "base_hex": "#FF2BD6",
       "metallic": 0.55,
@@ -379,7 +379,7 @@
       "underglow_hex": "#FF2BD6"
     }
   ],
-  "default_variant": "Ghost Pearl",
+  "default_variant": "Kingfisher",
   "mass_kg": 1690,
   "top_speed_class": "S",
   "stats": {
@@ -446,12 +446,13 @@
     "Every cyan running light uses M_Headlight (#19E6FF emission): full-width front light bar, projector eyes, fender and haunch light seams, glowing side blades, thruster rings and the wheel light rings. M_NeonUnderglow is only the underglow strip (carkit's underglow check).",
     "Rear wheels are covered (spats down to z = 36 cm, 1 cm below the hub): the rear track is 150 cm (front 170) so the 30 cm rear tire sits inside the skin; only the lower half of the rear wheels shows.",
     "Wheels: 21\" aerodisc (wheel_style 'aerodisc'): two-tone concave disc (satin-silver M_Rim dish, polished M_Chrome band) with six large swept windows (smooth outlines, machined M_Chrome walls, 3.5 mm chamfer on the face edge) showing the drilled disc + caliper, and an M_Headlight light ring at r = 24 cm. The light ring spins with the wheel. The disc's hidden back face (toward the hub) is not modelled.",
-    "Roof: the canopy crown behind the chrome bow is a black M_Carbon panel (black roof); the side glass stays M_Glass so the cabin reads. The roof line continues as a carbon dorsal spine with an M_Headlight crest seam between the twin rear service hatches, ending in the ducktail kick (modelled into the body loft)."
+    "Roof: the canopy crown behind the chrome bow is a black M_Carbon panel (black roof); the side glass stays M_Glass so the cabin reads. The roof line continues as a carbon dorsal spine with an M_Headlight crest seam between the twin rear service hatches, ending in the ducktail kick (modelled into the body loft).",
+    "Default paint (2026-12-16): Kingfisher (#08607E deep metallic teal-blue, #D9742E copper M_PaintAccent on calipers/hub caps/cabin marks, #FF7A1F orange underglow) replaced Ghost Pearl as default_variant (Ghost Pearl stays a variant; Plasma Teal was dropped as too close to Kingfisher). Meshes were not re-exported: the base colours embedded in the FBX/GLB materials are still the old Ghost Pearl/cyan values, so drive M_Paint, M_PaintAccent and M_NeonUnderglow from paint_variants/default_variant (materials{} holds the Kingfisher values)."
   ],
   "paint_setup": {
-    "base_hex": "#E8ECF5",
-    "metallic": 0.35,
-    "roughness": 0.2,
+    "base_hex": "#08607E",
+    "metallic": 0.85,
+    "roughness": 0.22,
     "flake_size_mm": 0.5,
     "flake_intensity": 0.35,
     "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",

@@ -445,6 +445,7 @@ void AApexWorldLife::BuildTraffic()
 		L.CabinInst.Init(INDEX_NONE, Count);
 		L.WheelInst.Init(INDEX_NONE, Count);
 		L.LightInst.Init(INDEX_NONE, Count);
+		L.LensHidden.Init(0, Count);
 
 		Before.SetNum(Batches.Num());
 		for (int32 b = 0; b < Batches.Num(); ++b)
@@ -537,7 +538,23 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 		}
 		FVector Dir;
 		const FVector P = L.Path.Sample(S, L.Seg[c], &Dir);
-		if (bLensClear && BlocksLens(P, L.bTrail ? 300.f : CarTypes[L.Types[c]].Length * 0.6f))
+		const bool bHide = bLensClear && BlocksLens(P, L.bTrail ? 300.f : CarTypes[L.Types[c]].Length * 0.6f);
+		if (L.LensHidden.IsValidIndex(c) && L.LensHidden[c] != uint8(bHide))
+		{
+			// Hidden <-> shown is a jump (from a point to the car or back), not motion: push the lane as a teleport,
+			// or the restored car smears a frame of garbage velocity across the shot after the lens clearance ends.
+			if (bTeleportAllowed)
+			{
+				bTeleport = true;
+			}
+			if (!bHide)
+			{
+				++NumLensRestored;
+				NumLensRestoredTeleport += bTeleportAllowed ? 1 : 0;
+			}
+			L.LensHidden[c] = uint8(bHide);
+		}
+		if (bHide)
 		{
 			// Keep the lens clear for a staged shot: squash every instance of this car to a point.
 			const FTransform Hidden = ApexLifeMovers::Collapsed(P);
@@ -619,6 +636,58 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 				/*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, bTeleport);
 		}
 	}
+}
+
+bool AApexWorldLife::GetLensTestSubject(bool bCar, int32 Pick, FVector& OutLoc, FVector& OutDir) const
+{
+	using namespace ApexLifeMovers;
+	const UWorld* World = GetWorld();
+	if (!bInitialized || !World)
+	{
+		return false;
+	}
+	// Same clock and sampling as TickMovers / UpdateLane, so the answer matches what is drawn this frame.
+	const double Now = World->GetTimeSeconds() - StartTime;
+	int32 Seen = 0;
+	if (bCar)
+	{
+		for (const ApexLife::FLane& L : Lanes)
+		{
+			if (L.bTrail || L.Path.Length <= 1.f)
+			{
+				continue;
+			}
+			for (int32 c = 0; c < L.BodyInst.Num(); ++c)
+			{
+				if (L.BodyInst[c] == INDEX_NONE || Seen++ < Pick)
+				{
+					continue;
+				}
+				int32 Seg = 0;
+				OutLoc = L.Path.Sample(PositiveFmod(double(L.Offset) + double(L.SpeedCms) * Now + double(c) * L.Spacing, L.Path.Length), Seg, &OutDir);
+				return true;
+			}
+		}
+		return false;
+	}
+	for (const ApexLife::FMover& M : Movers)
+	{
+		const bool bFlyer = M.Kind == EApexFlightKind::Drone || M.Kind == EApexFlightKind::Airship || M.Kind == EApexFlightKind::Balloon
+			|| M.Kind == EApexFlightKind::Heli;
+		if (!bFlyer || !FlightPaths.IsValidIndex(M.Path) || M.PartCount == 0 || Seen++ < Pick)
+		{
+			continue;
+		}
+		const ApexLife::FPath& Path = FlightPaths[M.Path];
+		int32 Seg = 0;
+		OutLoc = Path.Sample(PositiveFmod(double(M.S0) + double(M.SpeedCms) * Now, Path.Length), Seg, &OutDir);
+		if (M.BobAmp > 0.f)
+		{
+			OutLoc.Z += M.BobAmp * FMath::Sin(2.f * UE_PI * M.BobHz * float(FMath::Fmod(Now, 3600.0)) + M.Phase);
+		}
+		return true;
+	}
+	return false;
 }
 
 int32 AApexWorldLife::TickTraffic(double Now, const FVector& CamLoc, bool bRescore, int32 Budget)
@@ -1414,6 +1483,11 @@ int32 AApexWorldLife::TickMovers(double Now)
 		// batches without motion vectors this tick (same reason as the side-traffic lanes, see UpdateLane).
 		const bool bHide = bLensClear && BlocksLens(P, M.Radius);
 		const bool bJump = (!Path.bLoop && M.LastS >= 0.f && S < M.LastS) || bHide != M.bLensHidden;
+		if (M.bLensHidden && !bHide)
+		{
+			++NumLensRestored;
+			NumLensRestoredTeleport += CVarApexWorldTrafficTeleport.GetValueOnGameThread() != 0 ? 1 : 0;
+		}
 		M.LastS = S;
 		M.bLensHidden = bHide;
 		if (bJump && CVarApexWorldTrafficTeleport.GetValueOnGameThread() != 0)

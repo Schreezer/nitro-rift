@@ -225,6 +225,8 @@ private:
 	bool ResolveName(const TCHAR* Name, FPick& Out) const;
 	void ResolveNames(const TArray<ApexCity::FNameWeight>& Names, TArray<FPick>& Out) const;
 	void ResolvePiece(EApexPiece Piece, TArray<FPick>& Out) const;
+	/** A registry mesh by exact name, resolved once and cached (nullptr when not imported). */
+	const FPick* Named(const TCHAR* Name);
 	void FillRoofs(FPick& P) const;
 	const FPick* PickFrom(const TArray<FPick>& List, FRandomStream& R) const;
 	void BuildField();
@@ -287,8 +289,18 @@ private:
 	void PlaceBuildingSigns(const FVector2D& FaceCenter, const FVector2D& FaceN, const FVector2D& FaceAlong, float FaceWidth, float BaseZ, float Height, int32 Count);
 	void PlaceRoofDressing(const FPick& P, const FTransform& X, const FVector2D& ToRoad, float RoadDist);
 	void BuildCables();
-	/** One imported pole-and-span crossing at a main-road sample. False = kit missing (use the procedural one). */
+	/** One imported pole-and-span crossing near a main-road sample (slides up to 10 m). True = a span was hung. */
 	bool BuildSpanAcross(int32 SampleIndex, int32& Count);
+	/** Today's procedural cable + bulbs across the road (only when the overhead kit is not imported). */
+	bool BuildProceduralSpan(int32 SampleIndex, int32& Count);
+	/** A building assembled from the environment_facades modules (4 m bays, 4 m floors): detailed front and side
+	 *  walls, a plain core behind them, parapet / cornice, attachments. FrontLeft = front-left footprint corner at
+	 *  ground level, AX = along the front (local +X); the front faces Rot90(AX), the footprint runs to -Y. */
+	bool PlaceModularBuilding(const FVector2D& FrontLeft, const FVector2D& AX, float BaseZ, int32 Bays, int32 DepthBays, int32 Floors, ApexCity::EZone Zone);
+	/** Scaffolding up the front of a facade building (local frame of the building, front along +X at Y = 0). */
+	void PlaceScaffold(const FTransform& BuildingX, float FrontWidth, float Height);
+	/** A roadworks dig on a cross street (fence line, signs, compressor, skip) or the merged RoadWorks cluster. */
+	void PlaceRoadworks(const FVector2D& Center, const FVector2D& Along, const FVector2D& N, float Z);
 	void BuildLapLights();
 	void BuildRoadsideBoards();
 	void BuildNearBand();
@@ -370,6 +382,17 @@ private:
 	int32 StatTrackSpanLanterns = 0;
 	int32 StatCrossLanterns = 0;
 	int32 StatSidePoles = 0;
+	int32 StatCrossStreets = 0;
+	int32 StatLanternStreets = 0;
+	int32 StatCrossLanternPoles = 0;
+	int32 StatModular = 0;
+	int32 StatModules = 0;
+	int32 StatScaffolds = 0;
+	int32 StatRoadworks = 0;
+	int32 StatHedges = 0;
+	FString StatSpanReject;
+	TMap<FName, TSharedPtr<FPick>> NamedCache;   // shared: pointers handed out stay valid while the map grows
+	TSet<FName> NamedMisses;
 	FString StatSpanAt;
 	TArray<FCrossInfo> RunCross;       // cross streets of the current run
 	int32 SignSerial = 0;

@@ -23,4 +23,13 @@ namespace ApexRoadDecals
 {
 	/** Owner: the actor that owns the decal components (the track's scenery, destroyed with it on rebuild). */
 	NEONAPEX_API void Build(const AApexTrack& Track, AActor* Owner, UMaterialInstanceDynamic* MainRoadMID, UMaterialInstanceDynamic* ShortcutRoadMID);
+
+	/**
+	 * Along-road repeat of the ribbon (cm): one wet-mask tile = 4 ribbon BC tiles, ~40 m, fitted so the main loop holds a
+	 * whole number of them. M_Apex_Road's ribbon, wet mask, detail normal and paint all repeat with it, so the road mesh may
+	 * subtract any whole multiple of it from UV0.y without a visible seam. It must: procedural mesh UVs are 16-bit floats,
+	 * and raw metres along a 5-7 km lap quantise to 2-4 m steps, which stretches the ribbon into streaks ("barcode") on
+	 * every other 2 m segment. Rebase per mesh chunk: V = (Distance - floor(ChunkStart / Period) * Period) / 100.
+	 */
+	NEONAPEX_API float RibbonUVPeriodCm(const AApexTrack& Track, int32 RoadIndex);
 }

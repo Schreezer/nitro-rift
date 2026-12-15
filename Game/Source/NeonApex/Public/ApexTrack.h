@@ -172,6 +172,10 @@ public:
 	int32 GetNumRoads() const { return Roads.Num(); }
 	const FApexTrackRoad& GetRoad(int32 Index) const { return Roads[Index]; }
 	const TArray<FApexTrackFeature>& GetFeatures() const { return Features; }
+	/** AI hint from a set piece that lays its own launch ramp on the main road (no track feature there): drivers line
+	 *  up on Lateral from before StartD until EndD (main distances). Cleared on rebuild. */
+	void AddRampLine(float StartD, float EndD, float Lateral) const { RampLines.Add(FVector(StartD, EndD, Lateral)); }
+	const TArray<FVector>& GetRampLines() const { return RampLines; }
 	/** Frame on any road (0 = main, 1.. = shortcuts) at a distance along that road. */
 	FTransform GetRoadTransform(int32 Road, float Distance, float LateralOffset = 0.f) const;
 	/** True if this main-loop distance is over a jump gap (no road surface). */
@@ -267,6 +271,7 @@ private:
 	TArray<FApexTrackFeature> Features;
 	TArray<FVector2D> NoRespawnZones;       // main distances [start, end]
 	TArray<FVector2D> JumpZones;            // main distances [ramp start, landing end] for IsJumpAhead
+	mutable TArray<FVector> RampLines;      // set-piece launch lines (start D, end D, lateral), see AddRampLine
 	TArray<FVector2D> GapZones;             // main distances [lip, lip + gap]
 	TArray<FVector2D> TunnelZones;          // main distances
 	TArray<float> CheckpointDistances;

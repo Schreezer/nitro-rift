@@ -3341,11 +3341,45 @@
           0.0
         ]
       },
-      "tris_lod1": 2756,
+      "tris_lod1": 2896,
       "files": [
         "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red.fbx",
-        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD1.fbx"
-      ]
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD1.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD2.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD3.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LODGroup.fbx"
+      ],
+      "tris_lod2": 1132,
+      "tris_lod3": 412,
+      "lods": {
+        "screen_size": [
+          1.0,
+          0.35,
+          0.12,
+          0.04
+        ],
+        "tris": [
+          5628,
+          2896,
+          1132,
+          412
+        ],
+        "files": [
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red.fbx",
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD1.fbx",
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD2.fbx",
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD3.fbx"
+        ],
+        "lodgroup_fbx": "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LODGroup.fbx",
+        "lodgroup_children": [
+          "SM_Ovh_LanternString_20m_Red_LOD0",
+          "SM_Ovh_LanternString_20m_Red_LOD1",
+          "SM_Ovh_LanternString_20m_Red_LOD2",
+          "SM_Ovh_LanternString_20m_Red_LOD3"
+        ],
+        "max_bounds_dev_pct_of_diag": 0.101,
+        "nanite": "disable for SM5, or keep on with Fallback Target = Percent Triangles 100 %"
+      }
     },
     "SM_Ovh_LanternString_12m_Neon": {
       "group": "overhead",
@@ -3637,11 +3671,45 @@
           0.0
         ]
       },
-      "tris_lod1": 2756,
+      "tris_lod1": 2896,
       "files": [
         "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon.fbx",
-        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD1.fbx"
-      ]
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD1.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD2.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD3.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LODGroup.fbx"
+      ],
+      "tris_lod2": 1132,
+      "tris_lod3": 412,
+      "lods": {
+        "screen_size": [
+          1.0,
+          0.35,
+          0.12,
+          0.04
+        ],
+        "tris": [
+          5628,
+          2896,
+          1132,
+          412
+        ],
+        "files": [
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon.fbx",
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD1.fbx",
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD2.fbx",
+          "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD3.fbx"
+        ],
+        "lodgroup_fbx": "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LODGroup.fbx",
+        "lodgroup_children": [
+          "SM_Ovh_LanternString_20m_Neon_LOD0",
+          "SM_Ovh_LanternString_20m_Neon_LOD1",
+          "SM_Ovh_LanternString_20m_Neon_LOD2",
+          "SM_Ovh_LanternString_20m_Neon_LOD3"
+        ],
+        "max_bounds_dev_pct_of_diag": 0.101,
+        "nanite": "disable for SM5, or keep on with Fallback Target = Percent Triangles 100 %"
+      }
     },
     "SM_Ovh_BulbString_16m": {
       "group": "overhead",
@@ -5025,8 +5093,42 @@
       "files": [
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD2.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD3.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LODGroup.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter.glb"
-      ]
+      ],
+      "tris_lod2": 6176,
+      "tris_lod3": 1869,
+      "lods": {
+        "screen_size": [
+          1.0,
+          0.35,
+          0.12,
+          0.04
+        ],
+        "tris": [
+          33034,
+          17568,
+          6176,
+          1869
+        ],
+        "files": [
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD1.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD2.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD3.fbx"
+        ],
+        "lodgroup_fbx": "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LODGroup.fbx",
+        "lodgroup_children": [
+          "SM_Roof_Cluster_A_OldQuarter_LOD0",
+          "SM_Roof_Cluster_A_OldQuarter_LOD1",
+          "SM_Roof_Cluster_A_OldQuarter_LOD2",
+          "SM_Roof_Cluster_A_OldQuarter_LOD3"
+        ],
+        "max_bounds_dev_pct_of_diag": 0.0,
+        "nanite": "disable for SM5, or keep on with Fallback Target = Percent Triangles 100 %"
+      }
     },
     "SM_Roof_Cluster_B_Telecom": {
       "group": "clusters",
@@ -5464,8 +5566,42 @@
       "files": [
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD2.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD3.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LODGroup.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom.glb"
-      ]
+      ],
+      "tris_lod2": 5852,
+      "tris_lod3": 2165,
+      "lods": {
+        "screen_size": [
+          1.0,
+          0.35,
+          0.12,
+          0.04
+        ],
+        "tris": [
+          24774,
+          12640,
+          5852,
+          2165
+        ],
+        "files": [
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD1.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD2.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD3.fbx"
+        ],
+        "lodgroup_fbx": "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LODGroup.fbx",
+        "lodgroup_children": [
+          "SM_Roof_Cluster_B_Telecom_LOD0",
+          "SM_Roof_Cluster_B_Telecom_LOD1",
+          "SM_Roof_Cluster_B_Telecom_LOD2",
+          "SM_Roof_Cluster_B_Telecom_LOD3"
+        ],
+        "max_bounds_dev_pct_of_diag": 0.0,
+        "nanite": "disable for SM5, or keep on with Fallback Target = Percent Triangles 100 %"
+      }
     },
     "SM_Roof_Cluster_C_Plant": {
       "group": "clusters",
@@ -5826,8 +5962,42 @@
       "files": [
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD2.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD3.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LODGroup.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant.glb"
-      ]
+      ],
+      "tris_lod2": 5260,
+      "tris_lod3": 1887,
+      "lods": {
+        "screen_size": [
+          1.0,
+          0.35,
+          0.12,
+          0.04
+        ],
+        "tris": [
+          23532,
+          12520,
+          5260,
+          1887
+        ],
+        "files": [
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD1.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD2.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD3.fbx"
+        ],
+        "lodgroup_fbx": "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LODGroup.fbx",
+        "lodgroup_children": [
+          "SM_Roof_Cluster_C_Plant_LOD0",
+          "SM_Roof_Cluster_C_Plant_LOD1",
+          "SM_Roof_Cluster_C_Plant_LOD2",
+          "SM_Roof_Cluster_C_Plant_LOD3"
+        ],
+        "max_bounds_dev_pct_of_diag": 0.0,
+        "nanite": "disable for SM5, or keep on with Fallback Target = Percent Triangles 100 %"
+      }
     },
     "SM_Roof_Cluster_D_Billboard": {
       "group": "clusters",
@@ -6198,8 +6368,42 @@
       "files": [
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD2.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD3.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LODGroup.fbx",
         "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard.glb"
-      ]
+      ],
+      "tris_lod2": 4698,
+      "tris_lod3": 1813,
+      "lods": {
+        "screen_size": [
+          1.0,
+          0.35,
+          0.12,
+          0.04
+        ],
+        "tris": [
+          23698,
+          11536,
+          4698,
+          1813
+        ],
+        "files": [
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD1.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD2.fbx",
+          "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD3.fbx"
+        ],
+        "lodgroup_fbx": "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LODGroup.fbx",
+        "lodgroup_children": [
+          "SM_Roof_Cluster_D_Billboard_LOD0",
+          "SM_Roof_Cluster_D_Billboard_LOD1",
+          "SM_Roof_Cluster_D_Billboard_LOD2",
+          "SM_Roof_Cluster_D_Billboard_LOD3"
+        ],
+        "max_bounds_dev_pct_of_diag": 0.0,
+        "nanite": "disable for SM5, or keep on with Fallback Target = Percent Triangles 100 %"
+      }
     }
   }
 }

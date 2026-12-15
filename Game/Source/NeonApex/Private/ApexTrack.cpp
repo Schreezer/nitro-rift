@@ -6,6 +6,7 @@
 #include "ApexTypes.h"
 #include "ApexAssetRegistry.h"
 #include "ApexRoadDecals.h"
+#include "ApexSetPieces.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -358,6 +359,7 @@ void AApexTrack::ClearBuilt()
 	Features.Reset();
 	NoRespawnZones.Reset();
 	JumpZones.Reset();
+	RampLines.Reset();
 	GapZones.Reset();
 	TunnelZones.Reset();
 	CheckpointDistances.Reset();
@@ -985,13 +987,25 @@ void AApexTrack::ComputeDriveData(FApexTrackRoad& Road)
 
 	// 2) Recommended speed: v = sqrt(a_lat / |k|), with a bonus for banking into the corner, then a backward
 	//    braking pass so the table already "sees" corners ahead.
+	//    Crests: over a convex vertical curve (curvature kv < 0) the tyres carry g + v^2 kv, so grip falls with speed:
+	//    v^2 = a_lat / (|k| + a_lat (-kv) / g). Only in real corners (r < 600 m): a light straight crest is fine.
+	//    (The descending right-hander after the harbor rooftop runout crests at ~250 km/h; AI cars overran it.)
+	const int32 VStep = 5;
+	const float VSpan = VStep * Road.Spacing;
 	for (int32 i = 0; i < N; ++i)
 	{
 		const float AbsK = FMath::Max(FMath::Abs(S[i].Curvature), 1e-7f);
 		const float BankS = FMath::Sin(FMath::DegreesToRadians(FMath::Abs(S[i].BankDeg)));
 		const bool bInto = S[i].BankDeg * S[i].Curvature > 0.f;
 		const float ALat = LateralGrip + Gravity * BankS * (bInto ? 1.f : -0.5f);
-		const float V = FMath::Sqrt(ALat / AbsK);
+		float Den = AbsK;
+		const int32 Ia = Idx(i - VStep), Ib = Idx(i + VStep);
+		if (S[i].bRoad && S[Ia].bRoad && S[Ib].bRoad && AbsK > 1.f / 60000.f && (bClosed || (i - VStep >= 0 && i + VStep < N)))
+		{
+			const float Kv = (float)(S[Ib].Location.Z - 2.0 * S[i].Location.Z + S[Ia].Location.Z) / (VSpan * VSpan);
+			Den += ALat * FMath::Max(-Kv, 0.f) / Gravity;
+		}
+		const float V = FMath::Sqrt(ALat / Den);
 		S[i].RecommendedKmh = FMath::Clamp(V * ApexConst::CmsToKmh, MinKmh, MaxKmh);
 	}
 	const int32 Passes = bClosed ? 2 : 1;
@@ -1005,7 +1019,10 @@ void AApexTrack::ComputeDriveData(FApexTrackRoad& Road)
 				continue;
 			}
 			const float VNext = S[Idx(Next)].RecommendedKmh * ApexConst::KmhToCms;
-			const float VMax = FMath::Sqrt(VNext * VNext + 2.f * BrakeDecel * Road.Spacing);
+			// Downhill eats into the braking: a - g * sin(grade).
+			const float Drop = (float)(S[i].Location.Z - S[Idx(Next)].Location.Z) / Road.Spacing;
+			const float Decel = FMath::Max(BrakeDecel - Gravity * FMath::Clamp(Drop, 0.f, 0.3f), 0.5f * BrakeDecel);
+			const float VMax = FMath::Sqrt(VNext * VNext + 2.f * Decel * Road.Spacing);
 			S[i].RecommendedKmh = FMath::Min(S[i].RecommendedKmh, VMax * ApexConst::CmsToKmh);
 		}
 	}
@@ -1261,6 +1278,10 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 
 	const bool bMain = RoadIndex == 0;
 	const bool bDashes = !ApexAssets::HasAuthoredMaterial(ApexConst::RoadMaterial);
+	// With the road ribbon (ApexRoadDecals swaps T_Road_Ribbon* into the road MIDs whenever the road-detail group is
+	// imported) the ribbon carries its own curbs / neon edge, and the gutter drains sit where this strip would be.
+	UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this);
+	const bool bEdgeLines = !(Registry && Registry->HasGroup(FName(TEXT("environment_road_detail"))));
 	const FLinearColor RoadTag(0.f, 0.f, bMain ? 1.f : 0.f, 1.f);
 	constexpr int32 Cols = 9;
 
@@ -1326,7 +1347,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 				Under.AddVertex(Rt, F.Right, FVector2D(0.f, V), FLinearColor::White, F.Forward);
 				Under.AddVertex(Rb, F.Right, FVector2D(RoadThickness / 100.f, V), FLinearColor::White, F.Forward);
 				// Neon edge lines just inside each edge.
-				for (int32 Side = -1; Side <= 1; Side += 2)
+				for (int32 Side = -1; Side <= 1 && bEdgeLines; Side += 2)
 				{
 					// 12 cm line: wider strips bloom and mirror into the wall as one solid cyan sheet.
 					const float LatA = Side * (Hw - 56.f);
@@ -1347,9 +1368,12 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 				Under.AddQuad(U0 + 0, U0 + 1, U1 + 1, U1 + 0, -Frames[k].Right);
 				Under.AddQuad(U0 + 2, U0 + 3, U1 + 3, U1 + 2, -Up);
 				Under.AddQuad(U0 + 4, U0 + 5, U1 + 5, U1 + 4, Frames[k].Right);
-				const int32 E0 = k * 4, E1 = (k + 1) * 4;
-				Edge.AddQuad(E0 + 0, E0 + 1, E1 + 1, E1 + 0, Up);
-				Edge.AddQuad(E0 + 2, E0 + 3, E1 + 3, E1 + 2, Up);
+				if (bEdgeLines)
+				{
+					const int32 E0 = k * 4, E1 = (k + 1) * 4;
+					Edge.AddQuad(E0 + 0, E0 + 1, E1 + 1, E1 + 0, Up);
+					Edge.AddQuad(E0 + 2, E0 + 3, E1 + 3, E1 + 2, Up);
+				}
 			}
 			// End caps where the road stops at a jump gap (reads as a slab edge).
 			auto Cap = [&](const FApexTrackFrame& F, const FVector& Facing)
@@ -1662,6 +1686,13 @@ void AApexTrack::BuildRamps()
 		case EApexTrackFeatureType::Kicker:
 		case EApexTrackFeatureType::BigJump:
 		case EApexTrackFeatureType::BarrelRoll:
+			if (FApexSetPieces::OwnsJumpRamp(*this, F))
+			{
+				// A set piece lays its own ramp + landing deck here (harbor rooftop leap). The procedural lip stood 18 cm
+				// above the imported one (cars launched off it) and the landing wedge poked through roof B's deck.
+				UE_LOG(LogApex, Log, TEXT("ApexTrack: jump at %.0f m is a set piece; no procedural ramp / landing."), F.Distance / 100.f);
+				break;
+			}
 			BuildRampMesh(F);
 			if (F.Type == EApexTrackFeatureType::BigJump)
 			{
@@ -1728,7 +1759,7 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 		}
 	}
 
-	FApexMeshBuilder Surface, Body, Glow;
+	FApexMeshBuilder Surface, Body, Glow, Face;
 	auto Grid = [&](int32 i, int32 j) { return Surf[i * (NU + 1) + j]; };
 	for (int32 i = 0; i <= NS; ++i)
 	{
@@ -1761,20 +1792,21 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 		Body.AddFlatQuad(Foot[i * (NU + 1) + jL], Grid(i, jL), Grid(i + 1, jL), Foot[(i + 1) * (NU + 1) + jL], -FR);
 		Body.AddFlatQuad(Foot[i * (NU + 1) + jR], Grid(i, jR), Grid(i + 1, jR), Foot[(i + 1) * (NU + 1) + jR], FR);
 	}
-	// Tall end: the lip face for ramps (glowing warning face), the leading face for landings (solid, you hit it if short).
+	// Tall end: the lip face for ramps, the leading face for landings (solid, you hit it if short). Both are ramp body:
+	// a fully emissive lip face read as a 3 x 23 m solid neon panel from the landing side (canyon jump2 camera).
+	// Ramps get a 14 cm glowing band along the top of the face instead.
 	const int32 iEnd = bLanding ? 0 : NS;
 	const FVector EndFacing = bLanding ? -Frames[0].Forward : Frames[NS].Forward;
 	for (int32 j = 0; j < NU; ++j)
 	{
 		const FVector A = Foot[iEnd * (NU + 1) + j], B = Foot[iEnd * (NU + 1) + j + 1];
 		const FVector C = Grid(iEnd, j + 1), D = Grid(iEnd, j);
-		if (bLanding)
+		(bLanding ? Body : Face).AddFlatQuad(A, B, C, D, EndFacing);
+		if (!bLanding)
 		{
-			Body.AddFlatQuad(A, B, C, D, EndFacing);
-		}
-		else
-		{
-			Glow.AddFlatQuad(A, B, C, D, EndFacing);
+			const FVector Out = EndFacing.GetSafeNormal() * 1.5f;
+			const FVector Band = Frames[iEnd].Up * FMath::Min(14.f, (float)FVector::Dist(A, D) * 0.5f);
+			Glow.AddFlatQuad(D - Band + Out, C - Band + Out, C + Out, D + Out, EndFacing);
 		}
 	}
 	// Glowing lip strip across the top edge and thin strips along both top sides.
@@ -1806,6 +1838,7 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 
 	UProceduralMeshComponent* PMC = NewMeshComponent(bLanding ? TEXT("LandingRamp") : TEXT("Ramp"), true, false);
 	Glow.Commit(PMC, 0, false, GlowAccentMID);
+	Face.Commit(PMC, 3, false, RampMID);   // lip face: as before, no collision (only reachable from the gap)
 	Body.Commit(PMC, 1, true, RampMID);
 	Surface.Commit(PMC, 2, true, RampMID);
 }
@@ -2161,6 +2194,22 @@ void AApexTrack::SpawnPieces()
 				// TwistDeg over the time it spends on the last half of the ramp (~40 deg/s at 200 km/h).
 				Trig->Configure(FVector(350.f, F.Width * 0.5f + 150.f, 420.f), F.RaiseSide, F.Height, F.ExitPitchDeg, F.TwistDeg, 40.f);
 				SpawnedActors.Add(Trig);
+			}
+		}
+		else if (F.Type == EApexTrackFeatureType::Kicker && !FApexSetPieces::OwnsJumpRamp(*this, F))
+		{
+			// Launch governor over the lip: the raycast suspension threw cars off the 1 m / 7 deg boulevard kicker at
+			// ~2x its angle, 2-4 s of air at 190-330 km/h, landing on the roof or in the start gantry (run trk_h1).
+			// Held to 4.5 deg, the spin damped and the heading kept, a main-road kicker hop is ~1-1.5 s of air.
+			const FTransform X = GetRoadTransform(F.Road, F.Distance + 300.f, F.Lateral);
+			const FVector Fh = X.GetRotation().GetForwardVector().GetSafeNormal2D();
+			const FVector Loc = X.GetLocation() + FVector::UpVector * (F.Height + 150.f);
+			if (AApexLaunchGovernor* Gov = World->SpawnActor<AApexLaunchGovernor>(AApexLaunchGovernor::StaticClass(), FTransform(FRotationMatrix::MakeFromXZ(Fh, FVector::UpVector).ToQuat(), Loc), P))
+			{
+				Gov->Configure(FString::Printf(TEXT("kicker%.0f"), F.Distance / 100.f), FVector(450.f, F.Width * 0.5f + 150.f, 400.f),
+					F.Road == 0 ? FMath::Min(F.ExitPitchDeg, 4.5f) : F.ExitPitchDeg, 1.f);   // shortcut kickers clear obstacles
+				Gov->MaxYawDeg = 3.f;
+				SpawnedActors.Add(Gov);
 			}
 		}
 		else if (F.Type == EApexTrackFeatureType::BigJump)
