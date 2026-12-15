@@ -583,7 +583,7 @@ public:
 	{
 		Root = InArgs._Root;
 		Hint = LOCTEXT("TitleHint", "ENTER / A   START");
-		const FText TitleText = LOCTEXT("GameTitle", "NEON APEX");
+		const FText TitleText = LOCTEXT("GameTitle", "NITRO RIFT");
 		const FSlateFontInfo TitleFont = ApexUI::FontEx(EApexFont::Display, 168, 60);
 
 		ChildSlot
@@ -798,7 +798,7 @@ public:
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight()
 					[
-						MakeHeader(LOCTEXT("MainKicker", "NEON APEX"), LOCTEXT("MainTitle", "MAIN MENU"))
+						MakeHeader(LOCTEXT("MainKicker", "NITRO RIFT"), LOCTEXT("MainTitle", "MAIN MENU"))
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 					[

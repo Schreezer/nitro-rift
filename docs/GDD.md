@@ -1,4 +1,4 @@
-# NEON APEX: game design doc
+# NITRO RIFT: game design doc (working code name NeonApex)
 
 > An original arcade racer, made to feel like 300 km/h with your hair on fire.
 > It draws on the energy of mobile-era arcade racers (big nitro, stunts, takedowns). Everything is original: no real cars, brands, tracks, UI or music.

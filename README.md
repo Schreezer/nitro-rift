@@ -1,4 +1,6 @@
-# NEON APEX
+# NITRO RIFT
+
+(The code module and project file keep the working name `NeonApex`.)
 
 An original arcade racer for macOS, built in Unreal Engine 5.9 with C++. You race eight cars through a neon
 port city at night or a desert canyon at sunset, at speeds over 300 km/h. Nitro, drifts, jumps, barrel rolls,
