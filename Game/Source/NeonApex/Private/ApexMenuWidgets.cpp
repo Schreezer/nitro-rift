@@ -15,6 +15,8 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Images/SImage.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
+#include "Fonts/FontMeasure.h"
 #include "Rendering/DrawElements.h"
 #include "Layout/Geometry.h"
 #include "Styling/SlateColor.h"
@@ -818,6 +820,17 @@ public:
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 								SNew(SHorizontalBox)
+								// Car icon (T_UI_CarIcon_<Name>, 552x360 @2x art box).
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, 0.f, 12.f, 0.f))
+								[
+									SNew(SBox)
+									.WidthOverride(138.f)
+									.HeightOverride(90.f)
+									.Visibility_Lambda([this]() { return CarIcon ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+									[
+										SNew(SImage).Image_Lambda([this]() { return CarIcon ? CarIcon : ApexUI::NoBrush(); })
+									]
+								]
 								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 								[
 									SNew(STextBlock)
@@ -827,10 +840,21 @@ public:
 								]
 								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 								[
+									SNew(SBox)
+									.WidthOverride(48.f)
+									.HeightOverride(48.f)
+									.Visibility_Lambda([this]() { return CarBadge ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+									[
+										SNew(SImage).Image_Lambda([this]() { return CarBadge ? CarBadge : ApexUI::NoBrush(); })
+									]
+								]
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+								[
 									SNew(SBorder)
 									.BorderImage(ApexUI::SmallRoundedBrush())
 									.BorderBackgroundColor_Lambda([this]() { return SC(CarClassColor); })
 									.Padding(FMargin(10.f, 2.f))
+									.Visibility_Lambda([this]() { return CarBadge ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 									[
 										SNew(STextBlock)
 										.Text_Lambda([this]() { return CarClassText; })
@@ -861,6 +885,8 @@ public:
 		CarText = Car.DisplayName;
 		CarClassText = ApexUI::ClassLabel(Car.Class);
 		CarClassColor = ApexUI::ClassColor(Car.Class);
+		CarIcon = ApexUI::CarArtBrush(Car, EApexCarArt::Icon);
+		CarBadge = ApexUI::ClassBadgeBrush(Car.Class);
 		LastRaceText = FText::GetEmpty();
 		if (GI && GI->LastResult.bValid && GI->LastResult.Position > 0)
 		{
@@ -927,6 +953,8 @@ private:
 	FText CarText;
 	FText CarClassText;
 	FLinearColor CarClassColor = ApexUI::Cyan;
+	const FSlateBrush* CarIcon = nullptr;
+	const FSlateBrush* CarBadge = nullptr;
 	FText LastRaceText;
 };
 
@@ -1034,9 +1062,98 @@ public:
 			];
 		}
 
+		// Height of the full-size (70 pt) headline line; long names use a smaller font inside the same box.
+		if (FSlateApplication::IsInitialized())
+		{
+			if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
+			{
+				NameLineHeight = float(Renderer->GetFontMeasureService()->GetMaxCharacterHeight(ApexUI::FontEx(EApexFont::Display, 70, 10)));
+			}
+		}
+
+		// Car strip: one thumbnail per garage car (T_UI_CarThumb_<Name>); click to view, locked cars dimmed.
+		const TArray<FApexCarSpec>& StripCars = ApexCatalog::GetCars();
+		TSharedRef<SHorizontalBox> Strip = SNew(SHorizontalBox);
+		for (int32 i = 0; i < StripCars.Num(); ++i)
+		{
+			const FSlateBrush* Thumb = ApexUI::CarArtBrush(StripCars[i], EApexCarArt::Thumb);
+			const FSlateBrush* Badge = ApexUI::ClassBadgeBrush(StripCars[i].Class);
+			if (!Thumb)
+			{
+				continue;
+			}
+			bHasStrip = true;
+			Strip->AddSlot().AutoWidth().Padding(FMargin(0.f, 0.f, 6.f, 0.f))
+			[
+				SNew(SButton)
+				.ButtonStyle(&ApexUI::InvisibleButtonStyle())
+				.ContentPadding(FMargin(0.f))
+				.IsFocusable(false)
+				.OnClicked_Lambda([this, i]()
+				{
+					SetSelected(RowCar, false);
+					if (i != ViewIndex)
+					{
+						ChangeCar(i - ViewIndex);
+					}
+					return FReply::Handled();
+				})
+				[
+					SNew(SBox).WidthOverride(112.f).HeightOverride(64.f)
+					[
+						SNew(SBorder)
+						.BorderImage(ApexUI::SmallRoundedBrush())
+						.Padding(FMargin(2.f))
+						.BorderBackgroundColor_Lambda([this, i]()
+						{
+							if (i == ViewIndex)
+							{
+								return SC(ApexUI::WithAlpha(ApexUI::Cyan, Selected == RowCar ? ApexUI::Pulse(Now(), 2.f, 0.7f, 1.f) : 0.8f));
+							}
+							return SC(FLinearColor(0.02f, 0.035f, 0.09f, 0.85f));
+						})
+						[
+							SNew(SOverlay)
+							+ SOverlay::Slot()
+							[
+								SNew(SBorder)
+								.BorderImage(ApexUI::SmallRoundedBrush())
+								.BorderBackgroundColor(SC(FLinearColor(0.005f, 0.01f, 0.035f, 0.92f)))
+							]
+							+ SOverlay::Slot()
+							[
+								SNew(SImage)
+								.Image(Thumb)
+								.ColorAndOpacity_Lambda([this, i]() { return SC(IsStripCarOwned(i) || i == ViewIndex ? FLinearColor::White : FLinearColor(0.42f, 0.45f, 0.55f, 0.75f)); })
+							]
+							+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(3.f))
+							[
+								SNew(SBox).WidthOverride(20.f).HeightOverride(20.f)
+								.Visibility(Badge ? EVisibility::HitTestInvisible : EVisibility::Collapsed)
+								[
+									SNew(SImage).Image(Badge ? Badge : ApexUI::NoBrush())
+								]
+							]
+						]
+					]
+				]
+			];
+		}
+
 		ChildSlot
 		[
 			SNew(SOverlay)
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Right)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(0.f, 0.f, 56.f, 58.f))
+			[
+				SNew(SBox)
+				.Visibility_Lambda([this]() { return bHasStrip ? EVisibility::Visible : EVisibility::Collapsed; })
+				[
+					Strip
+				]
+			]
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Left)
 			.VAlign(VAlign_Center)
@@ -1076,12 +1193,19 @@ public:
 								SNew(SVerticalBox)
 								+ SVerticalBox::Slot().AutoHeight()
 								[
-									SAssignNew(NameBlock, STextBlock)
-									.Text_Lambda([this]() { return NameText; })
-									.Font(ApexUI::FontEx(EApexFont::Display, 70, 10))
-									.ColorAndOpacity(SC(ApexUI::White))
-									.ShadowOffset(FVector2D(0.f, 4.f))
-									.ShadowColorAndOpacity(ApexUI::Shadow)
+									// Fixed line height (the 70 pt headline's), so stepping the font down for a long
+									// name does not shrink the panel and make it jump while cycling cars.
+									SNew(SBox)
+									.MinDesiredHeight(NameLineHeight)
+									.VAlign(VAlign_Center)
+									[
+										SAssignNew(NameBlock, STextBlock)
+										.Text_Lambda([this]() { return NameText; })
+										.Font_Lambda([this]() { return NameFont; })
+										.ColorAndOpacity(SC(ApexUI::White))
+										.ShadowOffset(FVector2D(0.f, 4.f))
+										.ShadowColorAndOpacity(ApexUI::Shadow)
+									]
 								]
 								+ SVerticalBox::Slot().AutoHeight()
 								[
@@ -1101,20 +1225,31 @@ public:
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(24.f, 8.f, 0.f, 10.f))
 					[
 						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().AutoWidth()
+						// Class badge art (T_UI_ClassBadge_<X>, D included); the text pill is the fallback.
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(0.f, -10.f, 4.f, -10.f))
+						[
+							SNew(SBox)
+							.WidthOverride(58.f)
+							.HeightOverride(58.f)
+							.Visibility_Lambda([this]() { return ClassBadge ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+							[
+								SNew(SImage).Image_Lambda([this]() { return ClassBadge ? ClassBadge : ApexUI::NoBrush(); })
+							]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 						[
 							SNew(SBorder)
 							.BorderImage(ApexUI::SmallRoundedBrush())
-							.BorderBackgroundColor_Lambda([this]() { return SC(ClassColor); })
+							.BorderBackgroundColor_Lambda([this]() { return SC(ClassBadge ? ApexUI::WithAlpha(ClassColor, 0.18f) : ClassColor); })
 							.Padding(FMargin(12.f, 3.f))
 							[
 								SNew(STextBlock)
 								.Text_Lambda([this]() { return ClassText; })
 								.Font(ApexUI::FontEx(EApexFont::Display, 20, 80))
-								.ColorAndOpacity(SC(FLinearColor(0.01f, 0.01f, 0.04f)))
+								.ColorAndOpacity_Lambda([this]() { return SC(ClassBadge ? ClassColor : FLinearColor(0.01f, 0.01f, 0.04f)); })
 							]
 						]
-						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(10.f, 0.f, 0.f, 0.f))
+						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(10.f, 0.f, 0.f, 0.f))
 						[
 							SNew(SBorder)
 							.BorderImage(ApexUI::SmallRoundedBrush())
@@ -1295,6 +1430,12 @@ protected:
 	}
 
 private:
+	bool IsStripCarOwned(int32 Index) const
+	{
+		const UApexGameInstance* GI = Root->GetGameInstance();
+		return GI && GI->IsCarOwned(Index);
+	}
+
 	static int32 FindSwatch(const FLinearColor& Paint)
 	{
 		const TArray<FLinearColor>& Swatches = ApexCatalog::GetPaintSwatches();
@@ -1317,7 +1458,7 @@ private:
 		ViewPaint = bIsSelected ? GI->GetSelectedPaint() : ApexCatalog::GetCar(ViewIndex).DefaultPaint;
 		SwatchIndex = FindSwatch(ViewPaint);
 		NameAnim = 0.f;
-		NameDir = float(Dir);
+		NameDir = float(FMath::Sign(Dir));
 		bNameSettled = false;
 		StatusTime = 0.f;
 		Root->PlayMoveSound();
@@ -1424,10 +1565,14 @@ private:
 		const int32 Credits = GI ? GI->GetCredits() : 0;
 
 		NameText = Car.DisplayName;
+		// Long names ("IRONCLAD BASTION", "KESTREL SPYDER") step the headline down so they fit between the arrows.
+		const int32 NameLen = NameText.ToString().Len();
+		NameFont = ApexUI::FontEx(EApexFont::Display, FMath::Clamp(660 / FMath::Max(NameLen, 1), 40, 70), 10);
 		TagText = Car.Tagline;
 		IndexText = FText::Format(LOCTEXT("IndexFmt", "{0} / {1}"), FText::AsNumber(ViewIndex + 1), FText::AsNumber(Cars.Num()));
 		ClassText = ApexUI::ClassLabel(Car.Class);
 		ClassColor = ApexUI::ClassColor(Car.Class);
+		ClassBadge = ApexUI::ClassBadgeBrush(Car.Class);
 		OwnedText = bOwned ? LOCTEXT("Owned", "OWNED") : LOCTEXT("Locked", "LOCKED");
 		PaintNote = bOwned ? FText::GetEmpty() : LOCTEXT("PaintPreview", "PREVIEW ONLY");
 
@@ -1499,6 +1644,10 @@ private:
 	FText IndexText;
 	FText ClassText;
 	FLinearColor ClassColor = ApexUI::Cyan;
+	const FSlateBrush* ClassBadge = nullptr;
+	bool bHasStrip = false;
+	FSlateFontInfo NameFont = ApexUI::FontEx(EApexFont::Display, 70, 10);
+	float NameLineHeight = 0.f;
 	FText OwnedText;
 	FText PaintNote;
 	FText ActionText;
@@ -1664,6 +1813,28 @@ public:
 		ChildSlot
 		[
 			SNew(SOverlay)
+			// Your ride: the car's select card (T_UI_CarCard_<Name>), under the credits chip.
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Right)
+			.VAlign(VAlign_Top)
+			.Padding(FMargin(0.f, 104.f, 48.f, 0.f))
+			[
+				SNew(SVerticalBox)
+				.Visibility_Lambda([this]() { return CarCard ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 0.f, 18.f, 0.f))
+				[
+					MakeKicker(LOCTEXT("YourRide", "YOUR RIDE"), ApexUI::Cyan)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SBox)
+					.WidthOverride(232.f)
+					.HeightOverride(285.f)
+					[
+						SNew(SImage).Image_Lambda([this]() { return CarCard ? CarCard : ApexUI::NoBrush(); })
+					]
+				]
+			]
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Left)
 			.VAlign(VAlign_Center)
@@ -1759,6 +1930,7 @@ public:
 		}
 		Selected = RowTrack;
 		bStarting = false;
+		CarCard = ApexUI::CarArtBrush(GI ? GI->GetSelectedCar() : ApexCatalog::GetCar(0), EApexCarArt::Card);
 		ApplyTrack(false);
 	}
 
@@ -1965,6 +2137,7 @@ private:
 	FText TrafficText;
 	FText StartText;
 	FText SummaryText;
+	const FSlateBrush* CarCard = nullptr;
 };
 
 // =================================================================================================

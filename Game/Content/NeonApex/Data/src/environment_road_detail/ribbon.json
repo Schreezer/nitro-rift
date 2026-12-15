@@ -1,0 +1,309 @@
+{
+ "about": "NITRO RIFT road ribbon UV contract. U = metres along the road / 10 (1 tile = 10 m, seamless in U). V = 0 at the LEFT outer curb edge, 1 at the RIGHT outer curb edge (driving towards +U; UE left = -Y). Texture image: X = U (2048 px = 10 m), Y = V (row 0 = V 0). Positions below are metres from the left curb edge and the matching V.",
+ "cross_section_m": {
+  "curb_top": 0.3,
+  "gutter_pan": 0.2,
+  "shoulder": 1.0,
+  "deck_4lane": 16.0,
+  "deck_2lane": 8.0
+ },
+ "variants": {
+  "Ribbon": {
+   "textures": "T_Road_Ribbon_*",
+   "width_m": 19.0,
+   "tile_length_m": 10.0,
+   "curb_v": [
+    0.0,
+    0.01579,
+    0.98421,
+    1.0
+   ],
+   "deck_v": [
+    0.07895,
+    0.92105
+   ],
+   "lane_centres": [
+    {
+     "m": 3.5,
+     "v": 0.18421
+    },
+    {
+     "m": 7.5,
+     "v": 0.39474
+    },
+    {
+     "m": 11.5,
+     "v": 0.60526
+    },
+    {
+     "m": 15.5,
+     "v": 0.81579
+    }
+   ],
+   "lines": [
+    {
+     "centre_m": 1.65,
+     "v": 0.08684,
+     "width_m": 0.2,
+     "dash": null
+    },
+    {
+     "centre_m": 17.35,
+     "v": 0.91316,
+     "width_m": 0.2,
+     "dash": null
+    },
+    {
+     "centre_m": 5.5,
+     "v": 0.28947,
+     "width_m": 0.15,
+     "dash": {
+      "start_m": 1.0,
+      "length_m": 4.0,
+      "period_m": 10.0
+     }
+    },
+    {
+     "centre_m": 9.5,
+     "v": 0.5,
+     "width_m": 0.15,
+     "dash": {
+      "start_m": 1.0,
+      "length_m": 4.0,
+      "period_m": 10.0
+     }
+    },
+    {
+     "centre_m": 13.5,
+     "v": 0.71053,
+     "width_m": 0.15,
+     "dash": {
+      "start_m": 1.0,
+      "length_m": 4.0,
+      "period_m": 10.0
+     }
+    }
+   ],
+   "wetmask": {
+    "texture": "T_Road_Ribbon_WetMask",
+    "length_m": 40.0,
+    "uv": "(U * 0.25, V)",
+    "note": "covers 40 m along the road so puddles never repeat with the 10 m BC tile; optionally add a per-spline random offset to U * 0.25"
+   }
+  },
+  "RibbonClean": {
+   "textures": "T_Road_RibbonClean_*",
+   "width_m": 19.0,
+   "tile_length_m": 10.0,
+   "curb_v": [
+    0.0,
+    0.01579,
+    0.98421,
+    1.0
+   ],
+   "deck_v": [
+    0.07895,
+    0.92105
+   ],
+   "lane_centres": [
+    {
+     "m": 3.5,
+     "v": 0.18421
+    },
+    {
+     "m": 7.5,
+     "v": 0.39474
+    },
+    {
+     "m": 11.5,
+     "v": 0.60526
+    },
+    {
+     "m": 15.5,
+     "v": 0.81579
+    }
+   ],
+   "lines": [],
+   "wetmask": {
+    "texture": "T_Road_Ribbon_WetMask",
+    "length_m": 40.0,
+    "uv": "(U * 0.25, V)",
+    "note": "covers 40 m along the road so puddles never repeat with the 10 m BC tile; optionally add a per-spline random offset to U * 0.25"
+   },
+   "note": "no paint at all; lane geometry above is where the painted variant has its lines"
+  },
+  "RibbonNeon": {
+   "textures": "T_Road_RibbonNeon_*",
+   "width_m": 19.0,
+   "tile_length_m": 10.0,
+   "curb_v": [
+    0.0,
+    0.01579,
+    0.98421,
+    1.0
+   ],
+   "deck_v": [
+    0.07895,
+    0.92105
+   ],
+   "lane_centres": [
+    {
+     "m": 3.5,
+     "v": 0.18421
+    },
+    {
+     "m": 7.5,
+     "v": 0.39474
+    },
+    {
+     "m": 11.5,
+     "v": 0.60526
+    },
+    {
+     "m": 15.5,
+     "v": 0.81579
+    }
+   ],
+   "lines": [
+    {
+     "centre_m": 1.65,
+     "v": 0.08684,
+     "width_m": 0.2,
+     "dash": null
+    },
+    {
+     "centre_m": 17.35,
+     "v": 0.91316,
+     "width_m": 0.2,
+     "dash": null
+    },
+    {
+     "centre_m": 5.5,
+     "v": 0.28947,
+     "width_m": 0.15,
+     "dash": {
+      "start_m": 1.0,
+      "length_m": 4.0,
+      "period_m": 10.0
+     }
+    },
+    {
+     "centre_m": 9.5,
+     "v": 0.5,
+     "width_m": 0.15,
+     "dash": {
+      "start_m": 1.0,
+      "length_m": 4.0,
+      "period_m": 10.0
+     }
+    },
+    {
+     "centre_m": 13.5,
+     "v": 0.71053,
+     "width_m": 0.15,
+     "dash": {
+      "start_m": 1.0,
+      "length_m": 4.0,
+      "period_m": 10.0
+     }
+    }
+   ],
+   "wetmask": {
+    "texture": "T_Road_Ribbon_WetMask",
+    "length_m": 40.0,
+    "uv": "(U * 0.25, V)",
+    "note": "covers 40 m along the road so puddles never repeat with the 10 m BC tile; optionally add a per-spline random offset to U * 0.25"
+   }
+  },
+  "Ribbon2L": {
+   "textures": "T_Road_Ribbon2L_*",
+   "width_m": 11.0,
+   "tile_length_m": 10.0,
+   "curb_v": [
+    0.0,
+    0.02727,
+    0.97273,
+    1.0
+   ],
+   "deck_v": [
+    0.13636,
+    0.86364
+   ],
+   "lane_centres": [
+    {
+     "m": 3.5,
+     "v": 0.31818
+    },
+    {
+     "m": 7.5,
+     "v": 0.68182
+    }
+   ],
+   "lines": [
+    {
+     "centre_m": 1.65,
+     "v": 0.15,
+     "width_m": 0.2,
+     "dash": null
+    },
+    {
+     "centre_m": 9.35,
+     "v": 0.85,
+     "width_m": 0.2,
+     "dash": null
+    },
+    {
+     "centre_m": 5.38,
+     "v": 0.48909,
+     "width_m": 0.12,
+     "dash": null
+    },
+    {
+     "centre_m": 5.62,
+     "v": 0.51091,
+     "width_m": 0.12,
+     "dash": null
+    }
+   ],
+   "wetmask": {
+    "texture": "T_Road_Ribbon2L_WetMask",
+    "length_m": 40.0,
+    "uv": "(U * 0.25, V)",
+    "note": "covers 40 m along the road so puddles never repeat with the 10 m BC tile; optionally add a per-spline random offset to U * 0.25"
+   }
+  },
+  "Ribbon2LClean": {
+   "textures": "T_Road_Ribbon2LClean_*",
+   "width_m": 11.0,
+   "tile_length_m": 10.0,
+   "curb_v": [
+    0.0,
+    0.02727,
+    0.97273,
+    1.0
+   ],
+   "deck_v": [
+    0.13636,
+    0.86364
+   ],
+   "lane_centres": [
+    {
+     "m": 3.5,
+     "v": 0.31818
+    },
+    {
+     "m": 7.5,
+     "v": 0.68182
+    }
+   ],
+   "lines": [],
+   "wetmask": {
+    "texture": "T_Road_Ribbon2L_WetMask",
+    "length_m": 40.0,
+    "uv": "(U * 0.25, V)",
+    "note": "covers 40 m along the road so puddles never repeat with the 10 m BC tile; optionally add a per-spline random offset to U * 0.25"
+   },
+   "note": "no paint at all; lane geometry above is where the painted variant has its lines"
+  }
+ }
+}

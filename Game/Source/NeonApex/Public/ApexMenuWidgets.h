@@ -101,6 +101,8 @@ public:
 	/** Turntable back to the car + paint saved in the game instance. */
 	void PreviewSelectedCar();
 	void RequestQuit();
+	/** Feed one navigation intent to the active screen as if a key was pressed (test hooks, e.g. -ApexGarageCycle). */
+	bool SimulateNav(EApexNav Nav) { return RouteNav(Nav); }
 	void PlayMoveSound() const;
 	void PlayConfirmSound() const;
 	void PlayBackSound() const;

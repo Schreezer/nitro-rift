@@ -1,0 +1,3678 @@
+{
+  "id": "ironclad",
+  "name": "Ironclad",
+  "display_name": "Ironclad Bastion",
+  "class": "A",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 513.4,
+    "width": 221.5,
+    "height": 135.3,
+    "width_body_no_mirrors": 211.9
+  },
+  "bounds_cm": {
+    "min": [
+      -253.49,
+      -110.77,
+      0.0
+    ],
+    "max": [
+      259.9,
+      110.77,
+      135.3
+    ]
+  },
+  "wheelbase_cm": 300.0,
+  "track_width_cm": {
+    "front": 176.0,
+    "rear": 174.0
+  },
+  "wheel_radius_cm": {
+    "front": 37.5,
+    "rear": 38.5
+  },
+  "wheel_width_cm": {
+    "front": 29.5,
+    "rear": 33.5
+  },
+  "rim_diameter_in": {
+    "front": 20,
+    "rear": 20
+  },
+  "wheel_style": "dish",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      150.0,
+      -88.0,
+      37.5
+    ],
+    "wheel_fr": [
+      150.0,
+      88.0,
+      37.5
+    ],
+    "wheel_rl": [
+      -150.0,
+      -87.0,
+      38.5
+    ],
+    "wheel_rr": [
+      -150.0,
+      87.0,
+      38.5
+    ],
+    "caliper_fl": [
+      150.0,
+      -88.0,
+      37.5
+    ],
+    "caliper_fr": [
+      150.0,
+      88.0,
+      37.5
+    ],
+    "caliper_rl": [
+      -150.0,
+      -87.0,
+      38.5
+    ],
+    "caliper_rr": [
+      -150.0,
+      87.0,
+      38.5
+    ],
+    "exhaust_l": [
+      -222.77,
+      -101.54,
+      33.0
+    ],
+    "exhaust_r": [
+      -222.77,
+      101.54,
+      33.0
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      150.0,
+      -88.0,
+      37.5
+    ],
+    "wheel_fr": [
+      150.0,
+      88.0,
+      37.5
+    ],
+    "wheel_rl": [
+      -150.0,
+      -87.0,
+      38.5
+    ],
+    "wheel_rr": [
+      -150.0,
+      87.0,
+      38.5
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -209.77,
+        -100.04,
+        33.0
+      ],
+      "dir": [
+        -0.45,
+        -0.893,
+        0.0
+      ],
+      "radius_cm": 4.2
+    },
+    {
+      "pos": [
+        -209.77,
+        100.04,
+        33.0
+      ],
+      "dir": [
+        -0.45,
+        0.893,
+        0.0
+      ],
+      "radius_cm": 4.2
+    },
+    {
+      "pos": [
+        -222.77,
+        -101.54,
+        33.0
+      ],
+      "dir": [
+        -0.45,
+        -0.893,
+        0.0
+      ],
+      "radius_cm": 4.2
+    },
+    {
+      "pos": [
+        -222.77,
+        101.54,
+        33.0
+      ],
+      "dir": [
+        -0.45,
+        0.893,
+        0.0
+      ],
+      "radius_cm": 4.2
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -222.77,
+        -101.54,
+        33.0
+      ],
+      "dir": [
+        -0.45,
+        -0.893,
+        0.0
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -222.77,
+        101.54,
+        33.0
+      ],
+      "dir": [
+        -0.45,
+        0.893,
+        0.0
+      ]
+    }
+  },
+  "headlights": [
+    [
+      233.02,
+      -68.25,
+      71.9
+    ],
+    [
+      233.02,
+      68.25,
+      71.9
+    ]
+  ],
+  "taillights": [
+    [
+      -240.36,
+      -66.0,
+      80.0
+    ],
+    [
+      -240.36,
+      66.0,
+      80.0
+    ]
+  ],
+  "brakelights": [
+    [
+      -240.38,
+      -23.0,
+      80.0
+    ],
+    [
+      -240.38,
+      23.0,
+      80.0
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_LightBar",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#3A3F4A",
+      "metallic": 0.72,
+      "roughness": 0.32,
+      "coat": 1.0,
+      "coat_roughness": 0.04
+    },
+    "M_PaintAccent": {
+      "color": "#FF6A00",
+      "metallic": 0.3,
+      "roughness": 0.32,
+      "coat": 1.0,
+      "coat_roughness": 0.04
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#33363E",
+      "metallic": 0.9,
+      "roughness": 0.32
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#FFB000",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#FFB000",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#17171D",
+      "metallic": 0.0,
+      "roughness": 0.72
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    },
+    "M_LightBar": {
+      "color": "#3A2000",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FFA000",
+      "strength": 6.0
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Gunmetal Hazard",
+      "base_hex": "#3A3F4A",
+      "metallic": 0.72,
+      "roughness": 0.32,
+      "coat": 1.0,
+      "accent_hex": "#FF6A00",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Hazard Orange",
+      "base_hex": "#FF6A00",
+      "metallic": 0.45,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "accent_hex": "#1A1C22",
+      "underglow_hex": "#FF6A00"
+    },
+    {
+      "name": "Riot Black",
+      "base_hex": "#121318",
+      "metallic": 0.65,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Desert Plate",
+      "base_hex": "#8C7A58",
+      "metallic": 0.4,
+      "roughness": 0.36,
+      "coat": 1.0,
+      "accent_hex": "#FF6A00",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Arctic Bastion",
+      "base_hex": "#C9CFD8",
+      "metallic": 0.45,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#3FA9FF",
+      "underglow_hex": "#3FA9FF"
+    },
+    {
+      "name": "Breach Violet",
+      "base_hex": "#2A1F45",
+      "metallic": 0.7,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#FF2BD6"
+    }
+  ],
+  "default_variant": "Gunmetal Hazard",
+  "mass_kg": 1960,
+  "top_speed_class": "A",
+  "stats": {
+    "speed": 7,
+    "acceleration": 6,
+    "handling": 5,
+    "braking": 6,
+    "nitro": 7,
+    "durability": 10
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "Ironclad.glb",
+    "SK_LOD0": "SK_Ironclad.fbx",
+    "SK_LOD1": "SK_Ironclad_LOD1.fbx",
+    "SK_LOD2": "SK_Ironclad_LOD2.fbx",
+    "SK_LOD3": "SK_Ironclad_LOD3.fbx",
+    "SM_Ironclad_Body": "SM_Ironclad_Body.fbx",
+    "SM_Ironclad_Body_LOD1": "SM_Ironclad_Body_LOD1.fbx",
+    "SM_Ironclad_Body_LOD2": "SM_Ironclad_Body_LOD2.fbx",
+    "SM_Ironclad_Body_LOD3": "SM_Ironclad_Body_LOD3.fbx",
+    "SM_Ironclad_Wheel": "SM_Ironclad_Wheel.fbx",
+    "SM_Ironclad_WheelR": "SM_Ironclad_WheelR.fbx",
+    "SM_Ironclad_Wheel_LOD1": "SM_Ironclad_Wheel_LOD1.fbx",
+    "SM_Ironclad_Wheel_LOD2": "SM_Ironclad_Wheel_LOD2.fbx",
+    "SM_Ironclad_Wheel_LOD3": "SM_Ironclad_Wheel_LOD3.fbx",
+    "SM_Ironclad_WheelR_LOD1": "SM_Ironclad_WheelR_LOD1.fbx",
+    "SM_Ironclad_WheelR_LOD2": "SM_Ironclad_WheelR_LOD2.fbx",
+    "SM_Ironclad_WheelR_LOD3": "SM_Ironclad_WheelR_LOD3.fbx",
+    "SM_Ironclad_WheelRear": "SM_Ironclad_WheelRear.fbx",
+    "SM_Ironclad_WheelRearR": "SM_Ironclad_WheelRearR.fbx",
+    "SM_Ironclad_WheelRear_LOD1": "SM_Ironclad_WheelRear_LOD1.fbx",
+    "SM_Ironclad_WheelRear_LOD2": "SM_Ironclad_WheelRear_LOD2.fbx",
+    "SM_Ironclad_WheelRear_LOD3": "SM_Ironclad_WheelRear_LOD3.fbx",
+    "SM_Ironclad_WheelRearR_LOD1": "SM_Ironclad_WheelRearR_LOD1.fbx",
+    "SM_Ironclad_WheelRearR_LOD2": "SM_Ironclad_WheelRearR_LOD2.fbx",
+    "SM_Ironclad_WheelRearR_LOD3": "SM_Ironclad_WheelRearR_LOD3.fbx",
+    "SM_Ironclad_Caliper": "SM_Ironclad_Caliper.fbx",
+    "SM_Ironclad_CaliperR": "SM_Ironclad_CaliperR.fbx",
+    "SM_Ironclad_CaliperRear": "SM_Ironclad_CaliperRear.fbx",
+    "SM_Ironclad_CaliperRearR": "SM_Ironclad_CaliperRearR.fbx"
+  },
+  "notes": [
+    "M_LightBar: extra emissive slot (amber roof light bar, emission #FFA000, strength 6); flash/strobe it in UE for takedowns or hazard mode.",
+    "M_NeonUnderglow defaults to hazard amber #FFB000 (the default variant 'Gunmetal Hazard' underglow_hex); other variants recolour it from their underglow_hex.",
+    "Quad side exits: two tips per side in a bolted bay behind each rear wheel, pointing out and back (UE dir (-0.45, -/+0.893, 0)); exhaust_l/_r sit on the rear (outer) tip of each pair.",
+    "Wheels: deep-dish 8-spoke rims (spoke face 9 / 10.5 cm behind the lip front / rear, polished chrome dish wall) with a beadlock ring (16 bolts) proud of the lip; 5 lug nuts, no centre lock.",
+    "Ram bar: main bar centre line about 14 cm ahead of the fascia; its rubber push pad is the car's front (bounds max x): use the bar's front face for takedown contact volumes."
+  ],
+  "paint_setup": {
+    "base_hex": "#3A3F4A",
+    "metallic": 0.72,
+    "roughness": 0.32,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.35,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.04,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_Ironclad_Trim_BC": {
+      "file": "T_Ironclad_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Ironclad_Trim_N": {
+      "file": "T_Ironclad_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Ironclad_Trim_ORM": {
+      "file": "T_Ironclad_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Ironclad_Carbon_N": {
+      "file": "T_Ironclad_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_Ironclad_Carbon_ORM": {
+      "file": "T_Ironclad_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_Ironclad_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_Ironclad_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 26 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        150.0,
+        -88.0,
+        37.5
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_Ironclad_Caliper",
+      "angle_deg": 145
+    },
+    "caliper_fr": {
+      "pos": [
+        150.0,
+        88.0,
+        37.5
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_Ironclad_CaliperR",
+      "angle_deg": 145
+    },
+    "caliper_rl": {
+      "pos": [
+        -150.0,
+        -87.0,
+        38.5
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_Ironclad_CaliperRear",
+      "angle_deg": 145
+    },
+    "caliper_rr": {
+      "pos": [
+        -150.0,
+        87.0,
+        38.5
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_Ironclad_CaliperRearR",
+      "angle_deg": 145
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Ironclad they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 35182,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0195,
+      "min_gap_to_floor_m": 0.0128
+    },
+    "floor_min_z": 0.13,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 3978,
+      "outside": 0,
+      "min_clear_to_canopy_m": 0.1092
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 14,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 18399,
+        "split_verts": 69,
+        "split_frac": 0.0038,
+        "dev_p50_deg": 0.27,
+        "dev_p99_deg": 16.93
+      },
+      "LOD1": {
+        "paint_verts": 9788,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 0.6,
+        "dev_p99_deg": 26.34
+      },
+      "LOD2": {
+        "paint_verts": 6622,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 0.58,
+        "dev_p99_deg": 29.03
+      },
+      "LOD3": {
+        "paint_verts": 1089,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.95,
+        "dev_p99_deg": 33.28
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    5.134,
+    2.215,
+    1.353
+  ],
+  "body_dims_m": [
+    5.134,
+    2.215,
+    1.238
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 11.5,
+    "floor_shell_min_z": 13.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 88332,
+      "LOD1": 44164,
+      "LOD2": 22082,
+      "LOD3": 8740
+    },
+    "wheel_front": {
+      "LOD0": 5760,
+      "LOD1": 4600,
+      "LOD2": 2448,
+      "LOD3": 1456
+    },
+    "wheel_rear": {
+      "LOD0": 5760,
+      "LOD1": 4600,
+      "LOD2": 2448,
+      "LOD3": 1456
+    },
+    "sk_total": {
+      "LOD0": 112556,
+      "LOD1": 63748,
+      "LOD2": 32018,
+      "LOD3": 14708
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 112556,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 88332,
+        "LOD1": 44164,
+        "LOD2": 22082,
+        "LOD3": 8832
+      },
+      "wheel_front": {
+        "LOD0": 5760,
+        "LOD1": 4600,
+        "LOD2": 2448,
+        "LOD3": 1456
+      },
+      "wheel_rear": {
+        "LOD0": 5760,
+        "LOD1": 4600,
+        "LOD2": 2448,
+        "LOD3": 1456
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 112556
+    }
+  },
+  "normal_check": {
+    "islands": 410,
+    "closed": 219,
+    "flipped": 0,
+    "open": 191
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_Ironclad.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Ironclad.fbx",
+        "ok": true,
+        "dims_m": [
+          5.134,
+          2.215,
+          1.353
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.353
+        ]
+      },
+      {
+        "file": "SK_Ironclad.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Ironclad_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Ironclad_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          5.134,
+          2.215,
+          1.353
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.353
+        ]
+      },
+      {
+        "file": "SK_Ironclad_LOD1.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Ironclad_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Ironclad_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          5.132,
+          2.213,
+          1.35
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.353
+        ]
+      },
+      {
+        "file": "SK_Ironclad_LOD2.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Ironclad_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Ironclad_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          5.132,
+          2.213,
+          1.35
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.353
+        ]
+      },
+      {
+        "file": "SK_Ironclad_LOD3.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          5.134,
+          2.215,
+          1.238
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.238
+        ]
+      },
+      {
+        "file": "SM_Ironclad_Body.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          5.134,
+          2.215,
+          1.238
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.238
+        ]
+      },
+      {
+        "file": "SM_Ironclad_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          5.132,
+          2.213,
+          1.235
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.238
+        ]
+      },
+      {
+        "file": "SM_Ironclad_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          5.132,
+          2.213,
+          1.235
+        ],
+        "expected": [
+          5.134,
+          2.215,
+          1.238
+        ]
+      },
+      {
+        "file": "SM_Ironclad_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_Wheel.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_WheelR.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.375,
+        "expected_m": -0.375
+      },
+      {
+        "file": "SM_Ironclad_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.385,
+        "expected_m": -0.385
+      },
+      {
+        "file": "SM_Ironclad_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Ironclad_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0195,
+        "min_gap_to_floor_m": 0.0128
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 3978,
+        "outside": 0,
+        "min_clear_to_canopy_m": 0.1092
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 14,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0038,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.0
+      }
+    ],
+    "files": {
+      "SK_Ironclad.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.728,
+              3.947,
+              0.385
+            ]
+          },
+          {
+            "name": "SK_Ironclad_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.134,
+              2.215,
+              1.238
+            ],
+            "tris": 88332
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 5760
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 5760
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 5760
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 5760
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -222.77,
+              101.536,
+              33.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -222.77,
+              -101.536,
+              33.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.134,
+          2.215,
+          1.353
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "wheel_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "wheel_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "wheel_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "caliper_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "caliper_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "caliper_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "caliper_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "exhaust_l": [
+            -222.77,
+            101.536,
+            33.0
+          ],
+          "exhaust_r": [
+            -222.77,
+            -101.536,
+            33.0
+          ]
+        }
+      },
+      "SK_Ironclad_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.728,
+              3.947,
+              0.385
+            ]
+          },
+          {
+            "name": "SK_Ironclad_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.134,
+              2.215,
+              1.238
+            ],
+            "tris": 44164
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 4600
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 4600
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 4600
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 4600
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -222.77,
+              101.536,
+              33.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -222.77,
+              -101.536,
+              33.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.134,
+          2.215,
+          1.353
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "wheel_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "wheel_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "wheel_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "caliper_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "caliper_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "caliper_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "caliper_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "exhaust_l": [
+            -222.77,
+            101.536,
+            33.0
+          ],
+          "exhaust_r": [
+            -222.77,
+            -101.536,
+            33.0
+          ]
+        }
+      },
+      "SK_Ironclad_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.728,
+              3.947,
+              0.385
+            ]
+          },
+          {
+            "name": "SK_Ironclad_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.132,
+              2.213,
+              1.235
+            ],
+            "tris": 22082
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 2448
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 2448
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 2448
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 2448
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -222.77,
+              101.536,
+              33.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -222.77,
+              -101.536,
+              33.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.132,
+          2.213,
+          1.35
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "wheel_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "wheel_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "wheel_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "caliper_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "caliper_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "caliper_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "caliper_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "exhaust_l": [
+            -222.77,
+            101.536,
+            33.0
+          ],
+          "exhaust_r": [
+            -222.77,
+            -101.536,
+            33.0
+          ]
+        }
+      },
+      "SK_Ironclad_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.728,
+              3.947,
+              0.385
+            ]
+          },
+          {
+            "name": "SK_Ironclad_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.132,
+              2.213,
+              1.235
+            ],
+            "tris": 8740
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.161,
+              0.062,
+              0.186
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 1456
+          },
+          {
+            "name": "SK_Ironclad_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 1456
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.338,
+              0.77
+            ],
+            "tris": 1456
+          },
+          {
+            "name": "SK_Ironclad_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.77,
+              0.338,
+              0.77
+            ],
+            "tris": 1456
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              150.0,
+              88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              150.0,
+              -88.0,
+              37.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -150.0,
+              87.0,
+              38.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -150.0,
+              -87.0,
+              38.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -222.77,
+              101.536,
+              33.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -222.77,
+              -101.536,
+              33.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.132,
+          2.213,
+          1.35
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "wheel_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "wheel_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "wheel_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "caliper_fl": [
+            150.0,
+            88.0,
+            37.5
+          ],
+          "caliper_fr": [
+            150.0,
+            -88.0,
+            37.5
+          ],
+          "caliper_rl": [
+            -150.0,
+            87.0,
+            38.5
+          ],
+          "caliper_rr": [
+            -150.0,
+            -87.0,
+            38.5
+          ],
+          "exhaust_l": [
+            -222.77,
+            101.536,
+            33.0
+          ],
+          "exhaust_r": [
+            -222.77,
+            -101.536,
+            33.0
+          ]
+        }
+      },
+      "SM_Ironclad_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.134,
+              2.215,
+              1.238
+            ],
+            "tris": 88332
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.134,
+          2.215,
+          1.238
+        ]
+      },
+      "SM_Ironclad_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.134,
+              2.215,
+              1.238
+            ],
+            "tris": 44164
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.134,
+          2.215,
+          1.238
+        ]
+      },
+      "SM_Ironclad_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.132,
+              2.213,
+              1.235
+            ],
+            "tris": 22082
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.132,
+          2.213,
+          1.235
+        ]
+      },
+      "SM_Ironclad_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.132,
+              2.213,
+              1.235
+            ],
+            "tris": 8740
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_LightBar",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.132,
+          2.213,
+          1.235
+        ]
+      },
+      "SM_Ironclad_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 5760
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 5760
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 4600
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 2448
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 1456
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 4600
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 2448
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.75,
+              0.298,
+              0.75
+            ],
+            "tris": 1456
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.75,
+          0.298,
+          0.75
+        ]
+      },
+      "SM_Ironclad_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 5760
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.339,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 5760
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.339,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 4600
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.339,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 2448
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.339,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.338,
+              0.77
+            ],
+            "tris": 1456
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.338,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 4600
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.339,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.339,
+              0.77
+            ],
+            "tris": 2448
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.339,
+          0.77
+        ]
+      },
+      "SM_Ironclad_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.77,
+              0.338,
+              0.77
+            ],
+            "tris": 1456
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.77,
+          0.338,
+          0.77
+        ]
+      },
+      "SM_Ironclad_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.186
+        ]
+      },
+      "SM_Ironclad_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.186
+        ]
+      },
+      "SM_Ironclad_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.186
+        ]
+      },
+      "SM_Ironclad_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Ironclad_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.186
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.186
+        ]
+      }
+    },
+    "ok": true
+  }
+}

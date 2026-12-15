@@ -1,4 +1,6 @@
 #include "ApexUIStyle.h"
+#include "ApexCatalog.h"
+#include "Engine/Texture2D.h"
 #include "Styling/CoreStyle.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -63,6 +65,70 @@ const FSlateBrush* ApexUI::NoBrush()
 {
 	static const FSlateNoResource Brush;
 	return &Brush;
+}
+
+namespace
+{
+	/** Image brush for an imported UI texture (cached; the texture is rooted so the brush never dangles). */
+	const FSlateBrush* TextureBrush(const FString& AssetName, const TCHAR* Folder, float DisplayScale)
+	{
+		static TMap<FString, TSharedPtr<FSlateBrush>> Cache;
+		if (const TSharedPtr<FSlateBrush>* Found = Cache.Find(AssetName))
+		{
+			return Found->Get();
+		}
+		TSharedPtr<FSlateBrush> Brush;
+		const FString Path = FString::Printf(TEXT("/Game/NeonApex/Imported/%s/%s.%s"), Folder, *AssetName, *AssetName);
+		if (UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Tex->AddToRoot();
+			Tex->SetForceMipLevelsToBeResident(86400.f); // UI art: keep the full mip chain resident
+			Brush = MakeShared<FSlateBrush>();
+			Brush->SetResourceObject(Tex);
+			Brush->DrawAs = ESlateBrushDrawType::Image;
+			Brush->SetImageSize(FVector2D(Tex->GetSizeX(), Tex->GetSizeY()) * DisplayScale);
+		}
+		Cache.Add(AssetName, Brush);
+		return Brush.Get();
+	}
+
+	/** car.json "name" of a garage car ("NovaZero"): from its import, else the id with word starts capitalised. */
+	FString CarArtName(const FApexCarSpec& Car)
+	{
+		if (const FApexCarImport* Imp = ApexCatalog::FindCarImport(Car.ImportId.IsNone() ? Car.Id : Car.ImportId))
+		{
+			if (!Imp->AssetName.IsEmpty())
+			{
+				return Imp->AssetName;
+			}
+		}
+		static const TMap<FName, FString> Known = {
+			{ TEXT("novazero"), TEXT("NovaZero") }, { TEXT("phantomx"), TEXT("PhantomX") },
+		};
+		if (const FString* Name = Known.Find(Car.Id))
+		{
+			return *Name;
+		}
+		FString Out = Car.Id.ToString();
+		if (Out.Len() > 0)
+		{
+			Out[0] = FChar::ToUpper(Out[0]);
+		}
+		return Out;
+	}
+}
+
+const FSlateBrush* ApexUI::CarArtBrush(const FApexCarSpec& Car, EApexCarArt Kind)
+{
+	const TCHAR* Prefix = Kind == EApexCarArt::Card ? TEXT("T_UI_CarCard_") : (Kind == EApexCarArt::Thumb ? TEXT("T_UI_CarThumb_") : TEXT("T_UI_CarIcon_"));
+	// Cards and icons are authored @2x; thumbnails at 1x.
+	return TextureBrush(Prefix + CarArtName(Car), TEXT("ui/icons/cars"), Kind == EApexCarArt::Thumb ? 1.f : 0.5f);
+}
+
+const FSlateBrush* ApexUI::ClassBadgeBrush(EApexCarClass Class)
+{
+	const FString Letter = ClassLetter(Class).ToString();
+	return Letter.IsEmpty() ? nullptr : TextureBrush(TEXT("T_UI_ClassBadge_") + Letter, TEXT("ui/hud/badges"), 0.5f);
 }
 
 const FButtonStyle& ApexUI::InvisibleButtonStyle()

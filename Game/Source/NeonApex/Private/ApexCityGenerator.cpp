@@ -136,6 +136,8 @@ FApexCityStats FApexCityGenerator::Build(FApexWorldContext& Ctx)
 	if (bHarborStyle)
 	{
 		BuildCables();
+		UE_LOG(LogApex, Log, TEXT("ApexCity: overhead: track spans %d (lantern %d) at m [%s ], cross-street lanterns %d, sidewalk poles %d"),
+			StatTrackSpans, StatTrackSpanLanterns, *StatSpanAt, StatCrossLanterns, StatSidePoles);
 	}
 	Result.bStreetLights = PkStreetLight.Num() > 0;
 	if (Result.bStreetLights)
@@ -199,6 +201,12 @@ void FApexCityGenerator::Setup(FApexWorldContext& Ctx)
 	ResolvePieces();
 	BuildField();
 
+	LampSpots.Reset();
+	StatTrackSpans = 0;
+	StatTrackSpanLanterns = 0;
+	StatCrossLanterns = 0;
+	StatSidePoles = 0;
+	StatSpanAt.Reset();
 	FrontMask.SetNum(TrackPtr->GetNumRoads());
 	for (int32 R = 0; R < TrackPtr->GetNumRoads(); ++R)
 	{
@@ -411,6 +419,16 @@ void FApexCityGenerator::ResolvePieces()
 		ResolvePiece(EApexPiece::RoofProp, PkRoofProp);
 	}
 	ResolveNames(ApexCity::GetFarTowers(), PkFarTowers);
+	ResolveNames(ApexCity::GetRoofClusters(), PkRoofClusters);
+	ResolveNames(ApexCity::GetWallScreens(), PkScreens);
+	ResolveNames({ ApexCity::FNameWeight{ TEXT("SM_Ovh_UtilityPole_A"), 1.f }, ApexCity::FNameWeight{ TEXT("SM_Ovh_UtilityPole_C"), 0.6f } }, PkPoles);
+	ResolveName(TEXT("SM_Ovh_CableSpan_24m_Slack"), PkCableAcross);
+	ResolveName(TEXT("SM_Ovh_CableSpan_24m_Taut"), PkCableAlong);
+	ResolveName(TEXT("SM_Ovh_LanternString_20m_Red"), PkLantern20[0]);
+	ResolveName(TEXT("SM_Ovh_LanternString_20m_Neon"), PkLantern20[1]);
+	ResolveName(TEXT("SM_Ovh_LanternString_12m_Red"), PkLantern12);
+	ResolveName(TEXT("SM_Ovh_TrafficSpan_20m"), PkTrafficSpan);
+	ResolveName(TEXT("SM_Street_TreePit"), PkTreePit);
 
 	FPick Holo;
 	if (ResolveName(TEXT("SM_Prop_HoloAdPillar"), Holo))
@@ -1382,11 +1400,40 @@ bool FApexCityGenerator::BuildOverpassAt(int32 SampleIndex)
 			}
 			Len = Dd + 1250.f;
 		}
-		if (Len < 15000.f)
+		// The deck ends in a 42 x 42 m building (below): its whole footprint has to be free land, or it lands on
+		// another road (the harbor shortcut by the yard kicker got a 58 m cube this way). Pull the end back until it fits.
+		float Snapped = FMath::FloorToFloat(Len / 2500.f) * 2500.f;
+		const FVector2D Dir = R2 * Side;
+		auto EndFits = [&](float L)
+		{
+			const FVector2D BC = P2 + Dir * (H + L + 1800.f);
+			if (!Query->FootprintClear(BC, Dir, 2100.f, 2100.f, 300.f) || Query->RoadClearance(BC, 6000.f) < 3300.f || FieldDist(BC) < 3600.f)
+			{
+				return false;
+			}
+			for (int32 Cx = -1; Cx <= 1; ++Cx)
+			{
+				for (int32 Cy = -1; Cy <= 1; ++Cy)
+				{
+					const FVector2D Pt = BC + Dir * (Cx * 2100.f) + Rot90(Dir) * (Cy * 2100.f);
+					if (!Terrain.IsInside(Pt) || Query->InWater(Pt, 300.f) || Query->IsOccupied(Pt) || Query->RoadClearance(Pt, 1500.f) < 600.f ||
+						FMath::Abs(Query->GroundHeight(Pt) - RoadZ) > 800.f)
+					{
+						return false;
+					}
+				}
+			}
+			return true;
+		};
+		while (Snapped >= 15000.f && !EndFits(Snapped))
+		{
+			Snapped -= 2500.f;
+		}
+		if (Len < 15000.f || Snapped < 15000.f)
 		{
 			return false;
 		}
-		SideLen[K] = FMath::FloorToFloat(Len / 2500.f) * 2500.f;
+		SideLen[K] = Snapped;
 	}
 	for (float L = -H; L <= H; L += 500.f)
 	{
@@ -2039,6 +2086,9 @@ void FApexCityGenerator::BuildFrontRun(int32 Road, float Side, const TArray<int3
 	Segs.Add({ BlockStart, L, false });
 
 	const bool bCorners = PkCorner.Num() > 0;
+	RunReserved.Reset();
+	FacadeArcs.Reset();
+	RunCross.Reset();
 	for (int32 Sg = 0; Sg < Segs.Num(); ++Sg)
 	{
 		const FSeg& Seg = Segs[Sg];
@@ -2062,22 +2112,78 @@ void FApexCityGenerator::BuildFrontRun(int32 Road, float Side, const TArray<int3
 		const ApexCity::FZoneProfile& Zp = ApexCity::GetZoneProfile(Zone);
 		TArray<FPick> Facades;
 		ResolveNames(Zp.Facades, Facades);
-		float A = Seg.A0;
-		int32 Serial = 0;
-		while (Seg.A1 - A >= 1000.f)
+
+		// Corner building: its chamfer (local front-right, the +X end) goes to the cross street. Local +X runs with the
+		// arc on one side of the road and against it on the other, so the corner sits at the block end or the start.
+		const FPick* CornerPk = nullptr;
+		for (const FPick& F : Facades)
 		{
-			const bool bWantFacade = Stream.FRand() < (Facades.Num() > 0 ? Zp.FacadeShare : Zp.FacadeShare * 0.6f) || PkShopfront.Num() == 0;
+			ApexCity::FFacadeRoof Fr;
+			if (ApexCity::GetFacadeRoof(F.Name, Fr) && Fr.bChamferRight)
+			{
+				CornerPk = &F;
+			}
+		}
+		const FRunPt Pmid = RunAt(Pts, Arc, (Seg.A0 + Seg.A1) * 0.5f);
+		const FVector2D LocalX = YawDir(ApexWorldMath::YawForLocalY(-Pmid.N));
+		const FVector2D ArcDir = RunAt(Pts, Arc, FMath::Min(Seg.A1, (Seg.A0 + Seg.A1) * 0.5f + 200.f)).P - RunAt(Pts, Arc, FMath::Max(Seg.A0, (Seg.A0 + Seg.A1) * 0.5f - 200.f)).P;
+		const bool bXWithArc = Dot2(LocalX, ArcDir) >= 0.f;
+
+		float A = Seg.A0;
+		float ALim = Seg.A1;
+		if (CornerPk && bNextCross && bXWithArc && Stream.FRand() < 0.75f)
+		{
+			const float Wc = (float)(CornerPk->Box.Max.X - CornerPk->Box.Min.X);
+			if (Seg.A1 - Seg.A0 >= Wc + 1000.f && PlaceFacadeBuilding(Pts, Arc, Seg.A1 - Wc, Wc, Zone, CornerPk) > 0.f)
+			{
+				FacadeArcs.Add(FVector2D(Seg.A1 - Wc, Seg.A1));
+				ALim = Seg.A1 - Wc;
+			}
+		}
+		if (CornerPk && bPrevCross && !bXWithArc && Stream.FRand() < 0.75f)
+		{
+			const float Used = PlaceFacadeBuilding(Pts, Arc, A, ALim - A, Zone, CornerPk);
+			if (Used > 0.f)
+			{
+				FacadeArcs.Add(FVector2D(A, A + Used));
+				A += Used;
+			}
+		}
+		if (bPrevCross)
+		{
+			PlaceCorners(Road, Pts, Arc, Seg.A0, Seg.A1, true, Zone);
+		}
+		if (bNextCross)
+		{
+			PlaceCorners(Road, Pts, Arc, Seg.A0, Seg.A1, false, Zone);
+		}
+
+		int32 Serial = 0;
+		const bool bAlleys = Zone == EZone::OldTown || Zone == EZone::Market;
+		while (ALim - A >= 800.f)
+		{
+			const bool bWantFacade = Stream.FRand() < (Facades.Num() > 0 ? Zp.FacadeShare : Zp.FacadeShare * 0.6f) || PkShopfront.Num() == 0 || ALim - A < 1000.f;
 			if (bWantFacade)
 			{
-				const float Used = PlaceFacadeBuilding(Pts, Arc, A, Seg.A1 - A, Zone);
+				const float Used = PlaceFacadeBuilding(Pts, Arc, A, ALim - A, Zone);
 				if (Used > 0.f)
 				{
+					FacadeArcs.Add(FVector2D(A, A + Used));
 					A += Used;
+					// Now and then a narrow service alley between two buildings.
+					if (bAlleys && ALim - A > 2000.f && Stream.FRand() < 0.12f)
+					{
+						A += 300.f;
+					}
 					continue;
 				}
 			}
+			if (ALim - A < 1000.f)
+			{
+				break;
+			}
 			const int32 Mods = Stream.RandRange(2, 4);
-			for (int32 M = 0; M < Mods && Seg.A1 - A >= 1000.f; ++M)
+			for (int32 M = 0; M < Mods && ALim - A >= 1000.f; ++M)
 			{
 				PlaceShopModule(RunAt(Pts, Arc, A), RunAt(Pts, Arc, A + 1000.f), Zone, Serial++);
 				A += 1000.f;
@@ -2088,6 +2194,12 @@ void FApexCityGenerator::BuildFrontRun(int32 Road, float Side, const TArray<int3
 			PlaceBackBuildings(Pts, Arc, Seg.A0, Seg.A1, Zone);
 		}
 		PlaceStreetDressing(Road, Pts, Arc, Seg.A0, Seg.A1, Zone, 800.f);
+	}
+
+	// Lantern strings over the cross streets, between the two corner buildings (both stand by now).
+	for (const FCrossInfo& Cs : RunCross)
+	{
+		PlaceCrossLanterns(Cs);
 	}
 }
 
@@ -2194,18 +2306,27 @@ void FApexCityGenerator::PlaceShopModule(const FRunPt& P0, const FRunPt& P1, Ape
 	++Result.Buildings;
 }
 
-float FApexCityGenerator::PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float MaxLen, ApexCity::EZone Zone)
+float FApexCityGenerator::PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float MaxLen, ApexCity::EZone Zone, const FPick* Forced)
 {
 	const ApexCity::FZoneProfile& Zp = ApexCity::GetZoneProfile(Zone);
 	TArray<FPick> Facades;
-	ResolveNames(Zp.Facades, Facades);
-	const FStyle St{ EApexWorldLayer::Street, true, true, 0.f, true, 0 };
-	for (int32 Try = 0; Try < 3; ++Try)
+	if (!Forced)
 	{
-		const FPick* Pk = PickFrom(Facades, Stream);
+		ResolveNames(Zp.Facades, Facades);
+		// The corner building's chamfer only reads at a corner (PlaceCorners / BuildFrontRun put it there).
+		Facades.RemoveAll([](const FPick& F)
+		{
+			ApexCity::FFacadeRoof Fr;
+			return ApexCity::GetFacadeRoof(F.Name, Fr) && Fr.bChamferRight;
+		});
+	}
+	const FStyle St{ EApexWorldLayer::Street, true, true, 0.f, true, 0 };
+	for (int32 Try = 0; Try < (Forced ? 1 : 3); ++Try)
+	{
+		const FPick* Pk = Forced ? Forced : PickFrom(Facades, Stream);
 		const float W = Pk ? (float)(Pk->Box.Max.X - Pk->Box.Min.X) : Stream.FRandRange(1200.f, 2400.f);
 		const float Dp = Pk ? (float)(Pk->Box.Max.Y - Pk->Box.Min.Y) : Stream.FRandRange(1200.f, 2000.f);
-		if (W > MaxLen || W < 400.f)
+		if (W > MaxLen + 1.f || W < 400.f)
 		{
 			continue;
 		}
@@ -2244,8 +2365,22 @@ float FApexCityGenerator::PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const T
 			BuildingCD(CD, Zp.LitBonus);
 			const FTransform X = PlaceFront(*Pk, A, B, -N, Z, 1.f);
 			AddPiece(*Pk, X, St, CD);
-			PlaceRoofDressing(*Pk, X, -N, 0.f);
-			PlaceBuildingSigns(O.C - N * (Dp * 0.5f), -N, Along, W, Z, (float)Pk->Box.Max.Z, 1);
+			ApexCity::FFacadeRoof Fr;
+			if (ApexCity::GetFacadeRoof(Pk->Name, Fr))
+			{
+				PlaceFacadeRoof(*Pk, X, -N, Zone);
+				PlaceFacadeSigns(*Pk, X, Zone);
+				if ((Result.Buildings & 1) == 0)
+				{
+					// Warm spill from the ground-floor shops onto the sidewalk.
+					Light(To3(O.C - N * (Dp * 0.5f + 250.f), Z + 280.f), FLinearColor(1.f, 0.82f, 0.6f), 1800.f, 1300.f, 1);
+				}
+			}
+			else
+			{
+				PlaceRoofDressing(*Pk, X, -N, 0.f);
+				PlaceBuildingSigns(O.C - N * (Dp * 0.5f), -N, Along, W, Z, (float)Pk->Box.Max.Z, 1);
+			}
 		}
 		else
 		{
@@ -2258,6 +2393,202 @@ float FApexCityGenerator::PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const T
 		return W;
 	}
 	return 0.f;
+}
+
+// ------------------------------------------------------------------ facade buildings: signs, roofs
+
+namespace ApexCityGen
+{
+	/** Sign slots on the assembled facade buildings, in the building's local frame (front along +X at Y = 0, Z up).
+	 *  Picked from the placement JSONs where the facade has no balcony, AC unit, awning or built-in blade. */
+	enum class ESlot : uint8 { Blade, Box, Script, Icon, Screen };
+	struct FSignSlot
+	{
+		float X;
+		float Z;
+		ESlot Kind;
+	};
+	struct FSlotRow
+	{
+		const TCHAR* Name;
+		FSignSlot Slots[5];
+		int32 Num;
+	};
+	inline const FSlotRow* SignSlotsFor(const FName& Name)
+	{
+		static const FSlotRow Rows[] = {
+			{ TEXT("SM_Env_FacBld_NeonArcade5F"), { { 600.f, 1320.f, ESlot::Script }, { 200.f, 1640.f, ESlot::Icon }, { 1000.f, 1640.f, ESlot::Icon }, { 1140.f, 1000.f, ESlot::Blade }, { 60.f, 1000.f, ESlot::Blade } }, 5 },
+			{ TEXT("SM_Env_FacBld_OfficeBlock"), { { 40.f, 520.f, ESlot::Blade }, { 1000.f, 1250.f, ESlot::Screen }, { 1600.f, 330.f, ESlot::Box }, { 300.f, 2250.f, ESlot::Icon }, { 1700.f, 2250.f, ESlot::Script } }, 5 },
+			{ TEXT("SM_Env_FacBld_Tower16F"), { { 600.f, 900.f, ESlot::Screen }, { 600.f, 2500.f, ESlot::Script }, { 600.f, 4300.f, ESlot::Icon }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box } }, 3 },
+			{ TEXT("SM_Env_FacBld_Warehouse3F"), { { 700.f, 760.f, ESlot::Script }, { 40.f, 500.f, ESlot::Blade }, { 1700.f, 760.f, ESlot::Icon }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box } }, 3 },
+			{ TEXT("SM_Env_FacBld_CornerBuilding6F"), { { 30.f, 960.f, ESlot::Blade }, { 300.f, 1100.f, ESlot::Icon }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box } }, 2 },
+			{ TEXT("SM_Env_FacBld_Residential10F"), { { 800.f, 3850.f, ESlot::Icon }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box }, { 0.f, 0.f, ESlot::Box } }, 1 },
+		};
+		for (const FSlotRow& R : Rows)
+		{
+			if (Name == FName(R.Name))
+			{
+				return &R;
+			}
+		}
+		return nullptr;
+	}
+
+	/** Attach length of an overhead span from its name ("..._24m_..." -> 2400 cm). */
+	inline float SpanLength(const FName& Name)
+	{
+		TArray<FString> Parts;
+		Name.ToString().ParseIntoArray(Parts, TEXT("_"));
+		for (const FString& Part : Parts)
+		{
+			if (Part.Len() >= 2 && Part.EndsWith(TEXT("m")) && FChar::IsDigit(Part[0]))
+			{
+				return FCString::Atof(*Part.LeftChop(1)) * 100.f;
+			}
+		}
+		return 0.f;
+	}
+
+	/** Wire attach point (local) of a utility pole: the crossarm runs along local Y, wires leave along local X. */
+	inline FVector PoleWireTop(const FName& Name, float Lateral)
+	{
+		if (StartsWith(Name, TEXT("SM_Ovh_UtilityPole_C")))
+		{
+			return FVector(16.f, Lateral * 145.f, 996.f);
+		}
+		if (StartsWith(Name, TEXT("SM_Ovh_UtilityPole_B")))
+		{
+			return FVector(18.f, Lateral * 105.f, 1130.f);
+		}
+		return FVector(17.5f, Lateral * 110.f, 1080.f);
+	}
+}
+
+void FApexCityGenerator::PlaceFacadeSigns(const FPick& P, const FTransform& X, ApexCity::EZone Zone)
+{
+	const ApexCityGen::FSlotRow* Row = ApexCityGen::SignSlotsFor(P.Name);
+	if (!Row)
+	{
+		return;
+	}
+	const ApexCity::FZoneProfile& Zp = ApexCity::GetZoneProfile(Zone);
+	const FStyle Sign{ EApexWorldLayer::Street, false, false, 60000.f, true, 0 };
+	const FStyle Screen{ EApexWorldLayer::Street, false, false, 100000.f, true, 0 };
+	const float Yaw = (float)X.Rotator().Yaw;
+	const FVector2D Face = YawDir(Yaw + 90.f);   // local +Y: toward the road
+	const float FillChance = Zone == ApexCity::EZone::Docks ? 0.45f : 0.8f;
+	int32 Lit = 0;
+	bool bScreen = false;
+	for (int32 K = 0; K < Row->Num; ++K)
+	{
+		const ApexCityGen::FSignSlot& Sl = Row->Slots[K];
+		const TArray<FPick>* List = nullptr;
+		float Scale = Stream.FRandRange(1.f, 1.25f);
+		const FStyle* Style = &Sign;
+		switch (Sl.Kind)
+		{
+		case ApexCityGen::ESlot::Blade: List = &PkBlade; break;
+		case ApexCityGen::ESlot::Box: List = &PkBox; break;
+		case ApexCityGen::ESlot::Script: List = Stream.FRand() < 0.5f ? &PkScript : &PkBox; Scale = Stream.FRandRange(1.3f, 1.8f); break;
+		case ApexCityGen::ESlot::Icon: List = &PkIcon; Scale = Stream.FRandRange(1.4f, 2.f); break;
+		case ApexCityGen::ESlot::Screen: List = &PkScreens; Scale = 1.f; Style = &Screen; break;
+		}
+		const bool bWant = Sl.Kind == ApexCityGen::ESlot::Screen ? (!bScreen && Stream.FRand() < Zp.ScreenChance) : Stream.FRand() < FillChance;
+		if (!bWant || !List)
+		{
+			continue;
+		}
+		const FPick* Pk = PickFrom(*List, Stream);
+		if (!Pk || StartsWith(Pk->Name, TEXT("SM_Prop_NeonPoleSign")))
+		{
+			continue;
+		}
+		if (Sl.Kind == ApexCityGen::ESlot::Screen)
+		{
+			// Screens must fit the free wall: the big 17 m one only on the wide office front.
+			const float Wd = (float)(Pk->Box.Max.X - Pk->Box.Min.X);
+			const float FrontW = (float)(P.Box.Max.X - P.Box.Min.X);
+			if (Wd > FrontW * 0.6f)
+			{
+				continue;
+			}
+			bScreen = true;
+		}
+		const FVector W = X.TransformPosition(FVector(Sl.X, 6.f, Sl.Z));
+		AddPiece(*Pk, FTransform(FRotator(0.f, Yaw, 0.f), W, FVector(Scale)), *Style);
+		++Result.Props;
+		if ((Lit++ & 1) == 0)
+		{
+			const int32 Col = Stream.RandRange(0, ApexCity::NumSignColors() - 1);
+			Light(W + To3(Face) * 250.f + FVector(0.f, 0.f, (float)Pk->Box.Max.Z * Scale * 0.5f), ApexCity::SignColor(Col), 2200.f, 1800.f, 1);
+		}
+	}
+}
+
+void FApexCityGenerator::PlaceFacadeRoof(const FPick& P, const FTransform& X, const FVector2D& ToRoad, ApexCity::EZone Zone)
+{
+	ApexCity::FFacadeRoof Fr;
+	if (!ApexCity::GetFacadeRoof(P.Name, Fr))
+	{
+		return;
+	}
+	const FStyle Roof{ EApexWorldLayer::Near, false, false, 60000.f, false, 0 };
+	const float Yaw = (float)X.Rotator().Yaw;
+	// Clutter on the roof slab (not the parapet top), at least 1.5 m inside the parapet, off the stair hut and vents.
+	TArray<FVector> Taken = Fr.Avoid;
+	if (PkRoofProp.Num() > 0)
+	{
+		const float Area = Fr.Size.X * Fr.Size.Y / 1.0e4f;   // m2
+		const int32 Want = FMath::Clamp(FMath::RoundToInt(Area / 70.f * FMath::Min(DensityScale, 1.5f)), 2, 7);
+		int32 Placed = 0;
+		for (int32 Try = 0; Try < Want * 4 && Placed < Want; ++Try)
+		{
+			const FPick* Prop = PickFrom(PkRoofProp, Stream);
+			if (!Prop)
+			{
+				break;
+			}
+			const FVector Ext = Prop->Box.GetExtent();
+			const float R = (float)FMath::Max(Ext.X, Ext.Y);
+			const float Margin = 150.f + R;
+			if (Fr.Size.X - 2.f * Margin < 0.f || Fr.Size.Y - 2.f * Margin < 0.f)
+			{
+				continue;
+			}
+			const FVector Lp(Stream.FRandRange(Margin, Fr.Size.X - Margin), -Stream.FRandRange(Margin, Fr.Size.Y - Margin), Fr.RoofZ);
+			bool bFree = true;
+			for (const FVector& T : Taken)
+			{
+				bFree &= FVector2D::Distance(FVector2D(Lp.X, Lp.Y), FVector2D(T.X, T.Y)) > (float)T.Z + R + 60.f;
+			}
+			if (!bFree)
+			{
+				continue;
+			}
+			Taken.Add(FVector(Lp.X, Lp.Y, R));
+			const FVector W = X.TransformPosition(Lp);
+			AddPiece(*Prop, FTransform(FRotator(0.f, Yaw + Stream.RandRange(0, 3) * 90.f, 0.f), W), Roof);
+			++Placed;
+			++Result.Props;
+		}
+	}
+	// Now and then a lit roof sign along a wide front, behind the parapet, facing the road.
+	if (Fr.Size.X >= 1600.f && Zone != ApexCity::EZone::Docks && Stream.FRand() < 0.3f)
+	{
+		for (const FPick& Sign : PkRoofSign)
+		{
+			const float Wd = (float)(Sign.Box.Max.X - Sign.Box.Min.X);
+			if (!StartsWith(Sign.Name, TEXT("SM_Sign_Roof_")) || Wd > Fr.Size.X - 100.f)
+			{
+				continue;
+			}
+			const FVector W = X.TransformPosition(FVector(Fr.Size.X * 0.5f, -150.f, Fr.RoofZ));
+			AddPiece(Sign, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(ToRoad), 0.f), W), FStyle{ EApexWorldLayer::Near, false, false, 0.f, true, 0 });
+			Light(W + FVector(0.f, 0.f, 500.f) + To3(ToRoad) * 400.f, ApexCity::SignColor(1), 6000.f, 3500.f, 2);
+			++Result.Props;
+			break;
+		}
+	}
 }
 
 void FApexCityGenerator::PlaceBackBuildings(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone)
@@ -2399,8 +2730,39 @@ void FApexCityGenerator::PlaceRoofDressing(const FPick& P, const FTransform& X, 
 	const FStyle Roof{ EApexWorldLayer::Near, false, false, 90000.f, true, 0 };
 	const FStyle Glow{ EApexWorldLayer::Mid, false, false, 0.f, false, 0 };
 	const bool bFlat = ApexCity::IsFlatRoofBuilding(P.Name);
+	{
+		// Assembled facade buildings: their UCX top is the parapet, so they use the roof slab table instead.
+		ApexCity::FFacadeRoof Fr;
+		if (ApexCity::GetFacadeRoof(P.Name, Fr))
+		{
+			PlaceFacadeRoof(P, X, ToRoad, ApexCity::EZone::Downtown);
+			return;
+		}
+	}
 
-	if (bFlat && P.Roofs.Num() > 0 && PkRoofProp.Num() > 0)
+	// A merged rooftop cluster (plant, telecom, water tanks...) on a big open roof, its +X edge toward the road.
+	bool bCluster = false;
+	if (bFlat && P.Roofs.Num() > 0 && PkRoofClusters.Num() > 0 && Stream.FRand() < 0.6f)
+	{
+		const FBox& Rf = P.Roofs[0];
+		bool bOpen = (Rf.Max.X - Rf.Min.X) * Scale.X >= 2050.f && (Rf.Max.Y - Rf.Min.Y) * Scale.Y >= 2050.f;
+		for (const FBox& Other : P.Roofs)
+		{
+			bOpen &= !(Other.Max.Z > Rf.Max.Z + 50.f && Other.Min.X < Rf.Max.X && Other.Max.X > Rf.Min.X && Other.Min.Y < Rf.Max.Y && Other.Max.Y > Rf.Min.Y);
+		}
+		if (bOpen)
+		{
+			if (const FPick* Cl = PickFrom(PkRoofClusters, Stream))
+			{
+				const FVector W = X.TransformPosition(FVector(Rf.GetCenter().X, Rf.GetCenter().Y, Rf.Max.Z));
+				AddPiece(*Cl, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(ToRoad), 0.f), W), Roof);
+				++Result.Props;
+				bCluster = true;
+			}
+		}
+	}
+
+	if (bFlat && !bCluster && P.Roofs.Num() > 0 && PkRoofProp.Num() > 0)
 	{
 		const int32 Count = FMath::Max(1, FMath::RoundToInt(Stream.RandRange(3, 8) * FMath::Min(DensityScale, 1.5f)));
 		for (int32 K = 0; K < Count; ++K)
@@ -2658,15 +3020,161 @@ bool FApexCityGenerator::PlaceCrossStreet(const TArray<FRunPt>& Pts, const TArra
 			++Result.Props;
 		}
 	}
-	(void)Zone;
+	FCrossInfo Cs;
+	Cs.C = Pm.P;
+	Cs.N = N;
+	Cs.Along = Along;
+	Cs.Len = Len;
+	Cs.Zone = Zone;
+	RunCross.Add(Cs);
 
+	// Keep the asphalt itself free; the corner (frontage) buildings stand flush with the street edge (700 cm from its
+	// centre). Past the frontage depth (sidewalk + deepest facade building) keep the cross street's own sidewalks and
+	// its lamps (800 cm out) clear as before, so back / near-band buildings do not swallow them.
+	const float NearD = FMath::Min(Len, 2600.f);
 	FObb O;
-	O.C = Pm.P + N * (Len * 0.5f);
+	O.C = Pm.P + N * (NearD * 0.5f);
 	O.AX = N;
-	O.Half = FVector2D(Len * 0.5f, 700.f + 600.f);
+	O.Half = FVector2D(NearD * 0.5f, 660.f);
 	AddObb(O);
+	if (Len > NearD + 100.f)
+	{
+		FObb Far;
+		Far.C = Pm.P + N * ((NearD + Len) * 0.5f);
+		Far.AX = N;
+		Far.Half = FVector2D((Len - NearD) * 0.5f, 1300.f);
+		AddObb(Far);
+	}
 	return true;
 }
+
+void FApexCityGenerator::PlaceCrossLanterns(const FCrossInfo& Cs)
+{
+	if (!ApexCity::GetZoneProfile(Cs.Zone).bLanterns || !PkLantern12.IsValid())
+	{
+		return;
+	}
+	// Both flanks must be buildings. The block's last building often stops a few metres short of the corner (the
+	// frontage fill leaves up to 8 m), so walk out from the street edge to the first building face on each side, then
+	// hang 1..2 strings between the faces at 8 m: the 12 m string up to 15 m, the 20 m one from there to 25 m.
+	const FStyle Span{ EApexWorldLayer::Street, false, false, 40000.f, true, 0 };
+	auto FaceAt = [&](const FVector2D& Mid, const FVector2D& Dir)
+	{
+		for (float Lat = 720.f; Lat <= 1500.f; Lat += 40.f)
+		{
+			if (!ObbFree(FObb{ Mid + Dir * Lat, Dir, FVector2D(20.f, 20.f) }, 0.f))
+			{
+				return Lat - 20.f;
+			}
+		}
+		return -1.f;
+	};
+	int32 Hung = 0;
+	for (float D = 900.f; D <= 1500.f && D < Cs.Len; D += 600.f)
+	{
+		const FVector2D Mid = Cs.C + Cs.N * D;
+		const float Fl = FaceAt(Mid, -Cs.Along);
+		const float Fr = Fl > 0.f ? FaceAt(Mid, Cs.Along) : -1.f;
+		if (Fl < 0.f || Fr < 0.f || Stream.FRand() < 0.25f)
+		{
+			continue;
+		}
+		const float Width = Fl + Fr;
+		const FPick* Pk = Width <= 1500.f ? &PkLantern12 : (Width <= 2500.f && PkLantern20[0].IsValid() ? &PkLantern20[((Hung & 1) != 0 && PkLantern20[1].IsValid()) ? 1 : 0] : nullptr);
+		if (!Pk)
+		{
+			continue;
+		}
+		const FVector2D L = Mid - Cs.Along * Fl;
+		const FVector2D R = Mid + Cs.Along * Fr;
+		const float Z = FMath::Max(Query->GroundHeight(L), Query->GroundHeight(R)) + 820.f;
+		const FVector A3 = To3(L, Z);
+		const FVector B3 = To3(R, Z + Stream.FRandRange(-60.f, 60.f));
+		if (!AirClear((A3 + B3) * 0.5f, 300.f))
+		{
+			continue;
+		}
+		PlaceSpan(*Pk, A3, B3, Span);
+		++StatCrossLanterns;
+		if ((Hung++ & 1) == 0)
+		{
+			Light((A3 + B3) * 0.5f - FVector(0.f, 0.f, 200.f), ApexCity::SignColor(4), 1600.f, 1400.f, 1);
+		}
+	}
+}
+
+void FApexCityGenerator::PlaceSpan(const FPick& Span, const FVector& A, const FVector& B, const FStyle& St)
+{
+	if (!Span.IsValid())
+	{
+		return;
+	}
+	const float L = SpanLength(Span.Name) > 0.f ? SpanLength(Span.Name) : FMath::Max((float)Span.Box.Max.X, 100.f);
+	const FVector D = B - A;
+	const float Horiz = (float)FVector2D(D.X, D.Y).Size();
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2((float)D.Y, (float)D.X));
+	const float Pitch = FMath::RadiansToDegrees(FMath::Atan2((float)D.Z, Horiz));
+	AddPiece(Span, FTransform(FRotator(Pitch, Yaw, 0.f), A, FVector((float)D.Size() / L, 1.f, 1.f)), St);
+	++Result.Props;
+}
+
+bool FApexCityGenerator::IsReserved(float A, float Half) const
+{
+	for (const FVector2D& R : RunReserved)
+	{
+		if (A + Half > R.X && A - Half < R.Y)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool FApexCityGenerator::NearLamp(const FVector2D& P, float Radius) const
+{
+	const double R2 = (double)Radius * Radius;
+	for (const FVector2D& L : LampSpots)
+	{
+		if (FVector2D::DistSquared(L, P) < R2)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void FApexCityGenerator::PlaceCorners(int32 Road, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, bool bAtStart, ApexCity::EZone Zone)
+{
+	// A merged street cluster (noodle corner, cafe terrace, bus stop, moto parking...) on the race sidewalk's first
+	// 10 m run past the corner piece. Pivot on the curb line mid-run, +X toward the road, content 0..5 m back.
+	const ApexCity::FZoneProfile& Zp = ApexCity::GetZoneProfile(Zone);
+	if (Zp.Clusters.Num() == 0 || A1 - A0 < 4000.f || Stream.FRand() > 0.6f)
+	{
+		return;
+	}
+	TArray<FPick> Clusters;
+	ResolveNames(Zp.Clusters, Clusters);
+	const FPick* Pk = PickFrom(Clusters, Stream);
+	if (!Pk)
+	{
+		return;
+	}
+	const float Lead = PkCorner.Num() > 0 ? 1000.f : 300.f;
+	const float Mid = bAtStart ? A0 + Lead + 500.f : A1 - Lead - 500.f;
+	const FRunPt P = RunAt(Pts, Arc, Mid);
+	const FRunPt Pa = RunAt(Pts, Arc, Mid - 500.f);
+	const FRunPt Pb = RunAt(Pts, Arc, Mid + 500.f);
+	// Straight curb only: the cluster is a rigid 10 m piece.
+	if (FMath::Abs(Dot2(P.P - (Pa.P + Pb.P) * 0.5f, P.N)) > 40.f)
+	{
+		return;
+	}
+	(void)Road;
+	AddPiece(*Pk, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(-P.N), 0.f), To3(P.P, P.Z + SidewalkTop)), FStyle{ EApexWorldLayer::Street, false, true, 30000.f, false, 0 });
+	RunReserved.Add(FVector2D(Mid - 550.f, Mid + 550.f));
+	++Result.Props;
+}
+
 
 void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone, float FacadeZTop)
 {
@@ -2686,9 +3194,14 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 	{
 		for (float A = A0 + 600.f; A < A1 - 300.f; A += LightEvery)
 		{
+			if (IsReserved(A, 150.f))
+			{
+				continue;
+			}
 			const FRunPt P = RunAt(Pts, Arc, A);
 			const FTransform X(FRotator(0.f, ApexWorldMath::YawForLocalX(-P.N), 0.f), To3(P.P + P.N * 70.f, P.Z + SidewalkTop));
 			AddPiece(PkStreetLight[0], X, Lamp);
+			LampSpots.Add(P.P + P.N * 70.f);
 			++Result.Props;
 			const bool bStart = Road == 0 && Samples.IsValidIndex(P.Sample) && FMath::Min(Samples[P.Sample].Distance, Lap - Samples[P.Sample].Distance) < 25000.f;
 			if ((LightSerial++ % 3) == 0 || bStart)
@@ -2705,6 +3218,126 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 		}
 	}
 
+	// Lamp arcs of this block, so the street furniture below keeps 3 m off the lamp posts.
+	auto OffLamps = [&](float A, float Clear)
+	{
+		const float FromLamp = FMath::Fmod(A - A0 - 600.f + LightEvery * 10.f, LightEvery);
+		return PkStreetLight.Num() == 0 || (FromLamp >= Clear && FromLamp <= LightEvery - Clear);
+	};
+	const FStyle Tree{ EApexWorldLayer::Street, false, true, 30000.f, false, 0 };
+	const FStyle Furniture{ EApexWorldLayer::Street, false, true, 20000.f, false, 0 };
+	const FStyle Small{ EApexWorldLayer::Street, false, false, 15000.f, false, 0 };
+
+	// Utility poles with cables strung pole to pole along the sidewalk (old town, market, docks).
+	if (Zp.bUtilityPoles && Stream.FRand() < 0.6f)
+	{
+		PlaceUtilityPoles(Pts, Arc, A0, A1);
+	}
+
+	// Street trees in pits, between the lamps (1.8 m in from the curb so the crowns stay over the sidewalk).
+	if (Zp.TreeEveryM > 0.f)
+	{
+		TArray<FPick> Trees;
+		ResolveNames(Zp.Trees, Trees);
+		for (float A = A0 + Stream.FRandRange(400.f, 1000.f); A < A1 - 400.f; A += Zp.TreeEveryM * 100.f * Stream.FRandRange(0.85f, 1.15f))
+		{
+			if (!OffLamps(A, 350.f) || IsReserved(A, 250.f))
+			{
+				continue;
+			}
+			const FPick* Pk = PickFrom(Trees, Stream);
+			if (!Pk)
+			{
+				break;
+			}
+			const FRunPt P = RunAt(Pts, Arc, A);
+			const FVector Base = To3(P.P + P.N * 180.f, P.Z + SidewalkTop);
+			const float Yaw = ApexWorldMath::YawForLocalX(-P.N);
+			if (PkTreePit.IsValid())
+			{
+				AddPiece(PkTreePit, FTransform(FRotator(0.f, Yaw, 0.f), Base), Small);
+			}
+			AddPiece(*Pk, FTransform(FRotator(0.f, Yaw + Stream.FRandRange(-40.f, 40.f), 0.f), Base, FVector(Stream.FRandRange(0.9f, 1.12f))), Tree);
+			RunReserved.Add(FVector2D(A - 250.f, A + 250.f));
+			Result.Props += 2;
+		}
+	}
+
+	// Planters / hedges along the building line (long axis along the street).
+	if (Zp.PlanterEveryM > 0.f)
+	{
+		TArray<FPick> Planters;
+		ResolveNames(Zp.Planters, Planters);
+		for (float A = A0 + Stream.FRandRange(800.f, 2000.f); A < A1 - 400.f; A += Zp.PlanterEveryM * 100.f * Stream.FRandRange(0.8f, 1.2f))
+		{
+			if (IsReserved(A, 200.f))
+			{
+				continue;
+			}
+			const FPick* Pk = PickFrom(Planters, Stream);
+			if (!Pk)
+			{
+				break;
+			}
+			const FRunPt P = RunAt(Pts, Arc, A);
+			AddPiece(*Pk, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(Rot90(P.N)), 0.f), To3(P.P + P.N * 420.f, P.Z + SidewalkTop)), Small);
+			RunReserved.Add(FVector2D(A - 200.f, A + 200.f));
+			++Result.Props;
+		}
+	}
+
+	// Food stalls, kiosks, bus shelters and cafe sets facing the road.
+	if (Zp.StallEveryM > 0.f)
+	{
+		TArray<FPick> Stalls;
+		ResolveNames(Zp.Stalls, Stalls);
+		for (float A = A0 + Stream.FRandRange(1000.f, 2500.f); A < A1 - 500.f; A += Zp.StallEveryM * 100.f * Stream.FRandRange(0.75f, 1.25f))
+		{
+			if (!OffLamps(A, 300.f) || IsReserved(A, 280.f))
+			{
+				continue;
+			}
+			const FPick* Pk = PickFrom(Stalls, Stream);
+			if (!Pk)
+			{
+				break;
+			}
+			const FRunPt P = RunAt(Pts, Arc, A);
+			AddPiece(*Pk, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(-P.N), 0.f), To3(P.P + P.N * 340.f, P.Z + SidewalkTop)), Furniture);
+			RunReserved.Add(FVector2D(A - 280.f, A + 280.f));
+			++Result.Props;
+		}
+	}
+
+	// Rows of parked motorbikes on the sidewalk edge, nose to the shops.
+	if (Zp.BikeRowEveryM > 0.f)
+	{
+		TArray<FPick> Bikes;
+		ResolveNames(Zp.Bikes, Bikes);
+		for (float A = A0 + Stream.FRandRange(1500.f, 3000.f); A < A1 - 800.f; A += Zp.BikeRowEveryM * 100.f * Stream.FRandRange(0.8f, 1.2f))
+		{
+			const int32 Num = Stream.RandRange(3, 5);
+			const float Half = Num * 55.f + 50.f;
+			if (!OffLamps(A, Half + 120.f) || IsReserved(A, Half))
+			{
+				continue;
+			}
+			for (int32 K = 0; K < Num; ++K)
+			{
+				const FPick* Pk = PickFrom(Bikes, Stream);
+				if (!Pk)
+				{
+					break;
+				}
+				const float Ab = A - Half + 100.f + K * 110.f;
+				const FRunPt P = RunAt(Pts, Arc, Ab);
+				AddPiece(*Pk, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(P.N) + Stream.FRandRange(-8.f, 8.f), 0.f), To3(P.P + P.N * 190.f, P.Z + SidewalkTop)), Small);
+				++Result.Props;
+			}
+			RunReserved.Add(FVector2D(A - Half, A + Half));
+		}
+	}
+
 	// Small props, 0..2 per 10 m by zone weight, kept off the lamp and palm spots.
 	TArray<FPick> Props;
 	ResolveNames(Zp.Props, Props);
@@ -2716,8 +3349,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			for (int32 C = 0; C < Count; ++C)
 			{
 				const float Ap = A + Stream.FRandRange(100.f, 900.f);
-				const float FromLamp = FMath::Fmod(Ap - A0 - 600.f + LightEvery * 10.f, LightEvery);
-				if (FromLamp < 200.f || FromLamp > LightEvery - 200.f)
+				if (!OffLamps(Ap, 200.f) || IsReserved(Ap, 120.f))
 				{
 					continue;
 				}
@@ -2729,7 +3361,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 				}
 				const float Lat = Stream.FRandRange(230.f, 420.f);
 				const float Yaw = ApexWorldMath::YawForLocalX(-P.N) + (Stream.FRand() < 0.3f ? 90.f : 0.f) + Stream.FRandRange(-6.f, 6.f);
-				AddPiece(*Pk, FTransform(FRotator(0.f, Yaw, 0.f), To3(P.P + P.N * Lat, P.Z + SidewalkTop)), Prop);
+				AddPiece(*Pk, FTransform(FRotator(0.f, Yaw, 0.f), To3(P.P + P.N * Lat, P.Z + SidewalkTop)), StartsWith(Pk->Name, TEXT("SM_Street_")) ? Small : Prop);
 				++Result.Props;
 			}
 		}
@@ -2788,6 +3420,16 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 	int32 SignCount = 0;
 	for (float A = A0 + Stream.FRandRange(300.f, 1200.f); A < A1 - 300.f; A += Stream.FRandRange(Zp.SignEveryM.X, Zp.SignEveryM.Y) * 100.f)
 	{
+		// Facade buildings carry their own blades and wall signs (PlaceFacadeSigns).
+		bool bOnFacade = false;
+		for (const FVector2D& F : FacadeArcs)
+		{
+			bOnFacade |= A > F.X - 150.f && A < F.Y + 150.f;
+		}
+		if (bOnFacade)
+		{
+			continue;
+		}
 		const FRunPt P = RunAt(Pts, Arc, A);
 		const FVector2D Wall = P.P + P.N * SidewalkDepth;
 		const FVector2D Along = Rot90(P.N);
@@ -2864,6 +3506,72 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 	}
 }
 
+void FApexCityGenerator::PlaceUtilityPoles(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1)
+{
+	if (PkPoles.Num() == 0 || !PkCableAlong.IsValid() || A1 - A0 < 5000.f)
+	{
+		return;
+	}
+	// Poles 1 m in from the curb every ~24 m, nudged off the lamps; two cables per bay from crossarm to crossarm.
+	const FStyle Pole{ EApexWorldLayer::Street, false, true, 40000.f, false, 0 };
+	const FStyle Wire{ EApexWorldLayer::Street, false, false, 40000.f, false, 0 };
+	const FPick* Pk = PickFrom(PkPoles, Stream);
+	if (!Pk)
+	{
+		return;
+	}
+	bool bHavePrev = false;
+	FTransform Prev;
+	float PrevA = 0.f;
+	for (float A = A0 + Stream.FRandRange(600.f, 1500.f); A < A1 - 600.f; A += 2400.f)
+	{
+		float Ap = A;
+		FRunPt P = RunAt(Pts, Arc, Ap);
+		for (int32 Nudge = 0; Nudge < 3 && (NearLamp(P.P + P.N * 100.f, 300.f) || IsReserved(Ap, 150.f)); ++Nudge)
+		{
+			Ap += 250.f;
+			P = RunAt(Pts, Arc, Ap);
+		}
+		if (NearLamp(P.P + P.N * 100.f, 300.f) || IsReserved(Ap, 150.f) || Ap > A1 - 400.f)
+		{
+			bHavePrev = false;
+			continue;
+		}
+		// Local X along the street (direction of increasing arc), crossarm across it.
+		const FVector2D Along = (RunAt(Pts, Arc, Ap + 100.f).P - RunAt(Pts, Arc, Ap - 100.f).P).GetSafeNormal();
+		const FTransform X(FRotator(0.f, ApexWorldMath::YawForLocalX(Along), 0.f), To3(P.P + P.N * 100.f, P.Z + SidewalkTop));
+		// Keep the poles and their wires out of any jump's flight envelope (kickers on the shortcuts).
+		if (!AirClear(X.TransformPosition(PoleWireTop(Pk->Name, 0.f)), 400.f))
+		{
+			bHavePrev = false;
+			continue;
+		}
+		AddPiece(*Pk, X, Pole);
+		RunReserved.Add(FVector2D(Ap - 150.f, Ap + 150.f));
+		LampSpots.Add(P.P + P.N * 100.f);   // the track-crossing spans (BuildSpanAcross) keep their poles off this one
+		++Result.Props;
+		++StatSidePoles;
+		if (bHavePrev)
+		{
+			const float Gap = Ap - PrevA;
+			if (Gap > 1900.f && Gap < 3000.f)
+			{
+				for (const float Lat : { -1.f, 1.f })
+				{
+					// Previous pole's +X faces this one; this pole's wires leave its back (-X) side.
+					const FVector Fa = Prev.TransformPosition(PoleWireTop(Pk->Name, Lat));
+					FVector Lb = PoleWireTop(Pk->Name, Lat);
+					Lb.X = -Lb.X;
+					PlaceSpan(PkCableAlong, Fa, X.TransformPosition(Lb), Wire);
+				}
+			}
+		}
+		Prev = X;
+		PrevA = Ap;
+		bHavePrev = true;
+	}
+}
+
 // =================================================================================================== cables, lap lights, boards
 
 void FApexCityGenerator::BuildCables()
@@ -2898,6 +3606,10 @@ void FApexCityGenerator::BuildCables()
 		}
 		const FVector2D P2 = To2(S.Location);
 		const FVector2D R2 = Flat(S.Right);
+		if (BuildSpanAcross(I, Count))
+		{
+			continue;
+		}
 		const float Off = S.HalfWidth + WallT + CurbGap + 450.f;
 		const float Z = (float)S.Location.Z + Stream.FRandRange(1100.f, 1400.f);
 		const FVector L = To3(P2 - R2 * Off, Z);
@@ -2938,6 +3650,130 @@ void FApexCityGenerator::BuildCables()
 		}
 		++Result.Props;
 	}
+}
+
+bool FApexCityGenerator::BuildSpanAcross(int32 SampleIndex, int32& Count)
+{
+	// Imported kit: a utility pole 1 m in from each curb and a span between the crossarms, 10 m up: plain cables,
+	// paper lanterns (market / old town feel) or a traffic-signal span. The lowest point stays above 7.5 m.
+	if (PkPoles.Num() == 0 || !PkCableAcross.IsValid())
+	{
+		return false;
+	}
+	// The pole sites must keep 3 m off the street lamps and the sidewalk utility poles (same 1 m curb line): slide the
+	// crossing up to ~10 m along the road to find a clear pair, else skip this spot (no procedural fallback either).
+	const FApexTrackRoad& Main = TrackPtr->GetRoad(0);
+	const int32 Step = FMath::Max(1, FMath::RoundToInt(200.f / FMath::Max(Main.Spacing, 1.f)));
+	int32 Found = INDEX_NONE;
+	FVector Base[2];
+	for (int32 Try = 0; Try < 11 && Found == INDEX_NONE; ++Try)
+	{
+		const int32 J = SampleIndex + ((Try & 1) ? 1 : -1) * ((Try + 1) / 2) * Step;
+		if (!Main.Samples.IsValidIndex(J) || !FrontMask[0].IsValidIndex(J) || (FrontMask[0][J] & 3) != 3 || Main.Samples[J].bTunnel || !Main.Samples[J].bRoad)
+		{
+			continue;
+		}
+		const FApexTrackSample& Sj = Main.Samples[J];
+		const FVector2D Pj = To2(Sj.Location);
+		const FVector2D Rj = Flat(Sj.Right);
+		const float Off = Sj.HalfWidth + WallT + CurbGap + 100.f;
+		bool bClear = true;
+		for (int32 K = 0; K < 2 && bClear; ++K)
+		{
+			const float Side = K == 0 ? -1.f : 1.f;
+			const FVector2D Pp = Pj + Rj * (Side * Off);
+			bClear = !NearLamp(Pp, 300.f) && !Query->InWater(Pp, 100.f);
+			const float G = FMath::Clamp(Query->GroundHeight(Pp + Rj * (Side * 150.f)) + 40.f, (float)Sj.Location.Z - 160.f, (float)Sj.Location.Z + 30.f);
+			Base[K] = To3(Pp, G + SidewalkTop);
+		}
+		if (bClear)
+		{
+			Found = J;
+		}
+	}
+	if (Found == INDEX_NONE)
+	{
+		return true;
+	}
+	const FApexTrackSample& S = Main.Samples[Found];
+	const FVector2D R2 = Flat(S.Right);
+	const FPick* Pole = PickFrom(PkPoles, Stream);
+	if (!Pole)
+	{
+		return false;
+	}
+	const FStyle PoleSt{ EApexWorldLayer::Street, false, true, 40000.f, false, 0 };
+	const FStyle WireSt{ EApexWorldLayer::Street, false, false, 40000.f, false, 0 };
+	const FStyle GlowSt{ EApexWorldLayer::Street, false, false, 40000.f, true, 0 };
+	// Each pole's +X looks across the road at the other one.
+	const FTransform XL(FRotator(0.f, ApexWorldMath::YawForLocalX(R2), 0.f), Base[0]);
+	const FTransform XR(FRotator(0.f, ApexWorldMath::YawForLocalX(-R2), 0.f), Base[1]);
+	const float Roll = Stream.FRand();
+	const ApexCity::EZone Zone = ZoneAt(0, Found);
+	const bool bLanternZone = ApexCity::GetZoneProfile(Zone).bLanterns;
+	// The crossarm wire attach points: Lat +1 on the left pole faces Lat -1 on the right one (both +X inward).
+	const FVector A = XL.TransformPosition(PoleWireTop(Pole->Name, 0.f));
+	const FVector B = XR.TransformPosition(PoleWireTop(Pole->Name, 0.f));
+	// Preferred span first (lanterns in the lantern zones, now and then a signal span), the plain cable as the
+	// fallback when it does not fit. Hang = the mesh's lowest point below the attach line (rooftops.json bounds).
+	struct FCand
+	{
+		const FPick* Pk;
+		const FStyle* St;
+		float Hang;
+	};
+	TArray<FCand, TInlineAllocator<2>> Cands;
+	if (bLanternZone && Roll < 0.55f && PkLantern20[0].IsValid())
+	{
+		Cands.Add({ &PkLantern20[((Count & 1) != 0 && PkLantern20[1].IsValid()) ? 1 : 0], &GlowSt, 250.f });
+	}
+	else if (Roll > 0.85f && PkTrafficSpan.IsValid())
+	{
+		Cands.Add({ &PkTrafficSpan, &WireSt, 220.f });
+	}
+	Cands.Add({ &PkCableAcross, &WireSt, 220.f });
+	const FPick* Span = nullptr;
+	const FStyle* St = &WireSt;
+	float Hang = 0.f;
+	for (const FCand& C : Cands)
+	{
+		const float Scale = (float)(B - A).Size() / FMath::Max(SpanLength(C.Pk->Name), 100.f);
+		if (Scale >= 0.75f && Scale <= 1.35f && FMath::Min(A.Z, B.Z) - C.Hang >= (float)S.Location.Z + 750.f)
+		{
+			Span = C.Pk;
+			St = C.St;
+			Hang = C.Hang;
+			break;
+		}
+	}
+	if (!Span)
+	{
+		return true;
+	}
+	if (!AirClear((A + B) * 0.5f - FVector(0.f, 0.f, Hang), 400.f) || !AirClear(A, 300.f) || !AirClear(B, 300.f))
+	{
+		return true;
+	}
+	AddPiece(*Pole, XL, PoleSt);
+	AddPiece(*Pole, XR, PoleSt);
+	Result.Props += 2;
+	PlaceSpan(*Span, A, B, *St);
+	++StatTrackSpans;
+	StatTrackSpanLanterns += Span != &PkCableAcross && Span != &PkTrafficSpan ? 1 : 0;
+	if (StatSpanAt.Len() < 200)
+	{
+		StatSpanAt += FString::Printf(TEXT(" %.0f"), S.Distance / 100.f);
+	}
+	// A second plain cable beside lanterns / signals, so the span reads as part of the street's wiring.
+	if (Span != &PkCableAcross)
+	{
+		PlaceSpan(PkCableAcross, XL.TransformPosition(PoleWireTop(Pole->Name, 1.f)), XR.TransformPosition(PoleWireTop(Pole->Name, -1.f)), WireSt);
+	}
+	if ((Count++ & 1) == 0 && Span != &PkCableAcross)
+	{
+		Light((A + B) * 0.5f - FVector(0.f, 0.f, Hang + 100.f), ApexCity::SignColor(3), 1800.f, 1500.f, 1);
+	}
+	return true;
 }
 
 void FApexCityGenerator::BuildLapLights()

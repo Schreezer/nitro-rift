@@ -102,6 +102,10 @@ SLOT_MASTERS = {
     "M_NeonUnderglow": "M_Apex_CarLight",
     "M_Interior": "M_Apex_CarInterior",
     "M_Exhaust": "M_Apex_Exhaust",
+    # Extra slots of single cars (assets-src/cars/README.md "Extra material slots").
+    "M_PaintLivery": "M_Apex_CarPaint",       # Nova Zero livery panels: car paint in the variant's livery_hex
+    "M_InteriorAccent": "M_Apex_CarInterior",  # Aurora two-tone cabin: "build it like M_Interior with its own colour"
+    "M_LightBar": "M_Apex_CarLight",          # Ironclad amber roof bar
 }
 
 # Base colour parameter name per master (everything else uses "Color").
@@ -438,9 +442,17 @@ def paint_params(car, slot, mat, variant=None):
     """M_Apex_CarPaint values for M_Paint / M_PaintAccent, optionally for one paint variant."""
     ps = ParamSet()
     setup = car.cj.get("paint_setup") or {}
-    accent_slot = slot != "M_Paint"
-    v = variant if variant is not None else (car.default_variant() if slot in ("M_Paint", "M_PaintAccent") else None)
-    if accent_slot:
+    accent_slot = slot == "M_PaintAccent"
+    livery_slot = slot not in ("M_Paint", "M_PaintAccent")
+    v = variant if variant is not None else car.default_variant()
+    if livery_slot:
+        # Third paint (M_PaintLivery): the variant's livery_hex, else the slot's car.json colour; the slot's finish.
+        base_hex = (v or {}).get("livery_hex") or mat.get("color") or setup.get("base_hex")
+        accent_hex = base_hex
+        metallic = num(mat.get("metallic"), 0.5)
+        roughness = num(mat.get("roughness"), 0.3)
+        coat = num(mat.get("coat"), 1.0)
+    elif accent_slot:
         base_hex = (v or {}).get("accent_hex") or mat.get("color")
         accent_hex = (v or {}).get("base_hex") or mat.get("color")
         metallic = num(mat.get("metallic"), 0.4)
@@ -459,7 +471,7 @@ def paint_params(car, slot, mat, variant=None):
     ps.s("ClearCoat", coat)
     ps.s("ClearCoatRoughness", num(mat.get("coat_roughness", setup.get("clearcoat_roughness")), 0.03))
     if "flake_intensity" in setup:
-        ps.s("FlakeIntensity", num(setup["flake_intensity"], 0.35) * (0.6 if accent_slot else 1.0))
+        ps.s("FlakeIntensity", num(setup["flake_intensity"], 0.35) * (0.6 if (accent_slot or livery_slot) else 1.0))
     if "flake_uv_scale" in setup:
         ps.s("FlakeScale", num(setup["flake_uv_scale"], 15.625))
     name = str((v or {}).get("name", ""))

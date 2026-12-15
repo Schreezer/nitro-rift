@@ -51,9 +51,11 @@ namespace
 	//
 	//  0.0 km  Start / finish under the arch on the waterfront boulevard (22 m wide). Two boost pads.
 	//  0.4 km  Banked right sweeper (r 240 m, 9 deg) climbing onto the bay expressway (+19 m), over the water.
-	//  0.9 km  Expressway straight south with a centre boost pad, 300 m run-up to...
-	//  1.2 km  HARBOR JUMP: 3 m lip at 10 deg, 60 m gap over open water, landing slope on the dock pier.
-	//          Dead straight for 320 m after the lip with 3.5 m catch fences.
+	//  0.9 km  Expressway straight south with a centre boost pad, 120 m run-up to...
+	//  1.0 km  ROOFTOP LEAP: the expressway narrows to 15.2 m over the roof of tower A (SM_SP_Rooftop_Takeoff), 3 m
+	//          lip at 10 deg, 42 m gap to tower B over the water, then B's roof and the 220 m sky-deck runout
+	//          (z linear from the lip to pt 12 so the straight imported deck fits the road). 420 m straight after
+	//          the lip with 3.5 m catch fences.
 	//  1.6 km  Descending right-hander (r 165 m) down to the dock.
 	//  1.8 km  Fork: CONTAINER YARD SHORTCUT goes straight on the left; the main road bulges north around a
 	//          dock basin (4 x 45 deg sweepers) and over the BARREL-ROLL ramp under the crane gantry.
@@ -88,11 +90,11 @@ namespace
 		P(  599.7,    70.3,   9.8, 21.0,  9.0, 0),
 		P(  651.7,   148.2,  15.4, 20.5,  9.0, 0),
 		P(  670.0,   240.0,  19.0, 20.0,  3.1, 0),
-		P(  670.0,   350.0,  21.0, 20.0,  0.0, F_BoostPad),
-		P(  670.0,   470.0,  22.0, 20.0,  0.0, 0),
-		P(  670.0,   640.0,  22.0, 20.0,  0.0, F_BigJump, 0.0, 60.0),
-		P(  670.0,   765.0,  21.7, 20.0,  0.0, 0),
-		P(  670.0,   890.0,  20.5, 20.0,  0.0, 0),
+		P(  670.0,   350.0,  21.2, 15.6,  0.0, F_BoostPad),
+		P(  670.0,   470.0,  22.0, 15.2,  0.0, F_BigJump, 0.0, 42.0),
+		P(  670.0,   640.0, 21.39, 15.2,  0.0, 0),
+		P(  670.0,   765.0, 20.95, 15.2,  0.0, 0),
+		P(  670.0,   890.0,  20.5, 17.5,  0.0, 0),
 		P(  670.0,   960.0,  16.5, 20.0,  2.8, 0),
 		P(  657.4,  1023.1,  14.1, 20.0,  8.0, 0),
 		P(  621.7,  1076.7,  12.2, 20.0,  8.0, 0),
@@ -148,8 +150,9 @@ namespace
 		P( -165.0,     0.0,   2.5, 22.0,  0.0, 0),
 		};
 
-		// Container-yard shortcut: left fork, ~1130 m vs 1224 m of main road (saves ~95 m, but it is 12 m wide
-		// and a full-width kicker launches you over a stack of containers 10..22 m past the lip).
+		// Container-yard shortcut: left fork, ~1130 m vs 1224 m of main road (saves ~95 m). SC1..SC3 narrow to 9.6 m
+		// through the imported SM_SP_ContainerYard channel, whose tipped-container kicker (lip 5.35 m, 14 deg, 7.6 m
+		// wide on the centre line) replaces the old procedural kicker + container obstacle at SC2.
 		FApexShortcutLayout S;
 		S.BranchPoint = FindFlag(L.Points, F_ShortcutStart);
 		S.RejoinPoint = FindFlag(L.Points, F_ShortcutEnd);
@@ -158,9 +161,9 @@ namespace
 		S.ParallelLength = 5000.f;
 		S.Points = {
 			P( 340.0, 1148.0,  6.0, 12.0, 0.0, 0),
-			P( 220.0, 1158.0,  5.0, 12.0, 0.0, 0),
-			P(  90.0, 1163.0,  4.0, 12.0, 0.0, F_Ramp, 0.0, 12.0),
-			P( -40.0, 1163.0,  3.5, 12.0, 0.0, 0),
+			P( 220.0, 1158.0,  5.0,  9.6, 0.0, 0),
+			P(  90.0, 1163.0,  4.0,  9.6, 0.0, 0),
+			P( -40.0, 1163.0,  3.5,  9.6, 0.0, 0),
 			P(-170.0, 1158.0,  3.0, 12.0, 0.0, 0),
 			P(-300.0, 1150.0,  3.0, 12.0, 0.0, 0),
 			P(-430.0, 1144.0,  2.8, 12.0, 0.0, 0),
@@ -213,12 +216,14 @@ namespace
 	//  1.1 km  MESA JUMP ONE: 70 m gap over a ravine, 310 m straight landing run.
 	//  1.4 km  Left sweeper (r 260 m) down to the canyon floor road.
 	//  1.9 km  Fork: CLIFFSIDE SHORTCUT on the right climbs a narrow ledge (+10 m) along a mesa face with two
-	//          tight 95 m corners and a boost pad; the main road sweeps round the mesa (two right-handers).
+	//          tight 95 m corners and a boost pad, through the CONSTRUCTION SITE on its straight climb (plank ramp up
+	//          through level 1, kicker off the slab edge); the main road sweeps round the mesa (two right-handers).
 	//  2.8 km  Rejoin, then BARREL-ROLL ONE on the long westward straight.
 	//  3.5 km  Fast S-bend (r 400 m), climb onto MESA TWO.
 	//  4.1 km  MESA JUMP TWO: 55 m gap, 320 m landing run.
 	//  4.5 km  Right sweeper (r 320 m) onto the long climb north to the rim; BARREL-ROLL TWO halfway up.
-	//  6.2 km  Rim sweeper (r 300 m) and the long downhill finish straight (9%) with a side kicker.
+	//  6.2 km  Rim sweeper (r 300 m) and the long downhill finish straight (9%) with the BREAKTHROUGH BILLBOARD
+	//          (launch ramp set piece on the left half, smashable panel across the road 24 m on).
 	// -----------------------------------------------------------------------------------------------------
 	FApexTrackLayout MakeSolarCanyon()
 	{
@@ -291,7 +296,7 @@ namespace
 		P( -827.5,    87.9,  42.8, 24.0,  8.0, 0),
 		P( -730.2,    22.8,  41.6, 24.0,  8.0, 0),
 		P( -615.4,     0.0,  40.0, 24.0,  2.8, 0),
-		P( -430.8,     0.0,  30.7, 24.0,  0.0, F_Ramp, -6.5, 0.0),
+		P( -430.8,     0.0,  30.7, 24.0,  0.0, 0),   // breakthrough billboard launch ramp (set piece, lat -6.5 m)
 		P( -286.5,     0.0,  18.6, 24.0,  0.0, 0),
 		P( -142.2,     0.0,   7.6, 24.0,  0.0, 0),
 		};
@@ -307,7 +312,7 @@ namespace
 		S.Points = {
 			P(1136.0, 1209.0, 30.5, 12.0, 4.0, 0),
 			P(1171.0, 1243.0, 31.5, 12.0, 6.0, 0),
-			P(1183.0, 1291.0, 33.5, 12.0, 2.0, 0),
+			P(1183.0, 1291.0, 33.5, 12.0, 0.0, 0),
 			P(1183.0, 1360.0, 36.5, 12.0, 0.0, 0),
 			P(1182.0, 1430.0, 39.5, 12.0, 0.0, F_BoostPad),
 			P(1180.0, 1500.0, 39.0, 12.0, 0.0, 0),

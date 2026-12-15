@@ -6,6 +6,8 @@
 #include "ApexGameInstance.h"
 
 #include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/CollisionProfile.h"
@@ -69,6 +71,17 @@ void AApexMenuGameMode::BeginPlay()
 	AApexDirector::MaybeSpawn(GetWorld(), false);
 
 	BuildShowroom();
+
+	FString ScreenArg;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ApexMenuScreen="), ScreenArg))
+	{
+		TestScreen = ScreenArg.Equals(TEXT("main"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Main
+			: ScreenArg.Equals(TEXT("garage"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Garage
+			: ScreenArg.StartsWith(TEXT("track"), ESearchCase::IgnoreCase) ? EApexMenuScreen::TrackSelect
+			: ScreenArg.Equals(TEXT("settings"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Settings
+			: EApexMenuScreen::Count;
+	}
+	FParse::Value(FCommandLine::Get(), TEXT("ApexGarageCycle="), GarageCycleSeconds);
 
 	UApexGameInstance* GI = UApexGameInstance::Get(this);
 	const int32 CarIndex = GI ? GI->GetSelectedCarIndex() : 0;
@@ -549,6 +562,21 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 		Rot.Roll = 0.f;
 		Rot.Yaw = CarYaw;
 		PreviewVehicle->SetActorRotation(Rot, ETeleportType::TeleportPhysics);
+	}
+
+	if (MenuWidget.IsValid() && ShowroomTime > 1.0)
+	{
+		if (!bTestScreenShown && TestScreen != EApexMenuScreen::Count)
+		{
+			bTestScreenShown = true;
+			MenuWidget->GoTo(TestScreen);
+			NextGarageStep = float(ShowroomTime) + GarageCycleSeconds;
+		}
+		if (GarageCycleSeconds > 0.f && MenuWidget->GetScreen() == EApexMenuScreen::Garage && ShowroomTime >= NextGarageStep)
+		{
+			NextGarageStep = float(ShowroomTime) + GarageCycleSeconds;
+			MenuWidget->SimulateNav(EApexNav::Right);
+		}
 	}
 
 	UpdateCamera(Dt, false);

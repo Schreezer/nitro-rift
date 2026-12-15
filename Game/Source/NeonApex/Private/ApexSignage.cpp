@@ -8,18 +8,12 @@
 
 namespace
 {
-	// Ads a billboard may show. All are invented for NITRO RIFT and checked against real brands:
-	//   T_Ad_NitroOil_BC     "NR NITRO OIL" (our own game brand)
-	//   T_Ad_RiftWave_BC     "RIFTWAVE 107.7" radio
-	//   T_Ad_RocketRamen_BC  "ROCKET RAMEN"
-	// Not used (the texture bakes in a name that is a real company or a live trademark):
-	//   T_Ad_Volta_BC        "VOLTA" (Volta EV charging, Volta Trucks)
-	//   T_Ad_Skydash_BC      "SKYDASH" (registered US trademark)
-	//   T_Ad_Qubyte_BC       "QUBYTE" (QUByte Interactive, a game publisher; several tech firms)
+	// Ads a billboard may show. All are invented for NITRO RIFT; the asset thread's brand sweep checked each one
+	// against real companies and trademark filings (and retired Volta, Skydash, Qubyte and Rocket Ramen).
 	const TCHAR* const ApprovedAds[] = {
 		TEXT("/Game/NeonApex/Imported/track_kit/roadside/textures/T_Ad_NitroOil_BC.T_Ad_NitroOil_BC"),
 		TEXT("/Game/NeonApex/Imported/track_kit/roadside/textures/T_Ad_RiftWave_BC.T_Ad_RiftWave_BC"),
-		TEXT("/Game/NeonApex/Imported/track_kit/roadside/textures/T_Ad_RocketRamen_BC.T_Ad_RocketRamen_BC"),
+		TEXT("/Game/NeonApex/Imported/track_kit/roadside/textures/T_Ad_ZoomyoRamen_BC.T_Ad_ZoomyoRamen_BC"),
 	};
 	// M_Apex_ScreenAnim cycles TexA..TexC (NumTex of them).
 	const TCHAR* const TexParams[] = { TEXT("TexA"), TEXT("TexB"), TEXT("TexC") };

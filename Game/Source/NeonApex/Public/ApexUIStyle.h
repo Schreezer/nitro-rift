@@ -9,6 +9,15 @@
 #include "Rendering/SlateRenderTransform.h"
 #include "ApexTypes.h"
 
+/** Imported car art (assets-src ui/icons/cars): T_UI_CarCard_<Name> (full select card, 704x864 @2x),
+ *  T_UI_CarThumb_<Name> (render only, 512x256) and T_UI_CarIcon_<Name> (render only, 552x360 @2x). */
+enum class EApexCarArt : uint8
+{
+	Card,
+	Thumb,
+	Icon,
+};
+
 /** Semantic font faces. All come from the engine default composite font (Roboto family). */
 enum class EApexFont : uint8
 {
@@ -56,6 +65,10 @@ namespace ApexUI
 	NEONAPEX_API const FSlateBrush* PanelBrush();
 	/** Nothing at all (invisible). */
 	NEONAPEX_API const FSlateBrush* NoBrush();
+	/** Imported car art for a garage car, or null if that texture was not imported (callers keep their text UI). */
+	NEONAPEX_API const FSlateBrush* CarArtBrush(const FApexCarSpec& Car, EApexCarArt Kind);
+	/** Class badge (T_UI_ClassBadge_<D|C|B|A|S>, 320x320 @2x), or null if not imported. */
+	NEONAPEX_API const FSlateBrush* ClassBadgeBrush(EApexCarClass Class);
 	/** Button style with no visuals: we draw our own highlight around the content. */
 	NEONAPEX_API const FButtonStyle& InvisibleButtonStyle();
 

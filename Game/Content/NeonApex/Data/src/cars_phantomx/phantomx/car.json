@@ -1,0 +1,3716 @@
+{
+  "id": "phantomx",
+  "name": "PhantomX",
+  "display_name": "Halcyon X",
+  "class": "S",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 473.0,
+    "width": 201.6,
+    "height": 110.0,
+    "width_body_no_mirrors": 201.1
+  },
+  "bounds_cm": {
+    "min": [
+      -233.0,
+      -100.82,
+      0.0
+    ],
+    "max": [
+      240.0,
+      100.82,
+      110.0
+    ]
+  },
+  "wheelbase_cm": 280.0,
+  "track_width_cm": {
+    "front": 170.0,
+    "rear": 150.0
+  },
+  "wheel_radius_cm": {
+    "front": 35.0,
+    "rear": 36.5
+  },
+  "wheel_width_cm": {
+    "front": 27.5,
+    "rear": 30.0
+  },
+  "rim_diameter_in": {
+    "front": 21,
+    "rear": 21
+  },
+  "wheel_style": "aerodisc",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      140.0,
+      -85.0,
+      35.0
+    ],
+    "wheel_fr": [
+      140.0,
+      85.0,
+      35.0
+    ],
+    "wheel_rl": [
+      -140.0,
+      -75.0,
+      36.5
+    ],
+    "wheel_rr": [
+      -140.0,
+      75.0,
+      36.5
+    ],
+    "caliper_fl": [
+      140.0,
+      -85.0,
+      35.0
+    ],
+    "caliper_fr": [
+      140.0,
+      85.0,
+      35.0
+    ],
+    "caliper_rl": [
+      -140.0,
+      -75.0,
+      36.5
+    ],
+    "caliper_rr": [
+      -140.0,
+      75.0,
+      36.5
+    ],
+    "exhaust_l": [
+      -229.8,
+      -40.0,
+      44.0
+    ],
+    "exhaust_r": [
+      -229.8,
+      40.0,
+      44.0
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      140.0,
+      -85.0,
+      35.0
+    ],
+    "wheel_fr": [
+      140.0,
+      85.0,
+      35.0
+    ],
+    "wheel_rl": [
+      -140.0,
+      -75.0,
+      36.5
+    ],
+    "wheel_rr": [
+      -140.0,
+      75.0,
+      36.5
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -229.8,
+        -40.0,
+        44.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "radius_cm": 6.4
+    },
+    {
+      "pos": [
+        -229.8,
+        40.0,
+        44.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "radius_cm": 6.4
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -229.8,
+        -40.0,
+        44.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -229.8,
+        40.0,
+        44.0
+      ],
+      "dir": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "headlights": [
+    [
+      229.51,
+      -64.5,
+      40.9
+    ],
+    [
+      229.51,
+      64.5,
+      40.9
+    ]
+  ],
+  "taillights": [
+    [
+      -229.26,
+      -40.25,
+      63.05
+    ],
+    [
+      -229.26,
+      40.25,
+      63.05
+    ]
+  ],
+  "brakelights": [
+    [
+      -229.29,
+      0.0,
+      63.8
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#E8ECF5",
+      "metallic": 0.35,
+      "roughness": 0.2,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#19E6FF",
+      "metallic": 0.4,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#020306",
+      "metallic": 0.0,
+      "roughness": 0.08,
+      "alpha": 0.8,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#A9AFB8",
+      "metallic": 0.85,
+      "roughness": 0.22
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#C8FAFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#19E6FF",
+      "strength": 9.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#19E6FF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#19E6FF",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#23252D",
+      "metallic": 0.0,
+      "roughness": 0.62
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Ghost Pearl",
+      "base_hex": "#E8ECF5",
+      "metallic": 0.35,
+      "roughness": 0.2,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Eclipse Black",
+      "base_hex": "#0C0D12",
+      "metallic": 0.6,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#7A3CFF"
+    },
+    {
+      "name": "Liquid Silver",
+      "base_hex": "#B9BFC9",
+      "metallic": 0.92,
+      "roughness": 0.14,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#3FA9FF"
+    },
+    {
+      "name": "Ion Violet",
+      "base_hex": "#6A1EF2",
+      "metallic": 0.8,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#FF2BD6"
+    },
+    {
+      "name": "Plasma Teal",
+      "base_hex": "#0B86A8",
+      "metallic": 0.7,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#E8ECF5",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Rift Magenta",
+      "base_hex": "#FF2BD6",
+      "metallic": 0.55,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#E8F6FF",
+      "underglow_hex": "#FF2BD6"
+    }
+  ],
+  "default_variant": "Ghost Pearl",
+  "mass_kg": 1690,
+  "top_speed_class": "S",
+  "stats": {
+    "speed": 10,
+    "acceleration": 10,
+    "handling": 7,
+    "braking": 7,
+    "nitro": 9,
+    "durability": 5
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "PhantomX.glb",
+    "SK_LOD0": "SK_PhantomX.fbx",
+    "SK_LOD1": "SK_PhantomX_LOD1.fbx",
+    "SK_LOD2": "SK_PhantomX_LOD2.fbx",
+    "SK_LOD3": "SK_PhantomX_LOD3.fbx",
+    "SM_PhantomX_Body": "SM_PhantomX_Body.fbx",
+    "SM_PhantomX_Body_LOD1": "SM_PhantomX_Body_LOD1.fbx",
+    "SM_PhantomX_Body_LOD2": "SM_PhantomX_Body_LOD2.fbx",
+    "SM_PhantomX_Body_LOD3": "SM_PhantomX_Body_LOD3.fbx",
+    "SM_PhantomX_Wheel": "SM_PhantomX_Wheel.fbx",
+    "SM_PhantomX_WheelR": "SM_PhantomX_WheelR.fbx",
+    "SM_PhantomX_Wheel_LOD1": "SM_PhantomX_Wheel_LOD1.fbx",
+    "SM_PhantomX_Wheel_LOD2": "SM_PhantomX_Wheel_LOD2.fbx",
+    "SM_PhantomX_Wheel_LOD3": "SM_PhantomX_Wheel_LOD3.fbx",
+    "SM_PhantomX_WheelR_LOD1": "SM_PhantomX_WheelR_LOD1.fbx",
+    "SM_PhantomX_WheelR_LOD2": "SM_PhantomX_WheelR_LOD2.fbx",
+    "SM_PhantomX_WheelR_LOD3": "SM_PhantomX_WheelR_LOD3.fbx",
+    "SM_PhantomX_WheelRear": "SM_PhantomX_WheelRear.fbx",
+    "SM_PhantomX_WheelRearR": "SM_PhantomX_WheelRearR.fbx",
+    "SM_PhantomX_WheelRear_LOD1": "SM_PhantomX_WheelRear_LOD1.fbx",
+    "SM_PhantomX_WheelRear_LOD2": "SM_PhantomX_WheelRear_LOD2.fbx",
+    "SM_PhantomX_WheelRear_LOD3": "SM_PhantomX_WheelRear_LOD3.fbx",
+    "SM_PhantomX_WheelRearR_LOD1": "SM_PhantomX_WheelRearR_LOD1.fbx",
+    "SM_PhantomX_WheelRearR_LOD2": "SM_PhantomX_WheelRearR_LOD2.fbx",
+    "SM_PhantomX_WheelRearR_LOD3": "SM_PhantomX_WheelRearR_LOD3.fbx",
+    "SM_PhantomX_Caliper": "SM_PhantomX_Caliper.fbx",
+    "SM_PhantomX_CaliperR": "SM_PhantomX_CaliperR.fbx",
+    "SM_PhantomX_CaliperRear": "SM_PhantomX_CaliperRear.fbx",
+    "SM_PhantomX_CaliperRearR": "SM_PhantomX_CaliperRearR.fbx"
+  },
+  "notes": [
+    "Nitro: exhaust_l/_r sit 6 mm behind the lips of the two plasma-thruster nozzles in the rear fascia (no combustion exhaust). Each nozzle is a hollow 12.8 cm pipe (M_Exhaust, heat tint on UV0.v, 30 cm deep, dark end cap) inside an M_Rim shroud with 12 stator vanes; an M_Headlight ring 8.5-10.5 cm inside the pipe and a glowing centre-spike tip read as the idle plasma glow. Spawn the nitro flame at the bones along exhaust_bones.*.dir.",
+    "Every cyan running light uses M_Headlight (#19E6FF emission): full-width front light bar, projector eyes, fender and haunch light seams, glowing side blades, thruster rings and the wheel light rings. M_NeonUnderglow is only the underglow strip (carkit's underglow check).",
+    "Rear wheels are covered (spats down to z = 36 cm, 1 cm below the hub): the rear track is 150 cm (front 170) so the 30 cm rear tire sits inside the skin; only the lower half of the rear wheels shows.",
+    "Wheels: 21\" aerodisc (wheel_style 'aerodisc'): two-tone concave disc (satin-silver M_Rim dish, polished M_Chrome band) with six large swept windows (smooth outlines, machined M_Chrome walls, 3.5 mm chamfer on the face edge) showing the drilled disc + caliper, and an M_Headlight light ring at r = 24 cm. The light ring spins with the wheel. The disc's hidden back face (toward the hub) is not modelled.",
+    "Roof: the canopy crown behind the chrome bow is a black M_Carbon panel (black roof); the side glass stays M_Glass so the cabin reads. The roof line continues as a carbon dorsal spine with an M_Headlight crest seam between the twin rear service hatches, ending in the ducktail kick (modelled into the body loft)."
+  ],
+  "paint_setup": {
+    "base_hex": "#E8ECF5",
+    "metallic": 0.35,
+    "roughness": 0.2,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.35,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_PhantomX_Trim_BC": {
+      "file": "T_PhantomX_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_PhantomX_Trim_N": {
+      "file": "T_PhantomX_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_PhantomX_Trim_ORM": {
+      "file": "T_PhantomX_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_PhantomX_Carbon_N": {
+      "file": "T_PhantomX_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_PhantomX_Carbon_ORM": {
+      "file": "T_PhantomX_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_PhantomX_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_PhantomX_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.03,
+        "hex": "#E2C47E"
+      },
+      {
+        "pos": 0.07,
+        "hex": "#B9782E"
+      },
+      {
+        "pos": 0.12,
+        "hex": "#7E3A72"
+      },
+      {
+        "pos": 0.19,
+        "hex": "#5A3CD8"
+      },
+      {
+        "pos": 0.32,
+        "hex": "#2F62DA"
+      },
+      {
+        "pos": 0.6,
+        "hex": "#1A1830"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 30 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        140.0,
+        -85.0,
+        35.0
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_PhantomX_Caliper",
+      "angle_deg": 150
+    },
+    "caliper_fr": {
+      "pos": [
+        140.0,
+        85.0,
+        35.0
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_PhantomX_CaliperR",
+      "angle_deg": 150
+    },
+    "caliper_rl": {
+      "pos": [
+        -140.0,
+        -75.0,
+        36.5
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_PhantomX_CaliperRear",
+      "angle_deg": 150
+    },
+    "caliper_rr": {
+      "pos": [
+        -140.0,
+        75.0,
+        36.5
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_PhantomX_CaliperRearR",
+      "angle_deg": 150
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_PhantomX they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 55926,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0209,
+      "min_gap_to_floor_m": 0.0145
+    },
+    "floor_min_z": 0.1,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 3702,
+      "outside": 0,
+      "min_clear_to_canopy_m": 0.0191
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 2,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "covered_wheels": {
+      "rl": {
+        "ok": true,
+        "rays": 476,
+        "hits_arch_cut": 0,
+        "hits_wheel": 0
+      },
+      "rr": {
+        "ok": true,
+        "rays": 476,
+        "hits_arch_cut": 0,
+        "hits_wheel": 0
+      },
+      "ok": true
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 17621,
+        "split_verts": 23,
+        "split_frac": 0.0013,
+        "dev_p50_deg": 1.41,
+        "dev_p99_deg": 20.54
+      },
+      "LOD1": {
+        "paint_verts": 9531,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.67,
+        "dev_p99_deg": 22.71
+      },
+      "LOD2": {
+        "paint_verts": 5943,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 2.01,
+        "dev_p99_deg": 30.17
+      },
+      "LOD3": {
+        "paint_verts": 2002,
+        "split_verts": 2,
+        "split_frac": 0.001,
+        "dev_p50_deg": 4.09,
+        "dev_p99_deg": 38.93
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    4.73,
+    2.016,
+    1.1
+  ],
+  "body_dims_m": [
+    4.73,
+    2.016,
+    1.014
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 8.6,
+    "floor_shell_min_z": 10.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 89192,
+      "LOD1": 44594,
+      "LOD2": 22276,
+      "LOD3": 9298
+    },
+    "wheel_front": {
+      "LOD0": 5853,
+      "LOD1": 4739,
+      "LOD2": 2679,
+      "LOD3": 1554
+    },
+    "wheel_rear": {
+      "LOD0": 5870,
+      "LOD1": 4734,
+      "LOD2": 2682,
+      "LOD3": 1554
+    },
+    "sk_total": {
+      "LOD0": 113822,
+      "LOD1": 64724,
+      "LOD2": 33142,
+      "LOD3": 15658
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 113822,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 89192,
+        "LOD1": 44594,
+        "LOD2": 22296,
+        "LOD3": 9363
+      },
+      "wheel_front": {
+        "LOD0": 5853,
+        "LOD1": 4739,
+        "LOD2": 2679,
+        "LOD3": 1554
+      },
+      "wheel_rear": {
+        "LOD0": 5870,
+        "LOD1": 4734,
+        "LOD2": 2682,
+        "LOD3": 1554
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 113822
+    }
+  },
+  "normal_check": {
+    "islands": 182,
+    "closed": 141,
+    "flipped": 0,
+    "open": 41
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_PhantomX.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_PhantomX.fbx",
+        "ok": true,
+        "dims_m": [
+          4.73,
+          2.016,
+          1.1
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.1
+        ]
+      },
+      {
+        "file": "SK_PhantomX.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_PhantomX_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_PhantomX_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.73,
+          2.016,
+          1.1
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.1
+        ]
+      },
+      {
+        "file": "SK_PhantomX_LOD1.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_PhantomX_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_PhantomX_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.727,
+          2.016,
+          1.096
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.1
+        ]
+      },
+      {
+        "file": "SK_PhantomX_LOD2.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_PhantomX_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_PhantomX_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.727,
+          2.017,
+          1.096
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.1
+        ]
+      },
+      {
+        "file": "SK_PhantomX_LOD3.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          4.73,
+          2.016,
+          1.014
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.014
+        ]
+      },
+      {
+        "file": "SM_PhantomX_Body.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.73,
+          2.016,
+          1.014
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.014
+        ]
+      },
+      {
+        "file": "SM_PhantomX_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.727,
+          2.016,
+          1.011
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.014
+        ]
+      },
+      {
+        "file": "SM_PhantomX_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.727,
+          2.017,
+          1.011
+        ],
+        "expected": [
+          4.73,
+          2.016,
+          1.014
+        ]
+      },
+      {
+        "file": "SM_PhantomX_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_Wheel.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_WheelR.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_PhantomX_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.365,
+        "expected_m": -0.365
+      },
+      {
+        "file": "SM_PhantomX_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 7,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_PhantomX_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0209,
+        "min_gap_to_floor_m": 0.0145
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 3702,
+        "outside": 0,
+        "min_clear_to_canopy_m": 0.0191
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 2,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0013,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.001
+      },
+      {
+        "file": "(build) covered wheels: no cut or tire visible through the skin",
+        "ok": true
+      }
+    ],
+    "files": {
+      "SK_PhantomX.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.698,
+              3.497,
+              0.44
+            ]
+          },
+          {
+            "name": "SK_PhantomX_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.73,
+              2.016,
+              1.014
+            ],
+            "tris": 89192
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 5853
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 5853
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 5870
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 5870
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -229.8,
+              40.0,
+              44.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -229.8,
+              -40.0,
+              44.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.73,
+          2.016,
+          1.1
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "wheel_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "wheel_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "caliper_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "caliper_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "caliper_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -229.8,
+            40.0,
+            44.0
+          ],
+          "exhaust_r": [
+            -229.8,
+            -40.0,
+            44.0
+          ]
+        }
+      },
+      "SK_PhantomX_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.698,
+              3.497,
+              0.44
+            ]
+          },
+          {
+            "name": "SK_PhantomX_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.73,
+              2.016,
+              1.014
+            ],
+            "tris": 44594
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 4739
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 4739
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 4734
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 4734
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -229.8,
+              40.0,
+              44.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -229.8,
+              -40.0,
+              44.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.73,
+          2.016,
+          1.1
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "wheel_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "wheel_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "caliper_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "caliper_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "caliper_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -229.8,
+            40.0,
+            44.0
+          ],
+          "exhaust_r": [
+            -229.8,
+            -40.0,
+            44.0
+          ]
+        }
+      },
+      "SK_PhantomX_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.698,
+              3.497,
+              0.44
+            ]
+          },
+          {
+            "name": "SK_PhantomX_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.727,
+              2.016,
+              1.011
+            ],
+            "tris": 22276
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 2679
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 2679
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 2682
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 2682
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -229.8,
+              40.0,
+              44.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -229.8,
+              -40.0,
+              44.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.727,
+          2.016,
+          1.096
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "wheel_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "wheel_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "caliper_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "caliper_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "caliper_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -229.8,
+            40.0,
+            44.0
+          ],
+          "exhaust_r": [
+            -229.8,
+            -40.0,
+            44.0
+          ]
+        }
+      },
+      "SK_PhantomX_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.698,
+              3.497,
+              0.44
+            ]
+          },
+          {
+            "name": "SK_PhantomX_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.727,
+              2.017,
+              1.011
+            ],
+            "tris": 9298
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.062,
+              0.189
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 1554
+          },
+          {
+            "name": "SK_PhantomX_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 1554
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 1554
+          },
+          {
+            "name": "SK_PhantomX_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 1554
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -85.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              75.0,
+              36.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -75.0,
+              36.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -229.8,
+              40.0,
+              44.0
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -229.8,
+              -40.0,
+              44.0
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.727,
+          2.017,
+          1.096
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "wheel_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "wheel_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "wheel_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "caliper_fl": [
+            140.0,
+            85.0,
+            35.0
+          ],
+          "caliper_fr": [
+            140.0,
+            -85.0,
+            35.0
+          ],
+          "caliper_rl": [
+            -140.0,
+            75.0,
+            36.5
+          ],
+          "caliper_rr": [
+            -140.0,
+            -75.0,
+            36.5
+          ],
+          "exhaust_l": [
+            -229.8,
+            40.0,
+            44.0
+          ],
+          "exhaust_r": [
+            -229.8,
+            -40.0,
+            44.0
+          ]
+        }
+      },
+      "SM_PhantomX_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.73,
+              2.016,
+              1.014
+            ],
+            "tris": 89192
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.73,
+          2.016,
+          1.014
+        ]
+      },
+      "SM_PhantomX_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.73,
+              2.016,
+              1.014
+            ],
+            "tris": 44594
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.73,
+          2.016,
+          1.014
+        ]
+      },
+      "SM_PhantomX_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.727,
+              2.016,
+              1.011
+            ],
+            "tris": 22276
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.727,
+          2.016,
+          1.011
+        ]
+      },
+      "SM_PhantomX_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.727,
+              2.017,
+              1.011
+            ],
+            "tris": 9298
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.727,
+          2.017,
+          1.011
+        ]
+      },
+      "SM_PhantomX_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 5853
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 5853
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 4739
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 2679
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 1554
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 4739
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 2679
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.278,
+              0.7
+            ],
+            "tris": 1554
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.278,
+          0.7
+        ]
+      },
+      "SM_PhantomX_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 5870
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 5870
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 4734
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 2682
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 1554
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 4734
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 2682
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.73,
+              0.303,
+              0.73
+            ],
+            "tris": 1554
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Headlight",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.73,
+          0.303,
+          0.73
+        ]
+      },
+      "SM_PhantomX_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.157,
+          0.068,
+          0.189
+        ]
+      },
+      "SM_PhantomX_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.157,
+          0.068,
+          0.189
+        ]
+      },
+      "SM_PhantomX_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.157,
+          0.068,
+          0.189
+        ]
+      },
+      "SM_PhantomX_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_PhantomX_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.157,
+              0.068,
+              0.189
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.157,
+          0.068,
+          0.189
+        ]
+      }
+    },
+    "ok": true
+  },
+  "drivetrain": "EV (no combustion exhaust): nitro exits the plasma thrusters at exhaust_l/_r",
+  "nitro_ports": {
+    "style": "round plasma-thruster nozzles",
+    "bones": [
+      "exhaust_l",
+      "exhaust_r"
+    ],
+    "nozzle_radius_cm": 6.4,
+    "pipe_depth_cm": 30.0,
+    "glow_slot": "M_Headlight",
+    "glow_ring_depth_cm": [
+      8.5,
+      10.5
+    ],
+    "note": "Flame/plasma VFX spawn at exhaust_bones.*.pos along exhaust_bones.*.dir; the M_Headlight ring and spike tip inside each nozzle can be driven brighter while nitro is active."
+  },
+  "light_slots": {
+    "M_Headlight": "front bar, projector eyes, light seams, side blades, thruster rings, wheel rings",
+    "M_Taillight": "full-width rear bar",
+    "M_Brakelight": "rear bar centre segment",
+    "M_NeonUnderglow": "underglow strip only"
+  },
+  "covered_rear_wheels": {
+    "cover_z_cm": 36.0,
+    "note": "rear spats: only the wheel below the cover line shows; the rear wheel mesh still spins normally"
+  }
+}

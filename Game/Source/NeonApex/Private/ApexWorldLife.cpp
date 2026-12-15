@@ -51,6 +51,22 @@ static TAutoConsoleVariable<int32> CVarApexWorldLightPool(
 	TEXT("Pooled unshadowed point lights that follow the best light anchors near the camera (8 max by day)."),
 	ECVF_Default);
 
+// Per-feature switches, read when the world is built (useful to bisect a rendering or perf problem).
+static TAutoConsoleVariable<int32> CVarApexWorldFlights(
+	TEXT("apex.World.Flights"), 1,
+	TEXT("Flights (traffic drones, airships, helicopters, balloons, birds, dust devils, metro train). 0 skips them. Read at world build."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarApexWorldDroneShow(
+	TEXT("apex.World.DroneShow"), 1,
+	TEXT("Harbor night drone show over the bay. 0 skips it. Read at world build."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarApexWorldSearchlights(
+	TEXT("apex.World.Searchlights"), 1,
+	TEXT("Harbor night searchlight beams on the landmark spire. 0 skips them. Read at world build."),
+	ECVF_Default);
+
 namespace ApexLifeTuning
 {
 	inline const TCHAR* MPCPath = TEXT("/Game/NeonApex/Materials/World/MPC_ApexWorld.MPC_ApexWorld");
@@ -139,6 +155,55 @@ void AApexWorldLife::SetRainEnabled(bool bEnable)
 	bRainRequested = bEnable;
 }
 
+void AApexWorldLife::SetLensClearance(const FVector& Lens, const FVector& Subject, float LensRadiusCm, float LineRadiusCm)
+{
+	bLensClear = LensRadiusCm > 0.f || LineRadiusCm > 0.f;
+	LensLoc = Lens;
+	LensSubject = Subject;
+	LensRadius = FMath::Max(0.f, LensRadiusCm);
+	LensLineRadius = FMath::Max(0.f, LineRadiusCm);
+}
+
+void AApexWorldLife::ClearLensClearance()
+{
+	if (bLensClear && NumLensHidden > 0)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexLife: lens clearance kept %d flyer / car updates out of the shot"), NumLensHidden);
+	}
+	bLensClear = false;
+	NumLensHidden = 0;
+}
+
+void AApexWorldLife::LogLightPool(const FVector& View, const TCHAR* Tag) const
+{
+	int32 Lit = 0;
+	for (const ApexLife::FPoolLight& P : PoolLights)
+	{
+		if (P.Anchor == INDEX_NONE || !P.Light || !WorldAnchors.Lights.IsValidIndex(P.Anchor))
+		{
+			continue;
+		}
+		const FApexLightAnchor& A = WorldAnchors.Lights[P.Anchor];
+		UE_LOG(LogApex, Log, TEXT("ApexLife: pool %s: anchor %d at %.1f m, %.0f cd (now %.0f), radius %.0f m, prio %d, colour %s"), Tag, P.Anchor,
+			FVector::Dist(A.Location, View) / 100.f, A.Intensity, P.Light->Intensity, A.Radius / 100.f, A.Priority, *A.Color.ToString());
+		++Lit;
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexLife: pool %s: %d lit"), Tag, Lit);
+}
+
+bool AApexWorldLife::BlocksLens(const FVector& C, float R) const
+{
+	if (!bLensClear)
+	{
+		return false;
+	}
+	if (FVector::DistSquared(C, LensLoc) < FMath::Square(LensRadius + R))
+	{
+		return true;
+	}
+	return LensLineRadius > 0.f && FMath::PointDistToSegment(C, LensLoc, LensSubject) < LensLineRadius + R;
+}
+
 // =================================================================================================== init
 
 void AApexWorldLife::Init(const AApexTrack* Track, const FApexWorldAnchors& InAnchors, UApexAssetRegistry* Registry)
@@ -209,10 +274,19 @@ void AApexWorldLife::Init(const AApexTrack* Track, const FApexWorldAnchors& InAn
 	InitLightPool();
 	InitCarTypes();
 	BuildTraffic();
-	BuildFlights();
-	BuildDroneShow();
+	if (CVarApexWorldFlights.GetValueOnGameThread() != 0)
+	{
+		BuildFlights();
+	}
+	if (CVarApexWorldDroneShow.GetValueOnGameThread() != 0)
+	{
+		BuildDroneShow();
+	}
 	BuildHeli();
-	BuildSearchlights();
+	if (CVarApexWorldSearchlights.GetValueOnGameThread() != 0)
+	{
+		BuildSearchlights();
+	}
 	BuildCrowds();
 	BuildSteam();
 	BuildRain();
@@ -243,6 +317,10 @@ void AApexWorldLife::LogStats(double BuildMs) const
 		Lanes.Num(), NumCars, NumDrones, PoolLights.Num(), NumTrailLanes, NumTrailCars,
 		ShowBatch != INDEX_NONE ? Batches[ShowBatch].Xforms.Num() : 0, NumFlights, NumCrowd, NumSteam, NumRain, NumSearchlights,
 		WorldAnchors.Rotators.Num(), Batches.Num(), Instances, MPCInstance.IsValid() ? TEXT("yes") : TEXT("missing"), BuildMs);
+	UE_LOG(LogApex, Log, TEXT("ApexLife: switches traffic %.2f flights %d show %d searchlights %d lightpool %d"),
+		IConsoleManager::Get().FindConsoleVariable(TEXT("apex.World.Traffic")) ? IConsoleManager::Get().FindConsoleVariable(TEXT("apex.World.Traffic"))->GetFloat() : -1.f,
+		CVarApexWorldFlights.GetValueOnGameThread(), CVarApexWorldDroneShow.GetValueOnGameThread(),
+		CVarApexWorldSearchlights.GetValueOnGameThread(), CVarApexWorldLightPool.GetValueOnGameThread());
 }
 
 // =================================================================================================== helpers
@@ -991,9 +1069,10 @@ void AApexWorldLife::PushDirtyBatches()
 	{
 		if (B.bDirty && B.ISM && B.Xforms.Num() > 0 && B.ISM->GetInstanceCount() == B.Xforms.Num())
 		{
-			B.ISM->BatchUpdateInstancesTransforms(0, B.Xforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, /*bTeleport*/ false);
+			B.ISM->BatchUpdateInstancesTransforms(0, B.Xforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, B.bTeleport);
 		}
 		B.bDirty = false;
+		B.bTeleport = false;
 	}
 }
 
@@ -1070,6 +1149,13 @@ void AApexWorldLife::Tick(float DeltaSeconds)
 		TickTraffic(Now, CamLoc, bRescore, FMath::Max(0, ApexLifeTuning::MaxInstanceUpdates - Used));
 		TickHeli(Dt);
 		PushDirtyBatches();
+	}
+
+	if (NumTeleportPushes > 0 && Now - LastTeleportLog > 30.0)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexLife: %d stale or wrapped lane pushes sent as teleports in the last %.0f s"), NumTeleportPushes, Now - LastTeleportLog);
+		NumTeleportPushes = 0;
+		LastTeleportLog = Now;
 	}
 
 	const double Ms = (FPlatformTime::Seconds() - TickStart) * 1000.0;

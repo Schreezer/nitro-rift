@@ -121,6 +121,7 @@ namespace ApexCarImportParse
 		}
 		const FObj CJ = GetObj(Entry, TEXT("car_json"));
 		Car.DisplayName = GetStr(CJ, TEXT("display_name"));
+		Car.AssetName = GetStr(CJ, TEXT("name"));
 
 		// ---- dims / bounds
 		const FObj Dims = GetObj(CJ, TEXT("dims_cm"));
@@ -161,6 +162,32 @@ namespace ApexCarImportParse
 			{
 				const float HalfTrack = GetNum(TrackObj, Axle, Car.Width * 0.82f) * 0.5f;
 				Car.Hub[i] = FVector(bFront ? Wheelbase * 0.5f : -Wheelbase * 0.5f, bLeft ? -HalfTrack : HalfTrack, Car.WheelRadius[i]);
+			}
+		}
+		// Camber (Hexrunner): the SM_ wheel / caliper meshes are upright; roll each one about its hub so its axle
+		// lies on car.json wheel_axles (outward unit vectors), or on camber_deg (negative = top of the tyre inboard).
+		const FObj Axles = GetObj(CJ, TEXT("wheel_axles"));
+		const FObj Camber = GetObj(CJ, TEXT("camber_deg"));
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const bool bLeft = (i % 2) == 0;
+			const FVector Plain(0.f, bLeft ? -1.f : 1.f, 0.f);
+			FVector Axle;
+			if (!GetVec(Axles, WheelKeys[i], Axle) || Axle.IsNearlyZero())
+			{
+				const float Deg = GetNum(Camber, i < 2 ? TEXT("front") : TEXT("rear"), 0.f);
+				if (FMath::IsNearlyZero(Deg, 0.01f))
+				{
+					continue;
+				}
+				// Negative camber tips the outward axle up: (0, +-cos, -sin(deg)).
+				const float Rad = FMath::DegreesToRadians(FMath::Clamp(Deg, -15.f, 15.f));
+				Axle = FVector(0.f, Plain.Y * FMath::Cos(Rad), -FMath::Sin(Rad));
+			}
+			Axle.Normalize();
+			if (Axle.Y * Plain.Y > 0.9f)
+			{
+				Car.WheelCamber[i] = FQuat::FindBetweenNormals(Plain, Axle);
 			}
 		}
 		// Wheel meshes: left as given, right = "_r" key or the mirrored left mesh; rear falls back to front.
@@ -243,6 +270,16 @@ namespace ApexCarImportParse
 		GetVecList(CJ, TEXT("headlights"), Car.Headlights);
 		GetVecList(CJ, TEXT("taillights"), Car.Taillights);
 		GetVecList(CJ, TEXT("brakelights"), Car.Brakelights);
+		if (const FObj Aux = GetObj(CJ, TEXT("aux_lights")))
+		{
+			GetVecList(Aux, TEXT("positions"), Car.AuxLights);
+			FVector Dir;
+			if (GetVec(Aux, TEXT("dir"), Dir) && !Dir.IsNearlyZero())
+			{
+				Car.AuxLightDir = Dir.GetSafeNormal();
+			}
+			Car.AuxLightRadiusCm = FMath::Clamp(GetNum(Aux, TEXT("radius_cm"), Car.AuxLightRadiusCm), 1.f, 30.f);
+		}
 
 		// ---- paint
 		const FObj PaintSetup = GetObj(CJ, TEXT("paint_setup"));
@@ -262,6 +299,7 @@ namespace ApexCarImportParse
 				Var.Name = GetStr(P, TEXT("name"));
 				Var.Accent = GetHex(P, TEXT("accent_hex"), Var.Accent);
 				Var.Underglow = GetHex(P, TEXT("underglow_hex"), Var.Accent);
+				Var.bHasLivery = HexToLinear(GetStr(P, TEXT("livery_hex")), Var.Livery);
 				Var.Metallic = GetNum(P, TEXT("metallic"), Var.Metallic);
 				Var.Roughness = GetNum(P, TEXT("roughness"), Var.Roughness);
 				Var.Coat = GetNum(P, TEXT("coat"), Var.Coat);
@@ -307,6 +345,21 @@ namespace ApexCarImportParse
 				FString Slot = Pair.Key;
 				Slot.RemoveFromStart(TEXT("M_"));
 				Car.Materials.Add(FName(*Slot), Def);
+			}
+		}
+
+		// ---- plasma nitro (Halcyon X: EV, "nitro exits the plasma thrusters at exhaust_l/_r")
+		const FObj Ports = GetObj(CJ, TEXT("nitro_ports"));
+		Car.bPlasmaNitro = (Ports && GetStr(Ports, TEXT("style")).Contains(TEXT("plasma")))
+			|| GetStr(CJ, TEXT("drivetrain")).Contains(TEXT("plasma"));
+		if (Car.bPlasmaNitro)
+		{
+			FString GlowSlot = GetStr(Ports, TEXT("glow_slot"));
+			GlowSlot.RemoveFromStart(TEXT("M_"));
+			const FApexCarMaterialDef* Glow = Car.Materials.Find(FName(*(GlowSlot.IsEmpty() ? FString(TEXT("Headlight")) : GlowSlot)));
+			if (Glow && Glow->bEmissive)
+			{
+				Car.PlasmaColor = Glow->Emission;
 			}
 		}
 		return true;
@@ -388,29 +441,42 @@ const TArray<FApexCarSpec>& ApexCatalog::GetCars()
 {
 	static const TArray<FApexCarSpec> Cars = []
 	{
+		// Garage order: class D -> S. Ids are what the save game stores, so they never change; names and classes
+		// follow car.json (display_name / class). Handling stats are designer-tuned here, matched to the car.json
+		// 1-10 stats (SPD / ACC / HAN / NIT) inside each class band.
 		TArray<FApexCarSpec> List = {
-		MakeCar("sparrow", LOCTEXT("Sparrow", "SPARROW LX"), LOCTEXT("SparrowTag", "Tiny, twitchy, fearless."),
+		MakeCar("sparrow", LOCTEXT("Sparrow", "SPARROW RS"), LOCTEXT("SparrowTag", "Rally hatch. Tiny, twitchy, fearless."),
 			EApexCarClass::D, EApexBodyStyle::Hatch, 245.f, 3.9f, 0.85f, 0.55f, 1050.f, FVector(390, 185, 135), 33.f,
 			FLinearColor(1.0f, 0.75f, 0.05f), FLinearColor(1.0f, 0.2f, 0.9f), 0),
 		MakeCar("bulldog", LOCTEXT("Bulldog", "BULLDOG V8"), LOCTEXT("BulldogTag", "Bullies traffic for breakfast."),
 			EApexCarClass::C, EApexBodyStyle::Muscle, 270.f, 3.6f, 0.45f, 0.6f, 1750.f, FVector(490, 205, 130), 38.f,
 			FLinearColor(0.05f, 0.15f, 0.9f), FLinearColor(1.0f, 0.45f, 0.0f), 0),
-		MakeCar("kestrel", LOCTEXT("Kestrel", "KESTREL GT"), LOCTEXT("KestrelTag", "Balanced. Sharp. Hungry."),
-			EApexCarClass::B, EApexBodyStyle::Wedge, 300.f, 3.1f, 0.65f, 0.65f, 1380.f, FVector(455, 198, 112), 36.f,
+		MakeCar("kestrel", LOCTEXT("Kestrel", "KESTREL SPYDER"), LOCTEXT("KestrelTag", "Balanced. Sharp. Hungry."),
+			EApexCarClass::B, EApexBodyStyle::Wedge, 300.f, 3.1f, 0.8f, 0.62f, 1380.f, FVector(455, 198, 112), 36.f,
 			FLinearColor(0.9f, 0.05f, 0.12f), FLinearColor(0.0f, 0.95f, 1.0f), 8000),
-		MakeCar("hexrunner", LOCTEXT("Hex", "HEX RUNNER"), LOCTEXT("HexTag", "Drift machine with a short fuse."),
-			EApexCarClass::B, EApexBodyStyle::Hatch, 290.f, 3.0f, 0.9f, 0.6f, 1150.f, FVector(410, 192, 128), 34.f,
+		MakeCar("hexrunner", LOCTEXT("Hex", "HEXRUNNER DR"), LOCTEXT("HexTag", "Drift machine with a short fuse."),
+			EApexCarClass::B, EApexBodyStyle::Hatch, 290.f, 3.2f, 0.9f, 0.7f, 1150.f, FVector(410, 192, 128), 34.f,
 			FLinearColor(0.1f, 0.95f, 0.35f), FLinearColor(0.6f, 0.1f, 1.0f), 9500),
-		MakeCar("vanta", LOCTEXT("Vanta", "VANTA SPECTRE"), LOCTEXT("VantaTag", "Black paint, white knuckles."),
-			EApexCarClass::A, EApexBodyStyle::Wedge, 330.f, 2.7f, 0.7f, 0.75f, 1420.f, FVector(470, 200, 108), 37.f,
+		MakeCar("vanta", LOCTEXT("Vanta", "VANTA"), LOCTEXT("VantaTag", "Violet blur, white knuckles."),
+			EApexCarClass::A, EApexBodyStyle::Wedge, 335.f, 2.6f, 0.7f, 0.75f, 1420.f, FVector(470, 200, 108), 37.f,
 			FLinearColor(0.02f, 0.02f, 0.03f), FLinearColor(1.0f, 0.05f, 0.25f), 18000),
-		MakeCar("ironclad", LOCTEXT("Ironclad", "IRONCLAD TEMPEST"), LOCTEXT("IroncladTag", "A battering ram with a turbo."),
-			EApexCarClass::A, EApexBodyStyle::Muscle, 320.f, 2.9f, 0.5f, 0.8f, 1900.f, FVector(500, 210, 128), 39.f,
+		// Aurora GT (A; car.json 8 / 7 / 7 / 8): the grand tourer. Between Vanta and Ironclad on pace, a softer and
+		// more forgiving chassis than Vanta, and a long nitro bar for the straights.
+		MakeCar("aurora", LOCTEXT("Aurora", "AURORA GT"), LOCTEXT("AuroraTag", "Grand tourer with a sunset temper."),
+			EApexCarClass::A, EApexBodyStyle::Wedge, 325.f, 2.85f, 0.66f, 0.8f, 1480.f, FVector(471, 194, 122), 35.5f,
+			FLinearColor(1.0f, 0.08f, 0.26f), FLinearColor(1.0f, 0.17f, 0.84f), 20000),
+		MakeCar("ironclad", LOCTEXT("Ironclad", "IRONCLAD BASTION"), LOCTEXT("IroncladTag", "A battering ram with a turbo."),
+			EApexCarClass::A, EApexBodyStyle::Muscle, 320.f, 2.9f, 0.5f, 0.75f, 1900.f, FVector(500, 210, 128), 39.f,
 			FLinearColor(0.55f, 0.57f, 0.6f), FLinearColor(1.0f, 0.85f, 0.0f), 22000),
 		MakeCar("novazero", LOCTEXT("Nova", "NOVA ZERO"), LOCTEXT("NovaTag", "Built for one thing: the horizon."),
-			EApexCarClass::S, EApexBodyStyle::Prototype, 365.f, 2.3f, 0.8f, 0.85f, 1250.f, FVector(480, 205, 100), 36.f,
+			EApexCarClass::S, EApexBodyStyle::Prototype, 365.f, 2.3f, 0.85f, 0.82f, 1250.f, FVector(480, 205, 100), 36.f,
 			FLinearColor(1.0f, 1.0f, 1.0f), FLinearColor(0.0f, 1.0f, 0.6f), 40000),
-		MakeCar("phantomx", LOCTEXT("Phantom", "PHANTOM APEX-X"), LOCTEXT("PhantomTag", "The final boss of the garage."),
+		// Umbra LT (S; car.json 10 / 9 / 7 / 9): long-tail hypercar. Nova Zero's top speed with a bigger nitro bar,
+		// but a lazier front end; the S-class step between Nova Zero and Halcyon X.
+		MakeCar("spectre", LOCTEXT("Spectre", "UMBRA LT"), LOCTEXT("SpectreTag", "Shadow-black. Top-exit thunder."),
+			EApexCarClass::S, EApexBodyStyle::Prototype, 372.f, 2.25f, 0.72f, 0.92f, 1290.f, FVector(506, 190, 112), 36.f,
+			FLinearColor(0.003f, 0.003f, 0.005f), FLinearColor(1.0f, 0.62f, 0.1f), 50000),
+		MakeCar("phantomx", LOCTEXT("Phantom", "HALCYON X"), LOCTEXT("PhantomTag", "Silent. Electric. The final boss."),
 			EApexCarClass::S, EApexBodyStyle::Wedge, 385.f, 2.1f, 0.75f, 1.0f, 1350.f, FVector(475, 204, 104), 37.f,
 			FLinearColor(0.45f, 0.0f, 0.95f), FLinearColor(1.0f, 0.3f, 0.0f), 60000),
 		};
@@ -491,7 +557,7 @@ const TArray<FText>& ApexCatalog::GetRivalNames()
 {
 	static const TArray<FText> Names = {
 		LOCTEXT("R1", "VOLT"), LOCTEXT("R2", "KAIJU"), LOCTEXT("R3", "MIRAGE"), LOCTEXT("R4", "RAZORBACK"),
-		LOCTEXT("R5", "STATIC"), LOCTEXT("R6", "NIGHTJAR"), LOCTEXT("R7", "CINDER"), LOCTEXT("R8", "HALCYON"),
+		LOCTEXT("R5", "STATIC"), LOCTEXT("R6", "NIGHTJAR"), LOCTEXT("R7", "CINDER"), LOCTEXT("R8", "SOLSTICE"),
 	};
 	return Names;
 }

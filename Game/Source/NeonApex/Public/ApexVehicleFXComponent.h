@@ -164,7 +164,8 @@ private:
 	void SpawnRing(UApexParticlePool* Pool, int32 Segments, float Speed, float Thickness, float HeightOffset, float Life);
 	void PlaySfx(EApexSfx Type, float Volume);
 
-	UStaticMeshComponent* MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name);
+	/** Unlit, shadowless, collision-free mesh part on Parent (default: the actor root). */
+	UStaticMeshComponent* MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name, USceneComponent* Parent = nullptr);
 	FLinearColor GetFlameColor(EApexNitroTier Tier, bool bCore) const;
 	void SetFlameTierColors(UMaterialInstanceDynamic* Outer, UMaterialInstanceDynamic* Core, EApexNitroTier Tier) const;
 	FVector ExhaustWorld(int32 Index) const;
@@ -195,6 +196,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ExhaustLight;          // player: flame / pop flicker
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ReverseLight;          // player: white glow when reversing
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeatShimmer;           // player, if a refraction material exists
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> AuxLenses;     // car.json aux_lights glow discs (night)
+	UPROPERTY(Transient) TObjectPtr<USpotLightComponent> AuxSpot;                // player: one roof-pod driving light (night)
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> AuxLensMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DiamondMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ShimmerMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BrakeMID;
@@ -223,6 +227,9 @@ private:
 	const FApexCarImport* BuiltImport = nullptr;
 	bool bEmissiveAuthored = false;
 	bool bFlameAuthored = false;
+	/** Plasma-thruster nitro (FApexCarImport::bPlasmaNitro): a tight cyan jet with confinement rings, no pops. */
+	bool bPlasma = false;
+	FLinearColor PlasmaTint = FLinearColor(0.01f, 0.8f, 1.f);
 
 	// ---- per-frame snapshot of vehicle state ----
 	FApexFXFrame F;

@@ -76,5 +76,12 @@ private:
 	FVector CamLookAt = FVector::ZeroVector;
 	float CamFov = 38.f;
 
+	// Test hooks (screenshots without input): -ApexMenuScreen=<main|garage|track|settings> opens that screen once the
+	// menu is up; -ApexGarageCycle=<s> then steps the garage to the next car every s seconds.
+	EApexMenuScreen TestScreen = EApexMenuScreen::Count;
+	float GarageCycleSeconds = 0.f;
+	float NextGarageStep = 0.f;
+	bool bTestScreenShown = false;
+
 	static constexpr float DiscTopZ = 12.f;
 };

@@ -768,6 +768,21 @@ def main():
         error("world materials: {}\n{}".format(exc, traceback.format_exc()))
 
     # Car materials, then point every imported mesh slot at its MI (apex_car_materials.py, apex_bind_slots.py).
+    # City kit (facades, signage, rooftops, street, set pieces) and road detail (ribbon, decals) materials, when present.
+    for mod_name in ("apex_city_kit_materials", "apex_road_detail_materials"):
+        try:
+            import importlib
+            import importlib.util
+            if importlib.util.find_spec(mod_name) is None:
+                continue
+            mod = importlib.import_module(mod_name)
+            importlib.reload(mod)
+            rc = mod.main() if hasattr(mod, "main") else mod.run()
+            if rc:
+                error("{} reported {} error(s)".format(mod_name, rc))
+        except Exception as exc:  # noqa: BLE001
+            error("{}: {}\n{}".format(mod_name, exc, traceback.format_exc()))
+
     for mod_name in ("apex_car_materials", "apex_bind_slots"):
         try:
             import importlib

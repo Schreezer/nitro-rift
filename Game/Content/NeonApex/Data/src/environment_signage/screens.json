@@ -1,0 +1,583 @@
+{
+  "frame": "Blender metres; wall pieces: wall = XZ plane at y=0, display faces -Y (UE +Y); pivot wall plane bottom centre",
+  "screens": {
+    "SM_Screen_Wall16x9_L": {
+      "kind": "screen",
+      "mount": "wall",
+      "tris": 1022,
+      "size_m": [
+        17.02,
+        1.41,
+        9.91
+      ],
+      "bounds_blender_m": [
+        [
+          -8.51,
+          -1.409,
+          0.0
+        ],
+        [
+          8.51,
+          0.0,
+          9.908
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_Screen",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_Wall16x9_L_00"
+      ],
+      "notes": "display 16.0x9.0 m (16:9); M_Screen UV U 0..1.0",
+      "display_bounds_blender_m": [
+        [
+          -8.0,
+          -0.66,
+          0.618
+        ],
+        [
+          8.0,
+          -0.66,
+          9.618
+        ]
+      ],
+      "display_m": [
+        16.0,
+        9.0
+      ],
+      "uv_u": 1.0,
+      "fbx": "environment/signage/screens/SM_Screen_Wall16x9_L.fbx"
+    },
+    "SM_Screen_Wall16x9_S": {
+      "kind": "screen",
+      "mount": "wall",
+      "tris": 526,
+      "size_m": [
+        7.3,
+        0.45,
+        4.45
+      ],
+      "bounds_blender_m": [
+        [
+          -3.65,
+          -0.45,
+          0.0
+        ],
+        [
+          3.65,
+          0.0,
+          4.448
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_Screen",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_Wall16x9_S_00"
+      ],
+      "notes": "display 6.4x3.6 m (16:9); M_Screen UV U 0..1.0",
+      "display_bounds_blender_m": [
+        [
+          -3.2,
+          -0.41,
+          0.618
+        ],
+        [
+          3.2,
+          -0.41,
+          4.218
+        ]
+      ],
+      "display_m": [
+        6.4,
+        3.6
+      ],
+      "uv_u": 1.0,
+      "fbx": "environment/signage/screens/SM_Screen_Wall16x9_S.fbx"
+    },
+    "SM_Screen_Portrait_S": {
+      "kind": "screen",
+      "mount": "wall",
+      "tris": 502,
+      "size_m": [
+        3.9,
+        0.45,
+        6.85
+      ],
+      "bounds_blender_m": [
+        [
+          -1.95,
+          -0.45,
+          0.0
+        ],
+        [
+          1.95,
+          0.0,
+          6.848
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_Screen",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_Portrait_S_00"
+      ],
+      "notes": "display 3.0x6.0 m (1:2 (facade flipbooks)); M_Screen UV U 0..1.0",
+      "display_bounds_blender_m": [
+        [
+          -1.5,
+          -0.41,
+          0.618
+        ],
+        [
+          1.5,
+          -0.41,
+          6.618
+        ]
+      ],
+      "display_m": [
+        3.0,
+        6.0
+      ],
+      "uv_u": 1.0,
+      "fbx": "environment/signage/screens/SM_Screen_Portrait_S.fbx"
+    },
+    "SM_Screen_Ticker24m": {
+      "kind": "screen",
+      "mount": "wall",
+      "tris": 778,
+      "size_m": [
+        24.9,
+        0.5,
+        2.05
+      ],
+      "bounds_blender_m": [
+        [
+          -12.45,
+          -0.5,
+          0.0
+        ],
+        [
+          12.45,
+          0.0,
+          2.048
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_Screen",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_Ticker24m_00"
+      ],
+      "notes": "display 24.0x1.2 m (ticker 20:1); M_Screen UV U 0..1.25",
+      "display_bounds_blender_m": [
+        [
+          -12.0,
+          -0.46,
+          0.618
+        ],
+        [
+          12.0,
+          -0.46,
+          1.818
+        ]
+      ],
+      "display_m": [
+        24.0,
+        1.2
+      ],
+      "uv_u": 1.25,
+      "fbx": "environment/signage/screens/SM_Screen_Ticker24m.fbx"
+    },
+    "SM_Screen_CornerWrap": {
+      "kind": "screen",
+      "mount": "building corner (outside)",
+      "tris": 616,
+      "size_m": [
+        10.61,
+        10.61,
+        9.88
+      ],
+      "bounds_blender_m": [
+        [
+          -10.01,
+          -0.6,
+          0.0
+        ],
+        [
+          0.6,
+          10.01,
+          9.88
+        ]
+      ],
+      "slots": [
+        "M_Screen",
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_CornerWrap_00",
+        "UCX_SM_Screen_CornerWrap_01"
+      ],
+      "notes": "wrap length 19.7 m x 9.0 m (aspect 2.19:1)",
+      "display_bounds_blender_m": [
+        [
+          -10.0,
+          -0.35,
+          0.44
+        ],
+        [
+          0.35,
+          10.0,
+          9.44
+        ]
+      ],
+      "display_m": [
+        19.69,
+        9.0
+      ],
+      "fbx": "environment/signage/screens/SM_Screen_CornerWrap.fbx"
+    },
+    "SM_Screen_RingTicker_R12": {
+      "kind": "ticker",
+      "mount": "round tower (ring centre, bottom)",
+      "tris": 1248,
+      "size_m": [
+        24.3,
+        24.3,
+        2.08
+      ],
+      "bounds_blender_m": [
+        [
+          -12.151,
+          -12.151,
+          0.0
+        ],
+        [
+          12.151,
+          12.151,
+          2.08
+        ]
+      ],
+      "slots": [
+        "M_Screen",
+        "M_SignTrim"
+      ],
+      "ucx": [],
+      "notes": "r 12.0 m; U wraps 3x around (16:1 ticker); pan U",
+      "display_bounds_blender_m": [
+        [
+          -12.0,
+          -12.0,
+          0.24
+        ],
+        [
+          12.0,
+          12.0,
+          1.84
+        ]
+      ],
+      "uv_u": 3,
+      "fbx": "environment/signage/screens/SM_Screen_RingTicker_R12.fbx"
+    },
+    "SM_Screen_MediaFacade_20x40": {
+      "kind": "media_facade",
+      "mount": "building facade",
+      "tris": 394,
+      "size_m": [
+        20.6,
+        1.0,
+        42.0
+      ],
+      "bounds_blender_m": [
+        [
+          -10.3,
+          -1.0,
+          0.0
+        ],
+        [
+          10.3,
+          0.0,
+          42.004
+        ]
+      ],
+      "slots": [
+        "M_Screen",
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_MediaFacade_20x40_00"
+      ],
+      "notes": "display 20.0x40.0 m portrait 1:2; wall plane y=0",
+      "display_bounds_blender_m": [
+        [
+          -10.0,
+          -0.4,
+          0.902
+        ],
+        [
+          10.0,
+          -0.4,
+          40.902
+        ]
+      ],
+      "display_m": [
+        20.0,
+        40.0
+      ],
+      "flipbook_layout": "8x4 portrait cells (T_Facade_*_E)",
+      "fbx": "environment/signage/screens/SM_Screen_MediaFacade_20x40.fbx"
+    },
+    "SM_Screen_MediaFacade_30x60": {
+      "kind": "media_facade",
+      "mount": "building facade",
+      "tris": 514,
+      "size_m": [
+        30.6,
+        1.0,
+        62.0
+      ],
+      "bounds_blender_m": [
+        [
+          -15.3,
+          -1.0,
+          0.0
+        ],
+        [
+          15.3,
+          0.0,
+          62.004
+        ]
+      ],
+      "slots": [
+        "M_Screen",
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Screen_MediaFacade_30x60_00"
+      ],
+      "notes": "display 30.0x60.0 m portrait 1:2; wall plane y=0",
+      "display_bounds_blender_m": [
+        [
+          -15.0,
+          -0.4,
+          0.902
+        ],
+        [
+          15.0,
+          -0.4,
+          60.902
+        ]
+      ],
+      "display_m": [
+        30.0,
+        60.0
+      ],
+      "flipbook_layout": "8x4 portrait cells (T_Facade_*_E)",
+      "fbx": "environment/signage/screens/SM_Screen_MediaFacade_30x60.fbx"
+    },
+    "SM_Screen_MediaFacade_Curved": {
+      "kind": "media_facade",
+      "mount": "building facade",
+      "tris": 1248,
+      "size_m": [
+        24.75,
+        5.93,
+        54.02
+      ],
+      "bounds_blender_m": [
+        [
+          -12.376,
+          -17.504,
+          0.0
+        ],
+        [
+          12.376,
+          -11.575,
+          54.02
+        ]
+      ],
+      "slots": [
+        "M_Screen",
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "ucx": [],
+      "notes": "curved 90 deg, radius 16.6 m tower (pivot = tower axis, bottom), display 26x52.0 m 1:2",
+      "display_bounds_blender_m": [
+        [
+          -11.987,
+          -16.952,
+          0.91
+        ],
+        [
+          11.987,
+          -11.987,
+          52.91
+        ]
+      ],
+      "display_m": [
+        26.0,
+        52.0
+      ],
+      "flipbook_layout": "8x4 portrait cells (T_Facade_*_E)",
+      "fbx": "environment/signage/screens/SM_Screen_MediaFacade_Curved.fbx"
+    },
+    "SM_Holo_Projector": {
+      "kind": "holo",
+      "mount": "ground/roof (bottom centre)",
+      "tris": 576,
+      "size_m": [
+        1.7,
+        1.7,
+        1.26
+      ],
+      "bounds_blender_m": [
+        [
+          -0.85,
+          -0.85,
+          0.0
+        ],
+        [
+          0.85,
+          0.85,
+          1.26
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_HoloEmitter",
+        "M_SignNeonA"
+      ],
+      "ucx": [
+        "UCX_SM_Holo_Projector_00"
+      ],
+      "notes": "lens top at z=1.26 m; attach SM_Holo_Cone + SM_Holo_Cards at the same pivot",
+      "fbx": "environment/signage/screens/SM_Holo_Projector.fbx"
+    },
+    "SM_Holo_Cone": {
+      "kind": "holo",
+      "mount": "same pivot as SM_Holo_Projector",
+      "tris": 384,
+      "size_m": [
+        6.4,
+        6.4,
+        8.24
+      ],
+      "bounds_blender_m": [
+        [
+          -3.2,
+          -3.2,
+          1.26
+        ],
+        [
+          3.2,
+          3.2,
+          9.5
+        ]
+      ],
+      "slots": [
+        "M_HoloCone"
+      ],
+      "ucx": [],
+      "notes": "open double-sided cone; U around 0..1, V 0 at lens -> 1 at top (fade by V)",
+      "fbx": "environment/signage/screens/SM_Holo_Cone.fbx"
+    },
+    "SM_Holo_Cards": {
+      "kind": "holo",
+      "mount": "same pivot as SM_Holo_Projector",
+      "tris": 8,
+      "size_m": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "bounds_blender_m": [
+        [
+          -2.5,
+          -2.5,
+          3.3
+        ],
+        [
+          2.5,
+          2.5,
+          8.3
+        ]
+      ],
+      "slots": [
+        "M_HoloCard"
+      ],
+      "ucx": [],
+      "notes": "2 crossed 5x5 m cards centred 5.8 m up, each card two back-to-back one-sided quads with front-reading UVs; one-sided additive M_HoloCard. Text-free flipbooks read best on crossed cards (T_Screen_Waves_E, T_Screen_Bassline_E); or rotate the actor slowly",
+      "display_bounds_blender_m": [
+        [
+          -2.5,
+          -2.5,
+          3.3
+        ],
+        [
+          2.5,
+          2.5,
+          8.3
+        ]
+      ],
+      "fbx": "environment/signage/screens/SM_Holo_Cards.fbx"
+    },
+    "SM_Holo_Billboard": {
+      "kind": "holo",
+      "mount": "ground (bottom centre), faces -Y and +Y",
+      "tris": 268,
+      "size_m": [
+        9.4,
+        0.8,
+        8.1
+      ],
+      "bounds_blender_m": [
+        [
+          -4.7,
+          -0.4,
+          0.0
+        ],
+        [
+          4.7,
+          0.4,
+          8.1
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_HoloEmitter",
+        "M_HoloCard"
+      ],
+      "ucx": [
+        "UCX_SM_Holo_Billboard_00",
+        "UCX_SM_Holo_Billboard_01"
+      ],
+      "notes": "panel is M_HoloCard (16:9 flipbook, additive, ONE-sided: two back-to-back quads with their own front-reading UVs); collision only on the pylons so cars pass through the hologram",
+      "display_bounds_blender_m": [
+        [
+          -4.0,
+          0.0,
+          3.0
+        ],
+        [
+          4.0,
+          0.01,
+          7.5
+        ]
+      ],
+      "fbx": "environment/signage/screens/SM_Holo_Billboard.fbx"
+    }
+  }
+}

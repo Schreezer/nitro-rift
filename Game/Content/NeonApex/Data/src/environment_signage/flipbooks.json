@@ -1,0 +1,218 @@
+{
+ "T_Screen_NitroPromo_E": {
+  "file": "environment/signage/textures/T_Screen_NitroPromo_E.png",
+  "cols": 8,
+  "rows": 8,
+  "frames": 64,
+  "fps": 24,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   4096,
+   4096
+  ]
+ },
+ "T_Screen_CitySting_E": {
+  "file": "environment/signage/textures/T_Screen_CitySting_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 12,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Screen_CarSweep_E": {
+  "file": "environment/signage/textures/T_Screen_CarSweep_E.png",
+  "cols": 8,
+  "rows": 8,
+  "frames": 64,
+  "fps": 24,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   4096,
+   4096
+  ]
+ },
+ "T_Screen_Waves_E": {
+  "file": "environment/signage/textures/T_Screen_Waves_E.png",
+  "cols": 8,
+  "rows": 8,
+  "frames": 64,
+  "fps": 20,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   4096,
+   4096
+  ]
+ },
+ "T_Screen_NekoNoodleAd_E": {
+  "file": "environment/signage/textures/T_Screen_NekoNoodleAd_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 10,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Screen_JoulvexSoda_E": {
+  "file": "environment/signage/textures/T_Screen_JoulvexSoda_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 10,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Screen_NightCircuit_E": {
+  "file": "environment/signage/textures/T_Screen_NightCircuit_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 6,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Screen_HoloKoi_E": {
+  "file": "environment/signage/textures/T_Screen_HoloKoi_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 10,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Screen_Bassline_E": {
+  "file": "environment/signage/textures/T_Screen_Bassline_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 12,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Screen_GlyphRain_E": {
+  "file": "environment/signage/textures/T_Screen_GlyphRain_E.png",
+  "cols": 4,
+  "rows": 4,
+  "frames": 16,
+  "fps": 12,
+  "aspect": "16:9",
+  "cell_px": [
+   512,
+   512
+  ],
+  "atlas_px": [
+   2048,
+   2048
+  ]
+ },
+ "T_Facade_NitroVertical_E": {
+  "file": "environment/signage/textures/T_Facade_NitroVertical_E.png",
+  "cols": 8,
+  "rows": 4,
+  "frames": 32,
+  "fps": 16,
+  "aspect": "1:2",
+  "cell_px": [
+   512,
+   1024
+  ],
+  "atlas_px": [
+   4096,
+   4096
+  ]
+ },
+ "T_Facade_LiquidGlyph_E": {
+  "file": "environment/signage/textures/T_Facade_LiquidGlyph_E.png",
+  "cols": 8,
+  "rows": 4,
+  "frames": 32,
+  "fps": 12,
+  "aspect": "1:2",
+  "cell_px": [
+   512,
+   1024
+  ],
+  "atlas_px": [
+   4096,
+   4096
+  ]
+ },
+ "T_Facade_GemZyvre_E": {
+  "file": "environment/signage/textures/T_Facade_GemZyvre_E.png",
+  "cols": 8,
+  "rows": 4,
+  "frames": 32,
+  "fps": 12,
+  "aspect": "1:2",
+  "cell_px": [
+   512,
+   1024
+  ],
+  "atlas_px": [
+   4096,
+   4096
+  ]
+ },
+ "T_Screen_Ticker_E": {
+  "file": "environment/signage/textures/T_Screen_Ticker_E.png",
+  "atlas_px": [
+   4096,
+   256
+  ],
+  "scroll": "pan U (tiles seamlessly)"
+ }
+}

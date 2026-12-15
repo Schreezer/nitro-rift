@@ -25,54 +25,114 @@ namespace ApexCity
 			TArray<FZoneProfile> Z;
 			Z.SetNum((int32)EZone::Num);
 
+			// Street kit (environment_street): props face local +X (the road), pivot bottom centre. Nanite-only meshes
+			// (bike rack full, clusters) are kept to the corner clusters: the Mac runtime is SM5 and draws their fallback.
+			const TArray<FNW> DownProps = {
+				FNW{ TEXT("SM_Prop_Bench"), 0.8f }, FNW{ TEXT("SM_Prop_TrashBin"), 1.f }, FNW{ TEXT("SM_Prop_VendingMachine"), 0.6f }, FNW{ TEXT("SM_Prop_Bollard"), 0.6f },
+				FNW{ TEXT("SM_Prop_FireHydrant"), 0.3f }, FNW{ TEXT("SM_Street_Mailbox"), 0.5f }, FNW{ TEXT("SM_Street_ParkingMeter_Double"), 0.6f },
+				FNW{ TEXT("SM_Street_ChargeBooth"), 0.5f }, FNW{ TEXT("SM_Street_SandwichBoard_A"), 0.5f }, FNW{ TEXT("SM_Street_PotPlant_Shrub"), 0.5f },
+				FNW{ TEXT("SM_Street_UtilityCabinet"), 0.3f } };
+			const TArray<FNW> OldProps = {
+				FNW{ TEXT("SM_Prop_TrashBin"), 0.8f }, FNW{ TEXT("SM_Prop_FireHydrant"), 0.4f }, FNW{ TEXT("SM_Street_Mailbox"), 0.4f },
+				FNW{ TEXT("SM_Street_ParkingMeter"), 0.6f }, FNW{ TEXT("SM_Street_UtilityCabinet"), 0.5f }, FNW{ TEXT("SM_Street_GarbageBag_A"), 0.6f },
+				FNW{ TEXT("SM_Street_BoxPile"), 0.5f }, FNW{ TEXT("SM_Street_SandwichBoard_A"), 0.5f }, FNW{ TEXT("SM_Street_PotPlant_Shrub"), 0.5f },
+				FNW{ TEXT("SM_Street_Dumpster_Closed"), 0.3f }, FNW{ TEXT("SM_Prop_VendingMachine"), 0.5f } };
+			const TArray<FNW> Clusters = {
+				FNW{ TEXT("SM_Street_Cluster_NoodleCorner"), 1.f }, FNW{ TEXT("SM_Street_Cluster_CafeTerrace"), 1.f }, FNW{ TEXT("SM_Street_Cluster_BusStop"), 0.8f },
+				FNW{ TEXT("SM_Street_Cluster_MotoParking"), 1.f }, FNW{ TEXT("SM_Street_Cluster_BackAlley"), 0.6f } };
+			const TArray<FNW> Bikes = {
+				FNW{ TEXT("SM_Street_Motorbike_Cafe"), 1.f }, FNW{ TEXT("SM_Street_Motorbike_Cafe_B"), 1.f }, FNW{ TEXT("SM_Street_Motorbike_Sport"), 1.f },
+				FNW{ TEXT("SM_Street_Bike_01"), 0.4f } };
+			const TArray<FNW> Trees = { FNW{ TEXT("SM_Street_TreeA"), 1.f }, FNW{ TEXT("SM_Street_TreeB"), 1.f }, FNW{ TEXT("SM_Street_TreeC_Small"), 0.6f } };
+
 			FZoneProfile& Down = Z[(int32)EZone::Downtown];
 			Down.Label = TEXT("Downtown");
-			Down.FacadeShare = 0.35f;
-			Down.Facades = { FNW{ TEXT("SM_Env_FacBld_OfficeBlock"), 1.f }, FNW{ TEXT("SM_Env_FacBld_Tower16F"), 1.f }, FNW{ TEXT("SM_Env_FacBld_CornerBuilding6F"), 0.6f }, FNW{ TEXT("SM_Env_FacBld_NeonArcade5F"), 0.5f } };
+			Down.FacadeShare = 0.85f;
+			Down.Facades = { FNW{ TEXT("SM_Env_FacBld_OfficeBlock"), 1.f }, FNW{ TEXT("SM_Env_FacBld_Tower16F"), 1.f }, FNW{ TEXT("SM_Env_FacBld_NeonArcade5F"), 0.8f },
+				FNW{ TEXT("SM_Env_FacBld_Residential10F"), 0.6f }, FNW{ TEXT("SM_Env_FacBld_Shophouse4F"), 0.5f }, FNW{ TEXT("SM_Env_FacBld_CornerBuilding6F"), 0.3f } };
 			Down.Backs = { FNW{ TEXT("SM_Env_Bld_TowerSlim01"), 1.f }, FNW{ TEXT("SM_Env_Bld_CurvedGlass01"), 0.6f }, FNW{ TEXT("SM_Env_Bld_TowerAngled01"), 0.6f }, FNW{ TEXT("SM_Env_Bld_MidriseWide01"), 0.8f }, FNW{ TEXT("SM_Env_Bld_BalconyStack01"), 0.6f } };
-			Down.Props = { FNW{ TEXT("SM_Prop_Bench"), 1.f }, FNW{ TEXT("SM_Prop_TrashBin"), 1.f }, FNW{ TEXT("SM_Prop_VendingMachine"), 0.8f }, FNW{ TEXT("SM_Prop_NewsStand"), 0.5f }, FNW{ TEXT("SM_Prop_Bollard"), 1.2f }, FNW{ TEXT("SM_Prop_ParkedScooter"), 0.8f }, FNW{ TEXT("SM_Prop_FireHydrant"), 0.4f } };
-			Down.PropsPer10m = 1.1f;
+			Down.Props = DownProps;
+			Down.PropsPer10m = 0.9f;
 			Down.SignEveryM = FVector2D(10.f, 18.f);
-			Down.PalmEveryM = 20.f;
+			Down.PalmEveryM = 0.f;
 			Down.LitBonus = 0.1f;
 			Down.FallbackBackHeightM = FVector2D(40.f, 120.f);
 			Down.FallbackFrontHeightM = FVector2D(14.f, 30.f);
 			Down.SignsPerBack = 3;
+			Down.Trees = Trees;
+			Down.TreeEveryM = 16.f;
+			Down.Stalls = { FNW{ TEXT("SM_Street_Kiosk"), 1.f }, FNW{ TEXT("SM_Street_BusShelter"), 0.8f }, FNW{ TEXT("SM_Street_CafeSet_Parasol"), 0.7f }, FNW{ TEXT("SM_Street_NoodleStand"), 0.4f } };
+			Down.StallEveryM = 45.f;
+			Down.Bikes = Bikes;
+			Down.BikeRowEveryM = 70.f;
+			Down.Clusters = Clusters;
+			Down.ScreenChance = 0.45f;
 
 			FZoneProfile& Docks = Z[(int32)EZone::Docks];
 			Docks.Label = TEXT("Docks");
-			Docks.FacadeShare = 0.6f;
-			Docks.Facades = { FNW{ TEXT("SM_Env_FacBld_Warehouse3F"), 1.f } };
+			Docks.FacadeShare = 0.75f;
+			Docks.Facades = { FNW{ TEXT("SM_Env_FacBld_Warehouse3F"), 1.f }, FNW{ TEXT("SM_Env_FacBld_OfficeBlock"), 0.25f }, FNW{ TEXT("SM_Env_FacBld_Shophouse4F"), 0.2f } };
 			Docks.Backs = { FNW{ TEXT("SM_Env_Bld_LowBlock01"), 1.f }, FNW{ TEXT("SM_Env_Bld_MidriseWide01"), 0.5f } };
-			Docks.Props = { FNW{ TEXT("SM_Prop_Dumpster"), 1.f }, FNW{ TEXT("SM_Prop_OilDrum"), 1.2f }, FNW{ TEXT("SM_Prop_CrateStack"), 1.f }, FNW{ TEXT("SM_Prop_Crate"), 0.8f }, FNW{ TEXT("SM_Prop_Bollard"), 0.6f }, FNW{ TEXT("SM_Prop_TrafficCone"), 0.5f }, FNW{ TEXT("SM_Prop_RoadBlock"), 0.3f } };
+			Docks.Props = { FNW{ TEXT("SM_Street_Dumpster_Open"), 0.8f }, FNW{ TEXT("SM_Street_Dumpster_Closed"), 0.6f }, FNW{ TEXT("SM_Prop_OilDrum"), 1.f }, FNW{ TEXT("SM_Prop_CrateStack"), 1.f },
+				FNW{ TEXT("SM_Street_BoxPile"), 0.8f }, FNW{ TEXT("SM_Street_GarbageBag_A"), 0.6f }, FNW{ TEXT("SM_Street_UtilityCabinet"), 0.5f },
+				FNW{ TEXT("SM_Prop_Bollard"), 0.6f }, FNW{ TEXT("SM_Prop_TrafficCone"), 0.4f } };
 			Docks.PropsPer10m = 0.9f;
 			Docks.SignEveryM = FVector2D(18.f, 30.f);
 			Docks.bHoloPillars = false;
 			Docks.FallbackFrontHeightM = FVector2D(9.f, 16.f);
 			Docks.FallbackBackHeightM = FVector2D(12.f, 30.f);
 			Docks.SignsPerBack = 1;
+			Docks.Clusters = { FNW{ TEXT("SM_Street_Cluster_BackAlley"), 1.f }, FNW{ TEXT("SM_Street_Cluster_MotoParking"), 0.4f } };
+			Docks.bUtilityPoles = true;
+			Docks.ScreenChance = 0.05f;
 
 			FZoneProfile& Market = Z[(int32)EZone::Market];
 			Market.Label = TEXT("Market");
-			Market.FacadeShare = 0.45f;
-			Market.Facades = { FNW{ TEXT("SM_Env_FacBld_Shophouse4F"), 1.2f }, FNW{ TEXT("SM_Env_FacBld_NeonArcade5F"), 1.f } };
+			Market.FacadeShare = 0.85f;
+			Market.Facades = { FNW{ TEXT("SM_Env_FacBld_Shophouse4F"), 1.2f }, FNW{ TEXT("SM_Env_FacBld_NeonArcade5F"), 1.f }, FNW{ TEXT("SM_Env_FacBld_Residential10F"), 0.4f },
+				FNW{ TEXT("SM_Env_FacBld_CornerBuilding6F"), 0.3f } };
 			Market.Backs = { FNW{ TEXT("SM_Env_Bld_BalconyStack01"), 1.f }, FNW{ TEXT("SM_Env_Bld_LowBlock01"), 1.f }, FNW{ TEXT("SM_Env_Bld_MidriseL01"), 0.7f } };
-			Market.Props = { FNW{ TEXT("SM_Prop_VendingMachine"), 1.f }, FNW{ TEXT("SM_Prop_ParkedScooter"), 1.4f }, FNW{ TEXT("SM_Prop_CrateStack"), 0.6f }, FNW{ TEXT("SM_Prop_TrashBin"), 0.8f }, FNW{ TEXT("SM_Prop_Bench"), 0.5f }, FNW{ TEXT("SM_Prop_NewsStand"), 0.7f } };
-			Market.PropsPer10m = 1.6f;
+			Market.Props = OldProps;
+			Market.PropsPer10m = 1.2f;
 			Market.SignEveryM = FVector2D(8.f, 14.f);
 			Market.LitBonus = 0.05f;
 			Market.bCables = true;
 			Market.FallbackBackHeightM = FVector2D(16.f, 45.f);
 			Market.SignsPerBack = 3;
+			Market.Trees = { FNW{ TEXT("SM_Street_TreeC_Small"), 1.f } };
+			Market.TreeEveryM = 32.f;
+			Market.Stalls = { FNW{ TEXT("SM_Street_NoodleStand_Stools"), 1.2f }, FNW{ TEXT("SM_Street_NoodleStand"), 1.f }, FNW{ TEXT("SM_Street_Kiosk"), 0.6f },
+				FNW{ TEXT("SM_Street_CafeSet_Parasol"), 0.5f } };
+			Market.StallEveryM = 22.f;
+			Market.Bikes = Bikes;
+			Market.BikeRowEveryM = 40.f;
+			Market.Clusters = { FNW{ TEXT("SM_Street_Cluster_NoodleCorner"), 1.2f }, FNW{ TEXT("SM_Street_Cluster_MotoParking"), 1.f }, FNW{ TEXT("SM_Street_Cluster_BackAlley"), 0.6f },
+				FNW{ TEXT("SM_Street_Cluster_CafeTerrace"), 0.6f } };
+			Market.bUtilityPoles = true;
+			Market.bLanterns = true;
+			Market.ScreenChance = 0.3f;
 
 			FZoneProfile& Old = Z[(int32)EZone::OldTown];
 			Old.Label = TEXT("OldTown");
-			Old.FacadeShare = 0.4f;
-			Old.Facades = { FNW{ TEXT("SM_Env_FacBld_Residential10F"), 1.f }, FNW{ TEXT("SM_Env_FacBld_CornerBuilding6F"), 0.8f }, FNW{ TEXT("SM_Env_FacBld_Shophouse4F"), 0.5f } };
+			Old.FacadeShare = 0.75f;
+			Old.Facades = { FNW{ TEXT("SM_Env_FacBld_Residential10F"), 1.f }, FNW{ TEXT("SM_Env_FacBld_Shophouse4F"), 0.8f }, FNW{ TEXT("SM_Env_FacBld_NeonArcade5F"), 0.5f },
+				FNW{ TEXT("SM_Env_FacBld_OfficeBlock"), 0.4f }, FNW{ TEXT("SM_Env_FacBld_CornerBuilding6F"), 0.3f } };
 			Old.Backs = { FNW{ TEXT("SM_Env_Bld_MidriseL01"), 1.f }, FNW{ TEXT("SM_Env_Bld_MidriseWide01"), 0.8f }, FNW{ TEXT("SM_Env_Bld_BalconyStack01"), 0.8f }, FNW{ TEXT("SM_Env_Bld_LowBlock01"), 0.8f }, FNW{ TEXT("SM_Env_Bld_TowerStepped01"), 0.4f } };
-			Old.Props = { FNW{ TEXT("SM_Prop_TrashBin"), 1.f }, FNW{ TEXT("SM_Prop_Bench"), 0.8f }, FNW{ TEXT("SM_Prop_FireHydrant"), 0.6f }, FNW{ TEXT("SM_Prop_Bollard"), 0.8f }, FNW{ TEXT("SM_Prop_ParkedScooter"), 0.8f }, FNW{ TEXT("SM_Prop_Dumpster"), 0.4f }, FNW{ TEXT("SM_Prop_NewsStand"), 0.4f } };
-			Old.PropsPer10m = 1.f;
+			Old.Props = OldProps;
+			Old.PropsPer10m = 0.9f;
 			Old.bCables = true;
+			Old.Trees = Trees;
+			Old.TreeEveryM = 22.f;
+			Old.Planters = { FNW{ TEXT("SM_Street_Planter_Hedge_3m"), 1.f }, FNW{ TEXT("SM_Street_Planter_Flowers_3m"), 0.8f } };
+			Old.PlanterEveryM = 40.f;
+			Old.Stalls = { FNW{ TEXT("SM_Street_NoodleStand"), 1.f }, FNW{ TEXT("SM_Street_Kiosk"), 0.8f }, FNW{ TEXT("SM_Street_BusShelter"), 0.8f } };
+			Old.StallEveryM = 65.f;
+			Old.Bikes = Bikes;
+			Old.BikeRowEveryM = 55.f;
+			Old.Clusters = Clusters;
+			Old.bUtilityPoles = true;
+			Old.bLanterns = true;
+			Old.ScreenChance = 0.2f;
 
 			FZoneProfile& Strip = Z[(int32)EZone::Strip];
 			Strip.Label = TEXT("Strip");
@@ -166,10 +226,73 @@ namespace ApexCity
 
 	const TArray<FNameWeight>& GetRoofProps()
 	{
+		// environment_rooftops; when none of these is imported the generator falls back to the RoofProp piece.
 		static const TArray<FNameWeight> List = {
-			FNW{ TEXT("SM_Env_Roof_HVAC01"), 2.f }, FNW{ TEXT("SM_Env_Roof_WaterTank01"), 1.f }, FNW{ TEXT("SM_Env_Roof_Antenna01"), 0.6f },
-			FNW{ TEXT("SM_Prop_RooftopAC"), 2.f }, FNW{ TEXT("SM_Prop_SatelliteDish"), 1.f }, FNW{ TEXT("SM_Env_Roof_Helipad01"), 0.12f } };
+			FNW{ TEXT("SM_Roof_HVAC_A"), 1.f }, FNW{ TEXT("SM_Roof_HVAC_D"), 1.f }, FNW{ TEXT("SM_Roof_HVAC_F"), 0.7f }, FNW{ TEXT("SM_Roof_Vent_Mushroom"), 0.6f },
+			FNW{ TEXT("SM_Roof_Vent_Turbine"), 0.6f }, FNW{ TEXT("SM_Roof_WaterTankWood_A"), 0.9f }, FNW{ TEXT("SM_Roof_WaterTankSteel_A"), 0.6f },
+			FNW{ TEXT("SM_Roof_CoolingTower_Box"), 0.4f }, FNW{ TEXT("SM_Roof_SatDish_SmallCluster"), 0.6f }, FNW{ TEXT("SM_Roof_AntennaMast_B"), 0.5f },
+			FNW{ TEXT("SM_Roof_ExhaustStack_A"), 0.4f }, FNW{ TEXT("SM_Roof_SolarArray"), 0.3f } };
 		return List;
+	}
+
+	const TArray<FNameWeight>& GetRoofClusters()
+	{
+		static const TArray<FNameWeight> List = {
+			FNW{ TEXT("SM_Roof_Cluster_A_OldQuarter"), 1.f }, FNW{ TEXT("SM_Roof_Cluster_B_Telecom"), 1.f }, FNW{ TEXT("SM_Roof_Cluster_C_Plant"), 1.f },
+			FNW{ TEXT("SM_Roof_Cluster_D_Billboard"), 0.8f } };
+		return List;
+	}
+
+	const TArray<FNameWeight>& GetWallScreens()
+	{
+		static const TArray<FNameWeight> List = {
+			FNW{ TEXT("SM_Screen_Wall16x9_S"), 1.f }, FNW{ TEXT("SM_Screen_Portrait_S"), 1.f }, FNW{ TEXT("SM_Screen_Wall16x9_L"), 0.5f } };
+		return List;
+	}
+
+	bool GetFacadeRoof(const FName& Name, FFacadeRoof& Out)
+	{
+		// Data/src/environment_facades/<Name>_placement.json: footprint (front along +X from the front-left corner,
+		// depth to -Y), roof slab at floors x 400 cm, stair hut (door-face centre, body 3.1 m behind it) and vents.
+		// Avoid = (x, y, radius) in the building's local frame.
+		struct FRow
+		{
+			const TCHAR* Name;
+			float W;
+			float D;
+			float RoofZ;
+			FVector Avoid[4];
+			bool bChamferRight;
+		};
+		static const FRow Rows[] = {
+			{ TEXT("SM_Env_FacBld_CornerBuilding6F"), 1600.f, 1600.f, 2400.f, { FVector(400.f, -1150.f, 340.f), FVector(1000.f, -1100.f, 170.f), FVector::ZeroVector, FVector::ZeroVector }, true },
+			{ TEXT("SM_Env_FacBld_NeonArcade5F"), 1200.f, 1200.f, 2000.f, { FVector(900.f, -950.f, 340.f), FVector(400.f, -800.f, 170.f), FVector::ZeroVector, FVector::ZeroVector }, false },
+			{ TEXT("SM_Env_FacBld_OfficeBlock"), 2000.f, 1600.f, 3200.f, { FVector(1500.f, -1150.f, 340.f), FVector(300.f, -1100.f, 170.f), FVector(700.f, -1100.f, 170.f), FVector(1100.f, -1100.f, 170.f) }, false },
+			{ TEXT("SM_Env_FacBld_Residential10F"), 1600.f, 1200.f, 4000.f, { FVector(1200.f, -900.f, 340.f), FVector(400.f, -800.f, 170.f), FVector::ZeroVector, FVector::ZeroVector }, false },
+			{ TEXT("SM_Env_FacBld_Shophouse4F"), 800.f, 1200.f, 1600.f, { FVector(550.f, -900.f, 340.f), FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector }, false },
+			{ TEXT("SM_Env_FacBld_Tower16F"), 1200.f, 1200.f, 6400.f, { FVector(800.f, -950.f, 340.f), FVector(300.f, -800.f, 170.f), FVector::ZeroVector, FVector::ZeroVector }, false },
+			{ TEXT("SM_Env_FacBld_Warehouse3F"), 2400.f, 1600.f, 1200.f, { FVector(2100.f, -1050.f, 340.f), FVector(600.f, -1100.f, 170.f), FVector(1200.f, -1100.f, 170.f), FVector(1800.f, -1100.f, 170.f) }, false },
+		};
+		for (const FRow& R : Rows)
+		{
+			if (Name != FName(R.Name))
+			{
+				continue;
+			}
+			Out = FFacadeRoof();
+			Out.Size = FVector2D(R.W, R.D);
+			Out.RoofZ = R.RoofZ;
+			Out.bChamferRight = R.bChamferRight;
+			for (const FVector& A : R.Avoid)
+			{
+				if (A.Z > 0.f)
+				{
+					Out.Avoid.Add(A);
+				}
+			}
+			return true;
+		}
+		return false;
 	}
 
 	const TArray<FNameWeight>& GetFarTowers()

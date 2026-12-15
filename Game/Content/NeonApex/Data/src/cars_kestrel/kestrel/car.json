@@ -1,0 +1,3639 @@
+{
+  "id": "kestrel",
+  "name": "Kestrel",
+  "display_name": "Kestrel Spyder",
+  "class": "B",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 430.1,
+    "width": 197.2,
+    "height": 110.3,
+    "width_body_no_mirrors": 193.8
+  },
+  "bounds_cm": {
+    "min": [
+      -210.09,
+      -98.58,
+      0.0
+    ],
+    "max": [
+      220.0,
+      98.58,
+      110.26
+    ]
+  },
+  "wheelbase_cm": 260.0,
+  "track_width_cm": {
+    "front": 166.0,
+    "rear": 164.0
+  },
+  "wheel_radius_cm": {
+    "front": 33.5,
+    "rear": 35.0
+  },
+  "wheel_width_cm": {
+    "front": 24.5,
+    "rear": 30.0
+  },
+  "rim_diameter_in": {
+    "front": 19,
+    "rear": 20
+  },
+  "wheel_style": "mesh",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      130.0,
+      -83.0,
+      33.5
+    ],
+    "wheel_fr": [
+      130.0,
+      83.0,
+      33.5
+    ],
+    "wheel_rl": [
+      -130.0,
+      -82.0,
+      35.0
+    ],
+    "wheel_rr": [
+      -130.0,
+      82.0,
+      35.0
+    ],
+    "caliper_fl": [
+      130.0,
+      -83.0,
+      33.5
+    ],
+    "caliper_fr": [
+      130.0,
+      83.0,
+      33.5
+    ],
+    "caliper_rl": [
+      -130.0,
+      -82.0,
+      35.0
+    ],
+    "caliper_rr": [
+      -130.0,
+      82.0,
+      35.0
+    ],
+    "exhaust_l": [
+      -147.48,
+      -7.5,
+      95.36
+    ],
+    "exhaust_r": [
+      -147.48,
+      7.5,
+      95.36
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      130.0,
+      -83.0,
+      33.5
+    ],
+    "wheel_fr": [
+      130.0,
+      83.0,
+      33.5
+    ],
+    "wheel_rl": [
+      -130.0,
+      -82.0,
+      35.0
+    ],
+    "wheel_rr": [
+      -130.0,
+      82.0,
+      35.0
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -147.48,
+        -7.5,
+        95.36
+      ],
+      "dir": [
+        -0.8,
+        0.0,
+        0.6
+      ],
+      "radius_cm": 5.2
+    },
+    {
+      "pos": [
+        -147.48,
+        7.5,
+        95.36
+      ],
+      "dir": [
+        -0.8,
+        0.0,
+        0.6
+      ],
+      "radius_cm": 5.2
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -147.48,
+        -7.5,
+        95.36
+      ],
+      "dir": [
+        -0.8,
+        0.0,
+        0.6
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -147.48,
+        7.5,
+        95.36
+      ],
+      "dir": [
+        -0.8,
+        0.0,
+        0.6
+      ]
+    }
+  },
+  "headlights": [
+    [
+      192.36,
+      -73.0,
+      45.0
+    ],
+    [
+      192.36,
+      73.0,
+      45.0
+    ]
+  ],
+  "taillights": [
+    [
+      -205.83,
+      -62.0,
+      71.5
+    ],
+    [
+      -205.83,
+      62.0,
+      71.5
+    ]
+  ],
+  "brakelights": [
+    [
+      -205.85,
+      -24.0,
+      70.0
+    ],
+    [
+      -205.85,
+      24.0,
+      70.0
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#19E6FF",
+      "metallic": 0.45,
+      "roughness": 0.18,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#FF2BD6",
+      "metallic": 0.4,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#7E848E",
+      "metallic": 0.95,
+      "roughness": 0.26
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#19E6FF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#19E6FF",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#1C1C23",
+      "metallic": 0.0,
+      "roughness": 0.7
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Cyan Surge",
+      "base_hex": "#19E6FF",
+      "metallic": 0.45,
+      "roughness": 0.18,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Neon Magenta",
+      "base_hex": "#FF2BD6",
+      "metallic": 0.55,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#FF2BD6"
+    },
+    {
+      "name": "Hazard Amber",
+      "base_hex": "#FFB000",
+      "metallic": 0.45,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "accent_hex": "#161616",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Rift Violet",
+      "base_hex": "#6A1EF2",
+      "metallic": 0.8,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#7A3CFF"
+    },
+    {
+      "name": "Void Black",
+      "base_hex": "#0E0F16",
+      "metallic": 0.7,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Ghost Pearl",
+      "base_hex": "#E8ECF4",
+      "metallic": 0.35,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#FF2BD6"
+    }
+  ],
+  "default_variant": "Cyan Surge",
+  "mass_kg": 1080,
+  "top_speed_class": "B",
+  "stats": {
+    "speed": 7,
+    "acceleration": 8,
+    "handling": 9,
+    "braking": 8,
+    "nitro": 7,
+    "durability": 4
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "Kestrel.glb",
+    "SK_LOD0": "SK_Kestrel.fbx",
+    "SK_LOD1": "SK_Kestrel_LOD1.fbx",
+    "SK_LOD2": "SK_Kestrel_LOD2.fbx",
+    "SK_LOD3": "SK_Kestrel_LOD3.fbx",
+    "SM_Kestrel_Body": "SM_Kestrel_Body.fbx",
+    "SM_Kestrel_Body_LOD1": "SM_Kestrel_Body_LOD1.fbx",
+    "SM_Kestrel_Body_LOD2": "SM_Kestrel_Body_LOD2.fbx",
+    "SM_Kestrel_Body_LOD3": "SM_Kestrel_Body_LOD3.fbx",
+    "SM_Kestrel_Wheel": "SM_Kestrel_Wheel.fbx",
+    "SM_Kestrel_WheelR": "SM_Kestrel_WheelR.fbx",
+    "SM_Kestrel_Wheel_LOD1": "SM_Kestrel_Wheel_LOD1.fbx",
+    "SM_Kestrel_Wheel_LOD2": "SM_Kestrel_Wheel_LOD2.fbx",
+    "SM_Kestrel_Wheel_LOD3": "SM_Kestrel_Wheel_LOD3.fbx",
+    "SM_Kestrel_WheelR_LOD1": "SM_Kestrel_WheelR_LOD1.fbx",
+    "SM_Kestrel_WheelR_LOD2": "SM_Kestrel_WheelR_LOD2.fbx",
+    "SM_Kestrel_WheelR_LOD3": "SM_Kestrel_WheelR_LOD3.fbx",
+    "SM_Kestrel_WheelRear": "SM_Kestrel_WheelRear.fbx",
+    "SM_Kestrel_WheelRearR": "SM_Kestrel_WheelRearR.fbx",
+    "SM_Kestrel_WheelRear_LOD1": "SM_Kestrel_WheelRear_LOD1.fbx",
+    "SM_Kestrel_WheelRear_LOD2": "SM_Kestrel_WheelRear_LOD2.fbx",
+    "SM_Kestrel_WheelRear_LOD3": "SM_Kestrel_WheelRear_LOD3.fbx",
+    "SM_Kestrel_WheelRearR_LOD1": "SM_Kestrel_WheelRearR_LOD1.fbx",
+    "SM_Kestrel_WheelRearR_LOD2": "SM_Kestrel_WheelRearR_LOD2.fbx",
+    "SM_Kestrel_WheelRearR_LOD3": "SM_Kestrel_WheelRearR_LOD3.fbx",
+    "SM_Kestrel_Caliper": "SM_Kestrel_Caliper.fbx",
+    "SM_Kestrel_CaliperR": "SM_Kestrel_CaliperR.fbx",
+    "SM_Kestrel_CaliperRear": "SM_Kestrel_CaliperRear.fbx",
+    "SM_Kestrel_CaliperRearR": "SM_Kestrel_CaliperRearR.fbx"
+  },
+  "notes": [
+    "Open top: no canopy loft. The low wraparound aeroscreen is a custom 6 mm glass band in the body mesh (M_Glass, black M_Trim frit at the base, rounded M_Trim top beading on a smoothed base line); the cockpit tub is a top-down pocket lined in M_Interior with carbon tub walls, a leather coaming roll, a driver-side pedal box (passenger: footrest), seats with 4-point harnesses, M_PaintAccent stitching, centre inserts and headrest piping, dash and a steering wheel with a display.",
+    "Roll hoops (16-sided chrome tube, carbon base plates) stand on solid deck at x = -0.545 m behind the cockpit opening (x1 = -0.50 m); the headrest fairings start at x = -0.565 m, so nothing hangs over the tub.",
+    "Steering-wheel shift lights use M_Taillight (red LEDs): an M_PaintAccent detail on the driver side only would be a one-sided paint island.",
+    "Exhaust tips rise through the rear deck between the fairings and point up/back (car.json exhaust_bones dir -0.8/0/0.6 UE): the flame axis passes 22 cm above the wing leading edge (29 cm behind the tips). Tips are slash-cut (upper side longer), with a 4 mm proud chrome collar behind the mouth and a moulded M_Trim boot with a chrome band where each pipe passes through the raised carbon heat-shield plate (chrome edge, quarter-turn fasteners, body-colour louvres behind the tips).",
+    "Paint: Cyan Surge metallic 0.45 / roughness 0.18 / coat 1.0 (more diffuse base hue in game lighting). In the bright AgX studio previews the lit cyan still desaturates toward pale cyan: that is the tone mapping of a very bright base colour (G 0.79 / B 1.0 linear), not the metallic value (metallic 0.25-1.0 all measured 0.26-0.39 median saturation in preview/hero.png)."
+  ],
+  "paint_setup": {
+    "base_hex": "#19E6FF",
+    "metallic": 0.45,
+    "roughness": 0.18,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.35,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_Kestrel_Trim_BC": {
+      "file": "T_Kestrel_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Kestrel_Trim_N": {
+      "file": "T_Kestrel_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Kestrel_Trim_ORM": {
+      "file": "T_Kestrel_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Kestrel_Carbon_N": {
+      "file": "T_Kestrel_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_Kestrel_Carbon_ORM": {
+      "file": "T_Kestrel_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_Kestrel_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_Kestrel_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 28 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        130.0,
+        -83.0,
+        33.5
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_Kestrel_Caliper",
+      "angle_deg": 140
+    },
+    "caliper_fr": {
+      "pos": [
+        130.0,
+        83.0,
+        33.5
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_Kestrel_CaliperR",
+      "angle_deg": 140
+    },
+    "caliper_rl": {
+      "pos": [
+        -130.0,
+        -82.0,
+        35.0
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_Kestrel_CaliperRear",
+      "angle_deg": 140
+    },
+    "caliper_rr": {
+      "pos": [
+        -130.0,
+        82.0,
+        35.0
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_Kestrel_CaliperRearR",
+      "angle_deg": 140
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Kestrel they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 56598,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0322,
+      "min_gap_to_floor_m": 0.0145
+    },
+    "floor_min_z": 0.1,
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 13,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 16580,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.36,
+        "dev_p99_deg": 15.78
+      },
+      "LOD1": {
+        "paint_verts": 8798,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.51,
+        "dev_p99_deg": 20.54
+      },
+      "LOD2": {
+        "paint_verts": 5887,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 2.2,
+        "dev_p99_deg": 37.57
+      },
+      "LOD3": {
+        "paint_verts": 1367,
+        "split_verts": 2,
+        "split_frac": 0.0015,
+        "dev_p50_deg": 3.96,
+        "dev_p99_deg": 40.26
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    4.301,
+    1.972,
+    1.103
+  ],
+  "body_dims_m": [
+    4.301,
+    1.972,
+    1.017
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 8.6,
+    "floor_shell_min_z": 10.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 83278,
+      "LOD1": 41635,
+      "LOD2": 20800,
+      "LOD3": 8262
+    },
+    "wheel_front": {
+      "LOD0": 5610,
+      "LOD1": 4138,
+      "LOD2": 2254,
+      "LOD3": 1538
+    },
+    "wheel_rear": {
+      "LOD0": 5610,
+      "LOD1": 4138,
+      "LOD2": 2254,
+      "LOD3": 1538
+    },
+    "sk_total": {
+      "LOD0": 106902,
+      "LOD1": 59371,
+      "LOD2": 29960,
+      "LOD3": 14558
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 106902,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 83278,
+        "LOD1": 41636,
+        "LOD2": 20816,
+        "LOD3": 8325
+      },
+      "wheel_front": {
+        "LOD0": 5610,
+        "LOD1": 4138,
+        "LOD2": 2254,
+        "LOD3": 1538
+      },
+      "wheel_rear": {
+        "LOD0": 5610,
+        "LOD1": 4138,
+        "LOD2": 2254,
+        "LOD3": 1538
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 106902
+    }
+  },
+  "normal_check": {
+    "islands": 193,
+    "closed": 153,
+    "flipped": 0,
+    "open": 40
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_Kestrel.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Kestrel.fbx",
+        "ok": true,
+        "dims_m": [
+          4.301,
+          1.972,
+          1.103
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.103
+        ]
+      },
+      {
+        "file": "SK_Kestrel.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Kestrel_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Kestrel_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.301,
+          1.972,
+          1.103
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.103
+        ]
+      },
+      {
+        "file": "SK_Kestrel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Kestrel_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Kestrel_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.3,
+          1.972,
+          1.1
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.103
+        ]
+      },
+      {
+        "file": "SK_Kestrel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Kestrel_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Kestrel_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.3,
+          1.972,
+          1.1
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.103
+        ]
+      },
+      {
+        "file": "SK_Kestrel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          4.301,
+          1.972,
+          1.017
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.017
+        ]
+      },
+      {
+        "file": "SM_Kestrel_Body.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.301,
+          1.972,
+          1.017
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.017
+        ]
+      },
+      {
+        "file": "SM_Kestrel_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.3,
+          1.972,
+          1.014
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.017
+        ]
+      },
+      {
+        "file": "SM_Kestrel_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.3,
+          1.972,
+          1.014
+        ],
+        "expected": [
+          4.301,
+          1.972,
+          1.017
+        ]
+      },
+      {
+        "file": "SM_Kestrel_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_Wheel.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_WheelR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.335,
+        "expected_m": -0.335
+      },
+      {
+        "file": "SM_Kestrel_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.35,
+        "expected_m": -0.35
+      },
+      {
+        "file": "SM_Kestrel_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Kestrel_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0322,
+        "min_gap_to_floor_m": 0.0145
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 13,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.0015
+      }
+    ],
+    "files": {
+      "SK_Kestrel.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.775,
+              3.273,
+              0.954
+            ]
+          },
+          {
+            "name": "SK_Kestrel_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.301,
+              1.972,
+              1.017
+            ],
+            "tris": 83278
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.158,
+              0.068,
+              0.165
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.158,
+              0.068,
+              0.165
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 5610
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 5610
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 5610
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 5610
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -147.48,
+              7.5,
+              95.36
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -147.48,
+              -7.5,
+              95.36
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.301,
+          1.972,
+          1.103
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "wheel_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "wheel_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "wheel_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "caliper_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "caliper_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "caliper_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "caliper_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "exhaust_l": [
+            -147.48,
+            7.5,
+            95.36
+          ],
+          "exhaust_r": [
+            -147.48,
+            -7.5,
+            95.36
+          ]
+        }
+      },
+      "SK_Kestrel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.775,
+              3.273,
+              0.954
+            ]
+          },
+          {
+            "name": "SK_Kestrel_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.301,
+              1.972,
+              1.017
+            ],
+            "tris": 41635
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.158,
+              0.068,
+              0.165
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.158,
+              0.068,
+              0.165
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 4138
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 4138
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 4138
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 4138
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -147.48,
+              7.5,
+              95.36
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -147.48,
+              -7.5,
+              95.36
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.301,
+          1.972,
+          1.103
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "wheel_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "wheel_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "wheel_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "caliper_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "caliper_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "caliper_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "caliper_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "exhaust_l": [
+            -147.48,
+            7.5,
+            95.36
+          ],
+          "exhaust_r": [
+            -147.48,
+            -7.5,
+            95.36
+          ]
+        }
+      },
+      "SK_Kestrel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.775,
+              3.273,
+              0.954
+            ]
+          },
+          {
+            "name": "SK_Kestrel_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.3,
+              1.972,
+              1.014
+            ],
+            "tris": 20800
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.155,
+              0.062,
+              0.165
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.155,
+              0.062,
+              0.165
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 2254
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 2254
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 2254
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 2254
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -147.48,
+              7.5,
+              95.36
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -147.48,
+              -7.5,
+              95.36
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.3,
+          1.972,
+          1.1
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "wheel_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "wheel_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "wheel_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "caliper_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "caliper_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "caliper_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "caliper_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "exhaust_l": [
+            -147.48,
+            7.5,
+            95.36
+          ],
+          "exhaust_r": [
+            -147.48,
+            -7.5,
+            95.36
+          ]
+        }
+      },
+      "SK_Kestrel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.775,
+              3.273,
+              0.954
+            ]
+          },
+          {
+            "name": "SK_Kestrel_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.3,
+              1.972,
+              1.014
+            ],
+            "tris": 8262
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.155,
+              0.062,
+              0.165
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.155,
+              0.062,
+              0.165
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.247,
+              0.67
+            ],
+            "tris": 1538
+          },
+          {
+            "name": "SK_Kestrel_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.67,
+              0.247,
+              0.67
+            ],
+            "tris": 1538
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 1538
+          },
+          {
+            "name": "SK_Kestrel_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 1538
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              130.0,
+              83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              130.0,
+              -83.0,
+              33.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -130.0,
+              82.0,
+              35.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -130.0,
+              -82.0,
+              35.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -147.48,
+              7.5,
+              95.36
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -147.48,
+              -7.5,
+              95.36
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.3,
+          1.972,
+          1.1
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "wheel_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "wheel_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "wheel_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "caliper_fl": [
+            130.0,
+            83.0,
+            33.5
+          ],
+          "caliper_fr": [
+            130.0,
+            -83.0,
+            33.5
+          ],
+          "caliper_rl": [
+            -130.0,
+            82.0,
+            35.0
+          ],
+          "caliper_rr": [
+            -130.0,
+            -82.0,
+            35.0
+          ],
+          "exhaust_l": [
+            -147.48,
+            7.5,
+            95.36
+          ],
+          "exhaust_r": [
+            -147.48,
+            -7.5,
+            95.36
+          ]
+        }
+      },
+      "SM_Kestrel_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.301,
+              1.972,
+              1.017
+            ],
+            "tris": 83278
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.301,
+          1.972,
+          1.017
+        ]
+      },
+      "SM_Kestrel_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.301,
+              1.972,
+              1.017
+            ],
+            "tris": 41635
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.301,
+          1.972,
+          1.017
+        ]
+      },
+      "SM_Kestrel_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.3,
+              1.972,
+              1.014
+            ],
+            "tris": 20800
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.3,
+          1.972,
+          1.014
+        ]
+      },
+      "SM_Kestrel_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.3,
+              1.972,
+              1.014
+            ],
+            "tris": 8262
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.3,
+          1.972,
+          1.014
+        ]
+      },
+      "SM_Kestrel_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 5610
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.248,
+          0.67
+        ]
+      },
+      "SM_Kestrel_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 5610
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.248,
+          0.67
+        ]
+      },
+      "SM_Kestrel_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 4138
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.248,
+          0.67
+        ]
+      },
+      "SM_Kestrel_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 2254
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.248,
+          0.67
+        ]
+      },
+      "SM_Kestrel_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.247,
+              0.67
+            ],
+            "tris": 1538
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.247,
+          0.67
+        ]
+      },
+      "SM_Kestrel_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 4138
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.248,
+          0.67
+        ]
+      },
+      "SM_Kestrel_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.248,
+              0.67
+            ],
+            "tris": 2254
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.248,
+          0.67
+        ]
+      },
+      "SM_Kestrel_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.67,
+              0.247,
+              0.67
+            ],
+            "tris": 1538
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.67,
+          0.247,
+          0.67
+        ]
+      },
+      "SM_Kestrel_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 5610
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 5610
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 4138
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 2254
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 1538
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 4138
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 2254
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.7,
+              0.303,
+              0.7
+            ],
+            "tris": 1538
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.7,
+          0.303,
+          0.7
+        ]
+      },
+      "SM_Kestrel_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.158,
+              0.068,
+              0.165
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.158,
+          0.068,
+          0.165
+        ]
+      },
+      "SM_Kestrel_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.158,
+              0.068,
+              0.165
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.158,
+          0.068,
+          0.165
+        ]
+      },
+      "SM_Kestrel_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Kestrel_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Kestrel_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      }
+    },
+    "ok": true
+  }
+}

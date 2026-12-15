@@ -28,6 +28,17 @@ static TAutoConsoleVariable<float> CVarApexWorldTraffic(
 	TEXT("Side-traffic density multiplier, read when the world is built (0 = no side traffic)."),
 	ECVF_Default);
 
+static TAutoConsoleVariable<int32> CVarApexWorldTrafficTeleport(
+	TEXT("apex.World.TrafficTeleport"), 1,
+	TEXT("Side-traffic lanes that were not pushed for 0.25 s (out of range, over budget, camera jump) or whose cars wrapped push with ")
+	TEXT("bTeleport, so the renderer gets no bogus per-instance motion (also flyers that wrap or are lens-hidden). 0 restores the old behaviour (A/B for the beauty-shot artifact)."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarApexWorldDroneShowColors(
+	TEXT("apex.World.DroneShowColors"), 1,
+	TEXT("Drone show colour changes between formations (1). 0 keeps the first formation's colours (diagnostic)."),
+	ECVF_Default);
+
 namespace ApexLifeMovers
 {
 	struct FCarDef
@@ -71,6 +82,12 @@ namespace ApexLifeMovers
 	{
 		X = FMath::Clamp(X, 0.f, 1.f);
 		return X * X * (3.f - 2.f * X);
+	}
+
+	/** An instance squashed to a point (hidden without a zero scale: zero-scale instances give the GPU scene a NaN inverse). */
+	inline FTransform Collapsed(const FVector& At)
+	{
+		return FTransform(FQuat::Identity, At, FVector(1.e-3f));
 	}
 
 	inline float PositiveFmod(double X, float Len)
@@ -502,14 +519,55 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 		return;
 	}
 	const double Base = double(L.Offset) + double(L.SpeedCms) * Now;
+	const double PrevBase = double(L.Offset) + double(L.SpeedCms) * L.LastPush;
 	const int32 N = L.Seg.Num();
 	ApexLife::FBatch* LightBatch = Batches.IsValidIndex(TrafficLightBatch) ? &Batches[TrafficLightBatch] : nullptr;
+	// Teleport (no motion vectors) when the lane was not pushed for a while (out of range, over budget, or the camera
+	// jumped) or a car on an open lane wrapped back to its start: otherwise the renderer sees the whole jump as one
+	// frame of motion.
+	const bool bTeleportAllowed = CVarApexWorldTrafficTeleport.GetValueOnGameThread() != 0;
+	bool bTeleport = bTeleportAllowed && (L.LastPush < 0.0 || Now - L.LastPush > 0.25);
 	for (int32 c = 0; c < N; ++c)
 	{
 		// Constant spacing; past the far end a car teleports back to the start (hidden behind buildings / closures).
 		const float S = ApexLifeMovers::PositiveFmod(Base + double(c) * L.Spacing, Len);
+		if (bTeleportAllowed && !bTeleport && !L.Path.bLoop && S < ApexLifeMovers::PositiveFmod(PrevBase + double(c) * L.Spacing, Len))
+		{
+			bTeleport = true;
+		}
 		FVector Dir;
 		const FVector P = L.Path.Sample(S, L.Seg[c], &Dir);
+		if (bLensClear && BlocksLens(P, L.bTrail ? 300.f : CarTypes[L.Types[c]].Length * 0.6f))
+		{
+			// Keep the lens clear for a staged shot: squash every instance of this car to a point.
+			const FTransform Hidden = ApexLifeMovers::Collapsed(P);
+			if (!L.bTrail)
+			{
+				const ApexLife::FCarType& HT = CarTypes[L.Types[c]];
+				if (L.BodyInst[c] != INDEX_NONE)
+				{
+					Batches[HT.BodyBatch].Xforms[L.BodyInst[c]] = Hidden;
+				}
+				if (L.CabinInst[c] != INDEX_NONE)
+				{
+					Batches[HT.CabinBatch].Xforms[L.CabinInst[c]] = Hidden;
+				}
+				if (L.WheelInst[c] != INDEX_NONE)
+				{
+					for (int32 k = 0; k < 4; ++k)
+					{
+						Batches[HT.WheelBatch].Xforms[L.WheelInst[c] + k] = Hidden;
+					}
+				}
+			}
+			if (LightBatch && L.LightInst[c] != INDEX_NONE)
+			{
+				LightBatch->Xforms[L.LightInst[c]] = Hidden;
+				LightBatch->Xforms[L.LightInst[c] + 1] = Hidden;
+			}
+			++NumLensHidden;
+			continue;
+		}
 		const FQuat Q = FRotationMatrix::MakeFromXZ(Dir, FVector::UpVector).ToQuat();
 		const FTransform Car(Q, P);
 		if (L.bTrail)
@@ -550,13 +608,15 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 	{
 		return;
 	}
+	L.LastPush = Now;
+	NumTeleportPushes += bTeleport ? 1 : 0;
 	for (const ApexLife::FRange& R : L.Ranges)
 	{
 		ApexLife::FBatch& B = Batches[R.Batch];
 		if (B.ISM && B.ISM->GetInstanceCount() >= R.Start + R.Count)
 		{
 			B.ISM->BatchUpdateInstancesTransforms(R.Start, TArrayView<const FTransform>(B.Xforms.GetData() + R.Start, R.Count),
-				/*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, /*bTeleport*/ false);
+				/*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, bTeleport);
 		}
 	}
 }
@@ -1100,6 +1160,20 @@ void AApexWorldLife::BuildFlights()
 		}
 	}
 
+	// Bounding radius of each mover around its root (lens clearance for staged shots).
+	for (ApexLife::FMover& M : Movers)
+	{
+		float R = 0.f;
+		for (int32 i = M.PartStart; i < M.PartStart + M.PartCount; ++i)
+		{
+			const ApexLife::FPart& Part = Parts[i];
+			const UInstancedStaticMeshComponent* ISM = Batches[Part.Batch].ISM;
+			const float MeshR = (ISM && ISM->GetStaticMesh()) ? (float)ISM->GetStaticMesh()->GetBounds().SphereRadius : 87.f;
+			R = FMath::Max(R, (float)Part.Local.GetTranslation().Size() + MeshR * (float)Part.Local.GetScale3D().GetAbsMax() + (float)Part.Wander.Size());
+		}
+		M.Radius = R + M.BobAmp;
+	}
+
 	// Place every mover once so nothing sits at the origin before the first tick.
 	TickMovers(0.0);
 }
@@ -1257,7 +1331,7 @@ int32 AApexWorldLife::TickDroneShow(double Now)
 
 	// Colours switch halfway through the morph.
 	const int32 ColorFormation = Local < ShowMorph * 0.5f ? Prev : K;
-	if (ColorFormation != ShowFormation)
+	if (ColorFormation != ShowFormation && CVarApexWorldDroneShowColors.GetValueOnGameThread() != 0)
 	{
 		ShowFormation = ColorFormation;
 		const TArray<FLinearColor>& Colors = ShowColors[ColorFormation];
@@ -1336,6 +1410,32 @@ int32 AApexWorldLife::TickMovers(double Now)
 		}
 		const FQuat Q = M.bPitch ? FRotationMatrix::MakeFromXZ(Dir, FVector::UpVector).ToQuat() : FRotator(0.f, Dir.Rotation().Yaw, 0.f).Quaternion();
 		const FTransform RootX(Q, P);
+		// A wrap on an open path (the metro train) or a lens-clearance hide / show is a jump, not motion: push the
+		// batches without motion vectors this tick (same reason as the side-traffic lanes, see UpdateLane).
+		const bool bHide = bLensClear && BlocksLens(P, M.Radius);
+		const bool bJump = (!Path.bLoop && M.LastS >= 0.f && S < M.LastS) || bHide != M.bLensHidden;
+		M.LastS = S;
+		M.bLensHidden = bHide;
+		if (bJump && CVarApexWorldTrafficTeleport.GetValueOnGameThread() != 0)
+		{
+			for (int32 i = M.PartStart; i < M.PartStart + M.PartCount; ++i)
+			{
+				Batches[Parts[i].Batch].bTeleport = true;
+			}
+		}
+		if (bHide)
+		{
+			// Keep the lens clear for a staged shot (beauty director).
+			const FTransform Hidden = Collapsed(P);
+			for (int32 i = M.PartStart; i < M.PartStart + M.PartCount; ++i)
+			{
+				Batches[Parts[i].Batch].Xforms[Parts[i].Inst] = Hidden;
+				Batches[Parts[i].Batch].bDirty = true;
+			}
+			Count += M.PartCount;
+			++NumLensHidden;
+			continue;
+		}
 		for (int32 i = M.PartStart; i < M.PartStart + M.PartCount; ++i)
 		{
 			const ApexLife::FPart& Part = Parts[i];
@@ -1357,7 +1457,7 @@ int32 AApexWorldLife::TickMovers(double Now)
 			FTransform W = X * RootX;
 			if (Part.BlinkHz > 0.f && Frac(T * Part.BlinkHz + Part.BlinkPhase) > 0.12f)
 			{
-				W.SetScale3D(FVector::ZeroVector);
+				W = Collapsed(W.GetLocation());   // strobe off (never a zero scale: see Collapsed)
 			}
 			B.Xforms[Part.Inst] = W;
 			B.bDirty = true;

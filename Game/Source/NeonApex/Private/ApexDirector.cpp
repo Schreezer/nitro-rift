@@ -29,6 +29,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "UObject/UObjectIterator.h"
 #include "ApexTrafficCar.h"
+#include "ApexWorldLife.h"
 #include "ShaderCompiler.h"
 
 namespace
@@ -116,8 +117,9 @@ namespace
 	};
 
 	/** Beauty-run state that lives only in this file (one director per map). */
-	// Seconds each beauty camera renders before its shot (-ApexBeautySettle=<s>). Short settles after a 2 km
-	// camera jump showed intermittent history garbage (flat colour areas, black blocks) on this Mac.
+	// Seconds each beauty camera renders before its shot (-ApexBeautySettle=<s>). The flat-colour / black-block
+	// garbage after a 2 km camera jump was not a settle problem: side-traffic lanes that had been out of range were
+	// pushed without bTeleport, so their stale previous transforms became huge motion vectors (fixed in AApexWorldLife).
 	float BeautySettleSeconds = 5.f;
 
 	struct FBeautyCarState
@@ -159,10 +161,20 @@ namespace
 		{
 			Check(*It);
 		}
+		// World-life flyers and side traffic are instances, not actors: the life layer squashes the ones that come
+		// within 15 m of the lens or 5 m of the line to the car.
+		if (AApexWorldLife* Life = AApexWorldLife::Find(World))
+		{
+			Life->SetLensClearance(CamLoc, CarLoc, 1500.f, 500.f);
+		}
 	}
 
-	void UnhideBlockers()
+	void UnhideBlockers(UWorld* World)
 	{
+		if (AApexWorldLife* Life = AApexWorldLife::Find(World))
+		{
+			Life->ClearLensClearance();
+		}
 		for (const TWeakObjectPtr<AActor>& A : GBeautyCar.Hidden)
 		{
 			if (AActor* Actor = A.Get())
@@ -560,7 +572,7 @@ void AApexDirector::TickBeauty(float RealDt)
 			PC->ConsoleCommand(TEXT("quit"));
 			return;
 		}
-		UnhideBlockers();
+		UnhideBlockers(World);
 		const FBeautyCam& C = Cams[BeautyIndex];
 		FVector Loc, Look;
 		AApexVehicle* Car = GBeautyCar.Car.Get();
@@ -643,6 +655,13 @@ void AApexDirector::TickBeauty(float RealDt)
 			BeautyIndex + 1, Cams[BeautyIndex].Name);
 		FScreenshotRequest::RequestScreenshot(Name, /*bShowUI=*/false, /*bAddFilenameSuffix=*/false);
 		UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty %s"), *Name);
+		if (FParse::Param(FCommandLine::Get(), TEXT("ApexBeautyProbe")))
+		{
+			if (const AApexWorldLife* Life = AApexWorldLife::Find(World))
+			{
+				Life->LogLightPool(BeautyCam->GetActorLocation(), Cams[BeautyIndex].Name);
+			}
+		}
 		bBeautyShotTaken = true;
 		BeautyTimer = 0.6f;
 	}

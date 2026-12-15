@@ -3,12 +3,23 @@
 // Point indices verified against ApexTrackLayouts.cpp (60 main points, shortcut SC0..SC8):
 //   BoostPad 1, 2, SC4 · BigJump 9 (620, 610, +40 m, gap 70 m) and 39 (-275.4, 1610.8, +38 m, gap 55 m)
 //   ShortcutStart 16 (right fork) · ShortcutEnd 27 · BarrelRoll 29 (830, 1680, lat +6) and 48 (-915.4, 894.5, lat -6)
-//   Ramp 57 (-430.8, 0, lat -6.5). Daytime sunset track: the sun sits low in the west.
+//   Point 57 (-430.8, 0): breakthrough billboard (launch ramp mesh at lat -6.5 m, no track kicker any more).
+//   Daytime sunset track: the sun sits low in the west.
+//
+// Imported hero pieces (environment/setpieces MANIFEST, sockets in UE cm relative to each pivot):
+//   Construction_Tower  pivot = ground-floor lane centre at the entry edge; level-1 slab top z 400, X 0..3000.
+//     PlankRamp at (-4600, 0, 0) (toe; flat deck meets the slab at X 0), PlankKicker at (2500, 0, 400),
+//     lip (3000, 0, 510) 12.4 deg, TowerCrane at (1500, -2200, 0).
+//   BreakBillboard_Frame  pivot = road centre under the panel, panel plane X 0 (Y +-12 m, Z 3..15 m, faces -X);
+//     LaunchRamp at (-4000, 0, 0), lip (-2400, 0, 320) 11.3 deg.
 #include "ApexSetPieces.h"
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
 #include "ApexAssetRegistry.h"
 #include "ApexTypes.h"
+#include "ApexTrackPieces.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 
 namespace ApexSetPiecesCanyon
 {
@@ -44,6 +55,177 @@ namespace ApexSetPiecesCanyon
 		B.Box(SPM::Dark, To3(P, G + 35.f), Fw, Up, FVector(Len - 80.f, 220.f, 70.f));
 		B.Paint(Paint, SPM::Concrete, To3(P, G + 70.f + H * 0.5f), Fw, Up, FVector(Len, 240.f, H));
 		B.Box(SPM::Dark, To3(P, G + 70.f + H * 0.72f) + Fw * (Len * 0.5f - 20.f), Fw, Up, FVector(50.f, 230.f, H * 0.3f));
+	}
+
+
+	/** True when Lo <= D <= Hi (Lo < 0: no range). */
+	inline bool InRange(float D, float Lo, float Hi) { return Lo >= 0.f && D >= Lo && D <= Hi; }
+
+	/** Verification gate across a road at D (HalfZ above the surface, centred HalfZ up). */
+	void RoadProbe(FB& B, const FString& Label, int32 Road, float D, float HalfZ)
+	{
+		const FFrame F = B.Frame(Road, D);
+		B.Probe(Label, FTransform(FRotator(0.f, YawX(F.Fwd2D), 0.f), F.At(0.f, HalfZ)), FVector(150.f, F.HalfWidth + 100.f, HalfZ));
+	}
+
+	/** Marks every occupancy cell of a rectangle (one TryOccupy per 5 m probe). */
+	void ClaimRect(FB& B, const FVector2D& C, const FVector2D& Ax, float HalfX, float HalfY)
+	{
+		if (!B.Query)
+		{
+			return;
+		}
+		const FVector2D Ay(-Ax.Y, Ax.X);
+		for (float X = -HalfX; X <= HalfX + 1.f; X += 500.f)
+		{
+			for (float Y = -HalfY; Y <= HalfY + 1.f; Y += 500.f)
+			{
+				B.Query->TryOccupy(C + Ax * X + Ay * Y, 1.f);
+			}
+		}
+	}
+
+	inline FVector2D Flat2D(const FTransform& X)
+	{
+		const FVector F = X.GetRotation().GetForwardVector();
+		return FVector2D(F.X, F.Y).GetSafeNormal();
+	}
+
+	/**
+	 * CONSTRUCTION SITE on the cliff ledge shortcut (straight climb SC2..SC4): SM_SP_Construction_Tower straddles the
+	 * shortcut ribbon (ground floor: 3.7 m headroom, 12 m between the columns). The plank ramp (8.2 m wide on the lane
+	 * centre, the shortcut AI's line) climbs to the level-1 slab and the plank kicker launches off the slab edge; the
+	 * 1.9 m strips beside the planks are too narrow to drive, so every car takes the upper line (it is the tower's
+	 * drive-through floor). Assembly origin = plank toe 5 m past SC2.
+	 * Returns the toe distance on the shortcut road, -1 when the tower mesh is missing.
+	 */
+	float ConstructionSite(FB& B, int32 SR, float Cliff)
+	{
+		const FApexShortcutLayout& SL = B.Layout->Shortcuts[0];
+		if (!B.HasPiece(EApexPiece::SP_ConstructionTower) || !SL.Points.IsValidIndex(4))
+		{
+			return -1.f;
+		}
+		const float DToe = B.ShortcutD(0, 2) + 500.f;
+		const FTransform XC = B.DeckOnRoad(SR, DToe, DToe + 7600.f, 0.f, 600.f);
+		FApexSetPieceOpts O;
+		O.bCollision = true;
+		O.bDrivable = true;
+		B.Piece(EApexPiece::SP_ConstructionTower, FTransform(XC.GetRotation(), XC.TransformPosition(FVector(4600.f, 0.f, 0.f))), O);
+		const float PlankY = 0.f;   // MANIFEST sockets: plank line on the lane centre (the AI line), 1.8 m clear of the level-1 columns
+		B.Named(FName(TEXT("SM_SP_PlankRamp")), FTransform(XC.GetRotation(), XC.TransformPosition(FVector(0.f, PlankY, 0.f))), O);
+		B.Named(FName(TEXT("SM_SP_PlankKicker")), FTransform(XC.GetRotation(), XC.TransformPosition(FVector(7100.f, PlankY, 400.f))), O);
+		const FVector2D Ax = Flat2D(XC);
+		const FVector2D O2(XC.GetLocation().X, XC.GetLocation().Y);
+		ClaimRect(B, O2 + Ax * 3800.f, Ax, 4000.f, 1700.f);
+
+		// Tower crane beside the site on the open side (jib over +X), on the ground.
+		const FVector CP = XC.TransformPosition(FVector(6100.f, -2200.f * Cliff, 0.f));
+		const FVector2D CP2(CP.X, CP.Y);
+		if (B.Query->RoadClearance(CP2, 2000.f) > 300.f)
+		{
+			FApexSetPieceOpts CO;
+			CO.bCollision = true;
+			const FVector X3 = XC.GetRotation().GetForwardVector();
+			B.Piece(EApexPiece::SP_TowerCrane, FTransform(FRotator(0.f, YawX(FVector2D(X3.X, X3.Y)), 0.f), To3(CP2, B.Ground(CP2))), CO);
+			B.Claim(CP2, 600.f);
+		}
+		B.Light(XC.TransformPosition(FVector(5500.f, 0.f, 900.f)), FLinearColor(0.6f, 0.95f, 1.f), 3500.f, 2600.f);
+		B.Light(XC.TransformPosition(FVector(6000.f, 0.f, 250.f)), FLinearColor(1.f, 0.8f, 0.55f), 3000.f, 2200.f);
+		B.Light(XC.TransformPosition(FVector(7600.f, PlankY, 700.f)), B.Layout->Theme.GlowAccent, 3000.f, 2200.f);
+		RoadProbe(B, TEXT("construction.toe"), SR, DToe + 800.f, 500.f);
+		RoadProbe(B, TEXT("construction.exit"), SR, DToe + 7800.f, 900.f);
+		RoadProbe(B, TEXT("construction.after"), SR, DToe + 20000.f, 1200.f);
+		return DToe;
+	}
+
+	/**
+	 * BREAKTHROUGH BILLBOARD on the downhill: SM_SP_BreakBillboard_LaunchRamp on the left half of the road (lip at DR),
+	 * the frame across the road 24 m on, and an AApexSmashBillboard with the panel that every car flying off the ramp
+	 * smashes (shards burst along its velocity, the panel comes back 7 s later). Cars on the road pass under the
+	 * frame's bottom beam (2.4 m). False when the meshes are missing.
+	 */
+	bool Breakthrough(FB& B, float DR, float KLat)
+	{
+		UStaticMesh* RampM = B.NamedMesh(FName(TEXT("SM_SP_BreakBillboard_LaunchRamp")));
+		UStaticMesh* FrameM = B.NamedMesh(FName(TEXT("SM_SP_BreakBillboard_Frame")));
+		const FName PanelName(TEXT("SM_SP_BreakBillboard_Panel"));
+		UStaticMesh* PanelM = B.NamedMesh(PanelName);
+		if (!RampM || !FrameM || !PanelM)
+		{
+			return false;
+		}
+		const FVector Up = UpV();
+		FApexSetPieceOpts O;
+		O.bCollision = true;
+		O.bDrivable = true;
+		B.Named(FName(TEXT("SM_SP_BreakBillboard_LaunchRamp")), B.DeckOnRoad(0, DR - 1600.f, DR, KLat, 542.f), O);
+
+		// Frame: upright (yaw only) on the road centre 24 m past the lip; posts stand outside the walls.
+		const float DF = DR + 2400.f;
+		const FFrame F = B.MainFrame(DF);
+		const FTransform XF(FRotator(0.f, YawX(F.Fwd2D), 0.f), F.Loc - Up * 6.f);
+		FApexSetPieceOpts FO;
+		FO.bCollision = true;
+		FO.bDrivable = true;   // the bottom beam over the road is part of the gag (cars pass under it)
+		B.Named(FName(TEXT("SM_SP_BreakBillboard_Frame")), XF, FO);
+		ClaimRect(B, F.At2D(0.f, 300.f), F.Fwd2D, 700.f, 1700.f);
+
+		// Shards: the per-chunk meshes when imported one per chunk; else scaled copies of the panel laid out like the
+		// 34 chunks (UE rects from stats_billboard.json: Y0, Y1, Z0, Z1 in cm, frame-local).
+		static const float Rects[34][4] = {
+			{ 26.f, 258.f, 804.f, 1055.f }, { -475.f, -90.f, 1078.f, 1499.f }, { 281.f, 544.f, 489.f, 856.f }, { 129.f, 381.f, 691.f, 904.f },
+			{ -36.f, 139.f, 378.f, 672.f }, { -388.f, 24.f, 301.f, 663.f }, { -291.f, -51.f, 490.f, 797.f }, { -170.f, 29.f, 789.f, 1111.f },
+			{ -97.f, 145.f, 655.f, 861.f }, { 119.f, 360.f, 542.f, 716.f }, { -769.f, -328.f, 728.f, 1049.f }, { -374.f, -133.f, 932.f, 1108.f },
+			{ -469.f, -316.f, 1017.f, 1392.f }, { 2.f, 462.f, 301.f, 546.f }, { -352.f, -126.f, 766.f, 1009.f }, { 208.f, 521.f, 852.f, 1177.f },
+			{ 894.f, 1199.f, 301.f, 856.f }, { -89.f, 267.f, 1023.f, 1335.f }, { -403.f, 92.f, 1134.f, 1499.f }, { -718.f, -243.f, 301.f, 846.f },
+			{ 635.f, 1010.f, 301.f, 715.f }, { 944.f, 1200.f, 1029.f, 1499.f }, { -1199.f, -673.f, 836.f, 1387.f }, { 763.f, 1199.f, 756.f, 1212.f },
+			{ 684.f, 984.f, 1189.f, 1499.f }, { -1198.f, -439.f, 1251.f, 1500.f }, { 432.f, 905.f, 664.f, 994.f }, { -772.f, -460.f, 833.f, 1417.f },
+			{ -1199.f, -690.f, 301.f, 1008.f }, { 472.f, 792.f, 935.f, 1282.f }, { 410.f, 689.f, 1146.f, 1499.f }, { 285.f, 496.f, 1176.f, 1499.f },
+			{ 90.f, 397.f, 1152.f, 1499.f }, { 439.f, 894.f, 301.f, 737.f },
+		};
+		TArray<UStaticMesh*> ShardMeshes;
+		TArray<FTransform> ShardLocal;
+		int32 NumChunkMeshes = 0;
+		for (int32 i = 0; i < 34; ++i)
+		{
+			if (UStaticMesh* Chunk = B.NamedMesh(FName(*FString::Printf(TEXT("SM_SP_BreakBillboard_Chunk_%02d"), i))))
+			{
+				ShardMeshes.Add(Chunk);
+				ShardLocal.Add(FTransform::Identity);
+				++NumChunkMeshes;
+				continue;
+			}
+			// Panel: Y +-1200, Z 300..1500 (centre 900). Shrunk 12 % so neighbouring stand-ins do not overlap much,
+			// and nudged in X so coplanar shards never z-fight.
+			const float CY = (Rects[i][0] + Rects[i][1]) * 0.5f;
+			const float CZ = (Rects[i][2] + Rects[i][3]) * 0.5f;
+			const FVector Sc(1.f, 0.88f * (Rects[i][1] - Rects[i][0]) / 2400.f, 0.88f * (Rects[i][3] - Rects[i][2]) / 1200.f);
+			ShardMeshes.Add(PanelM);
+			ShardLocal.Add(FTransform(FQuat::Identity, FVector(0.4f * (i % 5), CY, CZ - Sc.Z * 900.f), Sc));
+		}
+		UWorld* W = B.World();
+		if (!W)
+		{
+			return true;
+		}
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (AApexSmashBillboard* Smash = W->SpawnActor<AApexSmashBillboard>(AApexSmashBillboard::StaticClass(), XF, SP))
+		{
+			const float Z0 = (float)B.MainFrame(DF).Loc.Z;
+			const float Z1 = (float)B.MainFrame(DF + 3000.f).Loc.Z;
+			Smash->FloorSlope = (Z1 - Z0) / 3000.f;
+			Smash->Configure(PanelM, FTransform::Identity, ShardMeshes, ShardLocal, B.NamedGroup(PanelName), FVector(0.f, 0.f, 900.f), FVector(200.f, 1200.f, 600.f));
+		}
+		B.Light(XF.TransformPosition(FVector(-600.f, 0.f, 1600.f)), Amber(), 4500.f, 3500.f);
+		B.Light(B.MainFrame(DR).At(KLat, 500.f), B.Layout->Theme.GlowAccent, 3000.f, 2200.f);
+		RoadProbe(B, TEXT("billboard.lip"), 0, DR - 150.f, 600.f);
+		RoadProbe(B, TEXT("billboard.panel"), 0, DF - 400.f, 900.f);
+		RoadProbe(B, TEXT("billboard.after"), 0, DF + 15000.f, 1000.f);
+		UE_LOG(LogApex, Log, TEXT("ApexSetPieces: breakthrough billboard at main D %.0f m (%d chunk meshes, %d panel stand-in shards)"),
+			DF / 100.f, NumChunkMeshes, 34 - NumChunkMeshes);
+		return true;
 	}
 
 	// ============================================================================================ pieces
@@ -279,6 +461,11 @@ namespace ApexSetPiecesCanyon
 		B.TrafficSign(EApexPiece::ShortcutSign, SignBase, FS.Fwd2D, Sd > 0.f ? 1.f : 0.f, SPM::GlowPrimary, (int32)Sd);
 		B.Light(SignBase + Up * 300.f, Amber(), 2500.f, 1800.f);
 
+		// The construction site drive-through on the straight climb (skips the dressing it would collide with).
+		const float DToe = ConstructionSite(B, SR, Cliff);
+		const float SkipLo = DToe >= 0.f ? DToe - 1000.f : -1.f;
+		const float SkipHi = DToe + 9000.f;
+
 		// Claim the ledge corridor on the cliff side.
 		for (float D = Len * 0.1f; D < Len * 0.9f; D += 2000.f)
 		{
@@ -290,6 +477,10 @@ namespace ApexSetPiecesCanyon
 		const float Fracs[3] = { 0.3f, 0.5f, 0.7f };
 		for (float Fr : Fracs)
 		{
+			if (InRange(Len * Fr, SkipLo, SkipHi))
+			{
+				continue;
+			}
 			const FFrame F = B.Frame(SR, Len * Fr);
 			const FVector Fw = F.Flat();
 			const float Lat = Cliff * (F.HalfWidth + B.Wall + 220.f);
@@ -335,7 +526,8 @@ namespace ApexSetPiecesCanyon
 			B.Light(To3(C, G + Rows * 220.f) - F.FlatRight() * (Cliff * 400.f), FLinearColor(1.f, 0.85f, 0.65f), 3500.f, 2500.f);
 		}
 
-		// Tower crane up on the mesa, jib reaching over the ledge.
+		// Tower crane up on the mesa, jib reaching over the ledge (the construction site brings its own).
+		if (DToe < 0.f)
 		{
 			const FFrame F = B.Frame(SR, Len * 0.5f);
 			const FVector2D Base = F.At2D(Cliff * (F.HalfWidth + 4000.f));
@@ -369,6 +561,10 @@ namespace ApexSetPiecesCanyon
 		const float ConvFr[2] = { 0.38f, 0.62f };
 		for (float Fr : ConvFr)
 		{
+			if (InRange(Len * Fr, SkipLo - 2000.f, SkipHi + 1000.f))
+			{
+				continue;
+			}
 			const FFrame F = B.Frame(SR, Len * Fr);
 			const FVector2D PHi = F.At2D(Cliff * (F.HalfWidth + 1500.f));
 			const FVector2D PLo = F.At2D(-Cliff * (F.HalfWidth + 1800.f));
@@ -397,6 +593,10 @@ namespace ApexSetPiecesCanyon
 		const float FloodFr[3] = { 0.2f, 0.45f, 0.8f };
 		for (float Fr : FloodFr)
 		{
+			if (InRange(Len * Fr, SkipLo, SkipHi))
+			{
+				continue;
+			}
 			const FFrame F = B.Frame(SR, Len * Fr);
 			const FVector2D P = F.At2D(-Cliff * (F.HalfWidth + B.Wall + 500.f));
 			if (B.Query->RoadClearance(P, 2000.f) < 300.f)
@@ -598,16 +798,17 @@ namespace ApexSetPiecesCanyon
 	bool DownhillRun(FB& B)
 	{
 		const FApexTrackLayout& L = *B.Layout;
-		const int32 P = FApexSetPieces::ResolvePoint(L, 57, EApexTrackFlag::Ramp);
+		// Point 57 has no flag any more (the launch ramp is a set piece): anchor by position.
+		const int32 P = FApexSetPieces::ResolveNear(L, 57, FVector2D(-43080.f, 0.f), 3000.f);
 		if (P == INDEX_NONE)
 		{
 			return false;
 		}
 		const float DR = B.MainD(P);
-		const FApexTrackFeature* K = B.FindFeature((uint8)EApexTrackFeatureType::Kicker, 0, DR, 600.f);
-		const float KLat = K ? K->Lateral : L.Points[P].FeatureLateral;
-		const float KSide = KLat < 0.f ? -1.f : 1.f;
-		const float KLen = K ? K->Length : 1600.f;
+		const float KLat = -650.f;   // ramp Y +-542: its outer edge 8 cm inside the left wall
+		const float KSide = -1.f;
+		const float KLen = 1600.f;
+		Breakthrough(B, DR, KLat);
 
 		// A row of screens down the open side of the hill, facing the cars.
 		const int32 NumBoards = B.Scaled(4, 2);

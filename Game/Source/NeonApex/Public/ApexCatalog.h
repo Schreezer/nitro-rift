@@ -15,6 +15,9 @@ struct FApexCarPaintVariant
 	FLinearColor Base = FLinearColor::White;
 	FLinearColor Accent = FLinearColor(0.f, 0.9f, 1.f);
 	FLinearColor Underglow = FLinearColor(0.f, 0.9f, 1.f);
+	/** Third paint (car.json paint_variants[].livery_hex, e.g. Nova Zero's M_PaintLivery panels). */
+	FLinearColor Livery = FLinearColor::White;
+	bool bHasLivery = false;
 	float Metallic = 0.6f;
 	float Roughness = 0.27f;
 	float Coat = 1.f;
@@ -52,10 +55,15 @@ struct FApexCarImport
 {
 	FName Id;
 	FString DisplayName;
+	/** car.json "name" (asset token of the UI art: T_UI_CarCard_<AssetName>, e.g. "NovaZero"). */
+	FString AssetName;
 	FString BodyMesh;
 	FString WheelMesh[4];
 	bool bWheelMirrored[4] = { false, false, false, false }; // no right-hand mesh shipped: mirror the left one (scale Y -1)
 	FVector Hub[4];
+	/** Static camber of the upright wheel / caliper meshes about the hub (car.json wheel_axles or camber_deg;
+	 *  identity when the car has none). The wheel spins about the cambered axle. */
+	FQuat WheelCamber[4] = { FQuat::Identity, FQuat::Identity, FQuat::Identity, FQuat::Identity };
 	float WheelRadius[4] = { 35.f, 35.f, 35.f, 35.f };
 	float WheelWidth[4] = { 26.f, 26.f, 26.f, 26.f };
 	FString CaliperMesh[4];
@@ -67,6 +75,14 @@ struct FApexCarImport
 	TArray<FVector> Headlights;
 	TArray<FVector> Taillights;
 	TArray<FVector> Brakelights;
+	/** Extra driving lamps (car.json aux_lights.positions, e.g. Sparrow's roof pod), lens centres, aimed along AuxLightDir. */
+	TArray<FVector> AuxLights;
+	FVector AuxLightDir = FVector(1.f, 0.f, 0.f);
+	float AuxLightRadiusCm = 5.f;
+	/** Nitro leaves plasma-thruster nozzles instead of combustion pipes (car.json nitro_ports / an EV drivetrain):
+	 *  the FX draws a cyan plasma jet in PlasmaColor and skips the lift-off pops. */
+	bool bPlasmaNitro = false;
+	FLinearColor PlasmaColor = FLinearColor(0.01f, 0.8f, 1.f);
 	TArray<FApexCarPaintVariant> Paints;
 	int32 DefaultPaint = 0;
 	float FlakeIntensity = 0.35f;

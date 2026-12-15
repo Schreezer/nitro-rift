@@ -1,14 +1,25 @@
 // NEON APEX — neon_harbor set pieces (world pass, Agent C).
 //
 // Point indices verified against ApexTrackLayouts.cpp (66 main points, shortcut SC0..SC6):
-//   BoostPad 1, 2, 8 · BigJump 10 (670, 640, +22 m, gap 60 m) · ShortcutStart 17 · BarrelRoll 24 (lat +5 m)
-//   ShortcutEnd 32 · Tunnel 39..44 · hairpin 48..56 around (-786, -240) m, apex 52 · Ramp 64 (lat -5.5 m) · SC2 kicker.
+//   BoostPad 1, 2, 8 · BigJump 9 (670, 470, +22 m, gap 42 m: rooftop leap) · ShortcutStart 17 · BarrelRoll 24 (lat +5 m)
+//   ShortcutEnd 32 · Tunnel 39..44 · hairpin 48..56 around (-786, -240) m, apex 52 · Ramp 64 (lat -5.5 m)
+//   · container yard on SC1..SC3 (9.6 m wide there; its tipped-container kicker is the shortcut's jump).
+//
+// Imported hero pieces (environment/setpieces MANIFEST, sockets in UE cm relative to each pivot):
+//   Rooftop_Takeoff  pivot = lane centre at A's entry edge, roof deck z 0; lip (5400, 0, 282) 10 deg.
+//   Rooftop_Landing / _Runout  pivot = B's gap edge (Takeoff + (9600, 0, -300)); runout to B-local X 32000.
+//   ContainerYard    pivot = channel entry, slab top z 0; lip (9983, 0, 535) 14 deg; gantry_place (4000, 0, 0).
+//   Metro_Viaduct_40m  segment start, deck top z 0; tracks at local Y +-200, rail top +43; pier at X 1870..2130.
+//   Plaza            ramp toe; arch / jets at (4000, 0, 0), holo ring centre (4000, 0, 1400) spinning about X.
+//   Overpass_Collapsed  ramp toe at ground; footprint X -2206..12400, Y +-1524.
 // Every anchor goes through FApexSetPieces::ResolvePoint / ResolveNear, so a layout edit moves or skips a piece.
 #include "ApexSetPieces.h"
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
 #include "ApexAssetRegistry.h"
 #include "ApexTypes.h"
+#include "ApexTrackPieces.h"
+#include "Engine/StaticMesh.h"
 
 namespace ApexSetPiecesHarbor
 {
@@ -179,6 +190,62 @@ namespace ApexSetPiecesHarbor
 		B.Light(To3(Stern, DeckZ + BridgeH + 300.f), FLinearColor(0.9f, 0.95f, 1.f), 3500.f, 2600.f);
 	}
 
+
+	/** True when a rectangle is dry land, clear of every road by Margin and claimed by nobody (5 m probe grid). */
+	bool AreaFree(FB& B, const FVector2D& C, const FVector2D& Ax, float HalfX, float HalfY, float Margin)
+	{
+		if (!B.Query || !B.Clear(C, Ax, HalfX, HalfY, Margin))
+		{
+			return false;
+		}
+		const FVector2D Ay(-Ax.Y, Ax.X);
+		const int32 NX = FMath::Max(1, FMath::CeilToInt(HalfX / 500.f));
+		const int32 NY = FMath::Max(1, FMath::CeilToInt(HalfY / 500.f));
+		for (int32 i = -NX; i <= NX; ++i)
+		{
+			for (int32 j = -NY; j <= NY; ++j)
+			{
+				const FVector2D P = C + Ax * (HalfX * i / NX) + Ay * (HalfY * j / NY);
+				if (B.Query->IsOccupied(P) || B.Query->InWater(P, 0.f))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/** Marks every occupancy cell of a rectangle (one TryOccupy per 5 m probe: overlapping big circles would fail). */
+	void ClaimRect(FB& B, const FVector2D& C, const FVector2D& Ax, float HalfX, float HalfY)
+	{
+		if (!B.Query)
+		{
+			return;
+		}
+		const FVector2D Ay(-Ax.Y, Ax.X);
+		for (float X = -HalfX; X <= HalfX + 1.f; X += 500.f)
+		{
+			for (float Y = -HalfY; Y <= HalfY + 1.f; Y += 500.f)
+			{
+				B.Query->TryOccupy(C + Ax * X + Ay * Y, 1.f);
+			}
+		}
+	}
+
+	/** A flat 2D unit vector from a transform's local X. */
+	inline FVector2D Flat2D(const FTransform& X)
+	{
+		const FVector F = X.GetRotation().GetForwardVector();
+		return FVector2D(F.X, F.Y).GetSafeNormal();
+	}
+
+	/** Verification gate across a road at D (HalfZ above the surface, centred HalfZ up). */
+	void RoadProbe(FB& B, const FString& Label, int32 Road, float D, float HalfZ, float Lift = 0.f)
+	{
+		const FFrame F = B.Frame(Road, D);
+		B.Probe(Label, FTransform(FRotator(0.f, YawX(F.Fwd2D), 0.f), F.At(0.f, Lift + HalfZ)), FVector(150.f, F.HalfWidth + 100.f, HalfZ));
+	}
+
 	// ============================================================================================ pieces
 
 	bool StartPlaza(FB& B)
@@ -288,10 +355,125 @@ namespace ApexSetPiecesHarbor
 		return true;
 	}
 
+
+	/**
+	 * ROOFTOP LEAP on the expressway jump (point 9): SM_SP_Rooftop_Takeoff with its kicker lip on the track's lip,
+	 * SM_SP_Rooftop_Landing + _Runout on the landing edge (42 m gap), both decks fitted onto the ribbon. A speed-window
+	 * pad on roof A puts every car (AI included) between 165 and 270 km/h before the ramp; a launch governor over the
+	 * lip holds the climb to the ramp's angle.
+	 * False when the meshes are missing: the severed bridge span is built instead.
+	 */
+	bool RooftopLeap(FB& B)
+	{
+		const FName NTake(TEXT("SM_SP_Rooftop_Takeoff"));
+		const FName NLand(TEXT("SM_SP_Rooftop_Landing"));
+		const FName NRun(TEXT("SM_SP_Rooftop_Runout"));
+		if (!B.HasNamed(NTake) || !B.HasNamed(NLand))
+		{
+			return false;
+		}
+		const FApexTrackLayout& L = *B.Layout;
+		const int32 P = FApexSetPieces::ResolvePoint(L, 9, EApexTrackFlag::BigJump);
+		if (P == INDEX_NONE)
+		{
+			return false;
+		}
+		const float DLip = B.MainD(P);
+		const FApexTrackFeature* J = B.FindFeature((uint8)EApexTrackFeatureType::BigJump, 0, DLip, 600.f);
+		if (!J)
+		{
+			return false;
+		}
+		const float Gap = J->Gap > 0.f ? J->Gap : 4200.f;
+		const FFrame FL = B.MainFrame(DLip);
+		const float LipZ = (float)FL.Loc.Z + J->Height;
+		const FLinearColor Cyan = L.Theme.GlowPrimary;
+		const FLinearColor Magenta = L.Theme.GlowSecondary;
+
+		FApexSetPieceOpts Deck;
+		Deck.bCollision = true;
+		Deck.bDrivable = true;
+
+		// Building A: kicker lip (local X 5400) on the track's lip, roof deck 1 cm over the ribbon crown.
+		const float DA0 = DLip - 5400.f;
+		const FTransform XA = B.DeckOnRoad(0, DA0, DLip, 0.f, 760.f);
+		B.Named(NTake, XA, Deck);
+		FApexSetPieceOpts Dress;
+		Dress.bCollision = true;
+		Dress.CullDistance = 80000.f;
+		B.Named(FName(TEXT("SM_SP_Rooftop_GapDressing")), XA, Dress);
+
+		// Building B (and the 220 m runout sky deck): B's gap edge on the track's landing edge.
+		const float DB0 = DLip + Gap;
+		const bool bRunout = B.HasNamed(NRun);
+		const float LenB = bRunout ? 32000.f : 10000.f;
+		const FTransform XB = B.DeckOnRoad(0, DB0, DB0 + LenB, 0.f, 860.f);
+		B.Named(NLand, XB, Deck);
+		if (bRunout)
+		{
+			B.Named(NRun, XB, Deck);
+		}
+		const FVector2D AxA = Flat2D(XA);
+		const FVector2D AxB = Flat2D(XB);
+		const FVector2D A0(XA.GetLocation().X, XA.GetLocation().Y);
+		const FVector2D B0(XB.GetLocation().X, XB.GetLocation().Y);
+		ClaimRect(B, A0 + AxA * 2800.f, AxA, 3000.f, 2000.f);
+		ClaimRect(B, A0 + AxA * 7600.f, AxA, 2000.f, 2000.f);
+		ClaimRect(B, B0 + AxB * 5000.f, AxB, 5200.f, 2400.f);
+		if (bRunout)
+		{
+			ClaimRect(B, B0 + AxB * 21000.f, AxB, 11000.f, 1200.f);
+		}
+
+		// Speed window pad 39 m before the lip (A-local X 15, flat roof, just ahead of the ramp): chevrons; slower cars
+		// are topped up to 165 km/h (MANIFEST minimum 115), faster ones trimmed to 270 (nitro still takes them to ~310 at
+		// the lip). The cars leave the lip at ~20 deg (suspension rebound off the ramp's curvature), not 10: a launch
+		// governor over the lip holds airborne cars to 8 deg and 300 km/h. At 11.5 deg (run spc_h4) every jumper hit the
+		// hotel sign's hull (B-local X 82, 22 m up, ~124 m past the lip, 0.85 g air gravity); at 8 deg / 300 km/h the
+		// car is ~14 m above B's deck there and lands ~270 m past the lip (runout ends 362 m past it); 165 km/h lands ~100 m.
+		{
+			const FTransform XP = B.Track->GetRoadTransform(0, DLip - 3900.f);
+			const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);
+			if (AApexBoostPad* Pad = B.SpeedPad(XPad, 1300.f, 900.f, 165.f, Cyan))
+			{
+				Pad->ExtraSpeedKmh = 0.f;
+				Pad->MaxExitSpeedKmh = 270.f;
+			}
+			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
+			// Review: 8 -> 6.5 deg (spc_h5: 3 of 16 wrecked at 8 deg, the player after rolling near the sign at 1.5 s air).
+			// 6.5 deg keeps ~3 m more under the sign and lands ~30 m earlier; 165 km/h still clears B's 2.5 m landing ramp.
+			B.Governor(TEXT("rooftop"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 6.5f, 300.f);
+		}
+
+		// Checkpoint ring over the gap, 21 m past the lip, 4 m above it (the 165-324 km/h arcs pass 2.5-3.4 m up).
+		const FVector RingC = To3(B.MainFrame(DLip + 2100.f).At2D(0.f), LipZ + 400.f);
+		B.HoloRing(RingC, FL.Fwd2D, 1.f, 0.f, 18.f, nullptr, SPM::GlowPrimary);
+		B.Light(RingC, Cyan, 6000.f, 4000.f);
+		B.Light(XA.TransformPosition(FVector(4000.f, 0.f, 800.f)), Cyan, 4000.f, 3000.f);
+		B.Light(XB.TransformPosition(FVector(1500.f, 0.f, 800.f)), Magenta, 4000.f, 3000.f);
+		for (float X = 12000.f; X < LenB; X += 9000.f)
+		{
+			B.Light(XB.TransformPosition(FVector(X, 0.f, 900.f)), X < 20000.f ? Magenta : Cyan, 3000.f, 2500.f);
+		}
+
+		// Hazard boards on the wall tops 40 m before the roof.
+		const FFrame Fa = B.MainFrame(DA0 - 4000.f);
+		for (int32 S = -1; S <= 1; S += 2)
+		{
+			B.TrafficSign(EApexPiece::HazardBoard, B.Roadside(Fa, (float)S, 200.f), Fa.Fwd2D, 0.f, SPM::GlowAccent, 0);
+		}
+
+		// Verification gates (log only with -ApexAutoplay / -ApexSetPieceLog).
+		RoadProbe(B, TEXT("rooftop.lip"), 0, DLip - 200.f, 500.f);
+		RoadProbe(B, TEXT("rooftop.landing"), 0, DB0 + 6000.f, 900.f);
+		RoadProbe(B, TEXT("rooftop.exit"), 0, DB0 + LenB + 1000.f, 500.f);
+		return true;
+	}
+
 	bool SeveredSpan(FB& B)
 	{
 		const FApexTrackLayout& L = *B.Layout;
-		const int32 P = FApexSetPieces::ResolvePoint(L, 10, EApexTrackFlag::BigJump);
+		const int32 P = FApexSetPieces::ResolvePoint(L, 9, EApexTrackFlag::BigJump);
 		if (P == INDEX_NONE)
 		{
 			return false;
@@ -431,11 +613,75 @@ namespace ApexSetPiecesHarbor
 		B.TrafficSign(EApexPiece::ShortcutSign, SignBase, FS.Fwd2D, Sd > 0.f ? 1.f : 0.f, SPM::GlowAccent, (int32)Sd);
 		B.Light(SignBase + Up * 300.f, L.Theme.GlowAccent, 2500.f, 1800.f);
 
-		// Gantry cranes straddling the shortcut at SC1 and SC4 (a container hangs from the first one).
+		// The imported yard: channel entry 5 m past SC1, slab fitted onto the 9.6 m shortcut ribbon (SC1..SC3), the
+		// gantry crane at its socket straddling the channel. Its tipped-container kicker (lip 5.35 m, 14 deg, centred:
+		// the shortcut AI's line) is the shortcut's jump; 150 m of open shortcut follow it.
+		float YardD0 = -1.f;
+		if (B.HasPiece(EApexPiece::SP_ContainerYard) && SL.Points.IsValidIndex(3))
+		{
+			YardD0 = B.ShortcutD(0, 1) + 500.f;
+			const FTransform XY = B.DeckOnRoad(SR, YardD0, YardD0 + 9980.f, 0.f, 480.f);
+			FApexSetPieceOpts O;
+			O.bCollision = true;
+			O.bDrivable = true;
+			B.Piece(EApexPiece::SP_ContainerYard, XY, O);
+			const FVector2D AxY = Flat2D(XY);
+			const FVector2D Y0(XY.GetLocation().X, XY.GetLocation().Y);
+			ClaimRect(B, Y0 + AxY * 4400.f, AxY, 5800.f, 1400.f);
+			FApexSetPieceOpts G;
+			G.bCollision = true;
+			if (B.Piece(EApexPiece::SP_GantryCrane, FTransform(XY.GetRotation(), XY.TransformPosition(FVector(4000.f, 0.f, 0.f))), G))
+			{
+				ClaimRect(B, Y0 + AxY * 4000.f, AxY, 3200.f, 2200.f);
+				B.Light(XY.TransformPosition(FVector(4000.f, 0.f, 1800.f)), Magenta, 5000.f, 3500.f);
+			}
+			// Speed cap in the channel (25 m in) and a launch governor over the kicker lip: the kicker threw cars at ~2x its
+			// 14 deg (suspension rebound) and nitro took them to 330-350 km/h, so they flew ~550 m into the rejoin walls
+			// (run spc_h4: wrecks 4.5-6 s after the lip). Airborne cars are held to 8 deg / 290 km/h: ~250 m of air,
+			// landing mid-way along the 740 m straight after the kicker.
+			{
+				const FTransform XP = B.Track->GetRoadTransform(SR, YardD0 + 2500.f);
+				const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);
+				if (AApexBoostPad* Pad = B.SpeedPad(XPad, 800.f, 900.f, 0.f, Magenta))
+				{
+					Pad->ExtraSpeedKmh = 0.f;
+					Pad->MaxExitSpeedKmh = 300.f;
+				}
+				const FVector GL = XY.TransformPosition(FVector(10300.f, 0.f, 650.f));
+				B.Governor(TEXT("yard"), FTransform(FRotator(0.f, YawX(AxY), 0.f), GL), FVector(450.f, 500.f, 450.f), 8.f, 290.f);
+			}
+			B.Light(XY.TransformPosition(FVector(1500.f, 0.f, 900.f)), FLinearColor(1.f, 0.85f, 0.65f), 3500.f, 2800.f);
+			B.Light(XY.TransformPosition(FVector(9000.f, 0.f, 900.f)), L.Theme.GlowAccent, 3500.f, 2800.f);
+			RoadProbe(B, TEXT("yard.channel"), SR, YardD0 + 1000.f, 500.f);
+			RoadProbe(B, TEXT("yard.lip"), SR, YardD0 + 9900.f, 700.f);
+			RoadProbe(B, TEXT("yard.after"), SR, YardD0 + 25000.f, 1200.f);
+		}
+		else if (SL.Points.IsValidIndex(2))
+		{
+			// No yard mesh: a plated kicker of kit boxes at SC2 (2 m lip over 15 m, 7.6 m wide, collides).
+			const float DK = B.ShortcutD(0, 2);
+			const FTransform XK = B.DeckOnRoad(SR, DK - 1500.f, DK, 0.f, 380.f);
+			const float Pitch = FMath::Atan2(200.f, 1500.f);
+			const FVector Ax = XK.GetRotation().GetForwardVector();
+			const FVector Az = XK.GetRotation().GetUpVector();
+			const FVector RX = Ax * FMath::Cos(Pitch) + Az * FMath::Sin(Pitch);
+			const FVector RZ = Az * FMath::Cos(Pitch) - Ax * FMath::Sin(Pitch);
+			const float Len = FMath::Sqrt(1500.f * 1500.f + 200.f * 200.f);
+			B.Paint(FLinearColor(0.45f, 0.12f, 0.02f), SPM::Crane, XK.GetLocation() + RX * (Len * 0.5f) - RZ * 30.f, RX, RZ, FVector(Len, 760.f, 60.f), true);
+			B.Box(SPM::GlowAccent, XK.GetLocation() + Ax * 1500.f + Az * 120.f, Ax, Az, FVector(8.f, 740.f, 120.f));
+			RoadProbe(B, TEXT("yard.lip"), SR, DK - 100.f, 600.f);
+		}
+
+		// Gantry cranes straddling the shortcut at SC1 and SC4 (a container hangs from the first one), only without the
+		// yard mesh.
 		TArray<float> CraneD;
 		const int32 CraneJ[2] = { 1, 4 };
 		for (int32 c = 0; c < 2; ++c)
 		{
+			if (YardD0 >= 0.f)
+			{
+				continue;   // the yard's gantry replaces SC1's; SC4's stood in the kicker's flight path (26 m up at 330 km/h)
+			}
 			const float D = SL.Points.IsValidIndex(CraneJ[c]) ? B.ShortcutD(0, CraneJ[c]) : -1.f;
 			if (D < 0.f)
 			{
@@ -488,9 +734,9 @@ namespace ApexSetPiecesHarbor
 			{
 				bNearCrane |= FMath::Abs(D - Cd) < 1800.f;
 			}
-			if (bNearCrane)
+			if (bNearCrane || (YardD0 >= 0.f && D > YardD0 - 1500.f && D < YardD0 + 16500.f))
 			{
-				continue;
+				continue;   // the yard mesh has its own container walls (and needs the landing zone open)
 			}
 			const FFrame F = B.Frame(SR, D);
 			for (int32 S = -1; S <= 1; S += 2)
@@ -527,7 +773,12 @@ namespace ApexSetPiecesHarbor
 		// Flood masts, alternating sides, aimed across the shortcut.
 		for (int32 k = 0; k < 4; ++k)
 		{
-			const FFrame F = B.Frame(SR, DA + (DEnd - DA) * (0.12f + 0.25f * k));
+			const float DM = DA + (DEnd - DA) * (0.12f + 0.25f * k);
+			if (YardD0 >= 0.f && DM > YardD0 - 1500.f && DM < YardD0 + 17000.f)
+			{
+				continue;
+			}
+			const FFrame F = B.Frame(SR, DM);
 			const float S = (k % 2 == 0) ? 1.f : -1.f;
 			const FVector2D P = F.At2D(S * (F.HalfWidth + B.Wall + 900.f));
 			if (B.Query->RoadClearance(P, 3000.f) < 500.f)
@@ -537,13 +788,10 @@ namespace ApexSetPiecesHarbor
 			B.FloodMast(P, 2000.f, -F.Right2D * S + F.Fwd2D * 0.3f, FLinearColor(1.f, 0.85f, 0.65f));
 		}
 
-		// Hazard boards before the SC2 kicker.
-		const int32 J2 = FApexSetPieces::ResolveShortcutPoint(L, 0, 2, EApexTrackFlag::Ramp);
-		if (J2 != INDEX_NONE)
+		// Hazard boards 40 m before the yard's entry funnel.
+		if (YardD0 >= 0.f)
 		{
-			const float DK = B.ShortcutD(0, J2);
-			const FApexTrackFeature* K = B.FindFeature((uint8)EApexTrackFeatureType::Kicker, SR, DK, 600.f);
-			const FFrame Fh = B.Frame(SR, DK - (K ? K->Length : 1500.f) - 3000.f);
+			const FFrame Fh = B.Frame(SR, YardD0 - 4000.f);
 			for (int32 S = -1; S <= 1; S += 2)
 			{
 				B.TrafficSign(EApexPiece::HazardBoard, B.Roadside(Fh, (float)S, 150.f), Fh.Fwd2D, 0.f, SPM::GlowAccent, 0);
@@ -957,6 +1205,282 @@ namespace ApexSetPiecesHarbor
 		B.Light(FA.At(0.f, 1500.f), L.Theme.GlowPrimary, 5000.f, 3500.f);
 		return true;
 	}
+
+	/**
+	 * METRO LINE: a 320 m elevated viaduct (SM_SP_Metro_Viaduct_40m) crossing the start boulevard square to the road,
+	 * deck 12 m over it, ending in a covered station block at each end. Two train paths (one per track, opposite
+	 * directions) go to AApexWorldLife, which runs the SP_Metro_Car_* trains on them; the paths start and end inside
+	 * the station blocks, so a train's wrap back to its start is never seen.
+	 */
+	bool MetroLine(FB& B)
+	{
+		UStaticMesh* Seg = B.PieceMesh(EApexPiece::SP_MetroViaduct40);
+		if (!Seg || !B.HasPiece(EApexPiece::SP_MetroLead) || !B.Anchors)
+		{
+			return false;
+		}
+		const FApexTrackLayout& L = *B.Layout;
+		const FVector Up = UpV();
+		const float SegLen = 4000.f;
+		const int32 K0 = -6;   // segments K0 .. K1-1: local X from K0 * 40 m to K1 * 40 m (local +X = road right)
+		const int32 K1 = 2;
+		const float XL = K0 * SegLen;
+		const float XR = K1 * SegLen;
+		const float Clear = 1200.f;   // deck top over the road
+		const float PierBottom = (float)Seg->GetBoundingBox().Min.Z;
+		const float Lap = B.LapLength();
+		const float Cands[3] = { 23500.f, 32000.f, Lap - 26000.f };
+		for (float D : Cands)
+		{
+			const FFrame F = B.MainFrame(D);
+			if (FVector2D::DotProduct(B.MainFrame(D - 3000.f).Fwd2D, B.MainFrame(D + 3000.f).Fwd2D) < 0.995f
+				|| FMath::Abs((float)F.Loc.Z - B.Ground(F.At2D(0.f))) > 300.f)
+			{
+				continue;
+			}
+			const float DeckZ = (float)F.Loc.Z + Clear;
+			const float Edge = F.HalfWidth + B.Wall + 300.f;
+			bool bOk = true;
+			for (float X = XL - 800.f; X <= XR + 800.f && bOk; X += 500.f)
+			{
+				if (FMath::Abs(X) < Edge + 600.f)
+				{
+					continue;   // the piers next to the road are checked by the road's own clearance
+				}
+				for (int32 A = -1; A <= 1 && bOk; ++A)
+				{
+					const FVector2D P = F.At2D(X, A * 600.f);
+					bOk = !B.Query->IsOccupied(P) && B.Query->RoadClearance(P, 3000.f) > 600.f
+						&& !B.Query->InFlightEnvelope(To3(P, DeckZ), 600.f);
+				}
+			}
+			if (!bOk)
+			{
+				continue;
+			}
+
+			const FRotator Rot(0.f, YawX(F.Right2D), 0.f);
+			const FTransform XO(Rot, To3(F.At2D(0.f), DeckZ));
+			FApexSetPieceOpts O;
+			O.bCollision = true;
+			O.CullDistance = 150000.f;
+			const float WZ = B.Query->GetWaterZ();
+			for (int32 k = K0; k < K1; ++k)
+			{
+				B.Piece(EApexPiece::SP_MetroViaduct40, FTransform(Rot, XO.TransformPosition(FVector(k * SegLen, 0.f, 0.f))), O);
+				// Pier extension down to the ground / seabed where the mesh's pier stops short.
+				const FVector Pier = XO.TransformPosition(FVector(k * SegLen + 2000.f, 0.f, 0.f));
+				const FVector2D P2(Pier.X, Pier.Y);
+				const bool bWet = WZ > -50000.f && B.Query->InWater(P2, 0.f);
+				const float Base = bWet ? FMath::Min(B.Ground(P2), WZ - 300.f) : B.Ground(P2) - 50.f;
+				const float Top = DeckZ + PierBottom + 30.f;
+				if (Top > Base + 20.f)
+				{
+					B.Box(SPM::Concrete, To3(P2, (Top + Base) * 0.5f), To3(F.Right2D), Up, FVector(240.f, 240.f, Top - Base), true);
+				}
+				if ((k - K0) % 3 == 1)
+				{
+					B.Light(XO.TransformPosition(FVector(k * SegLen + 2000.f, 0.f, -400.f)), L.Theme.GlowPrimary, 3000.f, 2500.f);
+				}
+			}
+			// Station blocks: the line runs into a covered, lit station at each end (hides the trains' wrap).
+			const float EndX[2] = { XL + 1100.f, XR - 1100.f };
+			for (int32 e = 0; e < 2; ++e)
+			{
+				const FVector C = XO.TransformPosition(FVector(EndX[e], 0.f, 0.f));
+				const FVector2D C2(C.X, C.Y);
+				const bool bWet = WZ > -50000.f && B.Query->InWater(C2, 0.f);
+				const float Base = bWet ? FMath::Min(B.Ground(C2), WZ - 300.f) : B.Ground(C2) - 50.f;
+				const FVector AxX = To3(F.Right2D);
+				B.Box(SPM::Concrete, To3(C2, DeckZ + 300.f), AxX, Up, FVector(3800.f, 1400.f, 1100.f), true);
+				B.Box(SPM::Dark, To3(C2, DeckZ + 880.f), AxX, Up, FVector(4000.f, 1600.f, 60.f));
+				B.Box(e == 0 ? SPM::GlowSecondary : SPM::GlowPrimary, To3(C2, DeckZ + 830.f), AxX, Up, FVector(4010.f, 1610.f, 30.f));
+				B.Box(SPM::GlowWhite, To3(C2, DeckZ + 300.f), AxX, Up, FVector(3000.f, 1420.f, 60.f));
+				B.Box(SPM::Concrete, To3(C2, (DeckZ - 250.f + Base) * 0.5f), AxX, Up, FVector(1800.f, 900.f, DeckZ - 250.f - Base), true);
+				B.Glyph(To3(C2, DeckZ + 520.f) - To3(F.Fwd2D) * 712.f, -To3(F.Fwd2D), 380.f, 2, e, true);
+				B.Glyph(To3(C2, DeckZ + 520.f) + To3(F.Fwd2D) * 712.f, To3(F.Fwd2D), 380.f, 2, e, true);
+				B.Light(To3(C2, DeckZ + 1100.f), e == 0 ? L.Theme.GlowSecondary : L.Theme.GlowPrimary, 4000.f, 3000.f);
+			}
+			// Occupancy: the line and both stations.
+			for (float X = XL - 1000.f; X <= XR + 1000.f; X += 500.f)
+			{
+				if (FMath::Abs(X) >= Edge)
+				{
+					for (int32 A = -2; A <= 2; ++A)
+					{
+						B.Query->TryOccupy(F.At2D(X, A * 500.f), 1.f);
+					}
+				}
+			}
+
+			// Train paths on the rail tops (track centres at local Y -+200, rail top +43): outbound on -Y, back on +Y.
+			for (int32 t = 0; t < 2; ++t)
+			{
+				const float Y = t == 0 ? -200.f : 200.f;
+				const float XA = t == 0 ? XL + 500.f : XR - 500.f;
+				const float XB = t == 0 ? XR - 500.f : XL + 500.f;
+				FApexFlightPath Path;
+				for (int32 i = 0; i <= 8; ++i)
+				{
+					Path.Points.Add(XO.TransformPosition(FVector(FMath::Lerp(XA, XB, i / 8.f), Y, 43.f)));
+				}
+				Path.bLoop = false;
+				Path.SpeedKmh = t == 0 ? 72.f : 64.f;
+				Path.Kind = EApexFlightKind::Train;
+				Path.Count = 3;
+				B.Anchors->Flights.Add(Path);
+			}
+			UE_LOG(LogApex, Log, TEXT("ApexSetPieces: metro viaduct over main D %.0f m (%d segments, 2 trains)"), D / 100.f, K1 - K0);
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * NEON PLAZA (Lumen Ring): SM_SP_Plaza beside the boulevard with the arch, its spinning holo ring, the fountain
+	 * jets and the pre-placed crowd at the MANIFEST sockets. A landmark off the racing line (behind the wall).
+	 */
+	bool NeonPlaza(FB& B)
+	{
+		if (!B.HasPiece(EApexPiece::SP_Plaza))
+		{
+			return false;
+		}
+		const FApexTrackLayout& L = *B.Layout;
+		const int32 P = FApexSetPieces::ResolvePoint(L, 64, EApexTrackFlag::Ramp);
+		if (P == INDEX_NONE)
+		{
+			return false;
+		}
+		const float DR = B.MainD(P);
+		const float Offs[6] = { -9000.f, -14000.f, -4000.f, 26000.f, 32000.f, -19000.f };
+		for (float Off : Offs)
+		{
+			const float D = DR + Off;
+			const FFrame F = B.MainFrame(D);
+			if (FVector2D::DotProduct(F.Fwd2D, B.MainFrame(D + 7600.f).Fwd2D) < 0.995f)
+			{
+				continue;
+			}
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				const float Lat = S * (F.HalfWidth + B.Wall + 3500.f);
+				const FVector2D C = F.At2D(Lat, 3500.f);
+				if (!AreaFree(B, C, F.Fwd2D, 4300.f, 3000.f, 300.f))
+				{
+					continue;
+				}
+				const FVector2D Pv = F.At2D(Lat);
+				const float G = B.Ground(Pv);
+				bool bFlat = true;
+				for (int32 i = -1; i <= 1 && bFlat; i += 2)
+				{
+					for (int32 j = -1; j <= 1 && bFlat; j += 2)
+					{
+						bFlat = FMath::Abs(B.Ground(C + F.Fwd2D * (4000.f * i) + F.Right2D * (2700.f * j)) - G) < 150.f;
+					}
+				}
+				if (!bFlat)
+				{
+					continue;
+				}
+				const FTransform X(FRotator(0.f, YawX(F.Fwd2D), 0.f), To3(Pv, G));
+				FApexSetPieceOpts O;
+				O.bCollision = true;
+				O.CullDistance = 120000.f;
+				B.Piece(EApexPiece::SP_Plaza, X, O);
+				ClaimRect(B, C, F.Fwd2D, 4300.f, 3000.f);
+				FApexSetPieceOpts Arch;
+				Arch.bCollision = true;
+				Arch.CullDistance = 150000.f;
+				const FTransform XArch(X.GetRotation(), X.TransformPosition(FVector(4000.f, 0.f, 0.f)));
+				B.Piece(EApexPiece::SP_NeonArch, XArch, Arch);
+				const FTransform XHolo(X.GetRotation(), X.TransformPosition(FVector(4000.f, 0.f, 1400.f)));
+				if (!B.Movable(EApexPiece::SP_NeonArchHolo, XHolo, FRotator(0.f, 0.f, 20.f)))
+				{
+					B.Piece(EApexPiece::SP_NeonArchHolo, XHolo);
+				}
+				FApexSetPieceOpts Soft;
+				Soft.bShadow = false;
+				Soft.CullDistance = 60000.f;
+				B.Piece(EApexPiece::SP_FountainJets, XArch, Soft);
+				B.Named(FName(TEXT("SM_SP_Plaza_Crowd")), X, Soft);
+				B.Light(X.TransformPosition(FVector(4000.f, 0.f, 1400.f)), L.Theme.GlowSecondary, 6000.f, 4500.f);
+				B.Light(X.TransformPosition(FVector(1500.f, 0.f, 700.f)), L.Theme.GlowPrimary, 4000.f, 3000.f);
+				B.Light(X.TransformPosition(FVector(6500.f, 0.f, 600.f)), FLinearColor(1.f, 0.7f, 0.4f), 3500.f, 2800.f);
+				UE_LOG(LogApex, Log, TEXT("ApexSetPieces: neon plaza at main D %.0f m, side %d"), D / 100.f, S);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * COLLAPSED OVERPASS: SM_SP_Overpass_Collapsed as a landmark parallel to a straight at-grade stretch, behind the
+	 * wall. Not on the route: its landing deck is elevated (+14 m) and needs 300 m of elevated road after it.
+	 */
+	bool CollapsedOverpass(FB& B)
+	{
+		UStaticMesh* M = B.PieceMesh(EApexPiece::SP_OverpassCollapsed);
+		if (!M)
+		{
+			return false;
+		}
+		const FBox LB = M->GetBoundingBox();
+		const float HalfX = (float)LB.GetExtent().X;
+		const float HalfY = (float)LB.GetExtent().Y;
+		const float CX = (float)LB.GetCenter().X;
+		const FVector Up = UpV();
+		const float Lap = B.LapLength();
+		for (float Fr = 0.30f; Fr < 1.30f; Fr += 0.02f)
+		{
+			const float D = FMath::Fmod(Fr, 1.f) * Lap;
+			const FFrame F = B.MainFrame(D);
+			const FFrame FE = B.MainFrame(D + 2.f * CX);
+			if (FVector2D::DotProduct(F.Fwd2D, FE.Fwd2D) < 0.997f || FVector2D::DotProduct(F.Fwd2D, B.MainFrame(D + CX).Fwd2D) < 0.997f
+				|| FMath::Abs((float)F.Loc.Z - B.Ground(F.At2D(0.f))) > 250.f)
+			{
+				continue;
+			}
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				const float Lat = S * (F.HalfWidth + B.Wall + HalfY + 1800.f);
+				const FVector2D Pv = F.At2D(Lat);
+				const FVector2D C = Pv + F.Fwd2D * CX;
+				if (!AreaFree(B, C, F.Fwd2D, HalfX + 300.f, HalfY + 300.f, 800.f))
+				{
+					continue;
+				}
+				const float G = B.Ground(Pv);
+				bool bFlat = true;
+				for (int32 i = -1; i <= 1 && bFlat; ++i)
+				{
+					for (int32 j = -1; j <= 1 && bFlat; j += 2)
+					{
+						bFlat = FMath::Abs(B.Ground(C + F.Fwd2D * (HalfX * i) + F.Right2D * (HalfY * j)) - G) < 200.f;
+					}
+				}
+				if (!bFlat || B.BoxInEnvelope(To3(C, G + 1400.f), To3(F.Fwd2D), Up, FVector(2.f * HalfX, 2.f * HalfY, 2800.f)))
+				{
+					continue;
+				}
+				FApexSetPieceOpts O;
+				O.bCollision = true;
+				O.CullDistance = 150000.f;
+				const FTransform X(FRotator(0.f, YawX(F.Fwd2D), 0.f), To3(Pv, G));
+				B.Piece(EApexPiece::SP_OverpassCollapsed, X, O);
+				ClaimRect(B, C, F.Fwd2D, HalfX + 300.f, HalfY + 300.f);
+				// Work lights and beacons on the broken ends.
+				B.Light(X.TransformPosition(FVector(5200.f, 0.f, 1800.f)), FLinearColor(1.f, 0.75f, 0.45f), 4500.f, 3500.f);
+				B.Light(X.TransformPosition(FVector(9000.f, 0.f, 2000.f)), B.Layout->Theme.GlowAccent, 3500.f, 2800.f);
+				B.Cyl(SPM::Beacon, X.TransformPosition(FVector(5200.f, -1300.f, 1400.f)), Up, 50.f, 50.f);
+				B.Cyl(SPM::Beacon, X.TransformPosition(FVector(8600.f, 1300.f, 1500.f)), Up, 50.f, 50.f);
+				UE_LOG(LogApex, Log, TEXT("ApexSetPieces: collapsed overpass beside main D %.0f m, side %d"), D / 100.f, S);
+				return true;
+			}
+		}
+		return false;
+	}
 }
 
 void FApexSetPieces::BuildHarbor(FApexSetPieceBuilder& B)
@@ -966,13 +1490,21 @@ void FApexSetPieces::BuildHarbor(FApexSetPieceBuilder& B)
 	{
 		MarkBuilt(EApexSetPiece::H_StartPlaza);
 	}
-	if (SeveredSpan(B))
+	if (RooftopLeap(B))
+	{
+		MarkBuilt(EApexSetPiece::H_RooftopLeap);
+	}
+	else if (SeveredSpan(B))
 	{
 		MarkBuilt(EApexSetPiece::H_SeveredSpan);
 	}
 	if (StackYard(B))
 	{
 		MarkBuilt(EApexSetPiece::H_StackYard);
+	}
+	if (MetroLine(B))
+	{
+		MarkBuilt(EApexSetPiece::H_MetroLine);
 	}
 	TArray<const FApexTrackFeature*> Covered;
 	if (const FApexTrackFeature* Roll = CraneLoop(B))
@@ -991,6 +1523,14 @@ void FApexSetPieces::BuildHarbor(FApexSetPieceBuilder& B)
 	if (BoulevardArch(B))
 	{
 		MarkBuilt(EApexSetPiece::H_BoulevardArch);
+	}
+	if (NeonPlaza(B))
+	{
+		MarkBuilt(EApexSetPiece::H_NeonPlaza);
+	}
+	if (CollapsedOverpass(B))
+	{
+		MarkBuilt(EApexSetPiece::H_Overpass);
 	}
 	// Any other barrel roll (a layout edit) still gets the classic crane gantry, so the scenery can skip its own.
 	for (const FApexTrackFeature& F : B.Track->GetFeatures())

@@ -1,0 +1,3694 @@
+{
+  "id": "novazero",
+  "name": "NovaZero",
+  "display_name": "Nova Zero",
+  "class": "S",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 477.4,
+    "width": 200.8,
+    "height": 110.4,
+    "width_body_no_mirrors": 199.5
+  },
+  "bounds_cm": {
+    "min": [
+      -236.4,
+      -100.41,
+      0.0
+    ],
+    "max": [
+      241.0,
+      100.41,
+      110.45
+    ]
+  },
+  "wheelbase_cm": 285.0,
+  "track_width_cm": {
+    "front": 170.0,
+    "rear": 156.0
+  },
+  "wheel_radius_cm": {
+    "front": 35.5,
+    "rear": 36.0
+  },
+  "wheel_width_cm": {
+    "front": 27.0,
+    "rear": 33.5
+  },
+  "rim_diameter_in": {
+    "front": 20,
+    "rear": 20
+  },
+  "wheel_style": "aerovent",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      142.5,
+      -85.0,
+      35.5
+    ],
+    "wheel_fr": [
+      142.5,
+      85.0,
+      35.5
+    ],
+    "wheel_rl": [
+      -142.5,
+      -78.0,
+      36.0
+    ],
+    "wheel_rr": [
+      -142.5,
+      78.0,
+      36.0
+    ],
+    "caliper_fl": [
+      142.5,
+      -85.0,
+      35.5
+    ],
+    "caliper_fr": [
+      142.5,
+      85.0,
+      35.5
+    ],
+    "caliper_rl": [
+      -142.5,
+      -78.0,
+      36.0
+    ],
+    "caliper_rr": [
+      -142.5,
+      78.0,
+      36.0
+    ],
+    "exhaust_l": [
+      -235.1,
+      -9.0,
+      58.57
+    ],
+    "exhaust_r": [
+      -235.1,
+      9.0,
+      58.57
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      142.5,
+      -85.0,
+      35.5
+    ],
+    "wheel_fr": [
+      142.5,
+      85.0,
+      35.5
+    ],
+    "wheel_rl": [
+      -142.5,
+      -78.0,
+      36.0
+    ],
+    "wheel_rr": [
+      -142.5,
+      78.0,
+      36.0
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -235.1,
+        -9.0,
+        58.57
+      ],
+      "dir": [
+        -0.9929,
+        0.0,
+        0.1191
+      ],
+      "radius_cm": 5.2
+    },
+    {
+      "pos": [
+        -235.1,
+        9.0,
+        58.57
+      ],
+      "dir": [
+        -0.9929,
+        0.0,
+        0.1191
+      ],
+      "radius_cm": 5.2
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -235.1,
+        -9.0,
+        58.57
+      ],
+      "dir": [
+        -0.9929,
+        0.0,
+        0.1191
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -235.1,
+        9.0,
+        58.57
+      ],
+      "dir": [
+        -0.9929,
+        0.0,
+        0.1191
+      ]
+    }
+  },
+  "headlights": [
+    [
+      210.9,
+      -84.25,
+      47.35
+    ],
+    [
+      210.9,
+      84.25,
+      47.35
+    ]
+  ],
+  "taillights": [
+    [
+      -228.76,
+      -61.5,
+      66.1
+    ],
+    [
+      -228.76,
+      61.5,
+      66.1
+    ]
+  ],
+  "brakelights": [
+    [
+      -228.76,
+      -34.5,
+      65.9
+    ],
+    [
+      -228.76,
+      34.5,
+      65.9
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_PaintLivery",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#F2F5FF",
+      "metallic": 0.25,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#19E6FF",
+      "metallic": 0.4,
+      "roughness": 0.3,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#9AA0AA",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#19E6FF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#19E6FF",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#17171D",
+      "metallic": 0.0,
+      "roughness": 0.72
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    },
+    "M_PaintLivery": {
+      "color": "#8420E8",
+      "metallic": 0.5,
+      "roughness": 0.32,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Zero Point",
+      "base_hex": "#F2F5FF",
+      "metallic": 0.25,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#19E6FF",
+      "livery_hex": "#8420E8"
+    },
+    {
+      "name": "Endurance Violet",
+      "base_hex": "#5A1EE0",
+      "metallic": 0.75,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#7A3CFF",
+      "livery_hex": "#F2F5FF"
+    },
+    {
+      "name": "Night Shift",
+      "base_hex": "#0E0F16",
+      "metallic": 0.65,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#FF2BD6",
+      "livery_hex": "#19E6FF"
+    },
+    {
+      "name": "Hazard Prototype",
+      "base_hex": "#FFB000",
+      "metallic": 0.45,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#F2F5FF",
+      "underglow_hex": "#FFB000",
+      "livery_hex": "#121218"
+    },
+    {
+      "name": "Cyan Pulse",
+      "base_hex": "#12C8F0",
+      "metallic": 0.55,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#19E6FF",
+      "livery_hex": "#F2F5FF"
+    },
+    {
+      "name": "Magenta Apex",
+      "base_hex": "#FF2BD6",
+      "metallic": 0.55,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#FF2BD6",
+      "livery_hex": "#0E0F16"
+    }
+  ],
+  "default_variant": "Zero Point",
+  "mass_kg": 1080,
+  "top_speed_class": "S",
+  "stats": {
+    "speed": 10,
+    "acceleration": 9,
+    "handling": 9,
+    "braking": 9,
+    "nitro": 8,
+    "durability": 4
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "NovaZero.glb",
+    "SK_LOD0": "SK_NovaZero.fbx",
+    "SK_LOD1": "SK_NovaZero_LOD1.fbx",
+    "SK_LOD2": "SK_NovaZero_LOD2.fbx",
+    "SK_LOD3": "SK_NovaZero_LOD3.fbx",
+    "SM_NovaZero_Body": "SM_NovaZero_Body.fbx",
+    "SM_NovaZero_Body_LOD1": "SM_NovaZero_Body_LOD1.fbx",
+    "SM_NovaZero_Body_LOD2": "SM_NovaZero_Body_LOD2.fbx",
+    "SM_NovaZero_Body_LOD3": "SM_NovaZero_Body_LOD3.fbx",
+    "SM_NovaZero_Wheel": "SM_NovaZero_Wheel.fbx",
+    "SM_NovaZero_WheelR": "SM_NovaZero_WheelR.fbx",
+    "SM_NovaZero_Wheel_LOD1": "SM_NovaZero_Wheel_LOD1.fbx",
+    "SM_NovaZero_Wheel_LOD2": "SM_NovaZero_Wheel_LOD2.fbx",
+    "SM_NovaZero_Wheel_LOD3": "SM_NovaZero_Wheel_LOD3.fbx",
+    "SM_NovaZero_WheelR_LOD1": "SM_NovaZero_WheelR_LOD1.fbx",
+    "SM_NovaZero_WheelR_LOD2": "SM_NovaZero_WheelR_LOD2.fbx",
+    "SM_NovaZero_WheelR_LOD3": "SM_NovaZero_WheelR_LOD3.fbx",
+    "SM_NovaZero_WheelRear": "SM_NovaZero_WheelRear.fbx",
+    "SM_NovaZero_WheelRearR": "SM_NovaZero_WheelRearR.fbx",
+    "SM_NovaZero_WheelRear_LOD1": "SM_NovaZero_WheelRear_LOD1.fbx",
+    "SM_NovaZero_WheelRear_LOD2": "SM_NovaZero_WheelRear_LOD2.fbx",
+    "SM_NovaZero_WheelRear_LOD3": "SM_NovaZero_WheelRear_LOD3.fbx",
+    "SM_NovaZero_WheelRearR_LOD1": "SM_NovaZero_WheelRearR_LOD1.fbx",
+    "SM_NovaZero_WheelRearR_LOD2": "SM_NovaZero_WheelRearR_LOD2.fbx",
+    "SM_NovaZero_WheelRearR_LOD3": "SM_NovaZero_WheelRearR_LOD3.fbx",
+    "SM_NovaZero_Caliper": "SM_NovaZero_Caliper.fbx",
+    "SM_NovaZero_CaliperR": "SM_NovaZero_CaliperR.fbx",
+    "SM_NovaZero_CaliperRear": "SM_NovaZero_CaliperRear.fbx",
+    "SM_NovaZero_CaliperRearR": "SM_NovaZero_CaliperRearR.fbx"
+  },
+  "notes": [
+    "Extra paint slot M_PaintLivery (livery panels: front pod inner walls, lower side band, rear wheel-fairing flanks, shark fin): colour per variant in paint_variants[].livery_hex (added key), defaults in materials. Build it like M_Paint (layered car paint, flake + clear coat).",
+    "Wheels: wheel_style 'aerovent' = vented aero disc (6 swept blades over the stock carkit rim/tire/drilled disc, curved windows show the drilled disc and the separate caliper); M_Rim satin silver. Centre-lock: small satin M_Rim hex (64 % of carkit's nut) with a thin M_PaintAccent ring around it.",
+    "Nose lip (front end face above the splitter) and rear fascia are M_Carbon: flat end faces without faired loft normals stay out of the clear coat. The rear fascia sits ~6 cm recessed behind a painted tail frame (M_Paint above the shoulder, M_PaintLivery below, cyan pinstripe continued).",
+    "Rear wheels are partly covered by the bodywork above z = 40 cm (rear wheel fairings, no bulge deform); front wheels sit in open arches under the tall fender pods.",
+    "Wing endplates carry M_Taillight LED blades on their trailing edges (not listed in taillights[]: they are extra running lights); a centre rain light under the exhaust surround is M_Brakelight."
+  ],
+  "paint_setup": {
+    "base_hex": "#F2F5FF",
+    "metallic": 0.25,
+    "roughness": 0.22,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.25,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "livery_slot": "M_PaintLivery: same layered paint as M_Paint with paint_variants[].livery_hex (violet panels: pod inner walls, lower side band, rear flanks, shark fin)",
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_NovaZero_Trim_BC": {
+      "file": "T_NovaZero_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_NovaZero_Trim_N": {
+      "file": "T_NovaZero_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_NovaZero_Trim_ORM": {
+      "file": "T_NovaZero_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_NovaZero_Carbon_N": {
+      "file": "T_NovaZero_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_NovaZero_Carbon_ORM": {
+      "file": "T_NovaZero_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_NovaZero_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_NovaZero_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 28 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        142.5,
+        -85.0,
+        35.5
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_NovaZero_Caliper",
+      "angle_deg": 150
+    },
+    "caliper_fr": {
+      "pos": [
+        142.5,
+        85.0,
+        35.5
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_NovaZero_CaliperR",
+      "angle_deg": 150
+    },
+    "caliper_rl": {
+      "pos": [
+        -142.5,
+        -78.0,
+        36.0
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_NovaZero_CaliperRear",
+      "angle_deg": 150
+    },
+    "caliper_rr": {
+      "pos": [
+        -142.5,
+        78.0,
+        36.0
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_NovaZero_CaliperRearR",
+      "angle_deg": 150
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_NovaZero they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 56176,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0169,
+      "min_gap_to_floor_m": 0.0145
+    },
+    "floor_min_z": 0.1,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 3542,
+      "outside": 0,
+      "min_clear_to_canopy_m": 0.0193
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 10,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "covered_wheels": {
+      "rl": {
+        "ok": true,
+        "rays": 467,
+        "hits_arch_cut": 0,
+        "hits_wheel": 0
+      },
+      "rr": {
+        "ok": true,
+        "rays": 467,
+        "hits_arch_cut": 0,
+        "hits_wheel": 0
+      },
+      "ok": true
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 16133,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 0.85,
+        "dev_p99_deg": 14.88
+      },
+      "LOD1": {
+        "paint_verts": 8836,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.2,
+        "dev_p99_deg": 19.64
+      },
+      "LOD2": {
+        "paint_verts": 5321,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.88,
+        "dev_p99_deg": 33.32
+      },
+      "LOD3": {
+        "paint_verts": 1353,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 3.66,
+        "dev_p99_deg": 40.33
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    4.774,
+    2.008,
+    1.104
+  ],
+  "body_dims_m": [
+    4.774,
+    2.008,
+    1.019
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 8.6,
+    "floor_shell_min_z": 10.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 89496,
+      "LOD1": 44745,
+      "LOD2": 22371,
+      "LOD3": 8884
+    },
+    "wheel_front": {
+      "LOD0": 5938,
+      "LOD1": 4594,
+      "LOD2": 2326,
+      "LOD3": 1434
+    },
+    "wheel_rear": {
+      "LOD0": 5938,
+      "LOD1": 4594,
+      "LOD2": 2326,
+      "LOD3": 1434
+    },
+    "sk_total": {
+      "LOD0": 114432,
+      "LOD1": 64305,
+      "LOD2": 31819,
+      "LOD3": 14764
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 114432,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 89496,
+        "LOD1": 44745,
+        "LOD2": 22371,
+        "LOD3": 8946
+      },
+      "wheel_front": {
+        "LOD0": 5938,
+        "LOD1": 4594,
+        "LOD2": 2326,
+        "LOD3": 1434
+      },
+      "wheel_rear": {
+        "LOD0": 5938,
+        "LOD1": 4594,
+        "LOD2": 2326,
+        "LOD3": 1434
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 114432
+    }
+  },
+  "normal_check": {
+    "islands": 178,
+    "closed": 152,
+    "flipped": 0,
+    "open": 26
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_NovaZero.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_NovaZero.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.104
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.104
+        ]
+      },
+      {
+        "file": "SK_NovaZero.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_NovaZero_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_NovaZero_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.104
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.104
+        ]
+      },
+      {
+        "file": "SK_NovaZero_LOD1.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_NovaZero_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_NovaZero_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.1
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.104
+        ]
+      },
+      {
+        "file": "SK_NovaZero_LOD2.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_NovaZero_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_NovaZero_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.1
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.104
+        ]
+      },
+      {
+        "file": "SK_NovaZero_LOD3.fbx",
+        "ok": true,
+        "material_slots": 17,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.019
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.019
+        ]
+      },
+      {
+        "file": "SM_NovaZero_Body.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.019
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.019
+        ]
+      },
+      {
+        "file": "SM_NovaZero_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.014
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.019
+        ]
+      },
+      {
+        "file": "SM_NovaZero_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.774,
+          2.008,
+          1.014
+        ],
+        "expected": [
+          4.774,
+          2.008,
+          1.019
+        ]
+      },
+      {
+        "file": "SM_NovaZero_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_Wheel.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_WheelR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_NovaZero_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.36,
+        "expected_m": -0.36
+      },
+      {
+        "file": "SM_NovaZero_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_NovaZero_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0169,
+        "min_gap_to_floor_m": 0.0145
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 3542,
+        "outside": 0,
+        "min_clear_to_canopy_m": 0.0193
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 10,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.0
+      },
+      {
+        "file": "(build) covered wheels: no cut or tire visible through the skin",
+        "ok": true
+      }
+    ],
+    "files": {
+      "SK_NovaZero.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.776,
+              3.529,
+              0.586
+            ]
+          },
+          {
+            "name": "SK_NovaZero_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.019
+            ],
+            "tris": 89496
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 5938
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 5938
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 5938
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 5938
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -235.096,
+              9.0,
+              58.571
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -235.096,
+              -9.0,
+              58.571
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.104
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "wheel_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "wheel_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "caliper_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "caliper_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "caliper_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "exhaust_l": [
+            -235.096,
+            9.0,
+            58.571
+          ],
+          "exhaust_r": [
+            -235.096,
+            -9.0,
+            58.571
+          ]
+        }
+      },
+      "SK_NovaZero_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.776,
+              3.529,
+              0.586
+            ]
+          },
+          {
+            "name": "SK_NovaZero_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.019
+            ],
+            "tris": 44745
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 4594
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 4594
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 4594
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 4594
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -235.096,
+              9.0,
+              58.571
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -235.096,
+              -9.0,
+              58.571
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.104
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "wheel_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "wheel_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "caliper_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "caliper_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "caliper_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "exhaust_l": [
+            -235.096,
+            9.0,
+            58.571
+          ],
+          "exhaust_r": [
+            -235.096,
+            -9.0,
+            58.571
+          ]
+        }
+      },
+      "SK_NovaZero_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.776,
+              3.529,
+              0.586
+            ]
+          },
+          {
+            "name": "SK_NovaZero_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.014
+            ],
+            "tris": 22371
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 2326
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 2326
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 2326
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 2326
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -235.096,
+              9.0,
+              58.571
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -235.096,
+              -9.0,
+              58.571
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.1
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "wheel_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "wheel_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "caliper_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "caliper_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "caliper_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "exhaust_l": [
+            -235.096,
+            9.0,
+            58.571
+          ],
+          "exhaust_r": [
+            -235.096,
+            -9.0,
+            58.571
+          ]
+        }
+      },
+      "SK_NovaZero_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.776,
+              3.529,
+              0.586
+            ]
+          },
+          {
+            "name": "SK_NovaZero_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.014
+            ],
+            "tris": 8884
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.062,
+              0.18
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 1434
+          },
+          {
+            "name": "SK_NovaZero_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 1434
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.338,
+              0.72
+            ],
+            "tris": 1434
+          },
+          {
+            "name": "SK_NovaZero_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.72,
+              0.338,
+              0.72
+            ],
+            "tris": 1434
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              142.5,
+              85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              142.5,
+              -85.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -142.5,
+              78.0,
+              36.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -142.5,
+              -78.0,
+              36.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -235.096,
+              9.0,
+              58.571
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -235.096,
+              -9.0,
+              58.571
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.1
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "wheel_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "wheel_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "caliper_fl": [
+            142.5,
+            85.0,
+            35.5
+          ],
+          "caliper_fr": [
+            142.5,
+            -85.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -142.5,
+            78.0,
+            36.0
+          ],
+          "caliper_rr": [
+            -142.5,
+            -78.0,
+            36.0
+          ],
+          "exhaust_l": [
+            -235.096,
+            9.0,
+            58.571
+          ],
+          "exhaust_r": [
+            -235.096,
+            -9.0,
+            58.571
+          ]
+        }
+      },
+      "SM_NovaZero_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.019
+            ],
+            "tris": 89496
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.019
+        ]
+      },
+      "SM_NovaZero_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.019
+            ],
+            "tris": 44745
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.019
+        ]
+      },
+      "SM_NovaZero_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.014
+            ],
+            "tris": 22371
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.014
+        ]
+      },
+      "SM_NovaZero_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.774,
+              2.008,
+              1.014
+            ],
+            "tris": 8884
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_PaintLivery",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.774,
+          2.008,
+          1.014
+        ]
+      },
+      "SM_NovaZero_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 5938
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 5938
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 4594
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 2326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 1434
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 4594
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 2326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.273,
+              0.71
+            ],
+            "tris": 1434
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.273,
+          0.71
+        ]
+      },
+      "SM_NovaZero_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 5938
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.339,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 5938
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.339,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 4594
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.339,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 2326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.339,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.338,
+              0.72
+            ],
+            "tris": 1434
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.338,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 4594
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.339,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.339,
+              0.72
+            ],
+            "tris": 2326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.339,
+          0.72
+        ]
+      },
+      "SM_NovaZero_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.72,
+              0.338,
+              0.72
+            ],
+            "tris": 1434
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.72,
+          0.338,
+          0.72
+        ]
+      },
+      "SM_NovaZero_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.152,
+          0.068,
+          0.18
+        ]
+      },
+      "SM_NovaZero_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.152,
+          0.068,
+          0.18
+        ]
+      },
+      "SM_NovaZero_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.152,
+          0.068,
+          0.18
+        ]
+      },
+      "SM_NovaZero_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_NovaZero_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.152,
+              0.068,
+              0.18
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.152,
+          0.068,
+          0.18
+        ]
+      }
+    },
+    "ok": true
+  }
+}

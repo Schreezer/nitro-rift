@@ -1,0 +1,2168 @@
+{
+ "about": "NITRO RIFT road decal atlases. uv = [u0, v0, u1, v1] in UE texture space (V down, row 0 = top). size_m = [across road (image X), along road (image Y)]. Image up = road forward (+X in UE), image right = driver's right (+Y in UE). Mesh decals SM_RoadDetail_Decal_<name> are quads of exactly size_m, pivot at the decal centre on the road (z 0), geometry lifted z_offset_cm above it. kind = 'decal' (has a mesh decal FBX, usable as a deferred decal) or 'trim' (trim-sheet region used only by the 3D furniture meshes: speed-bump modules, road-stud body/lenses, pit grime; mesh = null, not a decal). tile_v = true: the strip tiles seamlessly along the road; chain copies end to end every size_m[1] metres (Skids: Skid_Straight_Start + Skid_Straight_Tile x N + Skid_Straight_End).",
+ "ue_deferred_decal": {
+  "decal_actor_rotation": {
+   "pitch": -90.0,
+   "yaw": -90.0,
+   "roll": 0.0
+  },
+  "decal_actor_rotation_pyr": [
+   -90.0,
+   -90.0,
+   0.0
+  ],
+  "result": "projects straight down; image-up = road forward (+X of the actor's parent / spline tangent once yawed with the road); image-right = driver's right (+Y)",
+  "decal_size_cm": "(X depth half-extent 15, Y = size_m[1] * 50 (along road), Z = size_m[0] * 50 (across))",
+  "material_uv": "AtlasUV = lerp(float2(u0, v0), float2(u1, v1), float2(1 - DecalUV.x, DecalUV.y))",
+  "derivation": "UE DecalCommon.ush maps DecalUVs = OSPosition.zy * float2(0.5, -0.5) + 0.5, so DecalUV.x runs along the decal's local +Z and DecalUV.y along local -Y. With rotator (P -90, Y -90, R 0) local +X = world down, local +Y = world +X (forward), local +Z = world -Y (left): DecalUV.x grows towards the driver's LEFT (hence 1 - DecalUV.x = image U) and DecalUV.y grows backwards = image V (image row 0 is the far end).",
+  "status": "derived from the engine shader source, NOT tested in UE from this repo: verify once with Text_SLOW_Long (must read SLOW from the driver's seat, not mirrored). If it reads mirrored, use DecalUV.x instead of 1 - DecalUV.x; if it is turned 90 degrees, the engine maps zy the other way round: swap to float2(DecalUV.y, DecalUV.x) and re-check.",
+  "road_follow": "for a decal on the spline: yaw = -90 + spline tangent yaw (degrees), pitch -90, roll 0"
+ },
+ "atlases": {
+  "Damage": {
+   "atlas": "T_Decal_Damage",
+   "size": [
+    4096,
+    4096
+   ],
+   "material": "M_Decal_Damage",
+   "z_offset_cm": 0.3,
+   "items": {
+    "Crack_Long_A": {
+     "uv": [
+      0.419678,
+      0.005859,
+      0.48584,
+      0.336914
+     ],
+     "px": [
+      1719,
+      24,
+      271,
+      1356
+     ],
+     "size_m": [
+      0.8,
+      4.0
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Long_A"
+    },
+    "Crack_Long_B": {
+     "uv": [
+      0.005859,
+      0.005859,
+      0.081055,
+      0.45752
+     ],
+     "px": [
+      24,
+      24,
+      308,
+      1850
+     ],
+     "size_m": [
+      1.0,
+      6.0
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Long_B"
+    },
+    "Crack_Trans_A": {
+     "uv": [
+      0.491699,
+      0.005859,
+      0.822754,
+      0.072021
+     ],
+     "px": [
+      2014,
+      24,
+      1356,
+      271
+     ],
+     "size_m": [
+      4.0,
+      0.8
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Trans_A"
+    },
+    "Crack_Trans_B": {
+     "uv": [
+      0.419678,
+      0.36792,
+      0.667969,
+      0.425781
+     ],
+     "px": [
+      1719,
+      1507,
+      1017,
+      237
+     ],
+     "size_m": [
+      3.0,
+      0.7
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Trans_B"
+    },
+    "Crack_Branch_A": {
+     "uv": [
+      0.329102,
+      0.431641,
+      0.536133,
+      0.638672
+     ],
+     "px": [
+      1348,
+      1768,
+      848,
+      848
+     ],
+     "size_m": [
+      2.5,
+      2.5
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Branch_A"
+    },
+    "Crack_Branch_B": {
+     "uv": [
+      0.828613,
+      0.005859,
+      0.994141,
+      0.25415
+     ],
+     "px": [
+      3394,
+      24,
+      678,
+      1017
+     ],
+     "size_m": [
+      2.0,
+      3.0
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Branch_B"
+    },
+    "Crack_Edge_A": {
+     "uv": [
+      0.272461,
+      0.005859,
+      0.347656,
+      0.38208
+     ],
+     "px": [
+      1116,
+      24,
+      308,
+      1541
+     ],
+     "size_m": [
+      1.0,
+      5.0
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Edge_A"
+    },
+    "Crack_Sealed_A": {
+     "uv": [
+      0.153809,
+      0.005859,
+      0.266602,
+      0.38208
+     ],
+     "px": [
+      630,
+      24,
+      462,
+      1541
+     ],
+     "size_m": [
+      1.5,
+      5.0
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Sealed_A"
+    },
+    "Crack_Sealed_B": {
+     "uv": [
+      0.491699,
+      0.077881,
+      0.792725,
+      0.190674
+     ],
+     "px": [
+      2014,
+      319,
+      1233,
+      462
+     ],
+     "size_m": [
+      4.0,
+      1.5
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Sealed_B"
+    },
+    "Crack_Sealed_C": {
+     "uv": [
+      0.15625,
+      0.644531,
+      0.344482,
+      0.832764
+     ],
+     "px": [
+      640,
+      2640,
+      771,
+      771
+     ],
+     "size_m": [
+      2.5,
+      2.5
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Sealed_C"
+    },
+    "Crack_Alligator_A": {
+     "uv": [
+      0.541992,
+      0.450684,
+      0.749023,
+      0.657715
+     ],
+     "px": [
+      2220,
+      1846,
+      848,
+      848
+     ],
+     "size_m": [
+      2.5,
+      2.5
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Alligator_A"
+    },
+    "Crack_Alligator_B": {
+     "uv": [
+      0.491699,
+      0.196533,
+      0.73999,
+      0.362061
+     ],
+     "px": [
+      2014,
+      805,
+      1017,
+      678
+     ],
+     "size_m": [
+      3.0,
+      2.0
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crack_Alligator_B"
+    },
+    "Patch_Rect_A": {
+     "uv": [
+      0.153809,
+      0.387939,
+      0.323242,
+      0.625
+     ],
+     "px": [
+      630,
+      1589,
+      694,
+      971
+     ],
+     "size_m": [
+      2.5,
+      3.5
+     ],
+     "px_per_m": 277.45,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Patch_Rect_A"
+    },
+    "Patch_Rect_B": {
+     "uv": [
+      0.754883,
+      0.506592,
+      0.958008,
+      0.64209
+     ],
+     "px": [
+      3092,
+      2075,
+      832,
+      555
+     ],
+     "size_m": [
+      3.0,
+      2.0
+     ],
+     "px_per_m": 277.45,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Patch_Rect_B"
+    },
+    "Patch_Square_A": {
+     "uv": [
+      0.005859,
+      0.829346,
+      0.118652,
+      0.942139
+     ],
+     "px": [
+      24,
+      3397,
+      462,
+      462
+     ],
+     "size_m": [
+      1.5,
+      1.5
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Patch_Square_A"
+    },
+    "Patch_Trench_A": {
+     "uv": [
+      0.086914,
+      0.005859,
+      0.147949,
+      0.412354
+     ],
+     "px": [
+      356,
+      24,
+      250,
+      1665
+     ],
+     "size_m": [
+      0.9,
+      6.0
+     ],
+     "px_per_m": 277.45,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Patch_Trench_A"
+    },
+    "Patch_Irregular_A": {
+     "uv": [
+      0.754883,
+      0.647949,
+      0.930908,
+      0.823975
+     ],
+     "px": [
+      3092,
+      2654,
+      721,
+      721
+     ],
+     "size_m": [
+      2.6,
+      2.6
+     ],
+     "px_per_m": 277.45,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Patch_Irregular_A"
+    },
+    "Pothole_A": {
+     "uv": [
+      0.512695,
+      0.834961,
+      0.659424,
+      0.981689
+     ],
+     "px": [
+      2100,
+      3420,
+      601,
+      601
+     ],
+     "size_m": [
+      1.3,
+      1.3
+     ],
+     "px_per_m": 462.41,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Pothole_A"
+    },
+    "Pothole_B": {
+     "uv": [
+      0.350342,
+      0.644531,
+      0.531006,
+      0.768799
+     ],
+     "px": [
+      1435,
+      2640,
+      740,
+      509
+     ],
+     "size_m": [
+      1.6,
+      1.1
+     ],
+     "px_per_m": 462.41,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Pothole_B"
+    },
+    "Pothole_Cluster_C": {
+     "uv": [
+      0.350342,
+      0.774658,
+      0.506836,
+      0.931152
+     ],
+     "px": [
+      1435,
+      3173,
+      641,
+      641
+     ],
+     "size_m": [
+      1.6,
+      1.6
+     ],
+     "px_per_m": 400.76,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Pothole_Cluster_C"
+    },
+    "Raveling_A": {
+     "uv": [
+      0.536865,
+      0.663574,
+      0.702393,
+      0.829102
+     ],
+     "px": [
+      2199,
+      2718,
+      678,
+      678
+     ],
+     "size_m": [
+      2.2,
+      2.2
+     ],
+     "px_per_m": 308.27,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Raveling_A"
+    },
+    "Oil_Slick_A": {
+     "uv": [
+      0.708252,
+      0.829834,
+      0.858887,
+      0.980469
+     ],
+     "px": [
+      2901,
+      3399,
+      617,
+      617
+     ],
+     "size_m": [
+      1.6,
+      1.6
+     ],
+     "px_per_m": 385.34,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Oil_Slick_A"
+    },
+    "Oil_Spot_A": {
+     "uv": [
+      0.864746,
+      0.829834,
+      0.955078,
+      0.920166
+     ],
+     "px": [
+      3542,
+      3399,
+      370,
+      370
+     ],
+     "size_m": [
+      0.8,
+      0.8
+     ],
+     "px_per_m": 462.41,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Oil_Spot_A"
+    },
+    "Oil_Drips_A": {
+     "uv": [
+      0.74585,
+      0.196533,
+      0.812012,
+      0.444824
+     ],
+     "px": [
+      3055,
+      805,
+      271,
+      1017
+     ],
+     "size_m": [
+      0.8,
+      3.0
+     ],
+     "px_per_m": 339.1,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Oil_Drips_A"
+    },
+    "Oil_Stain_Large_A": {
+     "uv": [
+      0.005859,
+      0.630859,
+      0.150391,
+      0.823486
+     ],
+     "px": [
+      24,
+      2584,
+      592,
+      789
+     ],
+     "size_m": [
+      2.4,
+      3.2
+     ],
+     "px_per_m": 246.62,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Oil_Stain_Large_A"
+    },
+    "WaterStreak_Curb_A": {
+     "uv": [
+      0.353516,
+      0.005859,
+      0.413818,
+      0.367188
+     ],
+     "px": [
+      1448,
+      24,
+      247,
+      1480
+     ],
+     "size_m": [
+      1.0,
+      6.0
+     ],
+     "px_per_m": 246.62,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_WaterStreak_Curb_A"
+    },
+    "WaterStreak_Curb_B": {
+     "uv": [
+      0.817871,
+      0.26001,
+      0.865967,
+      0.500732
+     ],
+     "px": [
+      3350,
+      1065,
+      197,
+      986
+     ],
+     "size_m": [
+      0.8,
+      4.0
+     ],
+     "px_per_m": 246.62,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_WaterStreak_Curb_B"
+    }
+   }
+  },
+  "Puddles": {
+   "atlas": "T_Decal_Puddles",
+   "size": [
+    2048,
+    2048
+   ],
+   "material": "M_Decal_Puddles",
+   "z_offset_cm": 0.5,
+   "items": {
+    "Puddle_A": {
+     "uv": [
+      0.336914,
+      0.503418,
+      0.609375,
+      0.911621
+     ],
+     "px": [
+      690,
+      1031,
+      558,
+      836
+     ],
+     "size_m": [
+      1.6,
+      2.4
+     ],
+     "px_per_m": 348.47,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_A"
+    },
+    "Puddle_B": {
+     "uv": [
+      0.621094,
+      0.64502,
+      0.964355,
+      0.988281
+     ],
+     "px": [
+      1272,
+      1321,
+      703,
+      703
+     ],
+     "size_m": [
+      2.2,
+      2.2
+     ],
+     "px_per_m": 319.43,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_B"
+    },
+    "Puddle_C": {
+     "uv": [
+      0.011719,
+      0.738281,
+      0.224609,
+      0.951172
+     ],
+     "px": [
+      24,
+      1512,
+      436,
+      436
+     ],
+     "size_m": [
+      1.0,
+      1.0
+     ],
+     "px_per_m": 435.59,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_C"
+    },
+    "Puddle_D": {
+     "uv": [
+      0.336914,
+      0.264648,
+      0.790527,
+      0.491699
+     ],
+     "px": [
+      690,
+      542,
+      929,
+      465
+     ],
+     "size_m": [
+      3.2,
+      1.6
+     ],
+     "px_per_m": 290.39,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_D"
+    },
+    "Puddle_E": {
+     "uv": [
+      0.802246,
+      0.264648,
+      0.968262,
+      0.633301
+     ],
+     "px": [
+      1643,
+      542,
+      340,
+      755
+     ],
+     "size_m": [
+      0.9,
+      2.0
+     ],
+     "px_per_m": 377.51,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_E"
+    },
+    "Puddle_F": {
+     "uv": [
+      0.011719,
+      0.011719,
+      0.325195,
+      0.493652
+     ],
+     "px": [
+      24,
+      24,
+      642,
+      987
+     ],
+     "size_m": [
+      2.6,
+      4.0
+     ],
+     "px_per_m": 246.84,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_F"
+    },
+    "Puddle_G": {
+     "uv": [
+      0.011719,
+      0.505371,
+      0.27002,
+      0.726562
+     ],
+     "px": [
+      24,
+      1035,
+      529,
+      453
+     ],
+     "size_m": [
+      1.4,
+      1.2
+     ],
+     "px_per_m": 377.51,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_G"
+    },
+    "Puddle_H": {
+     "uv": [
+      0.336914,
+      0.011719,
+      0.818848,
+      0.25293
+     ],
+     "px": [
+      690,
+      24,
+      987,
+      494
+     ],
+     "size_m": [
+      4.0,
+      2.0
+     ],
+     "px_per_m": 246.84,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Puddle_H"
+    }
+   }
+  },
+  "Markings": {
+   "atlas": "T_Decal_Markings",
+   "size": [
+    4096,
+    4096
+   ],
+   "material": "M_Decal_Markings",
+   "z_offset_cm": 0.6,
+   "items": {
+    "Arrow_Straight": {
+     "uv": [
+      0.486328,
+      0.664307,
+      0.551025,
+      0.895264
+     ],
+     "px": [
+      1992,
+      2721,
+      265,
+      946
+     ],
+     "size_m": [
+      1.4,
+      5.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_Straight"
+    },
+    "Arrow_Left": {
+     "uv": [
+      0.885254,
+      0.387207,
+      0.986816,
+      0.618164
+     ],
+     "px": [
+      3626,
+      1586,
+      416,
+      946
+     ],
+     "size_m": [
+      2.2,
+      5.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_Left"
+    },
+    "Arrow_Right": {
+     "uv": [
+      0.885254,
+      0.624023,
+      0.986816,
+      0.85498
+     ],
+     "px": [
+      3626,
+      2556,
+      416,
+      946
+     ],
+     "size_m": [
+      2.2,
+      5.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_Right"
+    },
+    "Arrow_StraightLeft": {
+     "uv": [
+      0.369629,
+      0.664307,
+      0.480469,
+      0.895264
+     ],
+     "px": [
+      1514,
+      2721,
+      454,
+      946
+     ],
+     "size_m": [
+      2.4,
+      5.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_StraightLeft"
+    },
+    "Arrow_StraightRight": {
+     "uv": [
+      0.747803,
+      0.670166,
+      0.858643,
+      0.901123
+     ],
+     "px": [
+      3063,
+      2745,
+      454,
+      946
+     ],
+     "size_m": [
+      2.4,
+      5.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_StraightRight"
+    },
+    "Arrow_MergeLeft": {
+     "uv": [
+      0.449219,
+      0.381348,
+      0.560059,
+      0.658447
+     ],
+     "px": [
+      1840,
+      1562,
+      454,
+      1135
+     ],
+     "size_m": [
+      2.4,
+      6.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_MergeLeft"
+    },
+    "Arrow_MergeRight": {
+     "uv": [
+      0.768555,
+      0.387207,
+      0.879395,
+      0.664307
+     ],
+     "px": [
+      3148,
+      1586,
+      454,
+      1135
+     ],
+     "size_m": [
+      2.4,
+      6.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Arrow_MergeRight"
+    },
+    "Text_SLOW": {
+     "uv": [
+      0.005859,
+      0.532715,
+      0.181885,
+      0.678223
+     ],
+     "px": [
+      24,
+      2182,
+      721,
+      596
+     ],
+     "size_m": [
+      3.81,
+      3.15
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_SLOW"
+    },
+    "Text_STOP": {
+     "uv": [
+      0.187744,
+      0.532715,
+      0.36377,
+      0.678223
+     ],
+     "px": [
+      769,
+      2182,
+      721,
+      596
+     ],
+     "size_m": [
+      3.81,
+      3.15
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_STOP"
+    },
+    "Text_AHEAD": {
+     "uv": [
+      0.005859,
+      0.381348,
+      0.22168,
+      0.526855
+     ],
+     "px": [
+      24,
+      1562,
+      884,
+      596
+     ],
+     "size_m": [
+      4.67,
+      3.15
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_AHEAD"
+    },
+    "Text_NITRO": {
+     "uv": [
+      0.565918,
+      0.481934,
+      0.753906,
+      0.627441
+     ],
+     "px": [
+      2318,
+      1974,
+      770,
+      596
+     ],
+     "size_m": [
+      4.07,
+      3.15
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_NITRO"
+    },
+    "Text_ZONE": {
+     "uv": [
+      0.565918,
+      0.633301,
+      0.741943,
+      0.778809
+     ],
+     "px": [
+      2318,
+      2594,
+      721,
+      596
+     ],
+     "size_m": [
+      3.81,
+      3.15
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_ZONE"
+    },
+    "Text_BOOST": {
+     "uv": [
+      0.227539,
+      0.381348,
+      0.443359,
+      0.526855
+     ],
+     "px": [
+      932,
+      1562,
+      884,
+      596
+     ],
+     "size_m": [
+      4.67,
+      3.15
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_BOOST"
+    },
+    "Text_KEEP_CLEAR": {
+     "uv": [
+      0.577881,
+      0.005859,
+      0.793701,
+      0.2854
+     ],
+     "px": [
+      2367,
+      24,
+      884,
+      1145
+     ],
+     "size_m": [
+      4.67,
+      6.05
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_KEEP_CLEAR"
+    },
+    "Text_SLOW_Long": {
+     "uv": [
+      0.005859,
+      0.684082,
+      0.073486,
+      0.874756
+     ],
+     "px": [
+      24,
+      2802,
+      277,
+      781
+     ],
+     "size_m": [
+      3.05,
+      8.6
+     ],
+     "px_per_m": 90.83,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_SLOW_Long"
+    },
+    "Text_STOP_Long": {
+     "uv": [
+      0.079346,
+      0.684082,
+      0.146973,
+      0.874756
+     ],
+     "px": [
+      325,
+      2802,
+      277,
+      781
+     ],
+     "size_m": [
+      3.05,
+      8.6
+     ],
+     "px_per_m": 90.83,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_STOP_Long"
+    },
+    "Text_AHEAD_Long": {
+     "uv": [
+      0.152832,
+      0.684082,
+      0.220459,
+      0.874756
+     ],
+     "px": [
+      626,
+      2802,
+      277,
+      781
+     ],
+     "size_m": [
+      3.05,
+      8.6
+     ],
+     "px_per_m": 90.83,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_AHEAD_Long"
+    },
+    "Text_NITRO_Long": {
+     "uv": [
+      0.226318,
+      0.684082,
+      0.293945,
+      0.874756
+     ],
+     "px": [
+      927,
+      2802,
+      277,
+      781
+     ],
+     "size_m": [
+      3.05,
+      8.6
+     ],
+     "px_per_m": 90.83,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_NITRO_Long"
+    },
+    "Text_BOOST_Long": {
+     "uv": [
+      0.556885,
+      0.784668,
+      0.624512,
+      0.975342
+     ],
+     "px": [
+      2281,
+      3214,
+      277,
+      781
+     ],
+     "size_m": [
+      3.05,
+      8.6
+     ],
+     "px_per_m": 90.83,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_BOOST_Long"
+    },
+    "Text_ZONE_Long": {
+     "uv": [
+      0.630371,
+      0.784668,
+      0.697998,
+      0.975342
+     ],
+     "px": [
+      2582,
+      3214,
+      277,
+      781
+     ],
+     "size_m": [
+      3.05,
+      8.6
+     ],
+     "px_per_m": 90.83,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Text_ZONE_Long"
+    },
+    "Crosswalk_Zebra_4m": {
+     "uv": [
+      0.799561,
+      0.005859,
+      0.984375,
+      0.190674
+     ],
+     "px": [
+      3275,
+      24,
+      757,
+      757
+     ],
+     "size_m": [
+      4.0,
+      4.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crosswalk_Zebra_4m"
+    },
+    "Crosswalk_Ladder_4m": {
+     "uv": [
+      0.799561,
+      0.196533,
+      0.984375,
+      0.381348
+     ],
+     "px": [
+      3275,
+      805,
+      757,
+      757
+     ],
+     "size_m": [
+      4.0,
+      4.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Crosswalk_Ladder_4m"
+    },
+    "StopLine_4m": {
+     "uv": [
+      0.005859,
+      0.941895,
+      0.190674,
+      0.969727
+     ],
+     "px": [
+      24,
+      3858,
+      757,
+      114
+     ],
+     "size_m": [
+      4.0,
+      0.6
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_StopLine_4m"
+    },
+    "GiveWay_Teeth_4m": {
+     "uv": [
+      0.196533,
+      0.901123,
+      0.381348,
+      0.942627
+     ],
+     "px": [
+      805,
+      3691,
+      757,
+      170
+     ],
+     "size_m": [
+      4.0,
+      0.9
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_GiveWay_Teeth_4m"
+    },
+    "SpeedBump_Chevrons_4m": {
+     "uv": [
+      0.005859,
+      0.880615,
+      0.190674,
+      0.936035
+     ],
+     "px": [
+      24,
+      3607,
+      757,
+      227
+     ],
+     "size_m": [
+      4.0,
+      1.2
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_SpeedBump_Chevrons_4m"
+    },
+    "Lane_Chevrons_4m": {
+     "uv": [
+      0.005859,
+      0.005859,
+      0.190674,
+      0.375488
+     ],
+     "px": [
+      24,
+      24,
+      757,
+      1514
+     ],
+     "size_m": [
+      4.0,
+      8.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Lane_Chevrons_4m"
+    },
+    "Lane_Chevrons_Nitro_4m": {
+     "uv": [
+      0.196533,
+      0.005859,
+      0.381348,
+      0.375488
+     ],
+     "px": [
+      805,
+      24,
+      757,
+      1514
+     ],
+     "size_m": [
+      4.0,
+      8.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Lane_Chevrons_Nitro_4m"
+    },
+    "Hazard_Hatch_Gore_4x8": {
+     "uv": [
+      0.387207,
+      0.005859,
+      0.572021,
+      0.375488
+     ],
+     "px": [
+      1586,
+      24,
+      757,
+      1514
+     ],
+     "size_m": [
+      4.0,
+      8.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Hazard_Hatch_Gore_4x8"
+    },
+    "Hazard_Hatch_AmberBlack_2m": {
+     "uv": [
+      0.864502,
+      0.86084,
+      0.956787,
+      0.953125
+     ],
+     "px": [
+      3541,
+      3526,
+      378,
+      378
+     ],
+     "size_m": [
+      2.0,
+      2.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Hazard_Hatch_AmberBlack_2m"
+    },
+    "BoxJunction_Amber_4m": {
+     "uv": [
+      0.577881,
+      0.29126,
+      0.762695,
+      0.476074
+     ],
+     "px": [
+      2367,
+      1193,
+      757,
+      757
+     ],
+     "size_m": [
+      4.0,
+      4.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_BoxJunction_Amber_4m"
+    },
+    "Line_Dash_4m": {
+     "uv": [
+      0.703857,
+      0.784668,
+      0.710693,
+      0.969482
+     ],
+     "px": [
+      2883,
+      3214,
+      28,
+      757
+     ],
+     "size_m": [
+      0.15,
+      4.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Line_Dash_4m"
+    },
+    "Line_Dash_Amber_4m": {
+     "uv": [
+      0.716553,
+      0.784668,
+      0.723389,
+      0.969482
+     ],
+     "px": [
+      2935,
+      3214,
+      28,
+      757
+     ],
+     "size_m": [
+      0.15,
+      4.0
+     ],
+     "px_per_m": 189.23,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Line_Dash_Amber_4m"
+    }
+   }
+  },
+  "Skids": {
+   "atlas": "T_Decal_Skids",
+   "size": [
+    2048,
+    2048
+   ],
+   "material": "M_Decal_Skids",
+   "z_offset_cm": 0.4,
+   "items": {
+    "Skid_Straight_Tile": {
+     "uv": [
+      0.70166,
+      0.473633,
+      0.899902,
+      0.743652
+     ],
+     "px": [
+      1437,
+      970,
+      406,
+      553
+     ],
+     "size_m": [
+      2.2,
+      3.0
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": true,
+     "mesh": "SM_RoadDetail_Decal_Skid_Straight_Tile"
+    },
+    "Skid_Straight_Start": {
+     "uv": [
+      0.320801,
+      0.800293,
+      0.519043,
+      0.935547
+     ],
+     "px": [
+      657,
+      1639,
+      406,
+      277
+     ],
+     "size_m": [
+      2.2,
+      1.5
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Straight_Start"
+    },
+    "Skid_Straight_End": {
+     "uv": [
+      0.740723,
+      0.755371,
+      0.938965,
+      0.935547
+     ],
+     "px": [
+      1517,
+      1547,
+      406,
+      369
+     ],
+     "size_m": [
+      2.2,
+      2.0
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Straight_End"
+    },
+    "Skid_Single_Tile": {
+     "uv": [
+      0.950684,
+      0.473633,
+      0.986816,
+      0.743652
+     ],
+     "px": [
+      1947,
+      970,
+      74,
+      553
+     ],
+     "size_m": [
+      0.4,
+      3.0
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": true,
+     "mesh": "SM_RoadDetail_Decal_Skid_Single_Tile"
+    },
+    "Tracks_Wet_Tile": {
+     "uv": [
+      0.320801,
+      0.518555,
+      0.519043,
+      0.788574
+     ],
+     "px": [
+      657,
+      1062,
+      406,
+      553
+     ],
+     "size_m": [
+      2.2,
+      3.0
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": true,
+     "mesh": "SM_RoadDetail_Decal_Tracks_Wet_Tile"
+    },
+    "Skid_Veer_A": {
+     "uv": [
+      0.70166,
+      0.011719,
+      0.962891,
+      0.461914
+     ],
+     "px": [
+      1437,
+      24,
+      535,
+      922
+     ],
+     "size_m": [
+      2.9,
+      5.0
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Veer_A"
+    },
+    "Skid_Curve_Drift_A": {
+     "uv": [
+      0.011719,
+      0.383789,
+      0.309082,
+      0.878906
+     ],
+     "px": [
+      24,
+      786,
+      609,
+      1014
+     ],
+     "size_m": [
+      3.3,
+      5.5
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Curve_Drift_A"
+    },
+    "Skid_Swerve_A": {
+     "uv": [
+      0.383789,
+      0.011719,
+      0.689941,
+      0.506836
+     ],
+     "px": [
+      786,
+      24,
+      627,
+      1014
+     ],
+     "size_m": [
+      3.4,
+      5.5
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Swerve_A"
+    },
+    "Skid_Donut_A": {
+     "uv": [
+      0.011719,
+      0.011719,
+      0.37207,
+      0.37207
+     ],
+     "px": [
+      24,
+      24,
+      738,
+      738
+     ],
+     "size_m": [
+      4.0,
+      4.0
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Donut_A"
+    },
+    "Skid_Burnout_A": {
+     "uv": [
+      0.530762,
+      0.755371,
+      0.729004,
+      0.953613
+     ],
+     "px": [
+      1087,
+      1547,
+      406,
+      406
+     ],
+     "size_m": [
+      2.2,
+      2.2
+     ],
+     "px_per_m": 184.4,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Skid_Burnout_A"
+    }
+   }
+  },
+  "Metal": {
+   "atlas": "T_RoadDetail_Metal",
+   "size": [
+    2048,
+    2048
+   ],
+   "material": "M_Decal_Metal",
+   "z_offset_cm": 0.7,
+   "items": {
+    "Manhole_Round_A": {
+     "uv": [
+      0.435547,
+      0.011719,
+      0.751465,
+      0.327637
+     ],
+     "px": [
+      892,
+      24,
+      647,
+      647
+     ],
+     "size_m": [
+      0.9,
+      0.9
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Manhole_Round_A"
+    },
+    "Manhole_Round_B": {
+     "uv": [
+      0.435547,
+      0.339355,
+      0.716309,
+      0.620117
+     ],
+     "px": [
+      892,
+      695,
+      575,
+      575
+     ],
+     "size_m": [
+      0.8,
+      0.8
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Manhole_Round_B"
+    },
+    "Manhole_Square_C": {
+     "uv": [
+      0.011719,
+      0.501465,
+      0.29248,
+      0.782227
+     ],
+     "px": [
+      24,
+      1027,
+      575,
+      575
+     ],
+     "size_m": [
+      0.8,
+      0.8
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Manhole_Square_C"
+    },
+    "Drain_Curb_A": {
+     "uv": [
+      0.763184,
+      0.011719,
+      0.921387,
+      0.327637
+     ],
+     "px": [
+      1563,
+      24,
+      324,
+      647
+     ],
+     "size_m": [
+      0.45,
+      0.9
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Drain_Curb_A"
+    },
+    "Grate_Square_A": {
+     "uv": [
+      0.728027,
+      0.608398,
+      0.938965,
+      0.819336
+     ],
+     "px": [
+      1491,
+      1246,
+      432,
+      432
+     ],
+     "size_m": [
+      0.6,
+      0.6
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Grate_Square_A"
+    },
+    "Grate_Trench_1m": {
+     "uv": [
+      0.335938,
+      0.011719,
+      0.423828,
+      0.362793
+     ],
+     "px": [
+      688,
+      24,
+      180,
+      719
+     ],
+     "size_m": [
+      0.25,
+      1.0
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Grate_Trench_1m"
+    },
+    "Grate_Round_A": {
+     "uv": [
+      0.011719,
+      0.793945,
+      0.1875,
+      0.969727
+     ],
+     "px": [
+      24,
+      1626,
+      360,
+      360
+     ],
+     "size_m": [
+      0.5,
+      0.5
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Grate_Round_A"
+    },
+    "Plate_Steel_A": {
+     "uv": [
+      0.011719,
+      0.011719,
+      0.324219,
+      0.489746
+     ],
+     "px": [
+      24,
+      24,
+      640,
+      979
+     ],
+     "size_m": [
+      1.7,
+      2.6
+     ],
+     "px_per_m": 376.72,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Plate_Steel_A"
+    },
+    "Plate_Steel_Tread_B": {
+     "uv": [
+      0.728027,
+      0.339355,
+      0.985352,
+      0.59668
+     ],
+     "px": [
+      1491,
+      695,
+      527,
+      527
+     ],
+     "size_m": [
+      1.4,
+      1.4
+     ],
+     "px_per_m": 376.72,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Plate_Steel_Tread_B"
+    },
+    "Valve_Water_A": {
+     "uv": [
+      0.679199,
+      0.831055,
+      0.784668,
+      0.936523
+     ],
+     "px": [
+      1391,
+      1702,
+      216,
+      216
+     ],
+     "size_m": [
+      0.3,
+      0.3
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Valve_Water_A"
+    },
+    "Valve_Gas_B": {
+     "uv": [
+      0.796387,
+      0.831055,
+      0.901855,
+      0.936523
+     ],
+     "px": [
+      1631,
+      1702,
+      216,
+      216
+     ],
+     "size_m": [
+      0.3,
+      0.3
+     ],
+     "px_per_m": 719.2,
+     "kind": "decal",
+     "tile_v": false,
+     "mesh": "SM_RoadDetail_Decal_Valve_Gas_B"
+    },
+    "SpeedBump_Module_Black": {
+     "uv": [
+      0.304199,
+      0.631836,
+      0.47998,
+      0.842773
+     ],
+     "px": [
+      623,
+      1294,
+      360,
+      432
+     ],
+     "size_m": [
+      0.5,
+      0.6
+     ],
+     "px_per_m": 719.2,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    },
+    "SpeedBump_Module_Amber": {
+     "uv": [
+      0.491699,
+      0.631836,
+      0.66748,
+      0.842773
+     ],
+     "px": [
+      1007,
+      1294,
+      360,
+      432
+     ],
+     "size_m": [
+      0.5,
+      0.6
+     ],
+     "px_per_m": 719.2,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    },
+    "RoadStud_Body": {
+     "uv": [
+      0.199219,
+      0.793945,
+      0.289551,
+      0.884277
+     ],
+     "px": [
+      408,
+      1626,
+      185,
+      185
+     ],
+     "size_m": [
+      0.12,
+      0.12
+     ],
+     "px_per_m": 1541.14,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    },
+    "RoadStud_Lens_White": {
+     "uv": [
+      0.388184,
+      0.854492,
+      0.463379,
+      0.876953
+     ],
+     "px": [
+      795,
+      1750,
+      154,
+      46
+     ],
+     "size_m": [
+      0.1,
+      0.03
+     ],
+     "px_per_m": 1541.14,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    },
+    "RoadStud_Lens_Amber": {
+     "uv": [
+      0.475098,
+      0.854492,
+      0.550293,
+      0.876953
+     ],
+     "px": [
+      973,
+      1750,
+      154,
+      46
+     ],
+     "size_m": [
+      0.1,
+      0.03
+     ],
+     "px_per_m": 1541.14,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    },
+    "RoadStud_Lens_Cyan": {
+     "uv": [
+      0.562012,
+      0.854492,
+      0.637207,
+      0.876953
+     ],
+     "px": [
+      1151,
+      1750,
+      154,
+      46
+     ],
+     "size_m": [
+      0.1,
+      0.03
+     ],
+     "px_per_m": 1541.14,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    },
+    "Pit_Grime": {
+     "uv": [
+      0.30127,
+      0.854492,
+      0.376465,
+      0.929688
+     ],
+     "px": [
+      617,
+      1750,
+      154,
+      154
+     ],
+     "size_m": [
+      0.3,
+      0.3
+     ],
+     "px_per_m": 513.71,
+     "kind": "trim",
+     "tile_v": false,
+     "mesh": null
+    }
+   }
+  }
+ }
+}

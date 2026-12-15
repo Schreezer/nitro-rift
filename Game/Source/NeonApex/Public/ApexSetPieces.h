@@ -10,10 +10,16 @@
 //  - falls back to procedural kit boxes for every imported mesh the registry does not have, so the game never looks
 //    worse than the procedural scenery it replaces.
 //
-// neon_harbor:  start plaza, severed bridge span over a moored container ship, stack-yard shortcut, crane over the
-//               barrel roll, bay tunnel dressing, neon market in the hairpin infield, boulevard neon arch.
-// solar_canyon: sundown start camp, solar gate over the first ravine, quarry ledge shortcut, rock arch roll,
-//               mesa two leap receiver, comms array roll, downhill run.
+// neon_harbor:  start plaza, rooftop leap (imported SM_SP_Rooftop_* on the expressway jump, falls back to the severed
+//               bridge span over a moored container ship), container-yard shortcut (SM_SP_ContainerYard + gantry),
+//               crane over the barrel roll, bay tunnel dressing, neon market in the hairpin infield, boulevard neon
+//               arch, Lumen Ring plaza, metro viaduct with an animated train over the boulevard, collapsed overpass.
+// solar_canyon: sundown start camp, solar gate over the first ravine, quarry ledge shortcut with the construction
+//               tower drive-through (plank ramp to level 1, kicker), rock arch roll, mesa two leap receiver, comms
+//               array roll, downhill run with the breakthrough billboard (launch ramp + smashable panel).
+//
+// Imported drivable pieces are laid on the track ribbon (the ribbon stays the fallback surface underneath): their
+// deck is fitted to the road chord and lifted just above the ribbon's crown, so the car rides the piece's UCX hulls.
 //
 // Crowd zones written here: Xform location = centre of the zone's FRONT edge on the ground, local X along the row,
 // local +Y away from the track (cards face local -Y, like the roadside kit). SizeCm = (row length, depth).
@@ -27,6 +33,8 @@
 #include "ApexWorldTypes.h"
 
 class AApexTrack;
+class AApexBoostPad;
+class UWorld;
 struct FApexTrackLayout;
 struct FApexTrackFeature;
 
@@ -34,6 +42,7 @@ enum class EApexSetPiece : uint8
 {
 	H_StartPlaza, H_SeveredSpan, H_StackYard, H_CraneLoop, H_BayTunnel, H_NeonMarket, H_BoulevardArch,
 	C_SundownStart, C_SolarGate, C_QuarryLedge, C_ArchRoll, C_MesaTwoLeap, C_CommsArray, C_DownhillRun,
+	H_RooftopLeap, H_NeonPlaza, H_MetroLine, H_Overpass,
 	Num
 };
 
@@ -62,6 +71,8 @@ struct FApexSetPieceOpts
 	float Intensity = 1.f;
 	float Variant = 0.f;
 	float Phase = 0.f;
+	/** Drivable piece laid on the road: keeps its collision even where it overlaps a jump's flight envelope. */
+	bool bDrivable = false;
 };
 
 /**
@@ -141,6 +152,10 @@ struct NEONAPEX_API FApexSetPieceBuilder
 	bool Named(FName Asset, const FTransform& X, const FApexSetPieceOpts& Opts = FApexSetPieceOpts());
 	bool HasNamed(FName Asset) const;
 	UStaticMeshComponent* Movable(EApexPiece P, const FTransform& X, const FRotator& RateDegPerSec);
+	/** Mesh by asset name, nullptr when not imported. */
+	UStaticMesh* NamedMesh(FName Asset) const;
+	/** Registry group of an asset (for slot materials), NAME_None when unknown. */
+	FName NamedGroup(FName Asset) const;
 	/** A parked / wrecked traffic body with its four wheels (traffic.json hubs). False if the vehicle is not imported. */
 	bool Vehicle(FName VehicleName, const FTransform& X, bool bWrecked, const FLinearColor& PaintColor);
 
@@ -151,6 +166,23 @@ struct NEONAPEX_API FApexSetPieceBuilder
 	void Glyph(const FVector& C, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking);
 	/** A cube in a colour the kit has no material for (containers, ship hull). Falls back to the kit material. */
 	void Paint(const FLinearColor& Color, int32 FallbackMat, const FVector& C, const FVector& AxisX, const FVector& AxisZ, const FVector& Size, bool bCollision = false, float CullDistance = 0.f);
+
+	// ------------------------------------------------------------------ drivable pieces on the road
+	/**
+	 * Transform for a straight imported piece whose local +X runs along road Road from D0 to D1 (the chord: yaw and
+	 * pitch, no roll), origin on the road centre line shifted Lateral cm. The origin is lifted so the piece's deck
+	 * plane (local Z 0) sits Clearance cm above the ribbon surface (crown included) at every sample between D0 and
+	 * D1 over Lateral +- HalfWidth. OutLift (optional) = how far the deck ends up above the ribbon at D0.
+	 */
+	FTransform DeckOnRoad(int32 Road, float D0, float D1, float Lateral, float HalfWidth, float Clearance = 1.f, float* OutLift = nullptr) const;
+	/** Spawns a boost pad (chevrons) on the road; MinKmh > 0 also lifts slower cars to that speed. */
+	AApexBoostPad* SpeedPad(const FTransform& X, float Width, float Length, float MinKmh, const FLinearColor& Color);
+	/** Spawns a verification gate (AApexSetPieceProbe): X = centre on the road, local X along it. */
+	void Probe(const FString& Label, const FTransform& X, const FVector& HalfExtent);
+	/** Spawns a launch governor (AApexLaunchGovernor) over a jump lip: X = box centre, local X = launch direction.
+	 *  Airborne cars leaving it climb at most MaxPitchDeg and fly at most MaxSpeedKmh (0 = no speed ceiling). */
+	void Governor(const FString& Label, const FTransform& X, const FVector& HalfExtent, float MaxPitchDeg, float MaxSpeedKmh = 0.f);
+	UWorld* World() const;
 
 	// ------------------------------------------------------------------ anchors
 	void Light(const FVector& P, const FLinearColor& Color, float Intensity = 4000.f, float Radius = 2500.f);

@@ -1,7 +1,7 @@
 {
   "id": "vanta",
   "name": "Vanta",
-  "display_name": "Vanta GT-R",
+  "display_name": "Vanta",
   "class": "A",
   "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
   "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
@@ -272,10 +272,10 @@
     "M_Carbon": {
       "color": "#050507",
       "metallic": 0.0,
-      "roughness": 0.42,
-      "coat": 0.15,
-      "coat_roughness": 0.06,
-      "specular": 0.15
+      "roughness": 0.5,
+      "coat": 0.05,
+      "coat_roughness": 0.1,
+      "specular": 0.1
     },
     "M_Glass": {
       "color": "#06080E",
@@ -305,9 +305,9 @@
       "roughness": 0.3
     },
     "M_Brake": {
-      "color": "#5C5F66",
+      "color": "#7A7D85",
       "metallic": 1.0,
-      "roughness": 0.42
+      "roughness": 0.3
     },
     "M_Headlight": {
       "color": "#FFFFFF",
@@ -655,9 +655,10 @@
     }
   },
   "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Vanta they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
-  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface: import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
   "geometry_checks": {
-    "fair_normal_corners": 57350,
+    "body_symmetrized": true,
+    "fair_normal_corners": 53014,
     "underglow": {
       "ok": true,
       "verts": 56,
@@ -672,6 +673,49 @@
       "verts": 3766,
       "outside": 0,
       "min_clear_to_canopy_m": 0.0181
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 4,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": [],
+      "one_sided_area_m2": 0,
+      "largest_one_sided_m2": 0.0,
+      "mode": "fail"
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 19268,
+        "split_verts": 1,
+        "split_frac": 0.0001,
+        "dev_p50_deg": 0.73,
+        "dev_p99_deg": 17.22
+      },
+      "LOD1": {
+        "paint_verts": 10701,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 0.97,
+        "dev_p99_deg": 19.82
+      },
+      "LOD2": {
+        "paint_verts": 6799,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.29,
+        "dev_p99_deg": 29.98
+      },
+      "LOD3": {
+        "paint_verts": 1456,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 3.2,
+        "dev_p99_deg": 38.72
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
     }
   },
   "suspension": {
@@ -699,10 +743,10 @@
   },
   "tris": {
     "body": {
-      "LOD0": 81338,
-      "LOD1": 41247,
-      "LOD2": 20623,
-      "LOD3": 8234
+      "LOD0": 84392,
+      "LOD1": 42196,
+      "LOD2": 21091,
+      "LOD3": 8405
     },
     "wheel_front": {
       "LOD0": 5834,
@@ -717,10 +761,10 @@
       "LOD3": 1306
     },
     "sk_total": {
-      "LOD0": 105858,
-      "LOD1": 58951,
-      "LOD2": 29303,
-      "LOD3": 13602
+      "LOD0": 108912,
+      "LOD1": 59900,
+      "LOD2": 29771,
+      "LOD3": 13773
     },
     "caliper_front": {
       "LOD0": 296
@@ -728,14 +772,14 @@
     "caliper_rear": {
       "LOD0": 296
     },
-    "sk_total_LOD0": 105858,
+    "sk_total_LOD0": 108912,
     "source": "re-imported FBX files",
     "build_time_counts": {
       "body": {
-        "LOD0": 81338,
-        "LOD1": 41247,
-        "LOD2": 20623,
-        "LOD3": 8247
+        "LOD0": 84392,
+        "LOD1": 42196,
+        "LOD2": 21096,
+        "LOD3": 8436
       },
       "wheel_front": {
         "LOD0": 5834,
@@ -761,12 +805,12 @@
         "LOD2": 36,
         "LOD3": 36
       },
-      "sk_total_LOD0": 105858
+      "sk_total_LOD0": 108912
     }
   },
   "normal_check": {
-    "islands": 139,
-    "closed": 109,
+    "islands": 138,
+    "closed": 108,
     "flipped": 0,
     "open": 30
   },
@@ -833,7 +877,7 @@
         "dims_m": [
           4.54,
           2.057,
-          1.158
+          1.155
         ],
         "expected": [
           4.54,
@@ -858,7 +902,7 @@
         "dims_m": [
           4.54,
           2.057,
-          1.158
+          1.155
         ],
         "expected": [
           4.54,
@@ -918,7 +962,7 @@
         "dims_m": [
           4.54,
           2.057,
-          1.072
+          1.07
         ],
         "expected": [
           4.54,
@@ -938,7 +982,7 @@
         "dims_m": [
           4.54,
           2.057,
-          1.072
+          1.07
         ],
         "expected": [
           4.54,
@@ -1183,6 +1227,22 @@
         "verts": 3766,
         "outside": 0,
         "min_clear_to_canopy_m": 0.0181
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 4,
+        "one_sided": 0,
+        "mode": "fail"
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0001,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.0
       }
     ],
     "files": {
@@ -1225,7 +1285,7 @@
               2.057,
               1.073
             ],
-            "tris": 81338
+            "tris": 84392
           },
           {
             "name": "SK_Vanta_Caliper_FL",
@@ -1599,7 +1659,7 @@
               2.057,
               1.073
             ],
-            "tris": 41247
+            "tris": 42196
           },
           {
             "name": "SK_Vanta_Caliper_FL_LOD1",
@@ -1971,9 +2031,9 @@
             "dims": [
               4.54,
               2.057,
-              1.072
+              1.07
             ],
-            "tris": 20623
+            "tris": 21091
           },
           {
             "name": "SK_Vanta_Caliper_FL_LOD2",
@@ -2247,7 +2307,7 @@
         "world_dims_m_after_import": [
           4.54,
           2.057,
-          1.158
+          1.155
         ],
         "armature_object_scale": 0.01,
         "bone_heads_file_units": {
@@ -2345,9 +2405,9 @@
             "dims": [
               4.54,
               2.057,
-              1.072
+              1.07
             ],
-            "tris": 8234
+            "tris": 8405
           },
           {
             "name": "SK_Vanta_Caliper_FL_LOD3",
@@ -2621,7 +2681,7 @@
         "world_dims_m_after_import": [
           4.54,
           2.057,
-          1.158
+          1.155
         ],
         "armature_object_scale": 0.01,
         "bone_heads_file_units": {
@@ -2702,7 +2762,7 @@
               2.057,
               1.073
             ],
-            "tris": 81338
+            "tris": 84392
           }
         ],
         "bones": [],
@@ -2747,7 +2807,7 @@
               2.057,
               1.073
             ],
-            "tris": 41247
+            "tris": 42196
           }
         ],
         "bones": [],
@@ -2790,9 +2850,9 @@
             "dims": [
               4.54,
               2.057,
-              1.072
+              1.07
             ],
-            "tris": 20623
+            "tris": 21091
           }
         ],
         "bones": [],
@@ -2814,7 +2874,7 @@
         "world_dims_m_after_import": [
           4.54,
           2.057,
-          1.072
+          1.07
         ]
       },
       "SM_Vanta_Body_LOD3.fbx": {
@@ -2835,9 +2895,9 @@
             "dims": [
               4.54,
               2.057,
-              1.072
+              1.07
             ],
-            "tris": 8234
+            "tris": 8405
           }
         ],
         "bones": [],
@@ -2859,7 +2919,7 @@
         "world_dims_m_after_import": [
           4.54,
           2.057,
-          1.072
+          1.07
         ]
       },
       "SM_Vanta_Wheel.fbx": {

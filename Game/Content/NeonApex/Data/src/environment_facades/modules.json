@@ -1,0 +1,3191 @@
+{
+  "about": "NITRO RIFT facade kit module catalog. UE space (cm, X right along the facade, facade faces +Y, Z up). Facade modules: pivot bottom-left-front, span X 0..width_cm, snap every 400 cm (or 200 cm) in X and every 400 cm in Z. See MANIFEST.part.md for corner/attachment pivots. width_cm / grid_height_cm = snapping size; height_cm / z_range_cm = real mesh extent relative to the pivot (parts may hang below).",
+  "floor_height_cm": 400,
+  "materials": {
+    "M_FacadeTrim": "T_Env_FacadeTrim_BC/N/ORM (trim sheet, 1 U = 8 m)",
+    "M_FacadeInterior": "T_Env_Interior_BC/E/M (4x4 interior-mapping atlas)",
+    "M_FacadeGlass": "translucent constant glass #0B1220 opacity 0.3",
+    "M_FacadeNeon": "T_Env_FacadeNeon_E (1024x2048): colour swatches, gradients, LED patterns, 2 screens, 16 text sign faces"
+  },
+  "modules": {
+    "SM_Env_Fac_AC_Unit": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_AC_Unit.fbx",
+      "category": "utility",
+      "width_cm": 85.0,
+      "grid_height_cm": 70.0,
+      "height_cm": 151.9,
+      "z_range_cm": [
+        -60.0,
+        91.9
+      ],
+      "pivot": "wall plane, x 0..w (left end), z 0 = underside of the unit's support brackets; geometry hangs 60 cm below the pivot (z -60..91.9 cm)",
+      "tris": 122,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          -60.0
+        ],
+        "max": [
+          92.2,
+          42.0,
+          91.91
+        ]
+      }
+    },
+    "SM_Env_Fac_AC_Unit_Big": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_AC_Unit_Big.fbx",
+      "category": "utility",
+      "width_cm": 100.0,
+      "grid_height_cm": 90.0,
+      "height_cm": 151.9,
+      "z_range_cm": [
+        -60.0,
+        91.9
+      ],
+      "pivot": "wall plane, x 0..w (left end), z 0 = underside of the unit's support brackets; geometry hangs 60 cm below the pivot (z -60..91.9 cm)",
+      "tris": 132,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          -60.0
+        ],
+        "max": [
+          107.2,
+          52.0,
+          91.91
+        ]
+      }
+    },
+    "SM_Env_Fac_Awning_Fabric_4m_Mustard": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Awning_Fabric_4m_Mustard.fbx",
+      "category": "awning",
+      "width_cm": 400,
+      "grid_height_cm": 85.0,
+      "height_cm": 90.5,
+      "z_range_cm": [
+        -85.0,
+        5.5
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = fabric attachment line on the wall; geometry hangs 85 cm below the pivot (z -85..5.5 cm)",
+      "tris": 120,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          10.0,
+          -0.0,
+          -85.0
+        ],
+        "max": [
+          390.0,
+          140.5,
+          5.46
+        ]
+      }
+    },
+    "SM_Env_Fac_Awning_Fabric_4m_Red": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Awning_Fabric_4m_Red.fbx",
+      "category": "awning",
+      "width_cm": 400,
+      "grid_height_cm": 85.0,
+      "height_cm": 90.5,
+      "z_range_cm": [
+        -85.0,
+        5.5
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = fabric attachment line on the wall; geometry hangs 85 cm below the pivot (z -85..5.5 cm)",
+      "tris": 120,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          10.0,
+          -0.0,
+          -85.0
+        ],
+        "max": [
+          390.0,
+          140.5,
+          5.46
+        ]
+      }
+    },
+    "SM_Env_Fac_Awning_Fabric_4m_Teal": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Awning_Fabric_4m_Teal.fbx",
+      "category": "awning",
+      "width_cm": 400,
+      "grid_height_cm": 85.0,
+      "height_cm": 90.5,
+      "z_range_cm": [
+        -85.0,
+        5.5
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = fabric attachment line on the wall; geometry hangs 85 cm below the pivot (z -85..5.5 cm)",
+      "tris": 120,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          10.0,
+          -0.0,
+          -85.0
+        ],
+        "max": [
+          390.0,
+          140.5,
+          5.46
+        ]
+      }
+    },
+    "SM_Env_Fac_Awning_Metal_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Awning_Metal_4m.fbx",
+      "category": "awning",
+      "width_cm": 400,
+      "grid_height_cm": 20.0,
+      "height_cm": 150.4,
+      "z_range_cm": [
+        -0.4,
+        150.0
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = canopy underside at the wall (tie rods rise above)",
+      "tris": 88,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          -0.4
+        ],
+        "max": [
+          400.0,
+          162.0,
+          150.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Balcony_Glass_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Balcony_Glass_4m.fbx",
+      "category": "balcony",
+      "width_cm": 400,
+      "grid_height_cm": 110.0,
+      "height_cm": 130.4,
+      "z_range_cm": [
+        -20.4,
+        110.0
+      ],
+      "pivot": "wall plane, x 0..W, z 0 = floor level of the storey it serves; geometry hangs 20.4 cm below the pivot (z -20.4..110 cm)",
+      "tris": 98,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon",
+        "M_FacadeGlass"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          15.0,
+          -0.0,
+          -20.4
+        ],
+        "max": [
+          385.0,
+          130.5,
+          110.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Balcony_Juliet_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Balcony_Juliet_2m.fbx",
+      "category": "balcony",
+      "width_cm": 200,
+      "grid_height_cm": 180.0,
+      "height_cm": 105.0,
+      "z_range_cm": [
+        75.0,
+        180.0
+      ],
+      "pivot": "wall plane, x 0..W, z 0 = floor level of the storey it serves",
+      "tris": 138,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          20.0,
+          -0.0,
+          75.0
+        ],
+        "max": [
+          180.0,
+          35.0,
+          180.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Balcony_Rail_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Balcony_Rail_4m.fbx",
+      "category": "balcony",
+      "width_cm": 400,
+      "grid_height_cm": 110.0,
+      "height_cm": 210.5,
+      "z_range_cm": [
+        -25.0,
+        185.5
+      ],
+      "pivot": "wall plane, x 0..W, z 0 = floor level of the storey it serves; geometry hangs 25 cm below the pivot (z -25..185.5 cm)",
+      "tris": 508,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          9.5,
+          -0.0,
+          -25.0
+        ],
+        "max": [
+          390.5,
+          123.0,
+          185.52
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign.fbx",
+      "category": "neon",
+      "width_cm": 120.0,
+      "grid_height_cm": 320.0,
+      "height_cm": 320.0,
+      "z_range_cm": [
+        0.0,
+        320.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 164,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          117.0,
+          320.0
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign_B.fbx",
+      "category": "neon",
+      "width_cm": 120.0,
+      "grid_height_cm": 320.0,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 164,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          117.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign_C": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign_C.fbx",
+      "category": "neon",
+      "width_cm": 120.0,
+      "grid_height_cm": 320.0,
+      "height_cm": 240.0,
+      "z_range_cm": [
+        0.0,
+        240.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 160,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          107.0,
+          240.0
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign_Chevron": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign_Chevron.fbx",
+      "category": "neon",
+      "width_cm": 120.0,
+      "grid_height_cm": 320.0,
+      "height_cm": 320.0,
+      "z_range_cm": [
+        0.0,
+        320.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 172,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          117.0,
+          320.0
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign_Tall": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign_Tall.fbx",
+      "category": "neon",
+      "width_cm": 140.0,
+      "grid_height_cm": 600.0,
+      "height_cm": 600.0,
+      "z_range_cm": [
+        0.0,
+        600.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 172,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          157.0,
+          600.0
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign_Tall_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign_Tall_B.fbx",
+      "category": "neon",
+      "width_cm": 140.0,
+      "grid_height_cm": 600.0,
+      "height_cm": 600.0,
+      "z_range_cm": [
+        0.0,
+        600.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 172,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          157.0,
+          600.0
+        ]
+      }
+    },
+    "SM_Env_Fac_BladeSign_Tall_Dots": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_BladeSign_Tall_Dots.fbx",
+      "category": "neon",
+      "width_cm": 140.0,
+      "grid_height_cm": 800.0,
+      "height_cm": 800.0,
+      "z_range_cm": [
+        0.0,
+        800.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 204,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -11.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          10.9,
+          137.0,
+          800.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Cables_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Cables_4m.fbx",
+      "category": "utility",
+      "width_cm": 400,
+      "grid_height_cm": 50.0,
+      "height_cm": 49.8,
+      "z_range_cm": [
+        -47.8,
+        2.0
+      ],
+      "pivot": "wall plane, left bracket (x 0..400), cables hang below z 0; geometry hangs 47.8 cm below the pivot (z -47.8..2 cm)",
+      "tris": 212,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -4.0,
+          -0.0,
+          -47.81
+        ],
+        "max": [
+          404.0,
+          25.0,
+          2.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Cables_8m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Cables_8m.fbx",
+      "category": "utility",
+      "width_cm": 800,
+      "grid_height_cm": 80.0,
+      "height_cm": 80.8,
+      "z_range_cm": [
+        -78.8,
+        2.0
+      ],
+      "pivot": "wall plane, left bracket (x 0..800), cables hang below z 0; geometry hangs 78.8 cm below the pivot (z -78.8..2 cm)",
+      "tris": 276,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -4.0,
+          -0.0,
+          -78.79
+        ],
+        "max": [
+          804.0,
+          26.7,
+          2.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Conduit_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Conduit_4m.fbx",
+      "category": "utility",
+      "width_cm": 25.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "wall plane, bottom, x 0..w (left end)",
+      "tris": 56,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -5.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          23.0,
+          10.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Chamfer_Brick": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Chamfer_Brick.fbx",
+      "category": "corner",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 198,
+      "ucx": 2,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -215.68,
+          -214.15,
+          0.0
+        ],
+        "max": [
+          11.98,
+          11.98,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Chamfer_Grid": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Chamfer_Grid.fbx",
+      "category": "corner",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 148,
+      "ucx": 2,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -215.68,
+          -214.15,
+          0.0
+        ],
+        "max": [
+          11.98,
+          11.98,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Chamfer_Lobby": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Chamfer_Lobby.fbx",
+      "category": "corner",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 318,
+      "ucx": 2,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -235.36,
+          -235.36,
+          0.0
+        ],
+        "max": [
+          113.14,
+          113.14,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Chamfer_Punched": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Chamfer_Punched.fbx",
+      "category": "corner",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 206,
+      "ucx": 2,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -215.68,
+          -214.15,
+          0.0
+        ],
+        "max": [
+          11.98,
+          11.98,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Chamfer_Shop": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Chamfer_Shop.fbx",
+      "category": "corner",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 398,
+      "ucx": 2,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon",
+        "M_FacadeGlass",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -415.67,
+          -415.67,
+          0.0
+        ],
+        "max": [
+          19.8,
+          19.8,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Inner": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Inner.fbx",
+      "category": "corner",
+      "width_cm": 30.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 72,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -38.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          0.0,
+          38.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Outer_Alu": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Outer_Alu.fbx",
+      "category": "corner",
+      "width_cm": 50.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 8,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -23.0,
+          -23.0,
+          0.0
+        ],
+        "max": [
+          13.0,
+          13.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Outer_Metal_Neon": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Outer_Metal_Neon.fbx",
+      "category": "corner",
+      "width_cm": 50.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 60,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -33.0,
+          -33.0,
+          0.0
+        ],
+        "max": [
+          20.6,
+          21.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Outer_Quoin": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Outer_Quoin.fbx",
+      "category": "corner",
+      "width_cm": 50.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 160,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -51.0,
+          -51.0,
+          0.0
+        ],
+        "max": [
+          18.0,
+          18.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Corner_Outer_Stone": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Corner_Outer_Stone.fbx",
+      "category": "corner",
+      "width_cm": 50.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level",
+      "tris": 64,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -33.0,
+          -33.0,
+          0.0
+        ],
+        "max": [
+          15.0,
+          15.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Cornice_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Cornice_2m.fbx",
+      "category": "cornice",
+      "width_cm": 200,
+      "grid_height_cm": 125.0,
+      "height_cm": 125.0,
+      "z_range_cm": [
+        0.0,
+        125.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 54,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          42.0,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Cornice_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Cornice_4m.fbx",
+      "category": "cornice",
+      "width_cm": 400,
+      "grid_height_cm": 125.0,
+      "height_cm": 125.0,
+      "z_range_cm": [
+        0.0,
+        125.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 54,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          42.0,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Cornice_Chamfer": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Cornice_Chamfer.fbx",
+      "category": "cornice",
+      "width_cm": 260.0,
+      "grid_height_cm": 125.0,
+      "height_cm": 126.5,
+      "z_range_cm": [
+        -1.5,
+        125.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level; geometry hangs 1.5 cm below the pivot (z -1.5..125 cm)",
+      "tris": 90,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -260.0,
+          -260.0,
+          -1.5
+        ],
+        "max": [
+          43.5,
+          43.5,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Cornice_Corner": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Cornice_Corner.fbx",
+      "category": "cornice",
+      "width_cm": 70.0,
+      "grid_height_cm": 127.0,
+      "height_cm": 128.5,
+      "z_range_cm": [
+        -1.5,
+        127.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level; geometry hangs 1.5 cm below the pivot (z -1.5..127 cm)",
+      "tris": 80,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -70.0,
+          -70.0,
+          -1.5
+        ],
+        "max": [
+          43.5,
+          43.5,
+          127.0
+        ]
+      }
+    },
+    "SM_Env_Fac_DrainPipe_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_DrainPipe_4m.fbx",
+      "category": "utility",
+      "width_cm": 12.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 36,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -7.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          7.0,
+          16.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_DrainPipe_Head": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_DrainPipe_Head.fbx",
+      "category": "utility",
+      "width_cm": 30.0,
+      "grid_height_cm": 400,
+      "height_cm": 395.0,
+      "z_range_cm": [
+        0.0,
+        395.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 90,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -15.0,
+          -5.0,
+          0.0
+        ],
+        "max": [
+          15.0,
+          29.0,
+          395.0
+        ]
+      }
+    },
+    "SM_Env_Fac_DrainPipe_Shoe": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_DrainPipe_Shoe.fbx",
+      "category": "utility",
+      "width_cm": 12.0,
+      "grid_height_cm": 400,
+      "height_cm": 395.6,
+      "z_range_cm": [
+        4.4,
+        400.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 58,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -7.0,
+          -0.0,
+          4.36
+        ],
+        "max": [
+          7.0,
+          28.12,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Duct_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Duct_4m.fbx",
+      "category": "utility",
+      "width_cm": 50.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 46,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -25.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          25.0,
+          39.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Duct_Hood": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Duct_Hood.fbx",
+      "category": "utility",
+      "width_cm": 70.0,
+      "grid_height_cm": 435.0,
+      "height_cm": 430.0,
+      "z_range_cm": [
+        0.0,
+        430.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 58,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -35.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          35.0,
+          50.4,
+          430.0
+        ]
+      }
+    },
+    "SM_Env_Fac_FireEscape_Bottom_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_FireEscape_Bottom_4m.fbx",
+      "category": "fireescape",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 731.1,
+      "z_range_cm": [
+        -240.0,
+        491.1
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = platform top (floor level of the storey); geometry hangs 240 cm below the pivot (z -240..491.1 cm)",
+      "tris": 558,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          17.5,
+          -0.0,
+          -240.0
+        ],
+        "max": [
+          382.5,
+          120.0,
+          491.09
+        ]
+      }
+    },
+    "SM_Env_Fac_FireEscape_Mid_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_FireEscape_Mid_4m.fbx",
+      "category": "fireescape",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 583.1,
+      "z_range_cm": [
+        -92.0,
+        491.1
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = platform top (floor level of the storey); geometry hangs 92 cm below the pivot (z -92..491.1 cm)",
+      "tris": 470,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          17.5,
+          -0.0,
+          -91.97
+        ],
+        "max": [
+          382.5,
+          120.0,
+          491.09
+        ]
+      }
+    },
+    "SM_Env_Fac_FireEscape_Top_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_FireEscape_Top_4m.fbx",
+      "category": "fireescape",
+      "width_cm": 400,
+      "grid_height_cm": 260.0,
+      "height_cm": 352.0,
+      "z_range_cm": [
+        -92.0,
+        260.0
+      ],
+      "pivot": "wall plane, x 0..400, z 0 = platform top (floor level of the storey); geometry hangs 92 cm below the pivot (z -92..260 cm)",
+      "tris": 366,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          17.5,
+          -0.0,
+          -91.97
+        ],
+        "max": [
+          382.5,
+          120.0,
+          260.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_AlleyGate_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_AlleyGate_4m.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 500.0,
+      "z_range_cm": [
+        0.0,
+        500.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 392,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -630.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          -0.0,
+          500.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Garage_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Garage_4m.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 86,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          36.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Garage_4m_Open": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Garage_4m_Open.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 110,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -330.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          36.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Lobby_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Lobby_4m.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 222,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -90.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          162.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Shopfront_4m_A": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Shopfront_4m_A.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 397.0,
+      "z_range_cm": [
+        0.0,
+        397.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 298,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon",
+        "M_FacadeGlass",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -330.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          33.0,
+          397.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Shopfront_4m_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Shopfront_4m_B.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 397.0,
+      "z_range_cm": [
+        0.0,
+        397.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 360,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon",
+        "M_FacadeGlass",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -330.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          33.0,
+          397.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Shopfront_4m_C": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Shopfront_4m_C.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 397.0,
+      "z_range_cm": [
+        0.0,
+        397.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 322,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon",
+        "M_FacadeGlass",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -330.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          33.0,
+          397.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_ShutterShop_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_ShutterShop_4m.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 397.0,
+      "z_range_cm": [
+        0.0,
+        397.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 128,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -20.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          33.0,
+          397.0
+        ]
+      }
+    },
+    "SM_Env_Fac_GF_Wall_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_GF_Wall_4m.fbx",
+      "category": "ground",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 18,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_LEDScreen_4x4": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_LEDScreen_4x4.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 428.0,
+      "z_range_cm": [
+        -16.0,
+        412.0
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 16 cm below the pivot (z -16..412 cm)",
+      "tris": 120,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -212.0,
+          -0.0,
+          -16.0
+        ],
+        "max": [
+          212.0,
+          54.0,
+          412.0
+        ]
+      }
+    },
+    "SM_Env_Fac_LEDScreen_4x6": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_LEDScreen_4x6.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 600,
+      "height_cm": 628.0,
+      "z_range_cm": [
+        -16.0,
+        612.0
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 16 cm below the pivot (z -16..612 cm)",
+      "tris": 120,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -212.0,
+          -0.0,
+          -16.0
+        ],
+        "max": [
+          212.0,
+          54.0,
+          612.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Ledge_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Ledge_2m.fbx",
+      "category": "cornice",
+      "width_cm": 200,
+      "grid_height_cm": 20.0,
+      "height_cm": 20.0,
+      "z_range_cm": [
+        0.0,
+        20.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 18,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          12.0,
+          20.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Ledge_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Ledge_4m.fbx",
+      "category": "cornice",
+      "width_cm": 400,
+      "grid_height_cm": 20.0,
+      "height_cm": 20.0,
+      "z_range_cm": [
+        0.0,
+        20.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 18,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          12.0,
+          20.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Ledge_Chamfer": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Ledge_Chamfer.fbx",
+      "category": "cornice",
+      "width_cm": 240.0,
+      "grid_height_cm": 20.0,
+      "height_cm": 22.4,
+      "z_range_cm": [
+        -1.2,
+        21.2
+      ],
+      "pivot": "corner point of the two facade lines, floor level; geometry hangs 1.2 cm below the pivot (z -1.2..21.2 cm)",
+      "tris": 38,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -240.0,
+          -240.0,
+          -1.2
+        ],
+        "max": [
+          13.2,
+          13.2,
+          21.2
+        ]
+      }
+    },
+    "SM_Env_Fac_Ledge_Corner": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Ledge_Corner.fbx",
+      "category": "cornice",
+      "width_cm": 40.0,
+      "grid_height_cm": 20.0,
+      "height_cm": 22.4,
+      "z_range_cm": [
+        -1.2,
+        21.2
+      ],
+      "pivot": "corner point of the two facade lines, floor level; geometry hangs 1.2 cm below the pivot (z -1.2..21.2 cm)",
+      "tris": 28,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -40.0,
+          -40.0,
+          -1.2
+        ],
+        "max": [
+          13.2,
+          13.2,
+          21.2
+        ]
+      }
+    },
+    "SM_Env_Fac_LightboxSign_2x1": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_LightboxSign_2x1.fbx",
+      "category": "neon",
+      "width_cm": 200,
+      "grid_height_cm": 100,
+      "height_cm": 103.8,
+      "z_range_cm": [
+        -1.9,
+        101.9
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 1.9 cm below the pivot (z -1.9..101.9 cm)",
+      "tris": 110,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -101.91,
+          -0.0,
+          -1.91
+        ],
+        "max": [
+          101.91,
+          35.2,
+          101.91
+        ]
+      }
+    },
+    "SM_Env_Fac_LightboxSign_4x1": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_LightboxSign_4x1.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 100,
+      "height_cm": 103.8,
+      "z_range_cm": [
+        -1.9,
+        101.9
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 1.9 cm below the pivot (z -1.9..101.9 cm)",
+      "tris": 110,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -201.91,
+          -0.0,
+          -1.91
+        ],
+        "max": [
+          201.91,
+          35.2,
+          101.91
+        ]
+      }
+    },
+    "SM_Env_Fac_LightboxSign_4x1_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_LightboxSign_4x1_B.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 100,
+      "height_cm": 103.8,
+      "z_range_cm": [
+        -1.9,
+        101.9
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 1.9 cm below the pivot (z -1.9..101.9 cm)",
+      "tris": 110,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -201.91,
+          -0.0,
+          -1.91
+        ],
+        "max": [
+          201.91,
+          35.2,
+          101.91
+        ]
+      }
+    },
+    "SM_Env_Fac_LightboxSign_4x1_Chevron": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_LightboxSign_4x1_Chevron.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 100,
+      "height_cm": 103.8,
+      "z_range_cm": [
+        -1.9,
+        101.9
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 1.9 cm below the pivot (z -1.9..101.9 cm)",
+      "tris": 116,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -201.91,
+          -0.0,
+          -1.91
+        ],
+        "max": [
+          201.91,
+          35.2,
+          101.91
+        ]
+      }
+    },
+    "SM_Env_Fac_NeonBand_4m_CyanViolet": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_NeonBand_4m_CyanViolet.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 28.0,
+      "height_cm": 28.0,
+      "z_range_cm": [
+        0.0,
+        28.0
+      ],
+      "pivot": "wall plane, bottom, x 0..w (left end)",
+      "tris": 38,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          16.0,
+          28.0
+        ]
+      }
+    },
+    "SM_Env_Fac_NeonBand_4m_Magenta": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_NeonBand_4m_Magenta.fbx",
+      "category": "neon",
+      "width_cm": 400,
+      "grid_height_cm": 28.0,
+      "height_cm": 28.0,
+      "z_range_cm": [
+        0.0,
+        28.0
+      ],
+      "pivot": "wall plane, bottom, x 0..w (left end)",
+      "tris": 26,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          16.0,
+          28.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Parapet_Metal_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Parapet_Metal_2m.fbx",
+      "category": "cornice",
+      "width_cm": 200,
+      "grid_height_cm": 125.0,
+      "height_cm": 125.0,
+      "z_range_cm": [
+        0.0,
+        125.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 26,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          14.0,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Parapet_Metal_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Parapet_Metal_4m.fbx",
+      "category": "cornice",
+      "width_cm": 400,
+      "grid_height_cm": 125.0,
+      "height_cm": 125.0,
+      "z_range_cm": [
+        0.0,
+        125.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 26,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          14.0,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Parapet_Metal_Corner": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Parapet_Metal_Corner.fbx",
+      "category": "cornice",
+      "width_cm": 60.0,
+      "grid_height_cm": 127.0,
+      "height_cm": 128.5,
+      "z_range_cm": [
+        -1.5,
+        127.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level; geometry hangs 1.5 cm below the pivot (z -1.5..127 cm)",
+      "tris": 42,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -60.0,
+          -60.0,
+          -1.5
+        ],
+        "max": [
+          16.0,
+          16.0,
+          127.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Parapet_Plain_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Parapet_Plain_2m.fbx",
+      "category": "cornice",
+      "width_cm": 200,
+      "grid_height_cm": 125.0,
+      "height_cm": 125.0,
+      "z_range_cm": [
+        0.0,
+        125.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 20,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          10.0,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Parapet_Plain_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Parapet_Plain_4m.fbx",
+      "category": "cornice",
+      "width_cm": 400,
+      "grid_height_cm": 125.0,
+      "height_cm": 125.0,
+      "z_range_cm": [
+        0.0,
+        125.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 20,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -30.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          10.0,
+          125.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Parapet_Plain_Corner": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Parapet_Plain_Corner.fbx",
+      "category": "cornice",
+      "width_cm": 60.0,
+      "grid_height_cm": 127.0,
+      "height_cm": 128.5,
+      "z_range_cm": [
+        -1.5,
+        127.0
+      ],
+      "pivot": "corner point of the two facade lines, floor level; geometry hangs 1.5 cm below the pivot (z -1.5..127 cm)",
+      "tris": 26,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -60.0,
+          -60.0,
+          -1.5
+        ],
+        "max": [
+          12.0,
+          12.0,
+          127.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Roof_Slab_4x4": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Roof_Slab_4x4.fbx",
+      "category": "roof",
+      "width_cm": 400,
+      "grid_height_cm": 0.0,
+      "height_cm": 0.0,
+      "z_range_cm": [
+        0.0,
+        0.0
+      ],
+      "pivot": "min corner (x 0..400, y 0..-400 UE), roof level",
+      "tris": 4,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -400.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          -0.0,
+          0.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Roof_StairHut": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Roof_StairHut.fbx",
+      "category": "roof",
+      "width_cm": 320.0,
+      "grid_height_cm": 375.0,
+      "height_cm": 375.0,
+      "z_range_cm": [
+        0.0,
+        375.0
+      ],
+      "pivot": "bottom centre of the door face",
+      "tris": 138,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -160.0,
+          -310.0,
+          0.0
+        ],
+        "max": [
+          160.0,
+          18.0,
+          375.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Roof_Vents": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Roof_Vents.fbx",
+      "category": "roof",
+      "width_cm": 200.0,
+      "grid_height_cm": 140.0,
+      "height_cm": 132.0,
+      "z_range_cm": [
+        0.0,
+        132.0
+      ],
+      "pivot": "bottom centre",
+      "tris": 156,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -100.0,
+          -60.0,
+          0.0
+        ],
+        "max": [
+          100.0,
+          60.0,
+          132.0
+        ]
+      }
+    },
+    "SM_Env_Fac_UtilityBox": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_UtilityBox.fbx",
+      "category": "utility",
+      "width_cm": 80.0,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "wall plane, bottom, x 0..w (left end)",
+      "tris": 92,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -2.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          82.0,
+          34.9,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_UtilityMeters": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_UtilityMeters.fbx",
+      "category": "utility",
+      "width_cm": 120.0,
+      "grid_height_cm": 400,
+      "height_cm": 320.0,
+      "z_range_cm": [
+        80.0,
+        400.0
+      ],
+      "pivot": "wall plane, bottom, x 0..w (left end)",
+      "tris": 96,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          80.0
+        ],
+        "max": [
+          120.0,
+          20.8,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_WallLamp": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_WallLamp.fbx",
+      "category": "utility",
+      "width_cm": 40.0,
+      "grid_height_cm": 30.0,
+      "height_cm": 30.4,
+      "z_range_cm": [
+        -0.4,
+        30.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 24,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -20.0,
+          -0.0,
+          -0.4
+        ],
+        "max": [
+          20.0,
+          24.0,
+          30.0
+        ]
+      }
+    },
+    "SM_Env_Fac_WallLamp_Cyan": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_WallLamp_Cyan.fbx",
+      "category": "utility",
+      "width_cm": 40.0,
+      "grid_height_cm": 30.0,
+      "height_cm": 30.4,
+      "z_range_cm": [
+        -0.4,
+        30.0
+      ],
+      "pivot": "wall plane, bottom centre",
+      "tris": 24,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -20.0,
+          -0.0,
+          -0.4
+        ],
+        "max": [
+          20.0,
+          24.0,
+          30.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Brick_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Brick_2m.fbx",
+      "category": "wall",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 14,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Brick_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Brick_4m.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 14,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Concrete_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Concrete_2m.fbx",
+      "category": "wall",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 14,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Concrete_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Concrete_4m.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 14,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Metal_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Metal_2m.fbx",
+      "category": "wall",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 106,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Metal_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Metal_4m.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 202,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Party_Brick_4m_A": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Party_Brick_4m_A.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 270,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -20.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          11.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Party_Brick_4m_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Party_Brick_4m_B.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 204,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          11.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Party_Brick_4m_C": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Party_Brick_4m_C.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.4,
+      "z_range_cm": [
+        -0.4,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 320,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -20.0,
+          -0.42
+        ],
+        "max": [
+          400.0,
+          40.89,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Party_Plaster_4m_A": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Party_Plaster_4m_A.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 290,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -20.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          11.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Party_Plaster_4m_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Party_Plaster_4m_B.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 208,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          11.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Party_Plaster_4m_C": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Party_Plaster_4m_C.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.4,
+      "z_range_cm": [
+        -0.4,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 332,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -20.0,
+          -0.42
+        ],
+        "max": [
+          400.0,
+          40.89,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Pilaster_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Pilaster_4m.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 82,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          12.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Plaster_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Plaster_2m.fbx",
+      "category": "wall",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 18,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Plaster_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Plaster_4m.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 18,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Wall_Tile_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Wall_Tile_4m.fbx",
+      "category": "wall",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 42,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          5.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Fins_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Fins_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 204,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -10.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          45.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Grid_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Grid_2m.fbx",
+      "category": "window",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 52,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -13.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          10.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Grid_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Grid_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 96,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -13.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          10.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Louver_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Louver_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 108,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -22.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          42.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Punched_Brick_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Punched_Brick_2m.fbx",
+      "category": "window",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 104,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Punched_Brick_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Punched_Brick_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 194,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Punched_Concrete_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Punched_Concrete_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 150,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Punched_Plaster_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Punched_Plaster_2m.fbx",
+      "category": "window",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 112,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Punched_Plaster_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Punched_Plaster_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 206,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          7.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Ribbon_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Ribbon_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 36,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -18.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          12.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Ribbon_Neon_4m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Ribbon_Neon_4m.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 42,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -18.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          12.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Ribbon_Neon_4m_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Ribbon_Neon_4m_B.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 42,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior",
+        "M_FacadeNeon"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -18.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          12.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Shutter_Brick_2m": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Shutter_Brick_2m.fbx",
+      "category": "window",
+      "width_cm": 200,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 126,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          20.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Shutter_Plaster_4m_A": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Shutter_Plaster_4m_A.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 256,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          20.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_Win_Shutter_Plaster_4m_B": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_Win_Shutter_Plaster_4m_B.fbx",
+      "category": "window",
+      "width_cm": 400,
+      "grid_height_cm": 400,
+      "height_cm": 400.0,
+      "z_range_cm": [
+        0.0,
+        400.0
+      ],
+      "pivot": "bottom-left-front",
+      "tris": 240,
+      "ucx": 1,
+      "materials": [
+        "M_FacadeTrim",
+        "M_FacadeInterior"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -24.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          20.0,
+          400.0
+        ]
+      }
+    },
+    "SM_Env_Fac_WindowPlanter": {
+      "fbx": "environment/facades/modules/SM_Env_Fac_WindowPlanter.fbx",
+      "category": "utility",
+      "width_cm": 140.0,
+      "grid_height_cm": 70.0,
+      "height_cm": 89.6,
+      "z_range_cm": [
+        -29.8,
+        59.8
+      ],
+      "pivot": "wall plane, bottom centre; geometry hangs 29.8 cm below the pivot (z -29.8..59.8 cm)",
+      "tris": 656,
+      "ucx": 0,
+      "materials": [
+        "M_FacadeTrim"
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -71.0,
+          -1.74,
+          -29.85
+        ],
+        "max": [
+          71.0,
+          47.75,
+          59.82
+        ]
+      }
+    }
+  }
+}

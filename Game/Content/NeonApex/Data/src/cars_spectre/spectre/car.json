@@ -1,0 +1,3670 @@
+{
+  "id": "spectre",
+  "name": "Spectre",
+  "display_name": "Umbra LT",
+  "class": "S",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 506.0,
+    "width": 203.9,
+    "height": 112.0,
+    "width_body_no_mirrors": 199.5
+  },
+  "bounds_cm": {
+    "min": [
+      -269.5,
+      -101.93,
+      0.0
+    ],
+    "max": [
+      236.5,
+      101.93,
+      112.0
+    ]
+  },
+  "wheelbase_cm": 275.0,
+  "track_width_cm": {
+    "front": 170.0,
+    "rear": 166.0
+  },
+  "wheel_radius_cm": {
+    "front": 34.5,
+    "rear": 37.0
+  },
+  "wheel_width_cm": {
+    "front": 26.5,
+    "rear": 34.5
+  },
+  "rim_diameter_in": {
+    "front": 20,
+    "rear": 22
+  },
+  "wheel_style": "split5",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      137.5,
+      -85.0,
+      34.5
+    ],
+    "wheel_fr": [
+      137.5,
+      85.0,
+      34.5
+    ],
+    "wheel_rl": [
+      -137.5,
+      -83.0,
+      37.0
+    ],
+    "wheel_rr": [
+      -137.5,
+      83.0,
+      37.0
+    ],
+    "caliper_fl": [
+      137.5,
+      -85.0,
+      34.5
+    ],
+    "caliper_fr": [
+      137.5,
+      85.0,
+      34.5
+    ],
+    "caliper_rl": [
+      -137.5,
+      -83.0,
+      37.0
+    ],
+    "caliper_rr": [
+      -137.5,
+      83.0,
+      37.0
+    ],
+    "exhaust_l": [
+      -184.3,
+      -22.5,
+      83.52
+    ],
+    "exhaust_r": [
+      -184.3,
+      22.5,
+      83.52
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      137.5,
+      -85.0,
+      34.5
+    ],
+    "wheel_fr": [
+      137.5,
+      85.0,
+      34.5
+    ],
+    "wheel_rl": [
+      -137.5,
+      -83.0,
+      37.0
+    ],
+    "wheel_rr": [
+      -137.5,
+      83.0,
+      37.0
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -184.3,
+        -11.5,
+        83.52
+      ],
+      "dir": [
+        -0.5,
+        0.0,
+        0.866
+      ],
+      "radius_cm": 4.0
+    },
+    {
+      "pos": [
+        -184.3,
+        11.5,
+        83.52
+      ],
+      "dir": [
+        -0.5,
+        0.0,
+        0.866
+      ],
+      "radius_cm": 4.0
+    },
+    {
+      "pos": [
+        -184.3,
+        -22.5,
+        83.52
+      ],
+      "dir": [
+        -0.5,
+        0.0,
+        0.866
+      ],
+      "radius_cm": 4.0
+    },
+    {
+      "pos": [
+        -184.3,
+        22.5,
+        83.52
+      ],
+      "dir": [
+        -0.5,
+        0.0,
+        0.866
+      ],
+      "radius_cm": 4.0
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -184.3,
+        -22.5,
+        83.52
+      ],
+      "dir": [
+        -0.5,
+        0.0,
+        0.866
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -184.3,
+        22.5,
+        83.52
+      ],
+      "dir": [
+        -0.5,
+        0.0,
+        0.866
+      ]
+    }
+  },
+  "headlights": [
+    [
+      213.07,
+      -67.5,
+      42.4
+    ],
+    [
+      213.07,
+      67.5,
+      42.4
+    ]
+  ],
+  "taillights": [
+    [
+      -265.23,
+      -57.01,
+      78.34
+    ],
+    [
+      -265.23,
+      57.01,
+      78.34
+    ]
+  ],
+  "brakelights": [
+    [
+      -210.5,
+      0.0,
+      64.0
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#0A0A10",
+      "metallic": 0.65,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#D4A73C",
+      "metallic": 0.85,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#D4A73C",
+      "metallic": 1.0,
+      "roughness": 0.26
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#7A3CFF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#7A3CFF",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#17171D",
+      "metallic": 0.0,
+      "roughness": 0.72
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Void Regent",
+      "base_hex": "#0A0A10",
+      "metallic": 0.65,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#D4A73C",
+      "underglow_hex": "#7A3CFF"
+    },
+    {
+      "name": "Eclipse Violet",
+      "base_hex": "#5A1290",
+      "metallic": 0.8,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#D4A73C",
+      "underglow_hex": "#FF2BD6"
+    },
+    {
+      "name": "Molten Gold",
+      "base_hex": "#B8892A",
+      "metallic": 0.85,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#0A0A10",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Wraith Silver",
+      "base_hex": "#AEB3BE",
+      "metallic": 0.8,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#7A3CFF",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Blood Moon",
+      "base_hex": "#6A0A1C",
+      "metallic": 0.7,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#D4A73C",
+      "underglow_hex": "#FF2BD6"
+    },
+    {
+      "name": "Abyss Teal",
+      "base_hex": "#0C5A66",
+      "metallic": 0.75,
+      "roughness": 0.25,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#19E6FF"
+    }
+  ],
+  "default_variant": "Void Regent",
+  "mass_kg": 1290,
+  "top_speed_class": "S",
+  "stats": {
+    "speed": 10,
+    "acceleration": 9,
+    "handling": 7,
+    "braking": 8,
+    "nitro": 9,
+    "durability": 5
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "Spectre.glb",
+    "SK_LOD0": "SK_Spectre.fbx",
+    "SK_LOD1": "SK_Spectre_LOD1.fbx",
+    "SK_LOD2": "SK_Spectre_LOD2.fbx",
+    "SK_LOD3": "SK_Spectre_LOD3.fbx",
+    "SM_Spectre_Body": "SM_Spectre_Body.fbx",
+    "SM_Spectre_Body_LOD1": "SM_Spectre_Body_LOD1.fbx",
+    "SM_Spectre_Body_LOD2": "SM_Spectre_Body_LOD2.fbx",
+    "SM_Spectre_Body_LOD3": "SM_Spectre_Body_LOD3.fbx",
+    "SM_Spectre_Wheel": "SM_Spectre_Wheel.fbx",
+    "SM_Spectre_WheelR": "SM_Spectre_WheelR.fbx",
+    "SM_Spectre_Wheel_LOD1": "SM_Spectre_Wheel_LOD1.fbx",
+    "SM_Spectre_Wheel_LOD2": "SM_Spectre_Wheel_LOD2.fbx",
+    "SM_Spectre_Wheel_LOD3": "SM_Spectre_Wheel_LOD3.fbx",
+    "SM_Spectre_WheelR_LOD1": "SM_Spectre_WheelR_LOD1.fbx",
+    "SM_Spectre_WheelR_LOD2": "SM_Spectre_WheelR_LOD2.fbx",
+    "SM_Spectre_WheelR_LOD3": "SM_Spectre_WheelR_LOD3.fbx",
+    "SM_Spectre_WheelRear": "SM_Spectre_WheelRear.fbx",
+    "SM_Spectre_WheelRearR": "SM_Spectre_WheelRearR.fbx",
+    "SM_Spectre_WheelRear_LOD1": "SM_Spectre_WheelRear_LOD1.fbx",
+    "SM_Spectre_WheelRear_LOD2": "SM_Spectre_WheelRear_LOD2.fbx",
+    "SM_Spectre_WheelRear_LOD3": "SM_Spectre_WheelRear_LOD3.fbx",
+    "SM_Spectre_WheelRearR_LOD1": "SM_Spectre_WheelRearR_LOD1.fbx",
+    "SM_Spectre_WheelRearR_LOD2": "SM_Spectre_WheelRearR_LOD2.fbx",
+    "SM_Spectre_WheelRearR_LOD3": "SM_Spectre_WheelRearR_LOD3.fbx",
+    "SM_Spectre_Caliper": "SM_Spectre_Caliper.fbx",
+    "SM_Spectre_CaliperR": "SM_Spectre_CaliperR.fbx",
+    "SM_Spectre_CaliperRear": "SM_Spectre_CaliperRear.fbx",
+    "SM_Spectre_CaliperRearR": "SM_Spectre_CaliperRearR.fbx"
+  },
+  "notes": [
+    "Exhausts are TOP-EXIT: exhaust_l/_r sit on the outer tip of each pair on the engine deck and point up and back (dir in car.json). Spawn the nitro flames along that direction; they clear the flying buttresses.",
+    "Twin tail booms with an open channel between them: the brake light bar and engine-bay mesh sit on the channel's front wall, the bridge wing spans the boom tops."
+  ],
+  "paint_setup": {
+    "base_hex": "#0A0A10",
+    "metallic": 0.65,
+    "roughness": 0.24,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.35,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_Spectre_Trim_BC": {
+      "file": "T_Spectre_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Spectre_Trim_N": {
+      "file": "T_Spectre_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Spectre_Trim_ORM": {
+      "file": "T_Spectre_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Spectre_Carbon_N": {
+      "file": "T_Spectre_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_Spectre_Carbon_ORM": {
+      "file": "T_Spectre_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_Spectre_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_Spectre_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 28 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        137.5,
+        -85.0,
+        34.5
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_Spectre_Caliper",
+      "angle_deg": 140
+    },
+    "caliper_fr": {
+      "pos": [
+        137.5,
+        85.0,
+        34.5
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_Spectre_CaliperR",
+      "angle_deg": 140
+    },
+    "caliper_rl": {
+      "pos": [
+        -137.5,
+        -83.0,
+        37.0
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_Spectre_CaliperRear",
+      "angle_deg": 140
+    },
+    "caliper_rr": {
+      "pos": [
+        -137.5,
+        83.0,
+        37.0
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_Spectre_CaliperRearR",
+      "angle_deg": 140
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Spectre they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 57036,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0286,
+      "min_gap_to_floor_m": 0.0149
+    },
+    "floor_min_z": 0.1,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 4002,
+      "outside": 0,
+      "min_clear_to_canopy_m": 0.0195
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 7,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 23863,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 2.29,
+        "dev_p99_deg": 18.36
+      },
+      "LOD1": {
+        "paint_verts": 12135,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 2.53,
+        "dev_p99_deg": 22.82
+      },
+      "LOD2": {
+        "paint_verts": 7388,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 2.76,
+        "dev_p99_deg": 35.65
+      },
+      "LOD3": {
+        "paint_verts": 1738,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 5.78,
+        "dev_p99_deg": 49.24
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    5.06,
+    2.039,
+    1.12
+  ],
+  "body_dims_m": [
+    5.06,
+    2.039,
+    1.034
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 8.6,
+    "floor_shell_min_z": 10.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 89392,
+      "LOD1": 44692,
+      "LOD2": 22346,
+      "LOD3": 8867
+    },
+    "wheel_front": {
+      "LOD0": 5686,
+      "LOD1": 4126,
+      "LOD2": 2162,
+      "LOD3": 1326
+    },
+    "wheel_rear": {
+      "LOD0": 5686,
+      "LOD1": 4126,
+      "LOD2": 2162,
+      "LOD3": 1326
+    },
+    "sk_total": {
+      "LOD0": 113320,
+      "LOD1": 62380,
+      "LOD2": 31138,
+      "LOD3": 14315
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 113320,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 89392,
+        "LOD1": 44692,
+        "LOD2": 22346,
+        "LOD3": 8935
+      },
+      "wheel_front": {
+        "LOD0": 5686,
+        "LOD1": 4126,
+        "LOD2": 2162,
+        "LOD3": 1326
+      },
+      "wheel_rear": {
+        "LOD0": 5686,
+        "LOD1": 4126,
+        "LOD2": 2162,
+        "LOD3": 1326
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 113320
+    }
+  },
+  "normal_check": {
+    "islands": 171,
+    "closed": 146,
+    "flipped": 0,
+    "open": 25
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_Spectre.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Spectre.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.039,
+          1.12
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.12
+        ]
+      },
+      {
+        "file": "SK_Spectre.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Spectre_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Spectre_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.039,
+          1.12
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.12
+        ]
+      },
+      {
+        "file": "SK_Spectre_LOD1.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Spectre_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Spectre_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.039,
+          1.121
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.12
+        ]
+      },
+      {
+        "file": "SK_Spectre_LOD2.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Spectre_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Spectre_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.038,
+          1.121
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.12
+        ]
+      },
+      {
+        "file": "SK_Spectre_LOD3.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.039,
+          1.034
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.034
+        ]
+      },
+      {
+        "file": "SM_Spectre_Body.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.039,
+          1.035
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.034
+        ]
+      },
+      {
+        "file": "SM_Spectre_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.039,
+          1.035
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.034
+        ]
+      },
+      {
+        "file": "SM_Spectre_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          5.06,
+          2.038,
+          1.035
+        ],
+        "expected": [
+          5.06,
+          2.039,
+          1.034
+        ]
+      },
+      {
+        "file": "SM_Spectre_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 13,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_Wheel.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_WheelR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Spectre_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.37,
+        "expected_m": -0.37
+      },
+      {
+        "file": "SM_Spectre_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 6,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Spectre_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0286,
+        "min_gap_to_floor_m": 0.0149
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 4002,
+        "outside": 0,
+        "min_clear_to_canopy_m": 0.0195
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 7,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.0
+      }
+    ],
+    "files": {
+      "SK_Spectre.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.218,
+              3.428,
+              0.835
+            ]
+          },
+          {
+            "name": "SK_Spectre_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.06,
+              2.039,
+              1.034
+            ],
+            "tris": 89392
+          },
+          {
+            "name": "SK_Spectre_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.179,
+              0.068,
+              0.191
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.179,
+              0.068,
+              0.191
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5686
+          },
+          {
+            "name": "SK_Spectre_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5686
+          },
+          {
+            "name": "SK_Spectre_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 5686
+          },
+          {
+            "name": "SK_Spectre_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 5686
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -184.3,
+              22.5,
+              83.52
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -184.3,
+              -22.5,
+              83.52
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.039,
+          1.12
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "wheel_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "caliper_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "caliper_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "exhaust_l": [
+            -184.3,
+            22.5,
+            83.52
+          ],
+          "exhaust_r": [
+            -184.3,
+            -22.5,
+            83.52
+          ]
+        }
+      },
+      "SK_Spectre_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.218,
+              3.428,
+              0.835
+            ]
+          },
+          {
+            "name": "SK_Spectre_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.06,
+              2.039,
+              1.035
+            ],
+            "tris": 44692
+          },
+          {
+            "name": "SK_Spectre_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.179,
+              0.068,
+              0.191
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.179,
+              0.068,
+              0.191
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Spectre_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4126
+          },
+          {
+            "name": "SK_Spectre_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4126
+          },
+          {
+            "name": "SK_Spectre_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 4126
+          },
+          {
+            "name": "SK_Spectre_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 4126
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -184.3,
+              22.5,
+              83.52
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -184.3,
+              -22.5,
+              83.52
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.039,
+          1.12
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "wheel_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "caliper_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "caliper_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "exhaust_l": [
+            -184.3,
+            22.5,
+            83.52
+          ],
+          "exhaust_r": [
+            -184.3,
+            -22.5,
+            83.52
+          ]
+        }
+      },
+      "SK_Spectre_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.218,
+              3.428,
+              0.835
+            ]
+          },
+          {
+            "name": "SK_Spectre_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.06,
+              2.039,
+              1.035
+            ],
+            "tris": 22346
+          },
+          {
+            "name": "SK_Spectre_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.177,
+              0.062,
+              0.191
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.177,
+              0.062,
+              0.191
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2162
+          },
+          {
+            "name": "SK_Spectre_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2162
+          },
+          {
+            "name": "SK_Spectre_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 2162
+          },
+          {
+            "name": "SK_Spectre_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 2162
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -184.3,
+              22.5,
+              83.52
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -184.3,
+              -22.5,
+              83.52
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.039,
+          1.121
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "wheel_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "caliper_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "caliper_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "exhaust_l": [
+            -184.3,
+            22.5,
+            83.52
+          ],
+          "exhaust_r": [
+            -184.3,
+            -22.5,
+            83.52
+          ]
+        }
+      },
+      "SK_Spectre_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.218,
+              3.428,
+              0.835
+            ]
+          },
+          {
+            "name": "SK_Spectre_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              5.06,
+              2.038,
+              1.035
+            ],
+            "tris": 8867
+          },
+          {
+            "name": "SK_Spectre_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.177,
+              0.062,
+              0.191
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.177,
+              0.062,
+              0.191
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Spectre_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1326
+          },
+          {
+            "name": "SK_Spectre_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1326
+          },
+          {
+            "name": "SK_Spectre_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.348,
+              0.74
+            ],
+            "tris": 1326
+          },
+          {
+            "name": "SK_Spectre_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.74,
+              0.348,
+              0.74
+            ],
+            "tris": 1326
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              137.5,
+              85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              137.5,
+              -85.0,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -137.5,
+              83.0,
+              37.0
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -137.5,
+              -83.0,
+              37.0
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -184.3,
+              22.5,
+              83.52
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -184.3,
+              -22.5,
+              83.52
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.038,
+          1.121
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "wheel_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "wheel_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "wheel_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "caliper_fl": [
+            137.5,
+            85.0,
+            34.5
+          ],
+          "caliper_fr": [
+            137.5,
+            -85.0,
+            34.5
+          ],
+          "caliper_rl": [
+            -137.5,
+            83.0,
+            37.0
+          ],
+          "caliper_rr": [
+            -137.5,
+            -83.0,
+            37.0
+          ],
+          "exhaust_l": [
+            -184.3,
+            22.5,
+            83.52
+          ],
+          "exhaust_r": [
+            -184.3,
+            -22.5,
+            83.52
+          ]
+        }
+      },
+      "SM_Spectre_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.06,
+              2.039,
+              1.034
+            ],
+            "tris": 89392
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.039,
+          1.034
+        ]
+      },
+      "SM_Spectre_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.06,
+              2.039,
+              1.035
+            ],
+            "tris": 44692
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.039,
+          1.035
+        ]
+      },
+      "SM_Spectre_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.06,
+              2.039,
+              1.035
+            ],
+            "tris": 22346
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.039,
+          1.035
+        ]
+      },
+      "SM_Spectre_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              5.06,
+              2.038,
+              1.035
+            ],
+            "tris": 8867
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          5.06,
+          2.038,
+          1.035
+        ]
+      },
+      "SM_Spectre_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5686
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 5686
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4126
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2162
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 4126
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 2162
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.268,
+              0.69
+            ],
+            "tris": 1326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.268,
+          0.69
+        ]
+      },
+      "SM_Spectre_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 5686
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.349,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 5686
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.349,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 4126
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.349,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 2162
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.349,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.348,
+              0.74
+            ],
+            "tris": 1326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.348,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 4126
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.349,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.349,
+              0.74
+            ],
+            "tris": 2162
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.349,
+          0.74
+        ]
+      },
+      "SM_Spectre_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.74,
+              0.348,
+              0.74
+            ],
+            "tris": 1326
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.74,
+          0.348,
+          0.74
+        ]
+      },
+      "SM_Spectre_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Spectre_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Spectre_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.179,
+              0.068,
+              0.191
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.179,
+          0.068,
+          0.191
+        ]
+      },
+      "SM_Spectre_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Spectre_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.179,
+              0.068,
+              0.191
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.179,
+          0.068,
+          0.191
+        ]
+      }
+    },
+    "ok": true
+  }
+}

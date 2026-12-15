@@ -1,0 +1,6205 @@
+{
+  "about": "environment/rooftops kit metadata. Sockets/lights in UE space (cm, X fwd, Y right, Z up) relative to the asset pivot. Spans: pivot = start attach point; end_ue_cm = far attach point.",
+  "materials": {
+    "M_Roof_Trim": "T_Roof_Trim_BC (sRGB) / T_Roof_Trim_N (OpenGL, flip green in UE) / T_Roof_Trim_ORM (linear)",
+    "M_Roof_Emissive": "T_Roof_Emissive_E x 8.0",
+    "M_Roof_AviationLight": "T_Roof_Emissive_E x 30.0 (blink)",
+    "M_Roof_Lantern": "T_Roof_Emissive_E x 3.0 (base colour = E too)",
+    "M_Roof_Banner": "T_Roof_Banner_BC + T_Roof_Banner_E x 1.5, two-sided"
+  },
+  "assets": {
+    "SM_Roof_WaterTankWood_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 3756,
+      "ucx": 7,
+      "size_cm": [
+        527.7,
+        493.0,
+        1010.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -255.7,
+          -245.0,
+          0.0
+        ],
+        "max": [
+          272.0,
+          248.0,
+          1010.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 2056,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankWood_A.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankWood_A_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_WaterTankWood_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 2608,
+      "ucx": 1,
+      "size_cm": [
+        731.7,
+        620.0,
+        490.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -326.7,
+          -310.0,
+          0.0
+        ],
+        "max": [
+          405.0,
+          310.0,
+          490.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 1324,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankWood_B.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankWood_B_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_WaterTankSteel_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 3108,
+      "ucx": 5,
+      "size_cm": [
+        476.9,
+        462.2,
+        960.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -214.9,
+          -202.2,
+          0.0
+        ],
+        "max": [
+          262.0,
+          260.0,
+          960.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 884,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankSteel_A.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankSteel_A_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_WaterTankSteel_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1528,
+      "ucx": 3,
+      "size_cm": [
+        754.8,
+        302.5,
+        452.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -355.0,
+          -150.0,
+          0.0
+        ],
+        "max": [
+          399.8,
+          152.5,
+          452.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 436,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankSteel_B.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_WaterTankSteel_B_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_HVAC_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 562,
+      "ucx": 1,
+      "size_cm": [
+        690.0,
+        250.0,
+        227.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -360.0,
+          -125.0,
+          0.0
+        ],
+        "max": [
+          330.0,
+          125.0,
+          227.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_HVAC_A.fbx"
+      ]
+    },
+    "SM_Roof_HVAC_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 802,
+      "ucx": 1,
+      "size_cm": [
+        855.0,
+        170.0,
+        182.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -520.0,
+          -85.0,
+          0.0
+        ],
+        "max": [
+          335.0,
+          85.0,
+          182.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_HVAC_B.fbx"
+      ]
+    },
+    "SM_Roof_HVAC_C": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 378,
+      "ucx": 2,
+      "size_cm": [
+        720.0,
+        270.0,
+        315.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -370.0,
+          -135.0,
+          0.0
+        ],
+        "max": [
+          350.0,
+          135.0,
+          315.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_HVAC_C.fbx"
+      ]
+    },
+    "SM_Roof_HVAC_D": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 812,
+      "ucx": 1,
+      "size_cm": [
+        360.0,
+        160.0,
+        237.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -170.0,
+          -100.0,
+          0.0
+        ],
+        "max": [
+          190.0,
+          60.0,
+          237.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_HVAC_D.fbx"
+      ]
+    },
+    "SM_Roof_HVAC_E": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 298,
+      "ucx": 1,
+      "size_cm": [
+        570.0,
+        247.8,
+        248.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -330.0,
+          -132.8,
+          0.0
+        ],
+        "max": [
+          240.0,
+          115.0,
+          248.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_HVAC_E.fbx"
+      ]
+    },
+    "SM_Roof_HVAC_F": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1008,
+      "ucx": 2,
+      "size_cm": [
+        935.0,
+        260.0,
+        297.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -620.0,
+          -130.0,
+          0.0
+        ],
+        "max": [
+          315.0,
+          130.0,
+          297.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_HVAC_F.fbx"
+      ]
+    },
+    "SM_Roof_Vent_Mushroom": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1304,
+      "ucx": 1,
+      "size_cm": [
+        90.0,
+        90.0,
+        118.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -45.0,
+          -45.0,
+          0.0
+        ],
+        "max": [
+          45.0,
+          45.0,
+          118.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Vent_Mushroom.fbx"
+      ]
+    },
+    "SM_Roof_Vent_Turbine": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1748,
+      "ucx": 1,
+      "size_cm": [
+        75.0,
+        75.0,
+        116.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -37.5,
+          -37.5,
+          0.0
+        ],
+        "max": [
+          37.5,
+          37.5,
+          116.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 884,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Vent_Turbine.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_Vent_Turbine_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_Vent_Gooseneck": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1368,
+      "ucx": 1,
+      "size_cm": [
+        115.5,
+        75.0,
+        134.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -37.5,
+          -37.5,
+          0.0
+        ],
+        "max": [
+          78.0,
+          37.5,
+          134.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Vent_Gooseneck.fbx"
+      ]
+    },
+    "SM_Roof_Vent_LouverBox": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 324,
+      "ucx": 1,
+      "size_cm": [
+        130.0,
+        130.0,
+        150.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -65.0,
+          -65.0,
+          0.0
+        ],
+        "max": [
+          65.0,
+          65.0,
+          150.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Vent_LouverBox.fbx"
+      ]
+    },
+    "SM_Roof_Vent_KitchenFan": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 414,
+      "ucx": 1,
+      "size_cm": [
+        192.0,
+        122.1,
+        117.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -62.0,
+          -61.1,
+          0.0
+        ],
+        "max": [
+          130.0,
+          61.1,
+          117.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Vent_KitchenFan.fbx"
+      ]
+    },
+    "SM_Roof_ExhaustStack_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 896,
+      "ucx": 1,
+      "size_cm": [
+        624.4,
+        582.4,
+        875.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -291.2,
+          -225.0,
+          0.0
+        ],
+        "max": [
+          333.2,
+          357.4,
+          875.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_ExhaustStack_A.fbx"
+      ]
+    },
+    "SM_Roof_ExhaustStack_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 834,
+      "ucx": 1,
+      "size_cm": [
+        335.0,
+        180.0,
+        750.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -205.0,
+          -90.0,
+          0.0
+        ],
+        "max": [
+          130.0,
+          90.0,
+          750.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_ExhaustStack_B.fbx"
+      ]
+    },
+    "SM_Roof_AntennaMast_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1912,
+      "ucx": 1,
+      "size_cm": [
+        220.0,
+        220.0,
+        1727.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -110.0,
+          -110.0,
+          0.0
+        ],
+        "max": [
+          110.0,
+          110.0,
+          1727.6
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            -0.0,
+            1719.2
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            -63.8,
+            717.4
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            -55.2,
+            31.9,
+            717.4
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            55.2,
+            31.9,
+            717.4
+          ]
+        }
+      ],
+      "tris_lod1": 1000,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_AntennaMast_A.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_AntennaMast_A_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_AntennaMast_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 556,
+      "ucx": 1,
+      "size_cm": [
+        300.6,
+        247.8,
+        840.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -140.5,
+          -123.9,
+          0.0
+        ],
+        "max": [
+          160.1,
+          123.9,
+          840.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            -0.0,
+            816.8
+          ]
+        }
+      ],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_AntennaMast_B.fbx"
+      ]
+    },
+    "SM_Roof_AntennaMast_C": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 2848,
+      "ucx": 4,
+      "size_cm": [
+        2177.9,
+        1924.0,
+        3282.8
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -1074.8,
+          -674.4,
+          0.0
+        ],
+        "max": [
+          1103.1,
+          1249.7,
+          3282.8
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            -53.2,
+            1024.0
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            -46.1,
+            26.6,
+            1024.0
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            46.1,
+            26.6,
+            1024.0
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            -53.2,
+            2024.0
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            -46.1,
+            26.6,
+            2024.0
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            46.1,
+            26.6,
+            2024.0
+          ]
+        },
+        {
+          "kind": "aviation_top",
+          "loc": [
+            0.0,
+            -0.0,
+            3271.6
+          ]
+        }
+      ],
+      "tris_lod1": 1340,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_AntennaMast_C.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_AntennaMast_C_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_SatDish_Large": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 816,
+      "ucx": 1,
+      "size_cm": [
+        374.8,
+        364.0,
+        366.2
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -154.1,
+          -182.0,
+          0.0
+        ],
+        "max": [
+          220.7,
+          182.0,
+          366.2
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SatDish_Large.fbx"
+      ]
+    },
+    "SM_Roof_SatDish_SmallCluster": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 2032,
+      "ucx": 1,
+      "size_cm": [
+        270.5,
+        120.0,
+        176.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -130.0,
+          -60.0,
+          0.0
+        ],
+        "max": [
+          140.5,
+          60.0,
+          176.6
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 1132,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SatDish_SmallCluster.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_SatDish_SmallCluster_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_AccessHut_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 470,
+      "ucx": 1,
+      "size_cm": [
+        530.5,
+        352.5,
+        540.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -260.1,
+          -170.0,
+          0.0
+        ],
+        "max": [
+          270.4,
+          182.5,
+          540.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_AccessHut_A.fbx"
+      ]
+    },
+    "SM_Roof_AccessHut_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 686,
+      "ucx": 1,
+      "size_cm": [
+        660.2,
+        462.6,
+        842.4
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -342.2,
+          -212.5,
+          0.0
+        ],
+        "max": [
+          318.0,
+          250.1,
+          842.4
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            180.0,
+            140.0,
+            836.8
+          ]
+        }
+      ],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_AccessHut_B.fbx"
+      ]
+    },
+    "SM_Roof_Helipad": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 11510,
+      "ucx": 10,
+      "size_cm": [
+        2306.0,
+        2639.0,
+        722.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -1153.0,
+          -1153.0,
+          -8.9
+        ],
+        "max": [
+          1153.0,
+          1486.0,
+          713.7
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {
+        "deck_top": {
+          "loc": [
+            0.0,
+            -0.0,
+            240.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            1090.0,
+            -1090.0,
+            707.4
+          ]
+        }
+      ],
+      "decal_suggestions": [
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Skid_Straight_A.fbx",
+          "loc_ue_cm": [
+            -300.0,
+            -150.0,
+            240.0
+          ],
+          "yaw_ue_deg": -10.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Skid_Straight_B.fbx",
+          "loc_ue_cm": [
+            250.0,
+            200.0,
+            240.0
+          ],
+          "yaw_ue_deg": 8.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Tracks_Wet_A.fbx",
+          "loc_ue_cm": [
+            0.0,
+            -550.0,
+            240.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Skid_Burnout_A.fbx",
+          "loc_ue_cm": [
+            400.0,
+            -300.0,
+            240.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_B.fbx",
+          "loc_ue_cm": [
+            -650.0,
+            650.0,
+            240.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Oil_Spot_A.fbx",
+          "loc_ue_cm": [
+            600.0,
+            500.0,
+            240.0
+          ],
+          "yaw_ue_deg": 0.0
+        }
+      ],
+      "tris_lod1": 6162,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Helipad.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_Helipad_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_SignFrame_A": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 928,
+      "ucx": 4,
+      "size_cm": [
+        447.5,
+        1301.0,
+        666.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -290.0,
+          -671.0,
+          0.0
+        ],
+        "max": [
+          157.5,
+          630.0,
+          666.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "sign_face": {
+          "loc": [
+            8.0,
+            -0.0,
+            410.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ],
+          "size_cm": [
+            1200.0,
+            500.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SignFrame_A.fbx"
+      ]
+    },
+    "SM_Roof_SignFrame_B": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1768,
+      "ucx": 2,
+      "size_cm": [
+        476.4,
+        410.0,
+        1328.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -340.0,
+          -205.0,
+          0.0
+        ],
+        "max": [
+          136.4,
+          205.0,
+          1328.7
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {
+        "sign_face": {
+          "loc": [
+            30.0,
+            -0.0,
+            700.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ],
+          "size_cm": [
+            400.0,
+            1200.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            20.0,
+            -0.0,
+            1322.4
+          ]
+        }
+      ],
+      "tris_lod1": 680,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SignFrame_B.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_SignFrame_B_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_SignFrame_C": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1940,
+      "ucx": 7,
+      "size_cm": [
+        557.5,
+        2501.0,
+        1028.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -400.0,
+          -1271.0,
+          0.0
+        ],
+        "max": [
+          157.5,
+          1230.0,
+          1028.7
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {
+        "sign_face": {
+          "loc": [
+            8.0,
+            -0.0,
+            600.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ],
+          "size_cm": [
+            2400.0,
+            800.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            1200.0,
+            1022.4
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            0.0,
+            -1200.0,
+            1022.4
+          ]
+        }
+      ],
+      "tris_lod1": 940,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SignFrame_C.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_SignFrame_C_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_SolarPanel": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 108,
+      "ucx": 1,
+      "size_cm": [
+        210.0,
+        140.0,
+        82.1
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -105.0,
+          -70.0,
+          0.0
+        ],
+        "max": [
+          105.0,
+          70.0,
+          82.1
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SolarPanel.fbx"
+      ]
+    },
+    "SM_Roof_SolarArray": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 972,
+      "ucx": 3,
+      "size_cm": [
+        1170.0,
+        429.0,
+        110.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -530.0,
+          -214.5,
+          0.0
+        ],
+        "max": [
+          640.0,
+          214.5,
+          110.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_SolarArray.fbx"
+      ]
+    },
+    "SM_Roof_Railing_4m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 332,
+      "ucx": 1,
+      "size_cm": [
+        417.0,
+        34.0,
+        112.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -17.0,
+          -17.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          17.0,
+          112.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Railing_4m.fbx"
+      ]
+    },
+    "SM_Roof_Railing_2m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 188,
+      "ucx": 1,
+      "size_cm": [
+        217.0,
+        34.0,
+        112.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -17.0,
+          -17.0,
+          0.0
+        ],
+        "max": [
+          200.0,
+          17.0,
+          112.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            200.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Railing_2m.fbx"
+      ]
+    },
+    "SM_Roof_Railing_4m_Safety": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 332,
+      "ucx": 1,
+      "size_cm": [
+        417.0,
+        34.0,
+        112.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -17.0,
+          -17.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          17.0,
+          112.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Railing_4m_Safety.fbx"
+      ]
+    },
+    "SM_Roof_Railing_Corner": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 376,
+      "ucx": 2,
+      "size_cm": [
+        134.0,
+        117.0,
+        112.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -17.0,
+          -100.0,
+          0.0
+        ],
+        "max": [
+          117.0,
+          17.0,
+          112.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            100.0,
+            -100.0,
+            0.0
+          ],
+          "dir": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Railing_Corner.fbx"
+      ]
+    },
+    "SM_Roof_Railing_EndPost": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 192,
+      "ucx": 0,
+      "size_cm": [
+        34.0,
+        34.0,
+        114.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -17.0,
+          -17.0,
+          0.0
+        ],
+        "max": [
+          17.0,
+          17.0,
+          114.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Railing_EndPost.fbx"
+      ]
+    },
+    "SM_Roof_PipeRun_8m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 456,
+      "ucx": 1,
+      "size_cm": [
+        800.0,
+        170.0,
+        91.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -85.0,
+          0.0
+        ],
+        "max": [
+          800.0,
+          85.0,
+          91.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            800.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_PipeRun_8m.fbx"
+      ]
+    },
+    "SM_Roof_PipeRun_4m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 360,
+      "ucx": 1,
+      "size_cm": [
+        400.0,
+        170.0,
+        91.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -85.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          85.0,
+          91.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_PipeRun_4m.fbx"
+      ]
+    },
+    "SM_Roof_PipeRun_Elbow90": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 696,
+      "ucx": 2,
+      "size_cm": [
+        336.6,
+        336.6,
+        85.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -1.6,
+          -251.6,
+          0.0
+        ],
+        "max": [
+          335.0,
+          85.0,
+          85.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            250.0,
+            -250.0,
+            0.0
+          ],
+          "dir": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_PipeRun_Elbow90.fbx"
+      ]
+    },
+    "SM_Roof_PipeRun_Jump": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1632,
+      "ucx": 1,
+      "size_cm": [
+        400.0,
+        170.0,
+        185.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -85.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          85.0,
+          185.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "tris_lod1": 876,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_PipeRun_Jump.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_PipeRun_Jump_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_CableTray_8m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1128,
+      "ucx": 1,
+      "size_cm": [
+        800.1,
+        70.0,
+        55.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.0,
+          -35.0,
+          0.0
+        ],
+        "max": [
+          800.0,
+          35.0,
+          55.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            800.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_CableTray_8m.fbx"
+      ]
+    },
+    "SM_Roof_CableTray_4m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 876,
+      "ucx": 1,
+      "size_cm": [
+        400.1,
+        70.0,
+        55.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.0,
+          -35.0,
+          0.0
+        ],
+        "max": [
+          400.1,
+          35.0,
+          55.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_CableTray_4m.fbx"
+      ]
+    },
+    "SM_Roof_CoolingTower_Box": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1358,
+      "ucx": 1,
+      "size_cm": [
+        602.0,
+        500.0,
+        590.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -330.0,
+          -260.0,
+          0.0
+        ],
+        "max": [
+          272.0,
+          240.0,
+          590.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_CoolingTower_Box.fbx"
+      ]
+    },
+    "SM_Roof_CoolingTower_Round": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1066,
+      "ucx": 1,
+      "size_cm": [
+        647.0,
+        532.5,
+        510.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -370.0,
+          -260.0,
+          0.0
+        ],
+        "max": [
+          277.0,
+          272.5,
+          510.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_CoolingTower_Round.fbx"
+      ]
+    },
+    "SM_Roof_Duct_4m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 116,
+      "ucx": 1,
+      "size_cm": [
+        400.0,
+        131.0,
+        108.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -65.5,
+          0.0
+        ],
+        "max": [
+          400.0,
+          65.5,
+          108.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Duct_4m.fbx"
+      ]
+    },
+    "SM_Roof_Duct_Elbow90": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 96,
+      "ucx": 1,
+      "size_cm": [
+        148.0,
+        148.0,
+        108.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -100.0,
+          0.0
+        ],
+        "max": [
+          148.0,
+          48.0,
+          108.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            100.0,
+            -100.0,
+            0.0
+          ],
+          "dir": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Duct_Elbow90.fbx"
+      ]
+    },
+    "SM_Roof_Duct_Riser": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 70,
+      "ucx": 1,
+      "size_cm": [
+        120.5,
+        130.0,
+        108.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -50.0,
+          -65.0,
+          0.0
+        ],
+        "max": [
+          70.5,
+          65.0,
+          108.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            70.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Duct_Riser.fbx"
+      ]
+    },
+    "SM_Roof_ConduitBundle_4m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1028,
+      "ucx": 1,
+      "size_cm": [
+        400.0,
+        50.0,
+        23.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -25.0,
+          0.0
+        ],
+        "max": [
+          400.0,
+          25.0,
+          23.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            400.0,
+            -0.0,
+            0.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_ConduitBundle_4m.fbx"
+      ]
+    },
+    "SM_Roof_Hatch": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 196,
+      "ucx": 1,
+      "size_cm": [
+        140.0,
+        130.0,
+        53.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -70.0,
+          -65.0,
+          0.0
+        ],
+        "max": [
+          70.0,
+          65.0,
+          53.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Hatch.fbx"
+      ]
+    },
+    "SM_Roof_Skylight_Lit": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 180,
+      "ucx": 1,
+      "size_cm": [
+        280.0,
+        180.0,
+        97.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -140.0,
+          -90.0,
+          0.0
+        ],
+        "max": [
+          140.0,
+          90.0,
+          97.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Skylight_Lit.fbx"
+      ]
+    },
+    "SM_Roof_Skylight_Dark": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 180,
+      "ucx": 1,
+      "size_cm": [
+        280.0,
+        180.0,
+        97.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -140.0,
+          -90.0,
+          0.0
+        ],
+        "max": [
+          140.0,
+          90.0,
+          97.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Skylight_Dark.fbx"
+      ]
+    },
+    "SM_Roof_StepOver": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 336,
+      "ucx": 1,
+      "size_cm": [
+        354.0,
+        106.0,
+        232.8
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -177.0,
+          -53.0,
+          -5.6
+        ],
+        "max": [
+          177.0,
+          53.0,
+          227.2
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_StepOver.fbx"
+      ]
+    },
+    "SM_Roof_GasBottles": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1976,
+      "ucx": 1,
+      "size_cm": [
+        317.5,
+        78.5,
+        163.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -97.5,
+          -41.0,
+          0.0
+        ],
+        "max": [
+          220.0,
+          37.5,
+          163.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "tris_lod1": 1046,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_GasBottles.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_GasBottles_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_Crates": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 780,
+      "ucx": 1,
+      "size_cm": [
+        261.6,
+        142.5,
+        112.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -134.0,
+          -92.5,
+          -0.5
+        ],
+        "max": [
+          127.5,
+          50.0,
+          112.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Crates.fbx"
+      ]
+    },
+    "SM_Roof_Buckets": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1500,
+      "ucx": 1,
+      "size_cm": [
+        128.9,
+        120.8,
+        52.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -44.4,
+          -56.6,
+          0.0
+        ],
+        "max": [
+          84.6,
+          64.2,
+          52.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Buckets.fbx"
+      ]
+    },
+    "SM_Roof_Tarp": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 1024,
+      "ucx": 1,
+      "size_cm": [
+        262.8,
+        208.0,
+        77.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -129.0,
+          -104.0,
+          0.0
+        ],
+        "max": [
+          133.8,
+          104.0,
+          77.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_Tarp.fbx"
+      ]
+    },
+    "SM_Roof_LaundryLine": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 838,
+      "ucx": 2,
+      "size_cm": [
+        650.0,
+        70.0,
+        195.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -25.0,
+          -35.0,
+          0.0
+        ],
+        "max": [
+          625.0,
+          35.0,
+          195.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_LaundryLine.fbx"
+      ]
+    },
+    "SM_Roof_StringLights_8m": {
+      "group": "roof",
+      "folder": "meshes/roof",
+      "tris_lod0": 2392,
+      "ucx": 2,
+      "size_cm": [
+        854.0,
+        54.0,
+        290.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -27.0,
+          -27.0,
+          0.0
+        ],
+        "max": [
+          827.0,
+          27.0,
+          290.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "end": {
+          "loc": [
+            785.0,
+            -0.0,
+            280.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "tris_lod1": 1248,
+      "files": [
+        "environment/rooftops/meshes/roof/SM_Roof_StringLights_8m.fbx",
+        "environment/rooftops/meshes/roof/SM_Roof_StringLights_8m_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_8m_Taut": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        852.4,
+        38.0,
+        48.9
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -20.0,
+          -42.9
+        ],
+        "max": [
+          826.2,
+          18.0,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            800.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 8,
+        "sag_m": 0.2,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          800,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_8m_Taut.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_8m_Slack": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        852.0,
+        38.0,
+        95.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.0,
+          -20.0,
+          -85.4
+        ],
+        "max": [
+          826.0,
+          18.0,
+          10.1
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            800.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 8,
+        "sag_m": 0.56,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          800,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_8m_Slack.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_12m_Taut": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        1252.4,
+        38.0,
+        60.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -20.0,
+          -54.7
+        ],
+        "max": [
+          1226.2,
+          18.0,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 12,
+        "sag_m": 0.3,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1200,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_12m_Taut.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_12m_Slack": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        1252.0,
+        38.0,
+        128.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.0,
+          -20.0,
+          -118.5
+        ],
+        "max": [
+          1226.0,
+          18.0,
+          10.1
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 12,
+        "sag_m": 0.84,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1200,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_12m_Slack.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_16m_Taut": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        1652.4,
+        38.0,
+        72.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -20.0,
+          -66.5
+        ],
+        "max": [
+          1626.2,
+          18.0,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1600.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 16,
+        "sag_m": 0.4,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1600,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_16m_Taut.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_16m_Slack": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        1652.0,
+        38.0,
+        161.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.0,
+          -20.0,
+          -151.5
+        ],
+        "max": [
+          1626.0,
+          18.0,
+          10.1
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1600.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 16,
+        "sag_m": 1.12,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1600,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_16m_Slack.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_24m_Taut": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1248,
+      "ucx": 0,
+      "size_cm": [
+        2452.4,
+        57.1,
+        96.1
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -28.5,
+          -90.1
+        ],
+        "max": [
+          2426.2,
+          28.5,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2400.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 24,
+        "sag_m": 0.6,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2400,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_24m_Taut.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_24m_Slack": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1248,
+      "ucx": 0,
+      "size_cm": [
+        2452.0,
+        57.1,
+        227.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.0,
+          -28.5,
+          -217.6
+        ],
+        "max": [
+          2426.0,
+          28.5,
+          10.1
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2400.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 24,
+        "sag_m": 1.68,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2400,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_24m_Slack.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_32m_Taut": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1248,
+      "ucx": 0,
+      "size_cm": [
+        3252.4,
+        57.1,
+        119.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -28.5,
+          -113.7
+        ],
+        "max": [
+          3226.2,
+          28.5,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            3200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 32,
+        "sag_m": 0.8,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          3200,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_32m_Taut.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_32m_Slack": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1248,
+      "ucx": 0,
+      "size_cm": [
+        3252.0,
+        57.1,
+        293.8
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.0,
+          -28.5,
+          -283.7
+        ],
+        "max": [
+          3226.0,
+          28.5,
+          10.1
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            3200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 32,
+        "sag_m": 2.24,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          3200,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_32m_Slack.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_16m_Drop2m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1128,
+      "ucx": 0,
+      "size_cm": [
+        1652.0,
+        38.0,
+        251.3
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -25.8,
+          -20.0,
+          -240.1
+        ],
+        "max": [
+          1626.2,
+          18.0,
+          11.2
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1600.0,
+            -0.0,
+            -200.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 16,
+        "sag_m": 0.8,
+        "drop_m": -2.0,
+        "end_ue_cm": [
+          1600,
+          0,
+          -200.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_16m_Drop2m.fbx"
+      ]
+    },
+    "SM_Ovh_CableSpan_24m_Drop3m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1248,
+      "ucx": 0,
+      "size_cm": [
+        2452.0,
+        57.1,
+        361.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -25.8,
+          -28.5,
+          -350.5
+        ],
+        "max": [
+          2426.2,
+          28.5,
+          11.2
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2400.0,
+            -0.0,
+            -300.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 24,
+        "sag_m": 1.2,
+        "drop_m": -3.0,
+        "end_ue_cm": [
+          2400,
+          0,
+          -300.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_CableSpan_24m_Drop3m.fbx"
+      ]
+    },
+    "SM_Ovh_TelecomBundle_12m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1424,
+      "ucx": 0,
+      "size_cm": [
+        1200.7,
+        47.7,
+        94.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.4,
+          -38.7,
+          -93.0
+        ],
+        "max": [
+          1200.4,
+          9.0,
+          0.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 12,
+        "sag_m": 0.54,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1200,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_TelecomBundle_12m.fbx"
+      ]
+    },
+    "SM_Ovh_TelecomBundle_24m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1424,
+      "ucx": 0,
+      "size_cm": [
+        2400.7,
+        47.7,
+        125.9
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.4,
+          -38.7,
+          -124.9
+        ],
+        "max": [
+          2400.4,
+          9.0,
+          0.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2400.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 24,
+        "sag_m": 1.08,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2400,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_TelecomBundle_24m.fbx"
+      ]
+    },
+    "SM_Ovh_LanternString_12m_Red": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 3312,
+      "ucx": 0,
+      "size_cm": [
+        1200.4,
+        44.0,
+        189.4
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.2,
+          -22.0,
+          -188.6
+        ],
+        "max": [
+          1200.2,
+          22.0,
+          0.8
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Lantern"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "lantern",
+          "loc": [
+            102.0,
+            -0.0,
+            -70.0
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            243.0,
+            -0.0,
+            -106.1
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            384.0,
+            -0.0,
+            -120.3
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            525.0,
+            -0.0,
+            -140.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            663.0,
+            -0.0,
+            -127.0
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            804.0,
+            -0.0,
+            -131.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            945.0,
+            -0.0,
+            -102.2
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1083.0,
+            -0.0,
+            -79.7
+          ]
+        }
+      ],
+      "span": {
+        "length_m": 12,
+        "sag_m": 0.9,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1200,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 1616,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_12m_Red.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_12m_Red_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_LanternString_20m_Red": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 5628,
+      "ucx": 0,
+      "size_cm": [
+        2000.4,
+        44.0,
+        245.1
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.2,
+          -22.0,
+          -244.3
+        ],
+        "max": [
+          2000.2,
+          22.0,
+          0.8
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Lantern"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2000.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "lantern",
+          "loc": [
+            100.0,
+            -0.0,
+            -70.5
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            240.0,
+            -0.0,
+            -111.4
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            380.0,
+            -0.0,
+            -134.3
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            525.0,
+            -0.0,
+            -168.2
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            665.0,
+            -0.0,
+            -171.2
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            805.0,
+            -0.0,
+            -196.3
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            945.0,
+            -0.0,
+            -191.5
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1085.0,
+            -0.0,
+            -196.9
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1225.0,
+            -0.0,
+            -184.4
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1365.0,
+            -0.0,
+            -182.0
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1505.0,
+            -0.0,
+            -149.7
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1645.0,
+            -0.0,
+            -139.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1785.0,
+            -0.0,
+            -99.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1925.0,
+            -0.0,
+            -69.7
+          ]
+        }
+      ],
+      "span": {
+        "length_m": 20,
+        "sag_m": 1.5,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2000,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 2756,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Red_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_LanternString_12m_Neon": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 3312,
+      "ucx": 0,
+      "size_cm": [
+        1200.4,
+        44.0,
+        189.4
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.2,
+          -22.0,
+          -188.6
+        ],
+        "max": [
+          1200.2,
+          22.0,
+          0.8
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Lantern"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1200.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "lantern",
+          "loc": [
+            102.0,
+            -0.0,
+            -70.0
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            243.0,
+            -0.0,
+            -106.1
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            384.0,
+            -0.0,
+            -120.3
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            525.0,
+            -0.0,
+            -140.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            663.0,
+            -0.0,
+            -127.0
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            804.0,
+            -0.0,
+            -131.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            945.0,
+            -0.0,
+            -102.2
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1083.0,
+            -0.0,
+            -79.7
+          ]
+        }
+      ],
+      "span": {
+        "length_m": 12,
+        "sag_m": 0.9,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1200,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 1616,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_12m_Neon.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_12m_Neon_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_LanternString_20m_Neon": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 5628,
+      "ucx": 0,
+      "size_cm": [
+        2000.4,
+        44.0,
+        245.1
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.2,
+          -22.0,
+          -244.3
+        ],
+        "max": [
+          2000.2,
+          22.0,
+          0.8
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Lantern"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2000.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "lantern",
+          "loc": [
+            100.0,
+            -0.0,
+            -70.5
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            240.0,
+            -0.0,
+            -111.4
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            380.0,
+            -0.0,
+            -134.3
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            525.0,
+            -0.0,
+            -168.2
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            665.0,
+            -0.0,
+            -171.2
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            805.0,
+            -0.0,
+            -196.3
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            945.0,
+            -0.0,
+            -191.5
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1085.0,
+            -0.0,
+            -196.9
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1225.0,
+            -0.0,
+            -184.4
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1365.0,
+            -0.0,
+            -182.0
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1505.0,
+            -0.0,
+            -149.7
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1645.0,
+            -0.0,
+            -139.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1785.0,
+            -0.0,
+            -99.6
+          ]
+        },
+        {
+          "kind": "lantern",
+          "loc": [
+            1925.0,
+            -0.0,
+            -69.7
+          ]
+        }
+      ],
+      "span": {
+        "length_m": 20,
+        "sag_m": 1.5,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2000,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 2756,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_LanternString_20m_Neon_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_BulbString_16m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 3464,
+      "ucx": 0,
+      "size_cm": [
+        1600.3,
+        10.0,
+        118.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -0.1,
+          -5.0,
+          -118.0
+        ],
+        "max": [
+          1600.1,
+          5.0,
+          0.6
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1600.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 16,
+        "sag_m": 1.0,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1600,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 1824,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_BulbString_16m.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_BulbString_16m_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_Banner_Blank": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 300,
+      "ucx": 0,
+      "size_cm": [
+        8.0,
+        112.0,
+        231.3
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -3.8,
+          -56.0,
+          -231.0
+        ],
+        "max": [
+          4.2,
+          56.0,
+          0.3
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "attach": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_Banner_Blank.fbx"
+      ]
+    },
+    "SM_Ovh_Banner_LanternNights": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 300,
+      "ucx": 0,
+      "size_cm": [
+        8.0,
+        112.0,
+        231.3
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -3.8,
+          -56.0,
+          -231.0
+        ],
+        "max": [
+          4.2,
+          56.0,
+          0.3
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "attach": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_Banner_LanternNights.fbx"
+      ]
+    },
+    "SM_Ovh_Banner_NeonTide": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 300,
+      "ucx": 0,
+      "size_cm": [
+        8.0,
+        112.0,
+        231.3
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -3.8,
+          -56.0,
+          -231.0
+        ],
+        "max": [
+          4.2,
+          56.0,
+          0.3
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "attach": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_Banner_NeonTide.fbx"
+      ]
+    },
+    "SM_Ovh_Banner_MidnightMarket": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 300,
+      "ucx": 0,
+      "size_cm": [
+        8.0,
+        112.0,
+        231.3
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -3.8,
+          -56.0,
+          -231.0
+        ],
+        "max": [
+          4.2,
+          56.0,
+          0.3
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "attach": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_Banner_MidnightMarket.fbx"
+      ]
+    },
+    "SM_Ovh_BannerPolePair": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 588,
+      "ucx": 0,
+      "size_cm": [
+        11.5,
+        240.0,
+        240.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -8.0,
+          -120.0,
+          -230.0
+        ],
+        "max": [
+          3.5,
+          120.0,
+          10.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "pole_mount": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_BannerPolePair.fbx"
+      ]
+    },
+    "SM_Ovh_BannerSpan_16m_QuorvaneCup": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 908,
+      "ucx": 0,
+      "size_cm": [
+        1652.4,
+        10.2,
+        246.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -5.3,
+          -241.0
+        ],
+        "max": [
+          1626.2,
+          4.9,
+          5.6
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1600.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "start_lower": {
+          "loc": [
+            0.0,
+            -0.0,
+            -210.0
+          ]
+        },
+        "end_lower": {
+          "loc": [
+            1600.0,
+            -0.0,
+            -210.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 16,
+        "sag_m": 0.35,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1600,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_BannerSpan_16m_QuorvaneCup.fbx"
+      ]
+    },
+    "SM_Ovh_BannerSpan_16m_Blank": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 908,
+      "ucx": 0,
+      "size_cm": [
+        1652.4,
+        10.2,
+        246.6
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -5.3,
+          -241.0
+        ],
+        "max": [
+          1626.2,
+          4.9,
+          5.6
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Banner"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            1600.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "start_lower": {
+          "loc": [
+            0.0,
+            -0.0,
+            -210.0
+          ]
+        },
+        "end_lower": {
+          "loc": [
+            1600.0,
+            -0.0,
+            -210.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "span": {
+        "length_m": 16,
+        "sag_m": 0.35,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          1600,
+          0,
+          0.0
+        ]
+      },
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_BannerSpan_16m_Blank.fbx"
+      ]
+    },
+    "SM_Ovh_TrafficSpan_20m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1864,
+      "ucx": 0,
+      "size_cm": [
+        2052.4,
+        91.0,
+        221.7
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -45.5,
+          -215.8
+        ],
+        "max": [
+          2026.2,
+          45.5,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2000.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "start_tether": {
+          "loc": [
+            0.0,
+            -0.0,
+            -175.0
+          ]
+        },
+        "end_tether": {
+          "loc": [
+            2000.0,
+            -0.0,
+            -175.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "signal_red",
+          "loc": [
+            640.0,
+            24.0,
+            -108.5
+          ]
+        },
+        {
+          "kind": "signal_green",
+          "loc": [
+            640.0,
+            -24.0,
+            -170.5
+          ]
+        },
+        {
+          "kind": "signal_green",
+          "loc": [
+            1240.0,
+            24.0,
+            -174.1
+          ]
+        },
+        {
+          "kind": "signal_red",
+          "loc": [
+            1240.0,
+            -24.0,
+            -112.1
+          ]
+        }
+      ],
+      "span": {
+        "length_m": 20,
+        "sag_m": 0.5,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2000,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 868,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_TrafficSpan_20m.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_TrafficSpan_20m_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_TrafficSpan_28m": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 2482,
+      "ucx": 0,
+      "size_cm": [
+        2852.4,
+        91.0,
+        241.9
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -26.2,
+          -45.5,
+          -236.0
+        ],
+        "max": [
+          2826.2,
+          45.5,
+          5.9
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "start": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "end": {
+          "loc": [
+            2800.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "start_tether": {
+          "loc": [
+            0.0,
+            -0.0,
+            -175.0
+          ]
+        },
+        "end_tether": {
+          "loc": [
+            2800.0,
+            -0.0,
+            -175.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "signal_red",
+          "loc": [
+            700.0,
+            24.0,
+            -117.5
+          ]
+        },
+        {
+          "kind": "signal_green",
+          "loc": [
+            700.0,
+            -24.0,
+            -179.5
+          ]
+        },
+        {
+          "kind": "signal_green",
+          "loc": [
+            1400.0,
+            24.0,
+            -197.0
+          ]
+        },
+        {
+          "kind": "signal_red",
+          "loc": [
+            1400.0,
+            -24.0,
+            -135.0
+          ]
+        },
+        {
+          "kind": "signal_red",
+          "loc": [
+            2100.0,
+            24.0,
+            -117.5
+          ]
+        },
+        {
+          "kind": "signal_green",
+          "loc": [
+            2100.0,
+            -24.0,
+            -179.5
+          ]
+        }
+      ],
+      "span": {
+        "length_m": 28,
+        "sag_m": 0.7,
+        "drop_m": 0.0,
+        "end_ue_cm": [
+          2800,
+          0,
+          0.0
+        ]
+      },
+      "tris_lod1": 1190,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_TrafficSpan_28m.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_TrafficSpan_28m_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_UtilityPole_A": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 2040,
+      "ucx": 1,
+      "size_cm": [
+        91.0,
+        240.0,
+        1106.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -34.0,
+          -120.0,
+          0.0
+        ],
+        "max": [
+          57.0,
+          120.0,
+          1106.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "wire_top_0": {
+          "loc": [
+            17.5,
+            110.0,
+            1080.0
+          ]
+        },
+        "wire_top_1": {
+          "loc": [
+            17.5,
+            45.0,
+            1080.0
+          ]
+        },
+        "wire_top_2": {
+          "loc": [
+            17.5,
+            -45.0,
+            1080.0
+          ]
+        },
+        "wire_top_3": {
+          "loc": [
+            17.5,
+            -110.0,
+            1080.0
+          ]
+        },
+        "wire_mid_0": {
+          "loc": [
+            17.5,
+            80.0,
+            1000.0
+          ]
+        },
+        "wire_mid_1": {
+          "loc": [
+            17.5,
+            -80.0,
+            1000.0
+          ]
+        },
+        "secondary_0": {
+          "loc": [
+            27.0,
+            -0.0,
+            810.0
+          ]
+        },
+        "secondary_1": {
+          "loc": [
+            27.0,
+            -0.0,
+            840.0
+          ]
+        },
+        "secondary_2": {
+          "loc": [
+            27.0,
+            -0.0,
+            870.0
+          ]
+        },
+        "telecom": {
+          "loc": [
+            22.0,
+            -0.0,
+            660.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "tris_lod1": 1124,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_UtilityPole_A.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_UtilityPole_A_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_UtilityPole_B": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 4364,
+      "ucx": 1,
+      "size_cm": [
+        125.0,
+        240.0,
+        1156.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -34.0,
+          -120.0,
+          0.0
+        ],
+        "max": [
+          91.0,
+          120.0,
+          1156.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "wire_top_0": {
+          "loc": [
+            18.0,
+            105.0,
+            1130.0
+          ]
+        },
+        "wire_top_1": {
+          "loc": [
+            18.0,
+            -0.0,
+            1130.0
+          ]
+        },
+        "wire_top_2": {
+          "loc": [
+            18.0,
+            -105.0,
+            1130.0
+          ]
+        },
+        "secondary_0": {
+          "loc": [
+            27.0,
+            -0.0,
+            675.0
+          ]
+        },
+        "secondary_1": {
+          "loc": [
+            27.0,
+            -0.0,
+            702.0
+          ]
+        },
+        "secondary_2": {
+          "loc": [
+            27.0,
+            -0.0,
+            729.0
+          ]
+        },
+        "lantern_hook": {
+          "loc": [
+            90.0,
+            -0.0,
+            515.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "tris_lod1": 1388,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_UtilityPole_B.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_UtilityPole_B_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_UtilityPole_C": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1284,
+      "ucx": 1,
+      "size_cm": [
+        202.0,
+        320.0,
+        1005.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -42.0,
+          -160.0,
+          0.0
+        ],
+        "max": [
+          160.0,
+          160.0,
+          1005.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "wire_top_0": {
+          "loc": [
+            16.0,
+            145.0,
+            996.0
+          ]
+        },
+        "wire_top_1": {
+          "loc": [
+            16.0,
+            50.0,
+            996.0
+          ]
+        },
+        "wire_top_2": {
+          "loc": [
+            16.0,
+            -50.0,
+            996.0
+          ]
+        },
+        "wire_top_3": {
+          "loc": [
+            16.0,
+            -145.0,
+            996.0
+          ]
+        },
+        "telecom": {
+          "loc": [
+            25.0,
+            -0.0,
+            700.0
+          ]
+        },
+        "blade_sign": {
+          "loc": [
+            110.0,
+            -0.0,
+            445.0
+          ],
+          "dir": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_UtilityPole_C.fbx"
+      ]
+    },
+    "SM_Ovh_TransformerCan": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1788,
+      "ucx": 0,
+      "size_cm": [
+        95.0,
+        79.8,
+        155.0
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          0.0,
+          -39.9,
+          -57.5
+        ],
+        "max": [
+          95.0,
+          39.9,
+          97.5
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {
+        "pole_mount": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        "hv_terminal": {
+          "loc": [
+            56.0,
+            -0.0,
+            105.5
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "tris_lod1": 924,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_TransformerCan.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_TransformerCan_LOD1.fbx"
+      ]
+    },
+    "SM_Ovh_TransformerBox": {
+      "group": "overhead",
+      "folder": "meshes/overhead",
+      "tris_lod0": 1592,
+      "ucx": 0,
+      "size_cm": [
+        131.6,
+        107.0,
+        233.9
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -1.6,
+          -53.0,
+          -71.9
+        ],
+        "max": [
+          130.0,
+          54.0,
+          162.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {
+        "pole_mount": {
+          "loc": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        }
+      },
+      "lights_ue_cm": [],
+      "tris_lod1": 572,
+      "files": [
+        "environment/rooftops/meshes/overhead/SM_Ovh_TransformerBox.fbx",
+        "environment/rooftops/meshes/overhead/SM_Ovh_TransformerBox_LOD1.fbx"
+      ]
+    },
+    "SM_Roof_Cluster_A_OldQuarter": {
+      "group": "clusters",
+      "folder": "meshes/clusters",
+      "tris_lod0": 33034,
+      "ucx": 42,
+      "size_cm": [
+        1870.2,
+        1697.0,
+        1010.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -917.0,
+          -820.0,
+          -0.5
+        ],
+        "max": [
+          953.2,
+          877.0,
+          1010.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "layout": [
+        {
+          "asset": "SM_Roof_WaterTankWood_A",
+          "loc_ue_cm": [
+            -580.0,
+            -480.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_AccessHut_A",
+          "loc_ue_cm": [
+            460.0,
+            460.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_D",
+          "loc_ue_cm": [
+            -560.0,
+            660.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_D",
+          "loc_ue_cm": [
+            -160.0,
+            660.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_ExhaustStack_A",
+          "loc_ue_cm": [
+            620.0,
+            -520.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SatDish_SmallCluster",
+          "loc_ue_cm": [
+            -100.0,
+            -760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_LaundryLine",
+          "loc_ue_cm": [
+            -260.0,
+            -100.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_StringLights_8m",
+          "loc_ue_cm": [
+            -780.0,
+            210.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Skylight_Lit",
+          "loc_ue_cm": [
+            50.0,
+            360.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Skylight_Dark",
+          "loc_ue_cm": [
+            -380.0,
+            360.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_KitchenFan",
+          "loc_ue_cm": [
+            800.0,
+            100.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_Vent_LouverBox",
+          "loc_ue_cm": [
+            830.0,
+            770.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_ConduitBundle_4m",
+          "loc_ue_cm": [
+            30.0,
+            790.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_ConduitBundle_4m",
+          "loc_ue_cm": [
+            30.0,
+            790.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_CableTray_4m",
+          "loc_ue_cm": [
+            -700.0,
+            -190.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_CableTray_4m",
+          "loc_ue_cm": [
+            -300.0,
+            -190.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Hatch",
+          "loc_ue_cm": [
+            -180.0,
+            -420.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_GasBottles",
+          "loc_ue_cm": [
+            220.0,
+            140.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Crates",
+          "loc_ue_cm": [
+            -730.0,
+            -60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Buckets",
+          "loc_ue_cm": [
+            -500.0,
+            -60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Tarp",
+          "loc_ue_cm": [
+            60.0,
+            -440.0,
+            0.0
+          ],
+          "yaw_ue_deg": -15.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Mushroom",
+          "loc_ue_cm": [
+            300.0,
+            -220.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Turbine",
+          "loc_ue_cm": [
+            40.0,
+            60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Turbine",
+          "loc_ue_cm": [
+            -60.0,
+            60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Gooseneck",
+          "loc_ue_cm": [
+            -660.0,
+            380.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Buckets",
+          "loc_ue_cm": [
+            800.0,
+            -90.0,
+            0.0
+          ],
+          "yaw_ue_deg": -200.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -500.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -100.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            300.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            700.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            460.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            60.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            -340.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            -900.0,
+            -740.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        }
+      ],
+      "decal_suggestions": [
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_A.fbx",
+          "loc_ue_cm": [
+            -250.0,
+            160.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_D.fbx",
+          "loc_ue_cm": [
+            400.0,
+            -100.0,
+            0.0
+          ],
+          "yaw_ue_deg": -40.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_F.fbx",
+          "loc_ue_cm": [
+            -600.0,
+            440.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Oil_Spot_A.fbx",
+          "loc_ue_cm": [
+            -160.0,
+            520.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        }
+      ],
+      "tris_lod1": 17568,
+      "files": [
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_A_OldQuarter.glb"
+      ]
+    },
+    "SM_Roof_Cluster_B_Telecom": {
+      "group": "clusters",
+      "folder": "meshes/clusters",
+      "tris_lod0": 24774,
+      "ucx": 33,
+      "size_cm": [
+        1820.3,
+        1742.3,
+        1728.1
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -917.0,
+          -865.3,
+          -0.5
+        ],
+        "max": [
+          903.3,
+          877.0,
+          1727.6
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_AviationLight",
+        "M_Roof_Emissive"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            550.0,
+            -450.0,
+            1719.2
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            550.0,
+            -513.8,
+            717.4
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            494.8,
+            -418.1,
+            717.4
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            605.2,
+            -418.1,
+            717.4
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            280.0,
+            -420.0,
+            836.8
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            -300.0,
+            660.0,
+            816.8
+          ]
+        },
+        {
+          "kind": "aviation",
+          "loc": [
+            780.0,
+            -760.0,
+            816.8
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "asset": "SM_Roof_AntennaMast_A",
+          "loc_ue_cm": [
+            550.0,
+            -450.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_AccessHut_B",
+          "loc_ue_cm": [
+            100.0,
+            -560.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SatDish_Large",
+          "loc_ue_cm": [
+            -550.0,
+            -500.0,
+            0.0
+          ],
+          "yaw_ue_deg": -200.0
+        },
+        {
+          "asset": "SM_Roof_SatDish_Large",
+          "loc_ue_cm": [
+            -600.0,
+            100.0,
+            0.0
+          ],
+          "yaw_ue_deg": -160.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_B",
+          "loc_ue_cm": [
+            540.0,
+            520.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_AntennaMast_B",
+          "loc_ue_cm": [
+            -300.0,
+            660.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_AntennaMast_B",
+          "loc_ue_cm": [
+            780.0,
+            -760.0,
+            0.0
+          ],
+          "yaw_ue_deg": -40.0
+        },
+        {
+          "asset": "SM_Roof_SatDish_SmallCluster",
+          "loc_ue_cm": [
+            -260.0,
+            -20.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SatDish_SmallCluster",
+          "loc_ue_cm": [
+            720.0,
+            100.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_SolarPanel",
+          "loc_ue_cm": [
+            -780.0,
+            750.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SolarPanel",
+          "loc_ue_cm": [
+            -560.0,
+            750.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SolarPanel",
+          "loc_ue_cm": [
+            -780.0,
+            560.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SolarPanel",
+          "loc_ue_cm": [
+            -560.0,
+            560.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_CableTray_8m",
+          "loc_ue_cm": [
+            -400.0,
+            -240.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_CableTray_4m",
+          "loc_ue_cm": [
+            420.0,
+            -240.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_CableTray_4m",
+          "loc_ue_cm": [
+            80.0,
+            -200.0,
+            0.0
+          ],
+          "yaw_ue_deg": 90.0
+        },
+        {
+          "asset": "SM_Roof_ConduitBundle_4m",
+          "loc_ue_cm": [
+            240.0,
+            30.0,
+            0.0
+          ],
+          "yaw_ue_deg": 90.0
+        },
+        {
+          "asset": "SM_Roof_ConduitBundle_4m",
+          "loc_ue_cm": [
+            80.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_Vent_KitchenFan",
+          "loc_ue_cm": [
+            460.0,
+            320.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Hatch",
+          "loc_ue_cm": [
+            -460.0,
+            400.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Skylight_Dark",
+          "loc_ue_cm": [
+            -140.0,
+            440.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Crates",
+          "loc_ue_cm": [
+            460.0,
+            160.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Mushroom",
+          "loc_ue_cm": [
+            -60.0,
+            120.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Gooseneck",
+          "loc_ue_cm": [
+            820.0,
+            340.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_GasBottles",
+          "loc_ue_cm": [
+            -560.0,
+            -800.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -500.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -100.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            300.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            700.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            460.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            60.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            -340.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            -900.0,
+            -740.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        }
+      ],
+      "decal_suggestions": [
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_B.fbx",
+          "loc_ue_cm": [
+            0.0,
+            -60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_E.fbx",
+          "loc_ue_cm": [
+            -340.0,
+            540.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_C.fbx",
+          "loc_ue_cm": [
+            600.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        }
+      ],
+      "tris_lod1": 12640,
+      "files": [
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_B_Telecom.glb"
+      ]
+    },
+    "SM_Roof_Cluster_C_Plant": {
+      "group": "clusters",
+      "folder": "meshes/clusters",
+      "tris_lod0": 23532,
+      "ucx": 32,
+      "size_cm": [
+        1865.0,
+        1754.0,
+        750.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -945.0,
+          -877.0,
+          -0.5
+        ],
+        "max": [
+          920.0,
+          877.0,
+          750.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim"
+      ],
+      "sockets_ue_cm": {},
+      "lights_ue_cm": [],
+      "layout": [
+        {
+          "asset": "SM_Roof_CoolingTower_Box",
+          "loc_ue_cm": [
+            -500.0,
+            -460.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_CoolingTower_Round",
+          "loc_ue_cm": [
+            240.0,
+            -500.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_F",
+          "loc_ue_cm": [
+            300.0,
+            540.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_ExhaustStack_B",
+          "loc_ue_cm": [
+            -740.0,
+            600.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_C",
+          "loc_ue_cm": [
+            -320.0,
+            220.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_PipeRun_8m",
+          "loc_ue_cm": [
+            -800.0,
+            -60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_PipeRun_Jump",
+          "loc_ue_cm": [
+            0.0,
+            -60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_PipeRun_4m",
+          "loc_ue_cm": [
+            400.0,
+            -60.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Duct_Riser",
+          "loc_ue_cm": [
+            800.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_Duct_4m",
+          "loc_ue_cm": [
+            730.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_Duct_4m",
+          "loc_ue_cm": [
+            330.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_ConduitBundle_4m",
+          "loc_ue_cm": [
+            520.0,
+            790.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_LouverBox",
+          "loc_ue_cm": [
+            830.0,
+            -300.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_KitchenFan",
+          "loc_ue_cm": [
+            800.0,
+            -730.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_Crates",
+          "loc_ue_cm": [
+            760.0,
+            -500.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_GasBottles",
+          "loc_ue_cm": [
+            -100.0,
+            790.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Buckets",
+          "loc_ue_cm": [
+            220.0,
+            760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Hatch",
+          "loc_ue_cm": [
+            -460.0,
+            760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Mushroom",
+          "loc_ue_cm": [
+            -180.0,
+            -200.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Turbine",
+          "loc_ue_cm": [
+            650.0,
+            -190.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Gooseneck",
+          "loc_ue_cm": [
+            680.0,
+            -340.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Mushroom",
+          "loc_ue_cm": [
+            -800.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Buckets",
+          "loc_ue_cm": [
+            -300.0,
+            760.0,
+            0.0
+          ],
+          "yaw_ue_deg": -120.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -500.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -100.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            300.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            700.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -500.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -100.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            300.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        }
+      ],
+      "decal_suggestions": [
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_C.fbx",
+          "loc_ue_cm": [
+            -500.0,
+            90.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_G.fbx",
+          "loc_ue_cm": [
+            100.0,
+            400.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Oil_Stain_Large_A.fbx",
+          "loc_ue_cm": [
+            400.0,
+            700.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Oil_Drips_A.fbx",
+          "loc_ue_cm": [
+            -740.0,
+            460.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        }
+      ],
+      "tris_lod1": 12520,
+      "files": [
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_C_Plant.glb"
+      ]
+    },
+    "SM_Roof_Cluster_D_Billboard": {
+      "group": "clusters",
+      "folder": "meshes/clusters",
+      "tris_lod0": 23698,
+      "ucx": 36,
+      "size_cm": [
+        1674.5,
+        1754.0,
+        960.5
+      ],
+      "bounds_ue_cm": {
+        "min": [
+          -917.0,
+          -877.0,
+          -0.5
+        ],
+        "max": [
+          757.5,
+          877.0,
+          960.0
+        ]
+      },
+      "materials": [
+        "M_Roof_Trim",
+        "M_Roof_Emissive",
+        "M_Roof_AviationLight"
+      ],
+      "sockets_ue_cm": {
+        "sign_face": {
+          "loc": [
+            608.0,
+            -0.0,
+            410.0
+          ],
+          "dir": [
+            1.0,
+            -0.0,
+            0.0
+          ],
+          "size_cm": [
+            1200.0,
+            500.0
+          ]
+        }
+      },
+      "lights_ue_cm": [
+        {
+          "kind": "aviation",
+          "loc": [
+            -740.0,
+            50.0,
+            816.8
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "asset": "SM_Roof_SignFrame_A",
+          "loc_ue_cm": [
+            600.0,
+            -0.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_WaterTankSteel_A",
+          "loc_ue_cm": [
+            -520.0,
+            -460.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_A",
+          "loc_ue_cm": [
+            -460.0,
+            480.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_HVAC_E",
+          "loc_ue_cm": [
+            0.0,
+            120.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_AntennaMast_B",
+          "loc_ue_cm": [
+            -740.0,
+            50.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SatDish_SmallCluster",
+          "loc_ue_cm": [
+            -520.0,
+            -140.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_ConduitBundle_4m",
+          "loc_ue_cm": [
+            300.0,
+            720.0,
+            0.0
+          ],
+          "yaw_ue_deg": -180.0
+        },
+        {
+          "asset": "SM_Roof_CableTray_4m",
+          "loc_ue_cm": [
+            -100.0,
+            -760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_PipeRun_4m",
+          "loc_ue_cm": [
+            -780.0,
+            760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Turbine",
+          "loc_ue_cm": [
+            80.0,
+            -300.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Mushroom",
+          "loc_ue_cm": [
+            -80.0,
+            -600.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_Gooseneck",
+          "loc_ue_cm": [
+            180.0,
+            660.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Skylight_Lit",
+          "loc_ue_cm": [
+            -420.0,
+            120.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Hatch",
+          "loc_ue_cm": [
+            -200.0,
+            -120.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Crates",
+          "loc_ue_cm": [
+            120.0,
+            -620.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_GasBottles",
+          "loc_ue_cm": [
+            -400.0,
+            -760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Buckets",
+          "loc_ue_cm": [
+            180.0,
+            -460.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Tarp",
+          "loc_ue_cm": [
+            -120.0,
+            -360.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_LouverBox",
+          "loc_ue_cm": [
+            230.0,
+            340.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Vent_KitchenFan",
+          "loc_ue_cm": [
+            -720.0,
+            260.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_SolarPanel",
+          "loc_ue_cm": [
+            -240.0,
+            280.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -500.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -100.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            300.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            700.0,
+            -860.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            860.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            460.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            60.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_4m",
+          "loc_ue_cm": [
+            -900.0,
+            -340.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        },
+        {
+          "asset": "SM_Roof_Railing_EndPost",
+          "loc_ue_cm": [
+            -900.0,
+            -740.0,
+            0.0
+          ],
+          "yaw_ue_deg": -90.0
+        }
+      ],
+      "decal_suggestions": [
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_H.fbx",
+          "loc_ue_cm": [
+            -150.0,
+            560.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_A.fbx",
+          "loc_ue_cm": [
+            200.0,
+            -200.0,
+            0.0
+          ],
+          "yaw_ue_deg": -70.0
+        },
+        {
+          "asset": "environment/road_detail/meshes/decals/SM_Decal_Puddle_D.fbx",
+          "loc_ue_cm": [
+            -600.0,
+            -760.0,
+            0.0
+          ],
+          "yaw_ue_deg": 0.0
+        }
+      ],
+      "tris_lod1": 11536,
+      "files": [
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard_LOD1.fbx",
+        "environment/rooftops/meshes/clusters/SM_Roof_Cluster_D_Billboard.glb"
+      ]
+    }
+  }
+}

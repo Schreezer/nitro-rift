@@ -1,0 +1,3981 @@
+{
+  "building": "SM_Env_FacBld_OfficeBlock",
+  "about": "UE space (cm). Pivot = front-left corner of the footprint at ground level; the front facade runs along +X and faces +Y. Spawn each module FBX (environment/facades/modules/<module>.fbx) at location_cm with yaw_deg (pitch/roll 0, scale 1) relative to the building actor to rebuild the merged mesh as instances (ISM/HISM per module, or a PCG/Blueprint builder). Per-instance variety: custom_data = [interior_cell_offset, sign_cell_v, sign_cell_h] -> PerInstanceCustomData 0..2 (NumCustomDataFloats = 3), read in M_FacadeInterior / M_FacadeNeon as described in MANIFEST.part.md; with them the instanced building matches the merged FBX exactly (geometry and UVs).",
+  "footprint_cm": [
+    2000,
+    1600
+  ],
+  "floors": 8,
+  "height_cm": 3327.0,
+  "height_note": "height_cm = top of the parapet; overall_height_cm = highest point incl. roof hut / vents / signs",
+  "overall_height_cm": 3575.0,
+  "chamfer_cm": 0,
+  "interior_cells": [
+    2,
+    3,
+    6,
+    9,
+    11,
+    2,
+    3,
+    11
+  ],
+  "tris_lod0": 17896,
+  "tris_lod1": 7328,
+  "module_counts": {
+    "SM_Env_Fac_Awning_Metal_4m": 2,
+    "SM_Env_Fac_BladeSign_Tall_B": 1,
+    "SM_Env_Fac_Corner_Outer_Alu": 32,
+    "SM_Env_Fac_GF_AlleyGate_4m": 1,
+    "SM_Env_Fac_GF_Garage_4m": 3,
+    "SM_Env_Fac_GF_Garage_4m_Open": 1,
+    "SM_Env_Fac_GF_Lobby_4m": 2,
+    "SM_Env_Fac_GF_Shopfront_4m_A": 2,
+    "SM_Env_Fac_GF_Shopfront_4m_B": 1,
+    "SM_Env_Fac_GF_Shopfront_4m_C": 1,
+    "SM_Env_Fac_GF_ShutterShop_4m": 2,
+    "SM_Env_Fac_GF_Wall_4m": 5,
+    "SM_Env_Fac_LEDScreen_4x6": 1,
+    "SM_Env_Fac_Parapet_Plain_4m": 18,
+    "SM_Env_Fac_Parapet_Plain_Corner": 4,
+    "SM_Env_Fac_Roof_Slab_4x4": 20,
+    "SM_Env_Fac_Roof_StairHut": 1,
+    "SM_Env_Fac_Roof_Vents": 3,
+    "SM_Env_Fac_UtilityBox": 1,
+    "SM_Env_Fac_WallLamp": 2,
+    "SM_Env_Fac_WallLamp_Cyan": 2,
+    "SM_Env_Fac_Win_Fins_4m": 28,
+    "SM_Env_Fac_Win_Grid_4m": 58,
+    "SM_Env_Fac_Win_Louver_4m": 5,
+    "SM_Env_Fac_Win_Ribbon_4m": 35
+  },
+  "placements": [
+    {
+      "module": "SM_Env_Fac_GF_Shopfront_4m_C",
+      "location_cm": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": 3,
+      "custom_data": [
+        0.0,
+        -1.0,
+        3.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Lobby_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Lobby_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Shopfront_4m_A",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": 7,
+      "custom_data": [
+        0.0,
+        -1.0,
+        7.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_ShutterShop_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": 4,
+      "custom_data": [
+        0.0,
+        -1.0,
+        4.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Shopfront_4m_B",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": 1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Wall_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        0.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Garage_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        0.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Wall_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        0.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Wall_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Garage_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        0.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Shopfront_4m_A",
+      "location_cm": [
+        0.0,
+        -800.0,
+        0.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": 2,
+      "custom_data": [
+        0.0,
+        -1.0,
+        2.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_ShutterShop_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        0.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": 2,
+      "custom_data": [
+        0.0,
+        -1.0,
+        2.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Wall_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Garage_4m_Open",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 4,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        4.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Garage_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_Wall_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_GF_AlleyGate_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 5,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        5.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 4,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        4.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 4,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        4.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 5,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        5.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        1200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 8,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        8.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        1200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        1200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        1200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        1200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        1200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        1600.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        1600.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 5,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        5.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        1600.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        1600.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 4,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        4.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        1600.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        1600.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        2000.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        2000.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 5,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        5.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        2000.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        2000.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 8,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        8.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        2000.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        2000.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        2400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        2400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        2400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        2400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        2400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        2400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Louver_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 4,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        4.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Louver_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 10,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        10.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Louver_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Louver_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Louver_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 10,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        10.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Ribbon_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 2,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        2.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 6,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        6.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        2800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 8,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        8.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        2800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 11,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        11.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        2800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 3,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        3.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        2800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 1,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        1.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Fins_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        2800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 4,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        4.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Win_Grid_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        2800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 9,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        9.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        0.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        1200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        1200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        1600.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        1600.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        2000.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        2000.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        2400.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        2400.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        2800.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Corner_Outer_Alu",
+      "location_cm": [
+        0.0,
+        -0.0,
+        2800.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        0.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        1600.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        1200.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        800.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        400.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        0.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        0.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        2000.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_4m",
+      "location_cm": [
+        2000.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_Corner",
+      "location_cm": [
+        2000.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_Corner",
+      "location_cm": [
+        2000.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_Corner",
+      "location_cm": [
+        0.0,
+        -1600.0,
+        3200.0
+      ],
+      "yaw_deg": 180.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Parapet_Plain_Corner",
+      "location_cm": [
+        0.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        0.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        0.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        0.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        0.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        400.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        400.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        400.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        400.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        800.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        800.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        800.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        800.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1200.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1200.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1200.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1200.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1600.0,
+        -0.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1600.0,
+        -400.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1600.0,
+        -800.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Slab_4x4",
+      "location_cm": [
+        1600.0,
+        -1200.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_StairHut",
+      "location_cm": [
+        1500.0,
+        -1000.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Vents",
+      "location_cm": [
+        300.0,
+        -1100.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Vents",
+      "location_cm": [
+        700.0,
+        -1100.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Roof_Vents",
+      "location_cm": [
+        1100.0,
+        -1100.0,
+        3200.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_LEDScreen_4x6",
+      "location_cm": [
+        2000.0,
+        -800.0,
+        1660.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Awning_Metal_4m",
+      "location_cm": [
+        400.0,
+        -0.0,
+        296.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_Awning_Metal_4m",
+      "location_cm": [
+        800.0,
+        -0.0,
+        296.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_UtilityBox",
+      "location_cm": [
+        0.0,
+        -1500.0,
+        0.0
+      ],
+      "yaw_deg": 90.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_WallLamp",
+      "location_cm": [
+        200.0,
+        -0.0,
+        360.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_WallLamp",
+      "location_cm": [
+        1800.0,
+        -0.0,
+        360.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_WallLamp_Cyan",
+      "location_cm": [
+        2000.0,
+        -600.0,
+        360.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_WallLamp_Cyan",
+      "location_cm": [
+        2000.0,
+        -1400.0,
+        360.0
+      ],
+      "yaw_deg": 270.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": -1,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        -1.0,
+        -1.0
+      ]
+    },
+    {
+      "module": "SM_Env_Fac_BladeSign_Tall_B",
+      "location_cm": [
+        1960.0,
+        -0.0,
+        450.0
+      ],
+      "yaw_deg": 0.0,
+      "interior_cell_offset": 0,
+      "sign_cell_v": 6,
+      "sign_cell_h": -1,
+      "custom_data": [
+        0.0,
+        6.0,
+        -1.0
+      ]
+    }
+  ]
+}

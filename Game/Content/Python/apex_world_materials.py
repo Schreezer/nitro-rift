@@ -580,31 +580,107 @@ return saturate(lerp(r, 0.6, M.x));
 """
 ROAD_NORMAL_HLSL = "return normalize(lerp(N.xyz, float3(0.0, 0.0, 1.0), saturate(0.6 * Pud)));"
 
-# On branch (road_detail ribbon): U = UV0.y / 10, V = vertex colour R (or mesh UVs for the sample tiles).
+# On branch (road_detail ribbon, environment/road_detail MANIFEST "(B) Road ribbon texture set" + ribbon.json).
+# Track road: U = metres along / RibbonTileMetres (10 m; AApexTrack's ApexRoadDecals fits it so the main loop holds a
+# whole number of 40 m wet-mask tiles and the start-line seam disappears), V = vertex colour R (0 left .. 1 right edge).
+# Mode 1 (RibbonUVMode, the SM_RoadRibbon_Sample* tiles via MI_W_Road_Ribbon): the mesh UVs already follow the contract.
+# The ribbon variant (Neon / 4-lane / Clean / 2-lane / 2-lane clean) is picked per road at runtime by swapping the
+# Ribbon* texture parameters on the track's MIDs (ApexRoadDecals.cpp), so one master serves every variant.
 RIBBON_UV_HLSL = r"""
-float2 track = float2(UV0.y / 10.0, VC.r);
+float2 track = float2(UV0.y / max(Tile, 1.0), VC.r);
 float2 uv = lerp(track, UV0, saturate(Mode));
 return float2(uv.x, clamp(uv.y, 0.002, 0.998));
 """
 RIBBON_WETUV_HLSL = "return float2(RUV.x * 0.25 + Seed, RUV.y);"
+# Detail normal: 1 m tiles in metres (track road: UV0 is metres across / along; sample tiles: U*10, V*19).
+RIBBON_DETAILUV_HLSL = "return lerp(float2(UV0.y, UV0.x), float2(UV0.x * 10.0, UV0.y * 19.0), saturate(Mode));"
+# Procedural paint (Clean variants only: RibbonPaint = 1 draws the 4-lane layout of ribbon.json in V space, 2 the
+# 2-lane layout, so it lines up with the painted variants) and a dust film (DustAmount, day tracks). Returns (paint, dust, 0).
+RIBBON_PAINT_HLSL = r"""
+float u = RUV.x;
+float v = RUV.y;
+float paint = 0.0;
+if (Paint > 0.5)
+{
+    float fv = max(fwidth(v), 1e-5);
+    float fu = max(fwidth(u), 1e-5);
+    if (Paint > 1.5)
+    {
+        // Two-lane layout (ribbon.json Ribbon2L, 11 m): solid edge lines at 1.65 / 9.35 m, solid double centre line
+        // at 5.38 / 5.62 m.
+        float ew2 = 0.10 / 11.0;
+        float cw2 = 0.06 / 11.0;
+        float edge2 = max(1.0 - smoothstep(ew2 - fv, ew2 + fv, abs(v - 0.15)),
+                          1.0 - smoothstep(ew2 - fv, ew2 + fv, abs(v - 0.85)));
+        float centre2 = max(1.0 - smoothstep(cw2 - fv, cw2 + fv, abs(v - 0.48909)),
+                            1.0 - smoothstep(cw2 - fv, cw2 + fv, abs(v - 0.51091)));
+        paint = max(edge2, centre2);
+    }
+    else
+    {
+        float ew = 0.10 / 19.0;
+        float lw = 0.075 / 19.0;
+        float edge = max(1.0 - smoothstep(ew - fv, ew + fv, abs(v - 0.08684)),
+                         1.0 - smoothstep(ew - fv, ew + fv, abs(v - 0.91316)));
+        float lane = max(max(1.0 - smoothstep(lw - fv, lw + fv, abs(v - 0.28947)),
+                             1.0 - smoothstep(lw - fv, lw + fv, abs(v - 0.5))),
+                         1.0 - smoothstep(lw - fv, lw + fv, abs(v - 0.71053)));
+        float t = frac(u);
+        float dash = smoothstep(0.10 - fu, 0.10 + fu, t) * (1.0 - smoothstep(0.50 - fu, 0.50 + fu, t));
+        paint = max(edge, lane * dash);
+    }
+    // Sun-worn paint: two octaves of cell noise in metres, breaking the lines up where Wear > 0.
+    float2 m = float2(UV0.y, UV0.x);
+    float n1 = frac(sin(dot(floor(m * float2(2.0, 12.0)), float2(12.9898, 78.233))) * 43758.5453);
+    float n2 = frac(sin(dot(floor(m * float2(7.0, 31.0)), float2(39.3468, 11.135))) * 24634.6345);
+    paint *= lerp(1.0, saturate(0.35 + 0.9 * n1) * saturate(0.55 + 0.7 * n2), saturate(Wear));
+}
+float dust = 0.0;
+if (Dust > 0.001)
+{
+    // Heavier on the shoulders and curbs, lighter in the lanes, in soft low-frequency drifts.
+    float edge = 1.0 - smoothstep(0.02, 0.14, min(v, 1.0 - v));
+    float a = UV0.y * 0.031 + sin(UV0.x * 0.37 + UV0.y * 0.011) * 1.7;
+    float drift = 0.5 + 0.5 * sin(a) * sin(UV0.y * 0.0073 + UV0.x * 0.21 + 1.3);
+    dust = saturate(Dust * (0.25 + 0.75 * edge) * (0.45 + 0.75 * drift));
+}
+return float3(paint, dust, 0.0);
+"""
+# Wet recipe from the road_detail manifest (WetMask at U * 0.25): puddle BC x0.8 and damp film x0.85 (never darker),
+# roughness -> 0.045 in puddles (never below 0.04), normal kept at 10 % under water for ripple glints.
 RIBBON_BASE_HLSL = r"""
 float w = saturate(Wet * PuddleAmount);
 float3 tint = clamp(Color / max(ColorReference, 1e-4), 0.0, 4.0);
-return BC.rgb * tint * lerp(1.0, 0.55, WM.r * w) * lerp(1.0, 0.85, WM.g * w);
+float3 c = BC.rgb * tint;
+c = lerp(c, LineColor, P.x);
+c = lerp(c, DustColor, P.y);
+return c * lerp(1.0, 0.8, WM.r * w) * lerp(1.0, 0.85, WM.g * w);
 """
 RIBBON_ROUGH_HLSL = r"""
 float w = saturate(Wet * PuddleAmount);
 float r = ORM.g * (Roughness / max(RoughnessReference, 1e-3));
-return saturate(lerp(r, 0.03, WM.r * w) * (1.0 - 0.35 * WM.g * w));
+r = lerp(r, 0.6, P.x);
+r = lerp(r, 0.92, P.y);
+return clamp(lerp(r, 0.045, WM.r * w) * (1.0 - 0.35 * WM.g * w), 0.04, 1.0);
 """
 RIBBON_NORMAL_HLSL = r"""
 float w = saturate(Wet * PuddleAmount);
-float s = 1.0 - 0.95 * WM.r * w;
-float3 n = normalize(float3(N.xy * s, N.z));
-n = normalize(n + float3(R.xy * (RippleStrength * Rain * WM.r * w * HasRipple), 0.0));
-return n;
+float fade = saturate(1.0 - length(WP - Cam) / max(DetailFade, 1.0)) * HasDetail;
+float3 n = N.xyz;
+n.xy += D.xy * (DetailStrength * fade);
+n.xy *= (1.0 - 0.9 * WM.r * w) * (1.0 - 0.5 * P.y);
+n.xy += R.xy * (RippleStrength * Rain * WM.r * w * HasRipple);
+return normalize(n);
 """
-RIBBON_COAT_HLSL = "return saturate(WM.r * Wet * PuddleAmount);"
+# Clear coat: the puddles (WetMask R) plus a thin damp film everywhere on a wet track (DampCoat), so the neon smears.
+RIBBON_COAT_HLSL = "float w = saturate(Wet * PuddleAmount);\nreturn saturate(WM.r * w + DampCoat * w * (0.5 + 0.5 * WM.g));"
+# Neon curb (RibbonNeon E/M): E x strength, a chase along the curb from M.g, a kick on the MPC NeonPulse beat.
+RIBBON_EMIS_HLSL = r"""
+float chase = frac(M.g - Time * ChaseSpeed);
+float k = lerp(1.0, 0.45 + 0.55 * chase * chase, saturate(ChaseAmount));
+float3 neon = E.rgb * (NeonStrength * k * (1.0 + 0.5 * Pulse));
+return neon + LineColor * (LineEmissive * P.x);
+"""
 RIPPLE_UV_HLSL = "return WP.xy / 100.0 + float2(0.0, Time * 0.35);"
 
 # --- M_Apex_Surface ---------------------------------------------------------------------------------------
@@ -839,6 +915,8 @@ FAC_NEON_HLSL = "return E.rgb * Strength * float3(I0, I1, I2) * I3 * (1.0 + Neon
 
 ASPHALT = ("T_RoadAsphalt_BC", "T_RoadAsphalt_N", "T_RoadAsphalt_ORM")
 RIBBON = ("T_Road_Ribbon_BC", "T_Road_Ribbon_N", "T_Road_Ribbon_ORM", "T_Road_Ribbon_WetMask")
+RIBBON_NEON = ("T_Road_RibbonNeon_E", "T_Road_RibbonNeon_M")
+RIBBON_DETAIL = ("T_Road_RibbonDetail_N",)
 RIPPLE = ("T_RoadDetail_RainRipple_N",)
 
 COLOR_DEFAULTS = ("T_Env_Concrete_BC", "T_RoadsideConcrete_BC", "T_Concrete_BC", "T_Env_Sidewalk_BC",
@@ -852,12 +930,19 @@ MASK_DEFAULTS = ("T_GantrySign_M", "T_ChevronSign_M")
 HOLO_DEFAULTS = ("T_Env_Holo_E", "T_Env_Beam_E", "T_Prop_HoloAd_E")
 AD_A = ("T_Ad_RiftWave_BC", "T_LEDScreen_Start_E")
 AD_B = ("T_Ad_NitroOil_BC", "T_LEDScreen_Idle_E")
-AD_C = ("T_Ad_RocketRamen_BC", "T_LEDScreen_Finish_E")
+AD_C = ("T_Ad_ZoomyoRamen_BC", "T_LEDScreen_Finish_E")
 SKYLINE_BC = ("T_Env_Skyline_L1_BC", "T_Env_Skyline_L2_BC", "T_Env_Skyline_L3_BC", "T_Env_Mountains_BC")
 SKYLINE_E = ("T_Env_Skyline_L1_E", "T_Env_Skyline_L2_E", "T_Env_Skyline_L3_E", "T_Env_Mountains_E")
 
 
 # ----------------------------------------------------------------------------------------- M_Apex_Road
+
+def wetmask_is_srgb(tex):
+    try:
+        return tex is not None and bool(tex.get_editor_property("srgb"))
+    except Exception:  # noqa: BLE001
+        return False
+
 
 def build_road(ctx, mat, w):
     S.configure(mat, shading="clearcoat")
@@ -912,37 +997,66 @@ def build_road(ctx, mat, w):
     off_ao = w.custom("RoadAO", "return ORM.r;", [("ORM", orm)], 1)
 
     # ---- On: road_detail ribbon (T_Road_Ribbon*), wet recipe from its manifest, ripples x RainAmount.
+    # Defaults are the plain 4-lane set; ApexRoadDecals.cpp swaps the Ribbon* textures per road (Neon / Clean / 2L)
+    # and sets the per-track scalars (tile length, paint, dust, neon curb strength) on the track's MIDs.
     ribbon_ok = all(w.ctx.imported.texture(n) is not None for n in RIBBON)
     if ribbon_ok:
         mode = w.scalar("RibbonUVMode", 0.0)
+        r_tile = w.scalar("RibbonTileMetres", 10.0)
         seed = w.scalar("WetMaskSeed", 0.0)
-        r_uv = w.custom("RibbonUV", RIBBON_UV_HLSL, [("UV0", uv0), ("VC", vc), ("Mode", mode)], 2, col=5)
+        r_uv = w.custom("RibbonUV", RIBBON_UV_HLSL, [("UV0", uv0), ("VC", vc), ("Mode", mode), ("Tile", r_tile)],
+                        2, col=5)
         w_uv = w.custom("RibbonWetUV", RIBBON_WETUV_HLSL, [("RUV", r_uv), ("Seed", seed)], 2, col=5)
+        d_uv = w.custom("RibbonDetailUV", RIBBON_DETAILUV_HLSL, [("UV0", uv0), ("Mode", mode)], 2, col=5)
         rbc = w.tex("RibbonBC", (RIBBON[0],), r_uv, (0.04, 0.04, 0.04, 1.0))
         rn = w.tex("RibbonN", (RIBBON[1],), r_uv, (0.0, 0.0, 1.0, 1.0))
         rorm = w.tex("RibbonORM", (RIBBON[2],), r_uv, (1.0, 0.35, 0.0, 1.0))
         rwm = w.tex("RibbonWetMask", (RIBBON[3],), w_uv, (0.0, 0.0, 0.0, 0.0))
+        # The wet masks hold linear data (R puddle, G damp, B run-off). If the importer brought them in as sRGB colour,
+        # undo the decode here so the feathered shorelines and the ~8 % puddle coverage stay as authored.
+        if wetmask_is_srgb(w.ctx.imported.texture(RIBBON[3])):
+            rwm = w.custom("RibbonWetMaskLinear", "return pow(saturate(WM), 1.0 / 2.2);", [("WM", rwm)], 4, col=4)
+        re = w.tex("RibbonE", (RIBBON_NEON[0],), r_uv, (0.0, 0.0, 0.0, 0.0))
+        rm = w.tex("RibbonM", (RIBBON_NEON[1],), r_uv, (0.0, 0.0, 0.0, 0.0))
+        rd = w.tex("RibbonDetailN", RIBBON_DETAIL, d_uv, (0.0, 0.0, 1.0, 1.0))
+        has_detail = w.const(1.0 if "RibbonDetailN" in w.tex_params else 0.0)
         ripple_tex = w.ctx.imported.texture(RIPPLE[0])
         ripple_uv = w.custom("RippleUV", RIPPLE_UV_HLSL, [("WP", w.wp()), ("Time", w.time())], 2, col=5)
         ripple = w.tex("RippleN", RIPPLE, ripple_uv, (0.0, 0.0, 1.0, 1.0))
         has_ripple = w.const(1.0 if ripple_tex is not None else 0.0)
         ripple_strength = w.scalar("RippleStrength", 1.5)
+        paint = w.custom("RibbonPaintDust", RIBBON_PAINT_HLSL,
+                         [("RUV", r_uv), ("UV0", uv0), ("Paint", w.scalar("RibbonPaint", 0.0)),
+                          ("Wear", w.scalar("PaintWear", 0.0)), ("Dust", w.scalar("DustAmount", 0.0))], 3, col=3)
+        dust_color = w.vector("DustColor", (0.30, 0.17, 0.09))
         on_base = w.custom("RibbonBase", RIBBON_BASE_HLSL,
-                           [("BC", rbc), ("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount),
-                            ("Color", color), ("ColorReference", color_ref)], 3)
+                           [("BC", rbc), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                            ("Color", color), ("ColorReference", color_ref), ("LineColor", line_color),
+                            ("DustColor", dust_color)], 3)
         on_rough = w.custom("RibbonRoughness", RIBBON_ROUGH_HLSL,
-                            [("ORM", rorm), ("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                            [("ORM", rorm), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
                              ("Roughness", roughness), ("RoughnessReference", rough_ref)], 1)
         on_normal = w.custom("RibbonNormal", RIBBON_NORMAL_HLSL,
-                             [("N", rn), ("WM", rwm), ("R", ripple), ("Wet", wet), ("PuddleAmount", puddle_amount),
-                              ("Rain", rain), ("RippleStrength", ripple_strength), ("HasRipple", has_ripple)], 3)
+                             [("N", rn), ("D", rd), ("WM", rwm), ("R", ripple), ("P", paint), ("Wet", wet),
+                              ("PuddleAmount", puddle_amount), ("Rain", rain), ("RippleStrength", ripple_strength),
+                              ("HasRipple", has_ripple), ("HasDetail", has_detail), ("WP", w.wp()), ("Cam", w.cam()),
+                              ("DetailStrength", w.scalar("DetailNormalStrength", 0.6)),
+                              ("DetailFade", w.scalar("DetailFadeCm", 2500.0))], 3)
         on_coat = w.custom("RibbonCoat", RIBBON_COAT_HLSL,
-                           [("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount)], 1)
+                           [("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                            ("DampCoat", w.scalar("DampCoat", 0.25))], 1)
         on_ao = w.custom("RibbonAO", "return ORM.r;", [("ORM", rorm)], 1)
+        on_emis = w.custom("RibbonEmissive", RIBBON_EMIS_HLSL,
+                           [("E", re), ("M", rm), ("P", paint), ("Time", w.time()), ("Pulse", w.mpc("NeonPulse")),
+                            ("NeonStrength", w.scalar("NeonCurbStrength", 0.0)),
+                            ("ChaseSpeed", w.scalar("NeonChaseSpeed", 0.6)),
+                            ("ChaseAmount", w.scalar("NeonChaseAmount", 0.35)),
+                            ("LineColor", line_color), ("LineEmissive", line_glow)], 3)
     else:
         log("  M_Apex_Road: road_detail ribbon textures not imported; UseRibbon defaults to off and mirrors the "
             "asphalt branch until they land")
         on_base, on_rough, on_normal, on_coat, on_ao = off_base, off_rough, off_normal, m, off_ao
+        on_emis = None
 
     default_on = ribbon_ok
     w.out(w.switch("UseRibbon", default_on, on_base, off_base), "MP_BASE_COLOR")
@@ -953,10 +1067,13 @@ def build_road(ctx, mat, w):
     w.out(w.switch("UseRibbon", default_on, on_coat, m), "MP_CUSTOM_DATA0")  # UE-API-CHECK: MP_CUSTOM_DATA0/1
     w.out(coat_rough, "MP_CUSTOM_DATA1")
     w.out(metallic, "MP_METALLIC")
-    emis = w.custom("RoadGlow", ROAD_GLOW_HLSL,
-                    [("M", masks), ("GlowColor", glow_color), ("Strength", strength),
-                     ("LineColor", line_color), ("LineEmissive", line_glow)], 3)
-    w.out(emis, "MP_EMISSIVE_COLOR")
+    # Off: procedural lane paint + edge glow. On: the ribbon carries its own markings, so only the neon curb (RibbonNeon)
+    # and the procedural paint of the Clean variants glow; the old procedural lines would sit beside the baked ones.
+    off_emis = w.custom("RoadGlow", ROAD_GLOW_HLSL,
+                        [("M", masks), ("GlowColor", glow_color), ("Strength", strength),
+                         ("LineColor", line_color), ("LineEmissive", line_glow)], 3)
+    w.out(w.switch("UseRibbon", default_on, on_emis if on_emis is not None else off_emis, off_emis),
+          "MP_EMISSIVE_COLOR")
 
 
 # ----------------------------------------------------------------------------------------- M_Apex_Surface(+Masked)
@@ -1541,8 +1658,8 @@ def mi_table():
     T += [
         surf(n("M_ArcadeSign"), (1.0, 1.0, 1.0), 0.4, bc="T_ArcadeSign_150_BC", emis=3.0, efrombase=1.0),
         surf(n("M_BarrierStripe"), (1.0, 1.0, 1.0), 0.55, bc="T_BarrierStripe_BC"),
-        screen(n("M_BillboardScreen"), ["T_Ad_NitroOil_BC", "T_Ad_RiftWave_BC", "T_Ad_RocketRamen_BC"], 5.0),
-        screen("MI_W_BillboardScreen_B", ["T_Ad_RocketRamen_BC", "T_Ad_RiftWave_BC", "T_Ad_NitroOil_BC"], 5.0),
+        screen(n("M_BillboardScreen"), ["T_Ad_NitroOil_BC", "T_Ad_Kravix_BC", "T_Ad_ZoomyoRamen_BC"], 5.0),
+        screen("MI_W_BillboardScreen_B", ["T_Ad_Qyvrex_BC", "T_Ad_RiftWave_BC", "T_Ad_Vyloft_BC"], 5.0),
         surf(n("M_ChainLink"), (1.0, 1.0, 1.0), 0.4, 0.8, bc="T_ChainLink_BC", masked=True),
         surf(n("M_Checker"), (1.0, 1.0, 1.0), 0.5, bc="T_Checker_BC"),
         neon(n("M_CheckpointPanel"), (1.0, 1.0, 1.0), 12.0, etex="T_CheckpointPanel_E"),

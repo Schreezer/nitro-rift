@@ -143,10 +143,10 @@ void UApexVehicleFXComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-UStaticMeshComponent* UApexVehicleFXComponent::MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name)
+UStaticMeshComponent* UApexVehicleFXComponent::MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name, USceneComponent* Parent)
 {
 	AActor* Owner = GetOwner();
-	USceneComponent* Root = Owner ? Owner->GetRootComponent() : nullptr;
+	USceneComponent* Root = Parent ? Parent : (Owner ? Owner->GetRootComponent() : nullptr);
 	if (!Mesh || !Root)
 	{
 		return nullptr;
@@ -226,6 +226,8 @@ void UApexVehicleFXComponent::Build()
 	BuiltPaint = Vehicle->GetPaint();
 	BuiltImport = Vehicle->GetCarImport();
 	Accent = Vehicle->GetAccentGlow();
+	bPlasma = BuiltImport && BuiltImport->bPlasmaNitro;
+	PlasmaTint = bPlasma ? BuiltImport->PlasmaColor : FLinearColor(0.01f, 0.8f, 1.f);
 	bEmissiveAuthored = ApexAssets::HasAuthoredMaterial(ApexConst::EmissiveMaterial);
 
 	HalfL = FMath::Max(Spec.BodyExtent.X * 0.5f, 100.f);
@@ -410,6 +412,42 @@ void UApexVehicleFXComponent::Build()
 		LimitAILight(Spot);
 		SetupLight(Spot, Loc, Rot, bPlayer ? (bNightTrack ? HeadlightRadius : HeadlightRadius * 0.5f) : HeadlightRadius * 0.7f);
 		Headlights.Add(Spot);
+	}
+
+	// Auxiliary driving lamps (car.json aux_lights: Sparrow's roof pod), night tracks only: a glow disc on each lens
+	// (all cars, on the leaning body shell so they stay on the lenses) and, for the player, one shadowless spot.
+	if (BuiltImport && BuiltImport->AuxLights.Num() > 0 && bNightTrack)
+	{
+		USceneComponent* Shell = Vehicle->GetLeanRoot() ? Vehicle->GetLeanRoot() : Root;
+		const FVector AuxDir = BuiltImport->AuxLightDir;
+		const FQuat LensRot = FRotationMatrix::MakeFromZ(AuxDir).ToQuat();
+		const float LensD = BuiltImport->AuxLightRadiusCm * 2.f;
+		AuxLensMID = ApexAssets::MakeGlow(this, GHeadlightColor, 45.f);
+		UStaticMesh* Cylinder = ApexAssets::LoadMesh(ApexConst::CylinderMesh);
+		for (const FVector& P : BuiltImport->AuxLights)
+		{
+			if (UStaticMeshComponent* Lens = MakeMeshPart(Cylinder, AuxLensMID, TEXT("FX_AuxLens"), Shell))
+			{
+				Lens->SetRelativeLocationAndRotation(Vehicle->CarToLocal(P) + AuxDir * 1.2f, LensRot);
+				Lens->SetRelativeScale3D(FVector(LensD * 0.0092f, LensD * 0.0092f, 0.01f));
+				Lens->SetCullDistance(9000.f);
+				AuxLenses.Add(Lens);
+			}
+		}
+		if (bPlayer)
+		{
+			FVector Lamp;
+			Centroid(BuiltImport->AuxLights, Lamp);
+			AuxSpot = NewObject<USpotLightComponent>(Owner, MakeUniqueObjectName(Owner, USpotLightComponent::StaticClass(), TEXT("FX_AuxSpot")));
+			AuxSpot->SetInnerConeAngle(14.f);
+			AuxSpot->SetOuterConeAngle(30.f);
+			AuxSpot->SetSourceRadius(8.f);
+			AuxSpot->SetLightColor(GHeadlightColor);
+			AuxSpot->SetIntensity(HeadlightCandela * 0.8f);
+			AuxSpot->SetVolumetricScatteringIntensity(0.8f);
+			SetupLight(AuxSpot, Lamp + AuxDir * 8.f, FRotator(-6.f, 0.f, 0.f) + AuxDir.Rotation(), HeadlightRadius);
+			AuxSpot->AttachToComponent(Shell, FAttachmentTransformRules::KeepRelativeTransform);
+		}
 	}
 
 	if (bPlayer || bAILights)
@@ -617,6 +655,10 @@ void UApexVehicleFXComponent::Teardown()
 	ReverseLight = nullptr;
 	if (IsValid(HeatShimmer)) { HeatShimmer->DestroyComponent(); }
 	HeatShimmer = nullptr;
+	DestroyAll(AuxLenses);
+	if (IsValid(AuxSpot)) { AuxSpot->DestroyComponent(); }
+	AuxSpot = nullptr;
+	AuxLensMID = nullptr;
 	DiamondMID = nullptr;
 	ShimmerMID = nullptr;
 	BuiltImport = nullptr;
@@ -913,6 +955,14 @@ void UApexVehicleFXComponent::UpdateLights(float Dt)
 		{
 			L->SetIntensity(HeadI);
 		}
+		if (AuxSpot)
+		{
+			AuxSpot->SetIntensity(HeadI * 0.8f);
+		}
+		if (AuxLensMID)
+		{
+			AuxLensMID->SetScalarParameterValue(ApexConst::ParamEmissive, 45.f * Flicker);
+		}
 		LastHeadlightIntensity = HeadI;
 	}
 }
@@ -936,6 +986,15 @@ void UApexVehicleFXComponent::SetFlameTierColors(UMaterialInstanceDynamic* Outer
 
 FLinearColor UApexVehicleFXComponent::GetFlameColor(EApexNitroTier Tier, bool bCore) const
 {
+	if (bPlasma)
+	{
+		// Plasma thrusters: the car's cyan running-light colour, pushed toward ion blue (Perfect) and violet
+		// (Shockwave), with an almost white-cyan core.
+		FLinearColor P = PlasmaTint;
+		if (Tier == EApexNitroTier::Perfect) { P = FMath::Lerp(PlasmaTint, FLinearColor(0.3f, 0.42f, 1.f), 0.45f); }
+		else if (Tier == EApexNitroTier::Shockwave) { P = FMath::Lerp(PlasmaTint, FLinearColor(0.7f, 0.25f, 1.f), 0.5f); }
+		return bCore ? FMath::Lerp(FLinearColor(0.82f, 1.f, 1.f), P, 0.12f) : P;
+	}
 	// Outer plume: nitro blue -> electric violet-blue (Perfect) -> violet / accent (Shockwave).
 	// Core: near-white with a cool tint of the plume.
 	FLinearColor C = GFlameNormal;
@@ -957,7 +1016,8 @@ FVector UApexVehicleFXComponent::ExhaustDirWorld(int32 Index) const
 void UApexVehicleFXComponent::UpdateFlames(float Dt)
 {
 	const bool bShow = F.bBurning && !F.bPreview;
-	const bool bDiamonds = bShow && (F.Tier == EApexNitroTier::Perfect || F.Tier == EApexNitroTier::Shockwave);
+	// Plasma jets always carry their confinement rings; combustion flames get shock diamonds in the top tiers.
+	const bool bDiamonds = bShow && (bPlasma || F.Tier == EApexNitroTier::Perfect || F.Tier == EApexNitroTier::Shockwave);
 	const bool bJustShown = (bShow && !bConesVisible) || (bDiamonds && !bDiamondsVisible);
 	if (bShow != bConesVisible)
 	{
@@ -1014,12 +1074,19 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 			const FQuat Rot = ExhaustRotLocal[e];
 			// Two noise bands per layer: a slow lick and a fast buzz, decorrelated per tip.
 			const float Seed = (float)e * 3.7f;
-			const float FlickO = 0.8f + 0.28f * (0.5f + 0.5f * Noise1D(Time * 9.f, Seed)) + 0.14f * Noise1D(Time * 37.f, Seed + 1.f);
-			const float FlickC = 0.86f + 0.2f * (0.5f + 0.5f * Noise1D(Time * 13.f, Seed + 2.f)) + 0.1f * Noise1D(Time * 43.f, Seed + 3.f);
+			float FlickO = 0.8f + 0.28f * (0.5f + 0.5f * Noise1D(Time * 9.f, Seed)) + 0.14f * Noise1D(Time * 37.f, Seed + 1.f);
+			float FlickC = 0.86f + 0.2f * (0.5f + 0.5f * Noise1D(Time * 13.f, Seed + 2.f)) + 0.1f * Noise1D(Time * 43.f, Seed + 3.f);
+			if (bPlasma)
+			{
+				// A plasma jet hums instead of licking: a third of the flicker, at a higher rate.
+				FlickO = 1.f + 0.33f * (FlickO - 1.f) + 0.04f * Noise1D(Time * 71.f, Seed + 7.f);
+				FlickC = 1.f + 0.33f * (FlickC - 1.f);
+			}
 
-			// Outer violet-blue plume: wide base on the pipe lip, flaring a little with the tier.
-			const float OuterLen = 80.f * SizeK * Boost * ThrottleK * FlickO;
-			const float OuterR = R * 1.9f * (0.92f + 0.14f * FlickO) * (bShock ? 1.25f : 1.f);
+			// Outer violet-blue plume: wide base on the pipe lip, flaring a little with the tier. Plasma: a long,
+			// tight column the width of the nozzle.
+			const float OuterLen = 80.f * SizeK * Boost * ThrottleK * FlickO * (bPlasma ? 1.4f : 1.f);
+			const float OuterR = R * (bPlasma ? 1.15f : 1.9f) * (0.92f + 0.14f * FlickO) * (bShock ? 1.25f : 1.f);
 			// The pipes are on the leaning / lifted body shell, the flame parts on the actor root: carry the shell
 			// transform so the plume stays centred on the tip under squat, dive and roll.
 			FlameCones[e]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (OuterLen * 0.5f + 1.f),
@@ -1028,8 +1095,8 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 			// Blue-white core: shorter, pipe-sized, steadier.
 			if (e < NumCores)
 			{
-				const float CoreLen = OuterLen * 0.52f * (FlickC / FMath::Max(FlickO, 0.1f));
-				const float CoreR = R * 0.85f;
+				const float CoreLen = OuterLen * (bPlasma ? 0.78f : 0.52f) * (FlickC / FMath::Max(FlickO, 0.1f));
+				const float CoreR = R * (bPlasma ? 0.62f : 0.85f);
 				FlameCores[e]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (CoreLen * 0.5f + 0.5f),
 					FVector(CoreR * 0.02f, CoreR * 0.02f, CoreLen * 0.01f)) * F.LeanXf);
 			}
@@ -1044,10 +1111,13 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 					{
 						break;
 					}
-					const float Frac = 0.16f + 0.19f * (float)k;
+					// Plasma: thin, evenly spaced confinement rings that travel down the jet.
+					const float Travel = bPlasma ? FMath::Fmod(Time * 2.2f, 1.f) * 0.19f : 0.f;
+					const float Frac = (bPlasma ? 0.08f : 0.16f) + 0.19f * (float)k + Travel;
 					const float Pulse = 0.75f + 0.35f * (0.5f + 0.5f * Noise1D(Time * 47.f, Seed + 5.f + (float)k));
-					const float Dia = R * (1.5f - 0.22f * (float)k) * Pulse * (bShock ? 1.2f : 1.f);
-					const float Thick = R * 0.6f * Pulse;
+					const float Dia = bPlasma ? R * (1.25f - 0.12f * (float)k) * (0.9f + 0.1f * Pulse)
+						: R * (1.5f - 0.22f * (float)k) * Pulse * (bShock ? 1.2f : 1.f);
+					const float Thick = bPlasma ? R * 0.22f : R * 0.6f * Pulse;
 					ShockDiamonds[Index]->SetRelativeTransform(FTransform(Rot, Tip + Dir * (OuterLen * Frac),
 						FVector(Dia * 0.01f, Dia * 0.01f, Thick * 0.01f)) * F.LeanXf);
 				}
@@ -1086,7 +1156,8 @@ void UApexVehicleFXComponent::UpdateFlames(float Dt)
 void UApexVehicleFXComponent::UpdateExhaustPops(float Dt)
 {
 	PopFlash = FMath::Max(0.f, PopFlash - Dt / 0.09f);
-	if (F.bPreview || F.bWrecked || F.bBurning || NumExhausts == 0)
+	// No unburnt fuel in a plasma thruster: no lift-off pops.
+	if (bPlasma || F.bPreview || F.bWrecked || F.bBurning || NumExhausts == 0)
 	{
 		PopsRemaining = 0;
 		PrevThrottle = F.Throttle;

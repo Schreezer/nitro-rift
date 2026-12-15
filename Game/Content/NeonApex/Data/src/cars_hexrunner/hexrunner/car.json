@@ -1,0 +1,3685 @@
+{
+  "id": "hexrunner",
+  "name": "Hexrunner",
+  "display_name": "Hexrunner DR",
+  "class": "B",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 437.7,
+    "width": 199.2,
+    "height": 137.4,
+    "width_body_no_mirrors": 179.9
+  },
+  "bounds_cm": {
+    "min": [
+      -215.37,
+      -99.61,
+      -0.55
+    ],
+    "max": [
+      222.32,
+      99.61,
+      136.82
+    ]
+  },
+  "wheelbase_cm": 255.0,
+  "track_width_cm": {
+    "front": 172.5,
+    "rear": 171.5
+  },
+  "wheel_radius_cm": {
+    "front": 34.0,
+    "rear": 34.5
+  },
+  "wheel_width_cm": {
+    "front": 25.5,
+    "rear": 28.5
+  },
+  "rim_diameter_in": {
+    "front": 19,
+    "rear": 19
+  },
+  "wheel_style": "multi",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      127.5,
+      -86.25,
+      34.0
+    ],
+    "wheel_fr": [
+      127.5,
+      86.25,
+      34.0
+    ],
+    "wheel_rl": [
+      -127.5,
+      -85.75,
+      34.5
+    ],
+    "wheel_rr": [
+      -127.5,
+      85.75,
+      34.5
+    ],
+    "caliper_fl": [
+      127.5,
+      -86.25,
+      34.0
+    ],
+    "caliper_fr": [
+      127.5,
+      86.25,
+      34.0
+    ],
+    "caliper_rl": [
+      -127.5,
+      -85.75,
+      34.5
+    ],
+    "caliper_rr": [
+      -127.5,
+      85.75,
+      34.5
+    ],
+    "exhaust_l": [
+      -212.75,
+      61.95,
+      39.3
+    ],
+    "exhaust_r": [
+      -212.72,
+      73.45,
+      39.3
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      127.5,
+      -86.25,
+      34.0
+    ],
+    "wheel_fr": [
+      127.5,
+      86.25,
+      34.0
+    ],
+    "wheel_rl": [
+      -127.5,
+      -85.75,
+      34.5
+    ],
+    "wheel_rr": [
+      -127.5,
+      85.75,
+      34.5
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -212.75,
+        61.95,
+        39.3
+      ],
+      "dir": [
+        -0.9235,
+        0.3815,
+        -0.0402
+      ],
+      "radius_cm": 5.0
+    },
+    {
+      "pos": [
+        -212.72,
+        73.45,
+        39.3
+      ],
+      "dir": [
+        -0.9235,
+        0.3815,
+        -0.0402
+      ],
+      "radius_cm": 5.0
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -212.75,
+        61.95,
+        39.3
+      ],
+      "dir": [
+        -0.9235,
+        0.3815,
+        -0.0402
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -212.72,
+        73.45,
+        39.3
+      ],
+      "dir": [
+        -0.9235,
+        0.3815,
+        -0.0402
+      ]
+    }
+  },
+  "headlights": [
+    [
+      212.01,
+      -68.0,
+      61.0
+    ],
+    [
+      212.01,
+      68.0,
+      61.0
+    ]
+  ],
+  "taillights": [
+    [
+      -206.02,
+      -70.0,
+      77.5
+    ],
+    [
+      -206.02,
+      70.0,
+      77.5
+    ],
+    [
+      -206.49,
+      -26.0,
+      77.5
+    ],
+    [
+      -206.49,
+      26.0,
+      77.5
+    ]
+  ],
+  "brakelights": [
+    [
+      -206.05,
+      -57.0,
+      77.5
+    ],
+    [
+      -206.05,
+      57.0,
+      77.5
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#A6FF00",
+      "metallic": 0.35,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#FF2BD6",
+      "metallic": 0.4,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#1B1C21",
+      "metallic": 0.85,
+      "roughness": 0.28
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.4
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.4,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#FF2BD6",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#FF2BD6",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#17171D",
+      "metallic": 0.0,
+      "roughness": 0.72
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Acid Lime",
+      "base_hex": "#A6FF00",
+      "metallic": 0.35,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#FF2BD6"
+    },
+    {
+      "name": "Hex Magenta",
+      "base_hex": "#FF2BD6",
+      "metallic": 0.5,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "accent_hex": "#A6FF00",
+      "underglow_hex": "#A6FF00"
+    },
+    {
+      "name": "Static Cyan",
+      "base_hex": "#19E6FF",
+      "metallic": 0.5,
+      "roughness": 0.27,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Burnout Orange",
+      "base_hex": "#FF6A00",
+      "metallic": 0.45,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#19E6FF",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Asphalt Satin",
+      "base_hex": "#1A1C22",
+      "metallic": 0.55,
+      "roughness": 0.42,
+      "coat": 0.6,
+      "accent_hex": "#A6FF00",
+      "underglow_hex": "#A6FF00"
+    },
+    {
+      "name": "Drift White",
+      "base_hex": "#EEF1F5",
+      "metallic": 0.25,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#7A3CFF"
+    }
+  ],
+  "default_variant": "Acid Lime",
+  "mass_kg": 1180,
+  "top_speed_class": "B",
+  "stats": {
+    "speed": 6,
+    "acceleration": 7,
+    "handling": 9,
+    "braking": 7,
+    "nitro": 8,
+    "durability": 6
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "Hexrunner.glb",
+    "SK_LOD0": "SK_Hexrunner.fbx",
+    "SK_LOD1": "SK_Hexrunner_LOD1.fbx",
+    "SK_LOD2": "SK_Hexrunner_LOD2.fbx",
+    "SK_LOD3": "SK_Hexrunner_LOD3.fbx",
+    "SM_Hexrunner_Body": "SM_Hexrunner_Body.fbx",
+    "SM_Hexrunner_Body_LOD1": "SM_Hexrunner_Body_LOD1.fbx",
+    "SM_Hexrunner_Body_LOD2": "SM_Hexrunner_Body_LOD2.fbx",
+    "SM_Hexrunner_Body_LOD3": "SM_Hexrunner_Body_LOD3.fbx",
+    "SM_Hexrunner_Wheel": "SM_Hexrunner_Wheel.fbx",
+    "SM_Hexrunner_WheelR": "SM_Hexrunner_WheelR.fbx",
+    "SM_Hexrunner_Wheel_LOD1": "SM_Hexrunner_Wheel_LOD1.fbx",
+    "SM_Hexrunner_Wheel_LOD2": "SM_Hexrunner_Wheel_LOD2.fbx",
+    "SM_Hexrunner_Wheel_LOD3": "SM_Hexrunner_Wheel_LOD3.fbx",
+    "SM_Hexrunner_WheelR_LOD1": "SM_Hexrunner_WheelR_LOD1.fbx",
+    "SM_Hexrunner_WheelR_LOD2": "SM_Hexrunner_WheelR_LOD2.fbx",
+    "SM_Hexrunner_WheelR_LOD3": "SM_Hexrunner_WheelR_LOD3.fbx",
+    "SM_Hexrunner_WheelRear": "SM_Hexrunner_WheelRear.fbx",
+    "SM_Hexrunner_WheelRearR": "SM_Hexrunner_WheelRearR.fbx",
+    "SM_Hexrunner_WheelRear_LOD1": "SM_Hexrunner_WheelRear_LOD1.fbx",
+    "SM_Hexrunner_WheelRear_LOD2": "SM_Hexrunner_WheelRear_LOD2.fbx",
+    "SM_Hexrunner_WheelRear_LOD3": "SM_Hexrunner_WheelRear_LOD3.fbx",
+    "SM_Hexrunner_WheelRearR_LOD1": "SM_Hexrunner_WheelRearR_LOD1.fbx",
+    "SM_Hexrunner_WheelRearR_LOD2": "SM_Hexrunner_WheelRearR_LOD2.fbx",
+    "SM_Hexrunner_WheelRearR_LOD3": "SM_Hexrunner_WheelRearR_LOD3.fbx",
+    "SM_Hexrunner_Caliper": "SM_Hexrunner_Caliper.fbx",
+    "SM_Hexrunner_CaliperR": "SM_Hexrunner_CaliperR.fbx",
+    "SM_Hexrunner_CaliperRear": "SM_Hexrunner_CaliperRear.fbx",
+    "SM_Hexrunner_CaliperRearR": "SM_Hexrunner_CaliperRearR.fbx"
+  },
+  "notes": [],
+  "paint_setup": {
+    "base_hex": "#A6FF00",
+    "metallic": 0.35,
+    "roughness": 0.26,
+    "flake_size_mm": 0.5,
+    "flake_intensity": 0.35,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_Hexrunner_Trim_BC": {
+      "file": "T_Hexrunner_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Hexrunner_Trim_N": {
+      "file": "T_Hexrunner_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Hexrunner_Trim_ORM": {
+      "file": "T_Hexrunner_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Hexrunner_Carbon_N": {
+      "file": "T_Hexrunner_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_Hexrunner_Carbon_ORM": {
+      "file": "T_Hexrunner_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_Hexrunner_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_Hexrunner_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 28 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        127.5,
+        -86.25,
+        34.0
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_Hexrunner_Caliper",
+      "angle_deg": 150
+    },
+    "caliper_fr": {
+      "pos": [
+        127.5,
+        86.25,
+        34.0
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_Hexrunner_CaliperR",
+      "angle_deg": 150
+    },
+    "caliper_rl": {
+      "pos": [
+        -127.5,
+        -85.75,
+        34.5
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_Hexrunner_CaliperRear",
+      "angle_deg": 30
+    },
+    "caliper_rr": {
+      "pos": [
+        -127.5,
+        85.75,
+        34.5
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_Hexrunner_CaliperRearR",
+      "angle_deg": 30
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Hexrunner they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 44940,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.0234,
+      "min_gap_to_floor_m": 0.0175
+    },
+    "floor_min_z": 0.12,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 3922,
+      "outside": 0,
+      "min_clear_to_canopy_m": 0.197
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 29,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 17886,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.11,
+        "dev_p99_deg": 17.56
+      },
+      "LOD1": {
+        "paint_verts": 9077,
+        "split_verts": 3,
+        "split_frac": 0.0003,
+        "dev_p50_deg": 1.61,
+        "dev_p99_deg": 19.58
+      },
+      "LOD2": {
+        "paint_verts": 5834,
+        "split_verts": 6,
+        "split_frac": 0.001,
+        "dev_p50_deg": 1.88,
+        "dev_p99_deg": 36.48
+      },
+      "LOD3": {
+        "paint_verts": 1532,
+        "split_verts": 6,
+        "split_frac": 0.0039,
+        "dev_p50_deg": 4.87,
+        "dev_p99_deg": 49.16
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    4.377,
+    1.992,
+    1.374
+  ],
+  "body_dims_m": [
+    4.377,
+    1.98,
+    1.266
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 10.2,
+    "floor_shell_min_z": 12.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 89682,
+      "LOD1": 44837,
+      "LOD2": 22395,
+      "LOD3": 8911
+    },
+    "wheel_front": {
+      "LOD0": 5920,
+      "LOD1": 4424,
+      "LOD2": 2380,
+      "LOD3": 1504
+    },
+    "wheel_rear": {
+      "LOD0": 5920,
+      "LOD1": 4424,
+      "LOD2": 2380,
+      "LOD3": 1504
+    },
+    "sk_total": {
+      "LOD0": 114546,
+      "LOD1": 63717,
+      "LOD2": 32059,
+      "LOD3": 15071
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 114546,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 89682,
+        "LOD1": 44838,
+        "LOD2": 22418,
+        "LOD3": 8965
+      },
+      "wheel_front": {
+        "LOD0": 5920,
+        "LOD1": 4424,
+        "LOD2": 2380,
+        "LOD3": 1504
+      },
+      "wheel_rear": {
+        "LOD0": 5920,
+        "LOD1": 4424,
+        "LOD2": 2380,
+        "LOD3": 1504
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 114546
+    }
+  },
+  "normal_check": {
+    "islands": 278,
+    "closed": 250,
+    "flipped": 0,
+    "open": 28
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_Hexrunner.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Hexrunner.fbx",
+        "ok": true,
+        "dims_m": [
+          4.377,
+          1.992,
+          1.374
+        ],
+        "expected": [
+          4.377,
+          1.992,
+          1.374
+        ]
+      },
+      {
+        "file": "SK_Hexrunner.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Hexrunner_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Hexrunner_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.377,
+          1.992,
+          1.374
+        ],
+        "expected": [
+          4.377,
+          1.992,
+          1.374
+        ]
+      },
+      {
+        "file": "SK_Hexrunner_LOD1.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Hexrunner_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Hexrunner_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.375,
+          1.992,
+          1.374
+        ],
+        "expected": [
+          4.377,
+          1.992,
+          1.374
+        ]
+      },
+      {
+        "file": "SK_Hexrunner_LOD2.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Hexrunner_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Hexrunner_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.375,
+          1.992,
+          1.375
+        ],
+        "expected": [
+          4.377,
+          1.992,
+          1.374
+        ]
+      },
+      {
+        "file": "SK_Hexrunner_LOD3.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          4.377,
+          1.98,
+          1.266
+        ],
+        "expected": [
+          4.377,
+          1.98,
+          1.266
+        ]
+      },
+      {
+        "file": "SM_Hexrunner_Body.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.377,
+          1.98,
+          1.266
+        ],
+        "expected": [
+          4.377,
+          1.98,
+          1.266
+        ]
+      },
+      {
+        "file": "SM_Hexrunner_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.375,
+          1.981,
+          1.266
+        ],
+        "expected": [
+          4.377,
+          1.98,
+          1.266
+        ]
+      },
+      {
+        "file": "SM_Hexrunner_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.375,
+          1.981,
+          1.266
+        ],
+        "expected": [
+          4.377,
+          1.98,
+          1.266
+        ]
+      },
+      {
+        "file": "SM_Hexrunner_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_Wheel.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_WheelR.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.34,
+        "expected_m": -0.34
+      },
+      {
+        "file": "SM_Hexrunner_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.345,
+        "expected_m": -0.345
+      },
+      {
+        "file": "SM_Hexrunner_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Hexrunner_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.0234,
+        "min_gap_to_floor_m": 0.0175
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 3922,
+        "outside": 0,
+        "min_clear_to_canopy_m": 0.197
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 29,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0,
+        "LOD1": 0.0003,
+        "LOD2": 0.001,
+        "LOD3": 0.0039
+      }
+    ],
+    "files": {
+      "SK_Hexrunner.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.402,
+              3.439,
+              0.393
+            ]
+          },
+          {
+            "name": "SK_Hexrunner_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.377,
+              1.98,
+              1.266
+            ],
+            "tris": 89682
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.078,
+              0.173
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.078,
+              0.173
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.074,
+              0.172
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.074,
+              0.172
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.691
+            ],
+            "tris": 5920
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.691
+            ],
+            "tris": 5920
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.698
+            ],
+            "tris": 5920
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.698
+            ],
+            "tris": 5920
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -212.748,
+              -61.945,
+              39.295
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -212.719,
+              -73.445,
+              39.295
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.377,
+          1.992,
+          1.374
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "wheel_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "wheel_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "wheel_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "caliper_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "caliper_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "caliper_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "caliper_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "exhaust_l": [
+            -212.748,
+            -61.945,
+            39.295
+          ],
+          "exhaust_r": [
+            -212.719,
+            -73.445,
+            39.295
+          ]
+        }
+      },
+      "SK_Hexrunner_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.402,
+              3.439,
+              0.393
+            ]
+          },
+          {
+            "name": "SK_Hexrunner_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.377,
+              1.98,
+              1.266
+            ],
+            "tris": 44837
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.078,
+              0.173
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.078,
+              0.173
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.074,
+              0.172
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.146,
+              0.074,
+              0.172
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.691
+            ],
+            "tris": 4424
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.691
+            ],
+            "tris": 4424
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.698
+            ],
+            "tris": 4424
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.698
+            ],
+            "tris": 4424
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -212.748,
+              -61.945,
+              39.295
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -212.719,
+              -73.445,
+              39.295
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.377,
+          1.992,
+          1.374
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "wheel_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "wheel_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "wheel_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "caliper_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "caliper_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "caliper_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "caliper_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "exhaust_l": [
+            -212.748,
+            -61.945,
+            39.295
+          ],
+          "exhaust_r": [
+            -212.719,
+            -73.445,
+            39.295
+          ]
+        }
+      },
+      "SK_Hexrunner_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.402,
+              3.439,
+              0.393
+            ]
+          },
+          {
+            "name": "SK_Hexrunner_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.375,
+              1.981,
+              1.266
+            ],
+            "tris": 22395
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.077,
+              0.175
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.077,
+              0.175
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.071,
+              0.173
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.071,
+              0.173
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.691
+            ],
+            "tris": 2380
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.691
+            ],
+            "tris": 2380
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.698
+            ],
+            "tris": 2380
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.698
+            ],
+            "tris": 2380
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -212.748,
+              -61.945,
+              39.295
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -212.719,
+              -73.445,
+              39.295
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.375,
+          1.992,
+          1.374
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "wheel_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "wheel_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "wheel_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "caliper_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "caliper_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "caliper_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "caliper_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "exhaust_l": [
+            -212.748,
+            -61.945,
+            39.295
+          ],
+          "exhaust_r": [
+            -212.719,
+            -73.445,
+            39.295
+          ]
+        }
+      },
+      "SK_Hexrunner_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              3.402,
+              3.439,
+              0.393
+            ]
+          },
+          {
+            "name": "SK_Hexrunner_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.375,
+              1.981,
+              1.266
+            ],
+            "tris": 8911
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.077,
+              0.175
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.077,
+              0.175
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.071,
+              0.173
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.141,
+              0.071,
+              0.173
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.692
+            ],
+            "tris": 1504
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.68,
+              0.264,
+              0.692
+            ],
+            "tris": 1504
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.699
+            ],
+            "tris": 1504
+          },
+          {
+            "name": "SK_Hexrunner_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.69,
+              0.273,
+              0.699
+            ],
+            "tris": 1504
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              127.5,
+              86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              127.5,
+              -86.25,
+              34.0
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -127.5,
+              85.75,
+              34.5
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -127.5,
+              -85.75,
+              34.5
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -212.748,
+              -61.945,
+              39.295
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -212.719,
+              -73.445,
+              39.295
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.375,
+          1.992,
+          1.375
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "wheel_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "wheel_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "wheel_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "caliper_fl": [
+            127.5,
+            86.25,
+            34.0
+          ],
+          "caliper_fr": [
+            127.5,
+            -86.25,
+            34.0
+          ],
+          "caliper_rl": [
+            -127.5,
+            85.75,
+            34.5
+          ],
+          "caliper_rr": [
+            -127.5,
+            -85.75,
+            34.5
+          ],
+          "exhaust_l": [
+            -212.748,
+            -61.945,
+            39.295
+          ],
+          "exhaust_r": [
+            -212.719,
+            -73.445,
+            39.295
+          ]
+        }
+      },
+      "SM_Hexrunner_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.377,
+              1.98,
+              1.266
+            ],
+            "tris": 89682
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.377,
+          1.98,
+          1.266
+        ]
+      },
+      "SM_Hexrunner_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.377,
+              1.98,
+              1.266
+            ],
+            "tris": 44837
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.377,
+          1.98,
+          1.266
+        ]
+      },
+      "SM_Hexrunner_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.375,
+              1.981,
+              1.266
+            ],
+            "tris": 22395
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.375,
+          1.981,
+          1.266
+        ]
+      },
+      "SM_Hexrunner_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.375,
+              1.981,
+              1.266
+            ],
+            "tris": 8911
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.375,
+          1.981,
+          1.266
+        ]
+      },
+      "SM_Hexrunner_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 5920
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 5920
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 4424
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 2380
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 1504
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 4424
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 2380
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.68,
+              0.221,
+              0.68
+            ],
+            "tris": 1504
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.68,
+          0.221,
+          0.68
+        ]
+      },
+      "SM_Hexrunner_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 5920
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 5920
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 4424
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 2380
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 1504
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 4424
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 2380
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.69,
+              0.247,
+              0.69
+            ],
+            "tris": 1504
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.69,
+          0.247,
+          0.69
+        ]
+      },
+      "SM_Hexrunner_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.146,
+              0.068,
+              0.17
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.146,
+          0.068,
+          0.17
+        ]
+      },
+      "SM_Hexrunner_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.146,
+              0.068,
+              0.17
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.146,
+          0.068,
+          0.17
+        ]
+      },
+      "SM_Hexrunner_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.146,
+              0.068,
+              0.17
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.146,
+          0.068,
+          0.17
+        ]
+      },
+      "SM_Hexrunner_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Hexrunner_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.146,
+              0.068,
+              0.17
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.146,
+          0.068,
+          0.17
+        ]
+      }
+    },
+    "ok": true
+  },
+  "camber_deg": {
+    "front": -5.0,
+    "rear": -3.0
+  },
+  "wheel_axles": {
+    "wheel_fl": [
+      0.0,
+      -0.9962,
+      0.0872
+    ],
+    "wheel_fr": [
+      0.0,
+      0.9962,
+      0.0872
+    ],
+    "wheel_rl": [
+      0.0,
+      -0.9986,
+      0.0523
+    ],
+    "wheel_rr": [
+      0.0,
+      0.9986,
+      0.0523
+    ]
+  },
+  "tire_stretch": {
+    "front": {
+      "tread_width_cm": 15.6,
+      "rim_lip_width_cm": 21.9
+    },
+    "rear": {
+      "tread_width_cm": 17.9,
+      "rim_lip_width_cm": 24.5
+    }
+  },
+  "camber_note": "Negative camber (top of the tire inboard). SK_Hexrunner / Hexrunner.glb: wheel and caliper meshes are pre-rotated about their hub (bones stay at the hub centres, identity rest): spin each wheel about its cambered axle wheel_axles (UE space, outward unit vector), e.g. local = CamberRoll * Spin, not about the bone's plain Y. SM_Hexrunner_Wheel*/Caliper* are upright (spin about local Y): apply camber_deg as a static roll on the wheel component (left wheels roll top-inboard, right wheels mirrored). The inner tread edge dips tire_contact_dip_cm below z = 0 (reads as tire load); raycast radius stays wheel_radius_cm.",
+  "tire_contact_dip_cm": {
+    "front": 0.55,
+    "rear": 0.42
+  }
+}

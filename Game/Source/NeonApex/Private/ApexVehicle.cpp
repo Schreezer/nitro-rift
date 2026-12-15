@@ -826,6 +826,8 @@ void AApexVehicle::ResolveImportedPaint()
 	PaintCoat = Fallback ? Fallback->Coat : 1.f;
 	PaintAccent = Fallback ? Fallback->Accent : Spec.AccentGlow;
 	ResolvedAccentGlow = Fallback ? Fallback->Underglow : Spec.AccentGlow;
+	bPaintLivery = Fallback && Fallback->bHasLivery;
+	PaintLivery = bPaintLivery ? Fallback->Livery : PaintAccent;
 	// Same rule as apex_car_materials.py: variants named "...Pearl..." get the pearlescent rim.
 	PaintPearl = (Var && Var->Name.Contains(TEXT("pearl"), ESearchCase::IgnoreCase)) ? 0.45f : 0.f;
 }
@@ -855,6 +857,7 @@ UMaterialInstanceDynamic* AApexVehicle::CreateSlotMaterial(const FString& Short,
 	const bool bCaliper = PartKind == ApexCarPart::Caliper && Key == TEXT("Caliper");
 	const bool bPaint = Short == TEXT("Paint") || Short == TEXT("CarPaint");
 	const bool bAccent = Short == TEXT("PaintAccent");
+	const bool bLivery = Short == TEXT("PaintLivery");
 	const bool bUnderglow = Short == TEXT("NeonUnderglow") || Short == TEXT("Underglow");
 	const bool bBrakelight = Short == TEXT("Brakelight");
 	const bool bReverse = Short.Contains(TEXT("Reverse"));
@@ -984,6 +987,13 @@ UMaterialInstanceDynamic* AApexVehicle::CreateSlotMaterial(const FString& Short,
 	{
 		MID->SetVectorParameterValue(ApexConst::ParamColor, PaintAccent);
 		MID->SetVectorParameterValue(GParamBaseColor, PaintAccent);
+	}
+	else if (bLivery && bPaintLivery)
+	{
+		// Third paint of the variant (livery panels); the instance keeps its car.json finish.
+		MID->SetVectorParameterValue(ApexConst::ParamColor, PaintLivery);
+		MID->SetVectorParameterValue(GParamBaseColor, PaintLivery);
+		MID->SetVectorParameterValue(GParamAccentColor, PaintLivery);
 	}
 	else if (bUnderglow)
 	{
@@ -1118,8 +1128,11 @@ void AApexVehicle::BuildImportedCar()
 		BuiltComponents.Add(Steer);
 		WheelSteerNodes.Add(Steer);
 
+		// Spin node: wheel spin about the (cambered) axle. Camber is a static roll about the hub applied outside the
+		// spin (local = Camber * Spin), so a cambered wheel spins about its tilted axle.
 		USceneComponent* Spin = NewObject<USceneComponent>(this);
 		Spin->SetupAttachment(Steer);
+		Spin->SetRelativeRotation(Imp.WheelCamber[i]);
 		Spin->RegisterComponent();
 		BuiltComponents.Add(Spin);
 		WheelSpinNodes.Add(Spin);
@@ -1140,7 +1153,10 @@ void AApexVehicle::BuildImportedCar()
 		{
 			if (UStaticMesh* CaliperMesh = ApexAssets::LoadMesh(*Imp.CaliperMesh[i]))
 			{
-				AddImportedMesh(CaliperMesh, Steer, Imp.CaliperPos[i] - Imp.Hub[i], FVector::OneVector, ApexCarPart::Caliper);
+				if (UStaticMeshComponent* Caliper = AddImportedMesh(CaliperMesh, Steer, Imp.CaliperPos[i] - Imp.Hub[i], FVector::OneVector, ApexCarPart::Caliper))
+				{
+					Caliper->SetRelativeRotation(Imp.WheelCamber[i]); // same camber as its wheel, but no spin
+				}
 			}
 		}
 	}
@@ -2951,7 +2967,14 @@ void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 		}
 		if (WheelSpinNodes.IsValidIndex(i) && WheelSpinNodes[i])
 		{
-			WheelSpinNodes[i]->SetRelativeRotation(FRotator(-W.SpinDeg, 0.f, 0.f));
+			if (ActiveImport && !ActiveImport->WheelCamber[i].Equals(FQuat::Identity, 1.e-5f))
+			{
+				WheelSpinNodes[i]->SetRelativeRotation(ActiveImport->WheelCamber[i] * FRotator(-W.SpinDeg, 0.f, 0.f).Quaternion());
+			}
+			else
+			{
+				WheelSpinNodes[i]->SetRelativeRotation(FRotator(-W.SpinDeg, 0.f, 0.f));
+			}
 		}
 	}
 

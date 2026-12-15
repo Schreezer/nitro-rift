@@ -592,14 +592,14 @@
       ],
       "paint_variants": [
         {
-          "name": "Patrol Navy",
+          "name": "Vordax Navy",
           "base_hex": "#141B33",
           "metallic": 0.6,
           "roughness": 0.3,
           "coat": 1.0
         },
         {
-          "name": "Patrol White",
+          "name": "Vordax White",
           "base_hex": "#E6E9EE",
           "metallic": 0.3,
           "roughness": 0.3,

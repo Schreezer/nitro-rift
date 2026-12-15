@@ -5,6 +5,7 @@
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
 #include "ApexAssetRegistry.h"
+#include "ApexRoadDecals.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -319,6 +320,7 @@ void AApexTrack::BuildTrack(FName TrackId)
 	bBuilt = true;
 	ValidateLayout();
 	SpawnScenery();
+	ApexRoadDecals::Build(*this, Scenery, RoadMID, ShortcutRoadMID);   // ribbon variant per road + road decals
 	NotifyEnvironment();
 
 	UE_LOG(LogApex, Log, TEXT("ApexTrack: built '%s' in %.0f ms (%d components, %d actors)."), *L.Id.ToString(),

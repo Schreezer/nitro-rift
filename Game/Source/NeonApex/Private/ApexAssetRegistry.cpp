@@ -64,19 +64,25 @@ namespace ApexRegistryLocal
 		{ EApexPiece::PlazaNeon,       TEXT("SM_Env_Plaza_10x10_Neon") },
 		{ EApexPiece::Pier10,          TEXT("SM_Env_Pier_10m") },
 		{ EApexPiece::Palm,            TEXT("SM_Env_Palm01,SM_Env_Palm02") },
-		// rooftops kit first (placeable clutter only: no railings, pipe runs or cables), then the city kit + props
-		{ EApexPiece::RoofProp,        TEXT("SM_Roof_HVAC_*,SM_Roof_Vent_*,SM_Roof_WaterTank*,SM_Roof_CoolingTower_*,SM_Roof_SatDish_*,SM_Roof_AntennaMast_*,")
-		                               TEXT("SM_Roof_ExhaustStack_*,SM_Roof_AccessHut_*,SM_Roof_Cluster_*,SM_Roof_GasBottles,SM_Roof_Crates,SM_Roof_SolarArray")
+		// rooftops kit first (placeable single props only: no railings, pipe runs, cables, or the 18 x 17 m merged
+		// SM_Roof_Cluster_* pieces, which the city generator places by name on big roofs), then the city kit + props
+		{ EApexPiece::RoofProp,        TEXT("SM_Roof_HVAC_*,SM_Roof_Vent_*,SM_Roof_WaterTank*,SM_Roof_CoolingTower_*,SM_Roof_SatDish_*,SM_Roof_AntennaMast_A,")
+		                               TEXT("SM_Roof_AntennaMast_B,SM_Roof_ExhaustStack_*,SM_Roof_AccessHut_*,SM_Roof_GasBottles,SM_Roof_Crates,SM_Roof_SolarArray")
 		                               TEXT("|SM_Env_Roof_HVAC01,SM_Env_Roof_WaterTank01,SM_Env_Roof_Antenna01,SM_Prop_RooftopAC,SM_Prop_SatelliteDish") },
 		{ EApexPiece::RoofSign,        TEXT("SM_Sign_Roof_*|SM_Roof_SignFrame_*|SM_Env_Roof_SignFrame01") },
-		{ EApexPiece::BladeSign,       TEXT("SM_Sign_Blade_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
-		{ EApexPiece::BoxSign,         TEXT("SM_Sign_Box_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
-		{ EApexPiece::IconSign,        TEXT("SM_Sign_Icon_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
+		// signage kit first, then the facade kit's own blade / lightbox modules, then the ground pole signs
+		{ EApexPiece::BladeSign,       TEXT("SM_Sign_Blade_*|SM_Env_Fac_BladeSign*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
+		{ EApexPiece::BoxSign,         TEXT("SM_Sign_Box_*|SM_Env_Fac_LightboxSign_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
+		{ EApexPiece::IconSign,        TEXT("SM_Sign_Icon_*,SM_Sign_Arrow_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
 		// the signage kit also ships SM_Sign_Word_* (word marks): same use as the script signs
 		{ EApexPiece::ScriptSign,      TEXT("SM_Sign_Script_*,SM_Sign_Word_*|SM_Prop_NeonPoleSignA,SM_Prop_NeonPoleSignB") },
 		{ EApexPiece::StreetLight,     TEXT("SM_Prop_StreetlightSingle,SM_Prop_StreetlightDouble") },
+		// one tier: the props kit plus the street kit's sidewalk furniture (props face local +X, the street)
 		{ EApexPiece::StreetProp,      TEXT("SM_Prop_TrashBin,SM_Prop_Bench,SM_Prop_FireHydrant,SM_Prop_VendingMachine,SM_Prop_NewsStand,SM_Prop_Bollard,")
-		                               TEXT("SM_Prop_ParkedScooter,SM_Prop_Dumpster,SM_Prop_HoloAdPillar") },
+		                               TEXT("SM_Prop_ParkedScooter,SM_Prop_Dumpster,SM_Prop_HoloAdPillar,")
+		                               TEXT("SM_Street_Mailbox,SM_Street_ParkingMeter*,SM_Street_ParcelLocker,SM_Street_TicketMachine,SM_Street_ChargeBooth,")
+		                               TEXT("SM_Street_SandwichBoard_*,SM_Street_SidewalkSign_*,SM_Street_BikeRack,SM_Street_UtilityCabinet,SM_Street_Dumpster_*,")
+		                               TEXT("SM_Street_Kiosk,SM_Street_BusShelter,SM_Street_NoodleStand*,SM_Street_CafeSet_Parasol,SM_Street_Motorbike_*,SM_Street_Bike_*") },
 		{ EApexPiece::TrafficLight,    TEXT("SM_Prop_TrafficLightPole") },
 		// traffic bodies (wheels / wrecks through GetTrafficInfo)
 		{ EApexPiece::TrafficSedan,    TEXT("SM_Traffic_Sedan") },
@@ -157,8 +163,11 @@ namespace ApexRegistryLocal
 		{ EApexPiece::StreetCluster,   TEXT("SM_Street_Cluster_*") },
 		{ EApexPiece::Foliage,         TEXT("SM_Street_TreeA,SM_Street_TreeB,SM_Street_TreeC_Small,SM_Street_GrassTuft_*,SM_Street_PotPlant_*,")
 		                               TEXT("SM_Street_Planter_*,SM_Street_Hedge_*,SM_Street_MedianGrass_*") },
-		{ EApexPiece::RoadFurniture,   TEXT("SM_RoadDetail_*") },
-		{ EApexPiece::MeshDecal,       TEXT("SM_Decal_*") },
+		// in-road hardware (the road-detail kit minus its 2-tri decal cards), else the street kit's roadworks props
+		{ EApexPiece::RoadFurniture,   TEXT("SM_RoadDetail_Drain_*,SM_RoadDetail_Grate_*,SM_RoadDetail_Manhole_*,SM_RoadDetail_RoadPlate_*,SM_RoadDetail_RoadStud_*,")
+		                               TEXT("SM_RoadDetail_SpeedBump_*,SM_RoadDetail_TrenchDrain_*")
+		                               TEXT("|SM_Street_ArrowBoard_Trailer,SM_Street_ConstructionFence_3m_*,SM_Street_DelineatorPost,SM_Street_RoadSign_*") },
+		{ EApexPiece::MeshDecal,       TEXT("SM_RoadDetail_Decal_*|SM_Decal_*") },
 	};
 	static_assert(UE_ARRAY_COUNT(PieceTable) == (int32)EApexPiece::Num, "every EApexPiece needs a row in PieceTable");
 

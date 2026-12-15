@@ -368,6 +368,8 @@ private:
 	float ReverseLevel = -1.f;
 	FLinearColor PaintBase = FLinearColor::White;
 	FLinearColor PaintAccent = FLinearColor(0.f, 0.9f, 1.f);
+	FLinearColor PaintLivery = FLinearColor::White;   // M_PaintLivery (Nova Zero), valid if bPaintLivery
+	bool bPaintLivery = false;
 	FLinearColor ResolvedAccentGlow = FLinearColor(0.f, 0.9f, 1.f);
 	float PaintMetallic = 0.6f, PaintRoughness = 0.27f, PaintCoat = 1.f;
 	float MaxLeanPitchDeg = 3.f, MinLeanPitchDeg = -3.5f, MaxLeanRollDeg = 4.5f;

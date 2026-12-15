@@ -14,6 +14,14 @@
 // Every imported mesh and world material is optional: missing pieces fall back to basic shapes with
 // ApexAssets::MakeGlow / MakePaint, or the feature is skipped when it has no sensible fallback (rain, crowds).
 // CVars (owned here): apex.World.Life, apex.World.Rain, apex.World.LightPool, apex.World.Traffic. Flag: -ApexRain.
+// Per-feature switches read at world build (bisecting): apex.World.Flights, apex.World.DroneShow, apex.World.Searchlights.
+// Diagnostics: apex.World.DroneShowColors (0 freezes the show's colours), apex.World.TrafficTeleport (0 = old lane pushes).
+//
+// Motion vectors: an ISM instance's previous transform on the GPU is whatever it was at its last push. Lanes that sat
+// unpushed (out of range, over the update budget, or after a camera jump: respawn, beauty cameras) are therefore pushed
+// with bTeleport, or the renderer sees minutes of travel as one frame of motion; that garbage velocity poisoned the
+// TSR / post history with flat colour and black blocks in the harbor beauty shots. Hidden instances are squashed to a
+// point (never a zero scale, which gives the GPU scene a NaN inverse transform).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -45,6 +53,7 @@ namespace ApexLife
 		TArray<FTransform> Xforms;
 		TArray<float> CD;                              // ApexWorldCD::Num floats per instance (uploaded at the end of Init)
 		bool bDirty = false;                           // push the whole batch at the end of this tick
+		bool bTeleport = false;                        // ...without motion vectors (a mover wrapped or was lens-hidden / shown)
 	};
 
 	/** A polyline with cumulative lengths. Loops repeat their first point at the end. */
@@ -103,6 +112,7 @@ namespace ApexLife
 		TArray<FRange> Ranges;
 		int32 InstancesPerUpdate = 0;
 		float CamDist = 0.f;
+		double LastPush = -1.0;                        // world-life time of the last push (< 0: never)
 	};
 
 	/** One instance moved with a mover. World = Local * Spin(about the mover's Z) * MoverRoot. */
@@ -131,6 +141,9 @@ namespace ApexLife
 		int32 PartCount = 0;
 		int32 Seg = 0;
 		bool bPitch = false;                           // trains follow the path's slope, everything else stays level
+		float Radius = 0.f;                            // bounding radius of the parts around the mover root (cm)
+		float LastS = -1.f;                            // path distance at the last tick (< 0: none), wrap detection
+		bool bLensHidden = false;                      // collapsed by the lens clearance at the last tick
 		EApexFlightKind Kind = EApexFlightKind::Drone;
 	};
 
@@ -162,6 +175,17 @@ public:
 	/** Game-side rain request. apex.World.Rain 0/1 overrides it; -1 (auto) honours it (default: -ApexRain). */
 	void SetRainEnabled(bool bEnable);
 	bool IsRaining() const { return bRainActive; }
+
+	/**
+	 * Keeps the lens clear for a staged shot (beauty director): flyers and side-traffic cars that come within
+	 * LensRadiusCm of Lens, or within LineRadiusCm of the segment Lens -> Subject, are collapsed until
+	 * ClearLensClearance(). Applies from the next tick.
+	 */
+	void SetLensClearance(const FVector& Lens, const FVector& Subject, float LensRadiusCm, float LineRadiusCm);
+	void ClearLensClearance();
+
+	/** Logs the pooled lights that are lit right now (anchor, distance to View, intensity, radius). Diagnostics. */
+	void LogLightPool(const FVector& View, const TCHAR* Tag) const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -223,6 +247,8 @@ private:
 	void RefreshRacers();
 
 	// ------------------------------------------------------------------ helpers
+	/** True when a sphere (C, R) is inside the lens clearance zone (always false when none is set). */
+	bool BlocksLens(const FVector& C, float R) const;
 	/** Batch shared by every caller that asks for the same key (created on first use). */
 	int32 NamedBatch(FName Key, UStaticMesh* Mesh, TFunctionRef<UMaterialInterface*()> MakeMaterial, FName SlotGroup = NAME_None);
 	int32 NewBatch(UStaticMesh* Mesh, UMaterialInterface* Material, FName SlotGroup, bool bMovable, float CullDistance, const TCHAR* Name);
@@ -309,6 +335,16 @@ private:
 	// racers (for CrowdExcite and the helicopter)
 	TArray<TWeakObjectPtr<AActor>> Racers;
 	float RacerRefreshTimer = 0.f;
+
+	// lens clearance (beauty director)
+	bool bLensClear = false;
+	FVector LensLoc = FVector::ZeroVector;
+	FVector LensSubject = FVector::ZeroVector;
+	float LensRadius = 0.f;
+	float LensLineRadius = 0.f;
+	int32 NumLensHidden = 0;
+	int32 NumTeleportPushes = 0;                       // lane pushes sent with bTeleport (logged every 30 s)
+	double LastTeleportLog = 0.0;
 
 	// stats
 	int32 NumCrowd = 0;

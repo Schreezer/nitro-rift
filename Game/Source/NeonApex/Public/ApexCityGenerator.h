@@ -65,6 +65,29 @@ namespace ApexCity
 		FVector2D FallbackBackHeightM = FVector2D(18.f, 60.f);
 		FVector2D FallbackFrontHeightM = FVector2D(10.f, 24.f);
 		int32 SignsPerBack = 2;                 // glyph / strip signs on each back building's road face
+		// street kit (environment_street): all optional, names that are not imported drop out
+		TArray<FNameWeight> Trees;              // street trees, each in a tree pit near the curb
+		float TreeEveryM = 0.f;                 // 0 = no trees
+		TArray<FNameWeight> Planters;           // hedge / flower planters along the curb
+		float PlanterEveryM = 0.f;
+		TArray<FNameWeight> Stalls;             // food stalls, kiosks, bus shelters against the shop row
+		float StallEveryM = 0.f;
+		TArray<FNameWeight> Bikes;              // motorbikes parked nose to the shops in short rows near the curb
+		float BikeRowEveryM = 0.f;
+		TArray<FNameWeight> Clusters;           // pre-assembled 10 m corner clusters next to cross streets
+		bool bUtilityPoles = false;             // timber poles + cable spans along one sidewalk
+		bool bLanterns = false;                 // lantern strings across the cross streets
+		float ScreenChance = 0.f;               // chance of an LED screen on a facade building's road face
+	};
+
+	/** Roof data of an assembled facade building (environment_facades *_placement.json). Local frame: front-left
+	 *  footprint corner, footprint X 0..W, Y 0..-D, roof slab at RoofZ. */
+	struct FFacadeRoof
+	{
+		FVector2D Size = FVector2D::ZeroVector;
+		float RoofZ = 0.f;
+		TArray<FVector> Avoid;                  // stair hut and roof vents: local X, Y and keep-out radius (cm)
+		bool bChamferRight = false;             // the corner chamfer sits at the local +X end of the front
 	};
 
 	struct FRingProfile
@@ -93,6 +116,11 @@ namespace ApexCity
 	const FZoneProfile& GetZoneProfile(EZone Zone);
 	const FStyleProfile& GetStyleProfile(bool bHarbor);
 	const TArray<FNameWeight>& GetRoofProps();
+	/** 18 x 17 m merged rooftop clusters (environment_rooftops) for big flat roofs. */
+	const TArray<FNameWeight>& GetRoofClusters();
+	/** LED screens / tickers for building faces that look at the track (environment_signage). */
+	const TArray<FNameWeight>& GetWallScreens();
+	bool GetFacadeRoof(const FName& Name, FFacadeRoof& Out);
 	const TArray<FNameWeight>& GetFarTowers();
 	/** Buildings with flat roofs that take rooftop clutter (plus every facade building). */
 	bool IsFlatRoofBuilding(const FName& Name);
@@ -156,6 +184,16 @@ private:
 		float Z = 0.f;                         // sidewalk pivot (road level of the street kit)
 		float RoadZ = 0.f;
 		int32 Sample = 0;
+	};
+
+	/** Cross streets of a frontage run, kept for the lantern strings hung once both corner buildings stand. */
+	struct FCrossInfo
+	{
+		FVector2D C = FVector2D::ZeroVector;      // curb point at the street's centre line
+		FVector2D N = FVector2D(0.f, 1.f);        // into the city
+		FVector2D Along = FVector2D(1.f, 0.f);
+		float Len = 0.f;
+		ApexCity::EZone Zone = ApexCity::EZone::Downtown;
 	};
 
 	/** How an instance renders. */
@@ -233,13 +271,24 @@ private:
 	FRunPt RunAt(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A) const;
 	void PlaceSidewalks(int32 Road, float Side, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1);
 	void PlaceShopModule(const FRunPt& P0, const FRunPt& P1, ApexCity::EZone Zone, int32 Serial);
-	float PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float MaxLen, ApexCity::EZone Zone);
+	float PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float MaxLen, ApexCity::EZone Zone, const FPick* Forced = nullptr);
+	void PlaceFacadeSigns(const FPick& P, const FTransform& X, ApexCity::EZone Zone);
+	void PlaceFacadeRoof(const FPick& P, const FTransform& X, const FVector2D& ToRoad, ApexCity::EZone Zone);
+	void PlaceCorners(int32 Road, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, bool bAtStart, ApexCity::EZone Zone);
+	void PlaceUtilityPoles(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1);
+	/** Hangs a span mesh (pivot = start attach point, far end at local +X, length from its name) from A to B. */
+	void PlaceSpan(const FPick& Span, const FVector& A, const FVector& B, const FStyle& St);
+	void PlaceCrossLanterns(const FCrossInfo& Cs);
+	bool IsReserved(float A, float Half) const;
+	bool NearLamp(const FVector2D& P, float Radius) const;
 	void PlaceBackBuildings(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone);
 	bool PlaceCrossStreet(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone, bool bValidateOnly);
 	void PlaceStreetDressing(int32 Road, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone, float FacadeZTop);
 	void PlaceBuildingSigns(const FVector2D& FaceCenter, const FVector2D& FaceN, const FVector2D& FaceAlong, float FaceWidth, float BaseZ, float Height, int32 Count);
 	void PlaceRoofDressing(const FPick& P, const FTransform& X, const FVector2D& ToRoad, float RoadDist);
 	void BuildCables();
+	/** One imported pole-and-span crossing at a main-road sample. False = kit missing (use the procedural one). */
+	bool BuildSpanAcross(int32 SampleIndex, int32& Count);
 	void BuildLapLights();
 	void BuildRoadsideBoards();
 	void BuildNearBand();
@@ -286,7 +335,8 @@ private:
 	TArray<FPick> PkStreetLight, PkTrafficLight, PkHolo, PkBlade, PkBox, PkIcon, PkScript, PkRoofSign, PkRoofProp;
 	TArray<FPick> PkPolice, PkWaterBarrier, PkBillboardSmall, PkBillboardGiant;
 	TArray<FPick> PkElevated25, PkJoint10, PkPillar;
-	TArray<FPick> PkFarTowers;
+	TArray<FPick> PkFarTowers, PkRoofClusters, PkScreens, PkPoles;
+	FPick PkCableAlong, PkCableAcross, PkLantern20[2], PkLantern12, PkTrafficSpan, PkTreePit;
 	FPick PkSpire, PkRing1, PkRing2, PkBeam, PkMountainCard;
 	FPick PkSkyline[3];
 
@@ -312,6 +362,16 @@ private:
 	// frontage bookkeeping per road sample: bit 1 = left frontage, 2 = right frontage, 4 = street light nearby
 	TArray<TArray<uint8>> FrontMask;
 	TArray<float> OverpassDistances;   // main-road distances of the overpass crossings
+	TArray<FVector2D> RunReserved;     // arc ranges of the current frontage run kept free of sidewalk props (clusters)
+	TArray<FVector2D> FacadeArcs;      // arc ranges of the current run fronted by facade buildings (they carry their own blades)
+	TArray<FVector2D> LampSpots;       // frontage street lamps and sidewalk utility poles (2D), so other poles keep off them
+	// overhead stats for the build log
+	int32 StatTrackSpans = 0;
+	int32 StatTrackSpanLanterns = 0;
+	int32 StatCrossLanterns = 0;
+	int32 StatSidePoles = 0;
+	FString StatSpanAt;
+	TArray<FCrossInfo> RunCross;       // cross streets of the current run
 	int32 SignSerial = 0;
 	int32 LightSerial = 0;
 };

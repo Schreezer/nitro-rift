@@ -8,7 +8,9 @@
 #include "ApexAssetRegistry.h"
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
+#include "ApexTrackPieces.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Math/RotationMatrix.h"
@@ -78,7 +80,7 @@ void FApexSetPieces::Build(FApexWorldContext& Ctx)
 	{
 		++NumBuilt;
 	}
-	UE_LOG(LogApex, Log, TEXT("ApexSetPieces: '%s' pieces %d/7, instances %d (imported %d, colliding %d), lights %d, crowds %d, claim conflicts %d in %.1f ms"),
+	UE_LOG(LogApex, Log, TEXT("ApexSetPieces: '%s' pieces %d, instances %d (imported %d, colliding %d), lights %d, crowds %d, claim conflicts %d in %.1f ms"),
 		*Id.ToString(), NumBuilt, B.NumInstances, B.NumImported, B.NumColliders, B.NumLights, B.NumCrowds,
 		B.NumClaimFails, (FPlatformTime::Seconds() - StartTime) * 1000.0);
 }
@@ -446,7 +448,8 @@ void FApexSetPieceBuilder::AddMeshInstance(UStaticMesh* Mesh, FName Group, const
 	K.Material0 = nullptr;   // imported: slot MIs from the registry
 	K.Group = Group;
 	K.Layer = EApexWorldLayer::SetPiece;
-	K.bCollision = Opts.bCollision && !bForceNoCollision && !MeshInEnvelope(Mesh, X);
+	// Drivable pieces (ramps, decks laid on the road) keep their hulls inside a flight envelope: they ARE the jump.
+	K.bCollision = Opts.bCollision && !bForceNoCollision && (Opts.bDrivable || !MeshInEnvelope(Mesh, X));
 	K.bShadow = Opts.bShadow;
 	K.CullDistance = Opts.CullDistance;
 	K.bLumen = Opts.bLumen;
@@ -489,6 +492,123 @@ bool FApexSetPieceBuilder::Piece(EApexPiece P, const FTransform& X, const FApexS
 		AddMeshInstance(Mesh, Registry->GetPieceGroup(P, Variant), X, Opts, false);
 	}
 	return true;
+}
+
+UStaticMesh* FApexSetPieceBuilder::NamedMesh(FName Asset) const
+{
+	return Registry ? Registry->GetMesh(Asset) : nullptr;
+}
+
+FName FApexSetPieceBuilder::NamedGroup(FName Asset) const
+{
+	const FApexAssetEntry* E = Registry ? Registry->Find(Asset) : nullptr;
+	return E ? E->Group : NAME_None;
+}
+
+UWorld* FApexSetPieceBuilder::World() const
+{
+	return Track ? Track->GetWorld() : nullptr;
+}
+
+FTransform FApexSetPieceBuilder::DeckOnRoad(int32 Road, float D0, float D1, float Lateral, float HalfWidth, float Clearance, float* OutLift) const
+{
+	const FVector P0 = Track->GetRoadTransform(Road, D0, Lateral).GetLocation();
+	const FVector P1 = Track->GetRoadTransform(Road, D1, Lateral).GetLocation();
+	FVector X = P1 - P0;
+	const FVector2D X2(X.X, X.Y);
+	const float Horiz = (float)X2.Size();
+	if (Horiz < 1.f)
+	{
+		return FTransform(P0);
+	}
+	const FVector2D Xn = X2 / Horiz;
+	const float Slope = (float)(X.Z / Horiz);
+	X = X.GetSafeNormal();
+	const FQuat Q = FRotationMatrix::MakeFromXZ(X, FVector::UpVector).ToQuat();
+
+	// Highest ribbon point above the chord plane (no roll: the plane height only depends on the distance along X).
+	const float HalfRoad = MakeFrame(Road, D0).HalfWidth;
+	const float Lats[4] = { Lateral - HalfWidth, Lateral, Lateral + HalfWidth, 0.f };
+	float MaxAbove = -1.e9f;
+	float AboveAt0 = 0.f;
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt((D1 - D0) / 200.f), 1, 400);
+	for (int32 i = 0; i <= Steps; ++i)
+	{
+		const float D = FMath::Lerp(D0, D1, (float)i / Steps);
+		for (int32 k = 0; k < 4; ++k)
+		{
+			if (k == 3 && FMath::Abs(Lateral) > HalfWidth)
+			{
+				continue;   // the crown peak is outside the piece
+			}
+			const float Lat = FMath::Clamp(Lats[k], -HalfRoad, HalfRoad);
+			const FVector S = Track->GetRoadTransform(Road, D, Lat).GetLocation();
+			const float Along = (float)FVector2D::DotProduct(FVector2D(S.X - P0.X, S.Y - P0.Y), Xn);
+			const float Above = (float)S.Z - ((float)P0.Z + Slope * Along);
+			MaxAbove = FMath::Max(MaxAbove, Above);
+			if (i == 0)
+			{
+				AboveAt0 = FMath::Max(AboveAt0, Above);
+			}
+		}
+	}
+	const float Lift = FMath::Max(MaxAbove, 0.f) + Clearance;
+	if (OutLift)
+	{
+		*OutLift = Lift - AboveAt0;
+	}
+	return FTransform(Q, P0 + FVector(0.f, 0.f, Lift));
+}
+
+AApexBoostPad* FApexSetPieceBuilder::SpeedPad(const FTransform& X, float Width, float Length, float MinKmh, const FLinearColor& Color)
+{
+	UWorld* W = World();
+	if (!W)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// The pad's trigger box is centred 1.6 m above the road (its visuals are offset back down).
+	const FTransform At(X.GetRotation(), X.GetLocation() + X.GetRotation().GetUpVector() * 160.f);
+	AApexBoostPad* Pad = W->SpawnActor<AApexBoostPad>(AApexBoostPad::StaticClass(), At, P);
+	if (Pad)
+	{
+		Pad->MinExitSpeedKmh = MinKmh;
+		Pad->Configure(Width, Length, Color, FLinearColor(0.02f, 0.02f, 0.03f), Ctx.bNight ? 8.f : 14.f);
+	}
+	return Pad;
+}
+
+void FApexSetPieceBuilder::Probe(const FString& Label, const FTransform& X, const FVector& HalfExtent)
+{
+	UWorld* W = World();
+	if (!W)
+	{
+		return;
+	}
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AApexSetPieceProbe* Pr = W->SpawnActor<AApexSetPieceProbe>(AApexSetPieceProbe::StaticClass(), X, P))
+	{
+		Pr->Configure(Label, HalfExtent);
+	}
+}
+
+void FApexSetPieceBuilder::Governor(const FString& Label, const FTransform& X, const FVector& HalfExtent, float MaxPitchDeg, float MaxSpeedKmh)
+{
+	UWorld* W = World();
+	if (!W)
+	{
+		return;
+	}
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AApexLaunchGovernor* G = W->SpawnActor<AApexLaunchGovernor>(AApexLaunchGovernor::StaticClass(), X, P))
+	{
+		G->Configure(Label, HalfExtent, MaxPitchDeg, 0.45f);
+		G->MaxSpeedKmh = MaxSpeedKmh;
+	}
 }
 
 bool FApexSetPieceBuilder::Named(FName Asset, const FTransform& X, const FApexSetPieceOpts& Opts)

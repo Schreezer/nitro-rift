@@ -1,0 +1,1829 @@
+{
+  "frame": "Blender metres; wall = XZ plane at y=0, signs stick out toward Blender -Y (UE +Y). Pivot = wall plane, bottom centre (roof pieces: bottom centre).",
+  "emission": {
+    "magenta": {
+      "hex": "#FF2BD6",
+      "blender_strength": 14,
+      "ue_emissive_multiplier": 30
+    },
+    "cyan": {
+      "hex": "#19E6FF",
+      "blender_strength": 14,
+      "ue_emissive_multiplier": 30
+    },
+    "violet": {
+      "hex": "#7A3CFF",
+      "blender_strength": 16,
+      "ue_emissive_multiplier": 34
+    },
+    "amber": {
+      "hex": "#FFB000",
+      "blender_strength": 11,
+      "ue_emissive_multiplier": 22
+    },
+    "green": {
+      "hex": "#3DFF7A",
+      "blender_strength": 12,
+      "ue_emissive_multiplier": 26
+    },
+    "red": {
+      "hex": "#FF2E4D",
+      "blender_strength": 14,
+      "ue_emissive_multiplier": 30
+    },
+    "blue": {
+      "hex": "#3FA9FF",
+      "blender_strength": 14,
+      "ue_emissive_multiplier": 30
+    },
+    "white": {
+      "hex": "#E8F6FF",
+      "blender_strength": 9,
+      "ue_emissive_multiplier": 18
+    },
+    "pink": {
+      "hex": "#FF7AD9",
+      "blender_strength": 13,
+      "ue_emissive_multiplier": 28
+    },
+    "orange": {
+      "hex": "#FF6A1A",
+      "blender_strength": 12,
+      "ue_emissive_multiplier": 24
+    }
+  },
+  "signs": {
+    "SM_Sign_Script_Open": {
+      "kind": "script",
+      "mount": "wall",
+      "tris": 2600,
+      "size_m": [
+        1.86,
+        0.23,
+        1.32
+      ],
+      "bounds_blender_m": [
+        [
+          -0.93,
+          -0.228,
+          0.0
+        ],
+        [
+          0.93,
+          0.0,
+          1.315
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Script_Open_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Script_Open.fbx"
+    },
+    "SM_Sign_Script_LateNight": {
+      "kind": "script",
+      "mount": "wall",
+      "tris": 4808,
+      "size_m": [
+        2.55,
+        0.27,
+        0.71
+      ],
+      "bounds_blender_m": [
+        [
+          -1.273,
+          -0.268,
+          0.0
+        ],
+        [
+          1.273,
+          0.0,
+          0.713
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Script_LateNight_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Script_LateNight.fbx"
+    },
+    "SM_Sign_Script_Lucky": {
+      "kind": "script",
+      "mount": "wall",
+      "tris": 4248,
+      "size_m": [
+        2.3,
+        0.2,
+        0.89
+      ],
+      "bounds_blender_m": [
+        [
+          -1.148,
+          -0.2,
+          0.0
+        ],
+        [
+          1.148,
+          0.0,
+          0.893
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Script_Lucky_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Script_Lucky.fbx"
+    },
+    "SM_Sign_Script_Mirelvo": {
+      "kind": "script",
+      "mount": "wall",
+      "tris": 4010,
+      "size_m": [
+        3.1,
+        0.2,
+        0.88
+      ],
+      "bounds_blender_m": [
+        [
+          -1.549,
+          -0.199,
+          0.0
+        ],
+        [
+          1.549,
+          0.0,
+          0.883
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "pink",
+        "NeonB": "violet",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Script_Mirelvo_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Script_Mirelvo.fbx"
+    },
+    "SM_Sign_Script_Cocktails": {
+      "kind": "script",
+      "mount": "wall",
+      "tris": 5320,
+      "size_m": [
+        3.61,
+        0.22,
+        1.1
+      ],
+      "bounds_blender_m": [
+        [
+          -1.805,
+          -0.225,
+          0.0
+        ],
+        [
+          1.805,
+          0.0,
+          1.1
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Script_Cocktails_00"
+      ],
+      "notes": "",
+      "lods": {
+        "LOD1": {
+          "tris": 2052,
+          "fbx": "environment/signage/neon/SM_Sign_Script_Cocktails_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1000,
+          "fbx": "environment/signage/neon/SM_Sign_Script_Cocktails_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Script_Cocktails.fbx"
+    },
+    "SM_Sign_Script_Noodles": {
+      "kind": "script",
+      "mount": "wall",
+      "tris": 7608,
+      "size_m": [
+        3.41,
+        0.22,
+        1.45
+      ],
+      "bounds_blender_m": [
+        [
+          -1.705,
+          -0.225,
+          0.0
+        ],
+        [
+          1.705,
+          0.0,
+          1.454
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "red",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Script_Noodles_00"
+      ],
+      "notes": "",
+      "lods": {
+        "LOD1": {
+          "tris": 2770,
+          "fbx": "environment/signage/neon/SM_Sign_Script_Noodles_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1448,
+          "fbx": "environment/signage/neon/SM_Sign_Script_Noodles_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Script_Noodles.fbx"
+    },
+    "SM_Sign_Word_NoVacancy": {
+      "kind": "word",
+      "mount": "wall",
+      "tris": 4044,
+      "size_m": [
+        3.41,
+        0.28,
+        1.41
+      ],
+      "bounds_blender_m": [
+        [
+          -1.705,
+          -0.279,
+          0.0
+        ],
+        [
+          1.705,
+          0.0,
+          1.41
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "red",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Word_NoVacancy_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Word_NoVacancy.fbx"
+    },
+    "SM_Sign_Word_Tattoo": {
+      "kind": "word",
+      "mount": "wall",
+      "tris": 4472,
+      "size_m": [
+        3.28,
+        0.29,
+        1.33
+      ],
+      "bounds_blender_m": [
+        [
+          -1.642,
+          -0.286,
+          0.0
+        ],
+        [
+          1.642,
+          0.0,
+          1.33
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "red",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Word_Tattoo_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Word_Tattoo.fbx"
+    },
+    "SM_Sign_Word_Open247": {
+      "kind": "word",
+      "mount": "wall",
+      "tris": 3164,
+      "size_m": [
+        2.76,
+        0.26,
+        0.43
+      ],
+      "bounds_blender_m": [
+        [
+          -1.38,
+          -0.261,
+          0.0
+        ],
+        [
+          1.38,
+          0.0,
+          0.427
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "green",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Word_Open247_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Word_Open247.fbx"
+    },
+    "SM_Sign_Word_AmpLounge": {
+      "kind": "word",
+      "mount": "wall",
+      "tris": 5210,
+      "size_m": [
+        2.87,
+        0.3,
+        1.65
+      ],
+      "bounds_blender_m": [
+        [
+          -1.436,
+          -0.297,
+          0.0
+        ],
+        [
+          1.436,
+          0.0,
+          1.65
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "violet",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Word_AmpLounge_00"
+      ],
+      "notes": "",
+      "lods": {
+        "LOD1": {
+          "tris": 1640,
+          "fbx": "environment/signage/neon/SM_Sign_Word_AmpLounge_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1048,
+          "fbx": "environment/signage/neon/SM_Sign_Word_AmpLounge_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Word_AmpLounge.fbx"
+    },
+    "SM_Sign_Word_GlitchArcade": {
+      "kind": "word",
+      "mount": "wall",
+      "tris": 6196,
+      "size_m": [
+        3.63,
+        0.29,
+        1.52
+      ],
+      "bounds_blender_m": [
+        [
+          -1.814,
+          -0.286,
+          0.0
+        ],
+        [
+          1.814,
+          0.0,
+          1.52
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Word_GlitchArcade_00"
+      ],
+      "notes": "",
+      "lods": {
+        "LOD1": {
+          "tris": 2944,
+          "fbx": "environment/signage/neon/SM_Sign_Word_GlitchArcade_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1588,
+          "fbx": "environment/signage/neon/SM_Sign_Word_GlitchArcade_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Word_GlitchArcade.fbx"
+    },
+    "SM_Sign_Box_NekoNoodle": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 742,
+      "size_m": [
+        3.32,
+        0.41,
+        1.46
+      ],
+      "bounds_blender_m": [
+        [
+          -1.662,
+          -0.415,
+          0.0
+        ],
+        [
+          1.662,
+          0.0,
+          1.462
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "red",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_NekoNoodle_00"
+      ],
+      "notes": "lightbox cell NekoNoodle",
+      "lightbox_cell": "NekoNoodle",
+      "fbx": "environment/signage/neon/SM_Sign_Box_NekoNoodle.fbx"
+    },
+    "SM_Sign_Box_MidnightBrew": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 742,
+      "size_m": [
+        3.32,
+        0.41,
+        1.46
+      ],
+      "bounds_blender_m": [
+        [
+          -1.662,
+          -0.415,
+          0.0
+        ],
+        [
+          1.662,
+          0.0,
+          1.462
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "violet",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_MidnightBrew_00"
+      ],
+      "notes": "lightbox cell MidnightBrew",
+      "lightbox_cell": "MidnightBrew",
+      "fbx": "environment/signage/neon/SM_Sign_Box_MidnightBrew.fbx"
+    },
+    "SM_Sign_Box_Torqvelk": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 838,
+      "size_m": [
+        3.87,
+        0.46,
+        1.46
+      ],
+      "bounds_blender_m": [
+        [
+          -1.936,
+          -0.463,
+          0.0
+        ],
+        [
+          1.936,
+          0.0,
+          1.462
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_Torqvelk_00"
+      ],
+      "notes": "lightbox cell Torqvelk",
+      "lightbox_cell": "Torqvelk",
+      "fbx": "environment/signage/neon/SM_Sign_Box_Torqvelk.fbx"
+    },
+    "SM_Sign_Box_PodStack": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 742,
+      "size_m": [
+        3.32,
+        0.41,
+        1.46
+      ],
+      "bounds_blender_m": [
+        [
+          -1.662,
+          -0.415,
+          0.0
+        ],
+        [
+          1.662,
+          0.0,
+          1.462
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "blue",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_PodStack_00"
+      ],
+      "notes": "lightbox cell PodStack",
+      "lightbox_cell": "PodStack",
+      "fbx": "environment/signage/neon/SM_Sign_Box_PodStack.fbx"
+    },
+    "SM_Sign_Box_24H": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 846,
+      "size_m": [
+        1.33,
+        0.41,
+        1.87
+      ],
+      "bounds_blender_m": [
+        [
+          -0.667,
+          -0.415,
+          0.0
+        ],
+        [
+          0.667,
+          0.0,
+          1.867
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "red",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_24H_00"
+      ],
+      "notes": "lightbox cell 24H",
+      "lightbox_cell": "24H",
+      "fbx": "environment/signage/neon/SM_Sign_Box_24H.fbx"
+    },
+    "SM_Sign_Box_Meds24": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 846,
+      "size_m": [
+        1.33,
+        0.41,
+        1.87
+      ],
+      "bounds_blender_m": [
+        [
+          -0.667,
+          -0.415,
+          0.0
+        ],
+        [
+          0.667,
+          0.0,
+          1.867
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "green",
+        "NeonB": "green",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_Meds24_00"
+      ],
+      "notes": "lightbox cell Meds24",
+      "lightbox_cell": "Meds24",
+      "fbx": "environment/signage/neon/SM_Sign_Box_Meds24.fbx"
+    },
+    "SM_Sign_Box_LuckyDice": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 1958,
+      "size_m": [
+        1.64,
+        0.45,
+        2.17
+      ],
+      "bounds_blender_m": [
+        [
+          -0.822,
+          -0.45,
+          0.0
+        ],
+        [
+          0.822,
+          0.0,
+          2.172
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_LuckyDice_00"
+      ],
+      "notes": "lightbox cell LuckyDice",
+      "lightbox_cell": "LuckyDice",
+      "fbx": "environment/signage/neon/SM_Sign_Box_LuckyDice.fbx"
+    },
+    "SM_Sign_Box_Karaoke": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 998,
+      "size_m": [
+        1.33,
+        0.41,
+        2.0
+      ],
+      "bounds_blender_m": [
+        [
+          -0.667,
+          -0.415,
+          0.0
+        ],
+        [
+          0.667,
+          0.0,
+          1.997
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "violet",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_Karaoke_00"
+      ],
+      "notes": "lightbox cell Karaoke",
+      "lightbox_cell": "Karaoke",
+      "fbx": "environment/signage/neon/SM_Sign_Box_Karaoke.fbx"
+    },
+    "SM_Sign_Box_Park": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 518,
+      "size_m": [
+        1.6,
+        0.41,
+        2.2
+      ],
+      "bounds_blender_m": [
+        [
+          -0.8,
+          -0.415,
+          0.0
+        ],
+        [
+          0.8,
+          0.0,
+          2.2
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox"
+      ],
+      "default_colors": {
+        "NeonA": "blue",
+        "NeonB": "white",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_Park_00"
+      ],
+      "notes": "lightbox cell Park",
+      "lightbox_cell": "Park",
+      "fbx": "environment/signage/neon/SM_Sign_Box_Park.fbx"
+    },
+    "SM_Sign_Box_Tattoo": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 846,
+      "size_m": [
+        1.33,
+        0.41,
+        1.87
+      ],
+      "bounds_blender_m": [
+        [
+          -0.667,
+          -0.415,
+          0.0
+        ],
+        [
+          0.667,
+          0.0,
+          1.867
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "red",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_Tattoo_00"
+      ],
+      "notes": "lightbox cell Tattoo",
+      "lightbox_cell": "Tattoo",
+      "fbx": "environment/signage/neon/SM_Sign_Box_Tattoo.fbx"
+    },
+    "SM_Sign_Box_Kismova": {
+      "kind": "lightbox",
+      "mount": "wall",
+      "tris": 3276,
+      "size_m": [
+        4.16,
+        0.52,
+        2.68
+      ],
+      "bounds_blender_m": [
+        [
+          -2.079,
+          -0.52,
+          0.0
+        ],
+        [
+          2.079,
+          0.0,
+          2.679
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Box_Kismova_00"
+      ],
+      "notes": "lightbox cell Kismova",
+      "lightbox_cell": "Kismova",
+      "fbx": "environment/signage/neon/SM_Sign_Box_Kismova.fbx"
+    },
+    "SM_Sign_Blade_HotelZunvo": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 7214,
+      "size_m": [
+        0.51,
+        1.59,
+        6.14
+      ],
+      "bounds_blender_m": [
+        [
+          -0.254,
+          -1.59,
+          0.0
+        ],
+        [
+          0.254,
+          0.0,
+          6.141
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonA",
+        "M_SignBulbs",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_HotelZunvo_00",
+        "UCX_SM_Sign_Blade_HotelZunvo_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "lods": {
+        "LOD1": {
+          "tris": 3788,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_HotelZunvo_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 2030,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_HotelZunvo_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Blade_HotelZunvo.fbx"
+    },
+    "SM_Sign_Blade_Ramen": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 8190,
+      "size_m": [
+        0.51,
+        1.49,
+        5.14
+      ],
+      "bounds_blender_m": [
+        [
+          -0.255,
+          -1.49,
+          0.0
+        ],
+        [
+          0.255,
+          0.0,
+          5.14
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "red",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_Ramen_00",
+        "UCX_SM_Sign_Blade_Ramen_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "lods": {
+        "LOD1": {
+          "tris": 3032,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_Ramen_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1662,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_Ramen_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Blade_Ramen.fbx"
+    },
+    "SM_Sign_Blade_Karaoke": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 6642,
+      "size_m": [
+        0.5,
+        1.39,
+        6.64
+      ],
+      "bounds_blender_m": [
+        [
+          -0.251,
+          -1.39,
+          0.0
+        ],
+        [
+          0.251,
+          0.0,
+          6.639
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "violet",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_Karaoke_00",
+        "UCX_SM_Sign_Blade_Karaoke_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "lods": {
+        "LOD1": {
+          "tris": 2384,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_Karaoke_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1318,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_Karaoke_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Blade_Karaoke.fbx"
+    },
+    "SM_Sign_Blade_Bar": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 2990,
+      "size_m": [
+        0.49,
+        1.29,
+        2.74
+      ],
+      "bounds_blender_m": [
+        [
+          -0.246,
+          -1.29,
+          0.0
+        ],
+        [
+          0.246,
+          0.0,
+          2.738
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonB",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_Bar_00",
+        "UCX_SM_Sign_Blade_Bar_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "fbx": "environment/signage/neon/SM_Sign_Blade_Bar.fbx"
+    },
+    "SM_Sign_Blade_GlyphLightboxA": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 710,
+      "size_m": [
+        0.42,
+        1.39,
+        4.54
+      ],
+      "bounds_blender_m": [
+        [
+          -0.21,
+          -1.39,
+          0.0
+        ],
+        [
+          0.21,
+          0.0,
+          4.539
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_GlyphLightboxA_00",
+        "UCX_SM_Sign_Blade_GlyphLightboxA_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "fbx": "environment/signage/neon/SM_Sign_Blade_GlyphLightboxA.fbx"
+    },
+    "SM_Sign_Blade_GlyphLightboxB": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 710,
+      "size_m": [
+        0.42,
+        1.39,
+        4.54
+      ],
+      "bounds_blender_m": [
+        [
+          -0.21,
+          -1.39,
+          0.0
+        ],
+        [
+          0.21,
+          0.0,
+          4.539
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "violet",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_GlyphLightboxB_00",
+        "UCX_SM_Sign_Blade_GlyphLightboxB_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "fbx": "environment/signage/neon/SM_Sign_Blade_GlyphLightboxB.fbx"
+    },
+    "SM_Sign_Blade_GlyphNeon": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 6514,
+      "size_m": [
+        0.5,
+        1.39,
+        5.14
+      ],
+      "bounds_blender_m": [
+        [
+          -0.251,
+          -1.39,
+          0.0
+        ],
+        [
+          0.251,
+          0.0,
+          5.139
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignBulbs",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_GlyphNeon_00",
+        "UCX_SM_Sign_Blade_GlyphNeon_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "lods": {
+        "LOD1": {
+          "tris": 2952,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_GlyphNeon_LOD1.fbx"
+        },
+        "LOD2": {
+          "tris": 1466,
+          "fbx": "environment/signage/neon/SM_Sign_Blade_GlyphNeon_LOD2.fbx"
+        }
+      },
+      "fbx": "environment/signage/neon/SM_Sign_Blade_GlyphNeon.fbx"
+    },
+    "SM_Sign_Blade_Open": {
+      "kind": "blade",
+      "mount": "wall (perpendicular)",
+      "tris": 1510,
+      "size_m": [
+        0.34,
+        1.19,
+        1.74
+      ],
+      "bounds_blender_m": [
+        [
+          -0.171,
+          -1.19,
+          0.0
+        ],
+        [
+          0.171,
+          0.0,
+          1.737
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignLightbox",
+        "M_SignBulbs",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "red",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Blade_Open_00",
+        "UCX_SM_Sign_Blade_Open_01"
+      ],
+      "notes": "double-sided; faces +-X in Blender (+-X in UE)",
+      "fbx": "environment/signage/neon/SM_Sign_Blade_Open.fbx"
+    },
+    "SM_Sign_Arrow_Straight": {
+      "kind": "arrow",
+      "mount": "wall",
+      "tris": 1470,
+      "size_m": [
+        3.12,
+        0.38,
+        1.54
+      ],
+      "bounds_blender_m": [
+        [
+          -1.56,
+          -0.38,
+          0.0
+        ],
+        [
+          1.56,
+          0.0,
+          1.544
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Arrow_Straight_00"
+      ],
+      "notes": "M_SignBulbs UV.u = chase order 0..1 along the arrow",
+      "fbx": "environment/signage/neon/SM_Sign_Arrow_Straight.fbx"
+    },
+    "SM_Sign_Arrow_Bent": {
+      "kind": "arrow",
+      "mount": "wall",
+      "tris": 1738,
+      "size_m": [
+        2.51,
+        0.4,
+        2.41
+      ],
+      "bounds_blender_m": [
+        [
+          -1.254,
+          -0.404,
+          0.0
+        ],
+        [
+          1.254,
+          0.0,
+          2.414
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Arrow_Bent_00"
+      ],
+      "notes": "M_SignBulbs UV.u = chase order 0..1 along the arrow",
+      "fbx": "environment/signage/neon/SM_Sign_Arrow_Bent.fbx"
+    },
+    "SM_Sign_Arrow_Chevrons": {
+      "kind": "arrow",
+      "mount": "wall",
+      "tris": 1016,
+      "size_m": [
+        2.05,
+        0.31,
+        1.8
+      ],
+      "bounds_blender_m": [
+        [
+          -1.023,
+          -0.308,
+          0.0
+        ],
+        [
+          1.023,
+          0.0,
+          1.803
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Arrow_Chevrons_00"
+      ],
+      "notes": "M_SignBulbs UV.u = chase order 0..1 along the arrow",
+      "fbx": "environment/signage/neon/SM_Sign_Arrow_Chevrons.fbx"
+    },
+    "SM_Sign_Icon_NoodleBowl": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1892,
+      "size_m": [
+        1.4,
+        0.23,
+        1.52
+      ],
+      "bounds_blender_m": [
+        [
+          -0.701,
+          -0.225,
+          0.0
+        ],
+        [
+          0.701,
+          0.0,
+          1.522
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "red",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_NoodleBowl_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_NoodleBowl.fbx"
+    },
+    "SM_Sign_Icon_Cocktail": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1320,
+      "size_m": [
+        1.3,
+        0.23,
+        1.42
+      ],
+      "bounds_blender_m": [
+        [
+          -0.65,
+          -0.225,
+          0.0
+        ],
+        [
+          0.65,
+          0.0,
+          1.42
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Cocktail_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Cocktail.fbx"
+    },
+    "SM_Sign_Icon_Gear": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1304,
+      "size_m": [
+        1.3,
+        0.22,
+        1.42
+      ],
+      "bounds_blender_m": [
+        [
+          -0.65,
+          -0.223,
+          -0.0
+        ],
+        [
+          0.65,
+          0.0,
+          1.42
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Gear_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Gear.fbx"
+    },
+    "SM_Sign_Icon_Lightning": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 900,
+      "size_m": [
+        1.3,
+        0.22,
+        1.42
+      ],
+      "bounds_blender_m": [
+        [
+          -0.65,
+          -0.223,
+          0.0
+        ],
+        [
+          0.65,
+          0.0,
+          1.42
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "violet",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Lightning_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Lightning.fbx"
+    },
+    "SM_Sign_Icon_Coffee": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1510,
+      "size_m": [
+        1.3,
+        0.23,
+        1.42
+      ],
+      "bounds_blender_m": [
+        [
+          -0.65,
+          -0.225,
+          0.0
+        ],
+        [
+          0.65,
+          0.0,
+          1.42
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "amber",
+        "NeonB": "white",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Coffee_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Coffee.fbx"
+    },
+    "SM_Sign_Icon_Dice": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1736,
+      "size_m": [
+        1.46,
+        0.22,
+        1.58
+      ],
+      "bounds_blender_m": [
+        [
+          -0.729,
+          -0.223,
+          -0.0
+        ],
+        [
+          0.729,
+          0.0,
+          1.579
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "white",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Dice_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Dice.fbx"
+    },
+    "SM_Sign_Icon_Cat": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1648,
+      "size_m": [
+        1.5,
+        0.23,
+        1.62
+      ],
+      "bounds_blender_m": [
+        [
+          -0.749,
+          -0.225,
+          0.0
+        ],
+        [
+          0.749,
+          0.0,
+          1.619
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "pink",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Cat_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Cat.fbx"
+    },
+    "SM_Sign_Icon_Controller": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1848,
+      "size_m": [
+        1.88,
+        0.23,
+        2.0
+      ],
+      "bounds_blender_m": [
+        [
+          -0.942,
+          -0.225,
+          0.0
+        ],
+        [
+          0.942,
+          0.0,
+          2.004
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "violet",
+        "NeonB": "green",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Controller_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Controller.fbx"
+    },
+    "SM_Sign_Icon_Koi": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1544,
+      "size_m": [
+        1.85,
+        0.23,
+        1.97
+      ],
+      "bounds_blender_m": [
+        [
+          -0.926,
+          -0.225,
+          0.0
+        ],
+        [
+          0.926,
+          0.0,
+          1.972
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "orange",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Koi_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Koi.fbx"
+    },
+    "SM_Sign_Icon_Eye": {
+      "kind": "icon",
+      "mount": "wall",
+      "tris": 1576,
+      "size_m": [
+        2.04,
+        0.22,
+        2.16
+      ],
+      "bounds_blender_m": [
+        [
+          -1.022,
+          -0.223,
+          0.0
+        ],
+        [
+          1.022,
+          0.0,
+          2.164
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonB",
+        "M_SignNeonA"
+      ],
+      "default_colors": {
+        "NeonA": "cyan",
+        "NeonB": "magenta",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Icon_Eye_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Icon_Eye.fbx"
+    },
+    "SM_Sign_GlyphPanel_Row": {
+      "kind": "glyph",
+      "mount": "wall",
+      "tris": 2900,
+      "size_m": [
+        3.5,
+        0.27,
+        1.15
+      ],
+      "bounds_blender_m": [
+        [
+          -1.75,
+          -0.268,
+          0.0
+        ],
+        [
+          1.75,
+          0.0,
+          1.15
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB"
+      ],
+      "default_colors": {
+        "NeonA": "violet",
+        "NeonB": "cyan",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_GlyphPanel_Row_00"
+      ],
+      "notes": "invented abstract glyphs (not a real script)",
+      "fbx": "environment/signage/neon/SM_Sign_GlyphPanel_Row.fbx"
+    },
+    "SM_Sign_Roof_Palace9": {
+      "kind": "roof",
+      "mount": "roof (bottom centre, letters face -Y)",
+      "tris": 8240,
+      "size_m": [
+        17.72,
+        2.43,
+        4.8
+      ],
+      "bounds_blender_m": [
+        [
+          -8.861,
+          -0.382,
+          0.0
+        ],
+        [
+          8.861,
+          2.05,
+          4.8
+        ]
+      ],
+      "slots": [
+        "M_SignTrim",
+        "M_SignNeonA",
+        "M_SignNeonB",
+        "M_SignBulbs"
+      ],
+      "default_colors": {
+        "NeonA": "magenta",
+        "NeonB": "amber",
+        "Bulbs": "amber"
+      },
+      "ucx": [
+        "UCX_SM_Sign_Roof_Palace9_00"
+      ],
+      "notes": "",
+      "fbx": "environment/signage/neon/SM_Sign_Roof_Palace9.fbx"
+    }
+  }
+}

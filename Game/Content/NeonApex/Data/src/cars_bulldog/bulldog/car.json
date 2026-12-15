@@ -1,0 +1,3697 @@
+{
+  "id": "bulldog",
+  "name": "Bulldog",
+  "display_name": "Bulldog V8",
+  "class": "C",
+  "units": "UE space: centimeters, X forward, Y right, Z up (Blender y negated)",
+  "pivot": "ground level (z=0 = tire contact), centered under wheelbase midpoint",
+  "dims_cm": {
+    "length": 477.0,
+    "width": 203.0,
+    "height": 128.5,
+    "width_body_no_mirrors": 193.3
+  },
+  "bounds_cm": {
+    "min": [
+      -234.0,
+      -101.51,
+      0.0
+    ],
+    "max": [
+      243.0,
+      101.51,
+      128.49
+    ]
+  },
+  "wheelbase_cm": 280.0,
+  "track_width_cm": {
+    "front": 162.0,
+    "rear": 158.0
+  },
+  "wheel_radius_cm": {
+    "front": 35.5,
+    "rear": 37.2
+  },
+  "wheel_width_cm": {
+    "front": 26.0,
+    "rear": 34.5
+  },
+  "rim_diameter_in": {
+    "front": 20,
+    "rear": 21
+  },
+  "wheel_style": "split5",
+  "bones": {
+    "root": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "wheel_fl": [
+      140.0,
+      -81.0,
+      35.5
+    ],
+    "wheel_fr": [
+      140.0,
+      81.0,
+      35.5
+    ],
+    "wheel_rl": [
+      -140.0,
+      -79.0,
+      37.2
+    ],
+    "wheel_rr": [
+      -140.0,
+      79.0,
+      37.2
+    ],
+    "caliper_fl": [
+      140.0,
+      -81.0,
+      35.5
+    ],
+    "caliper_fr": [
+      140.0,
+      81.0,
+      35.5
+    ],
+    "caliper_rl": [
+      -140.0,
+      -79.0,
+      37.2
+    ],
+    "caliper_rr": [
+      -140.0,
+      79.0,
+      37.2
+    ],
+    "exhaust_l": [
+      -86.37,
+      -95.97,
+      21.5
+    ],
+    "exhaust_r": [
+      -86.37,
+      95.97,
+      21.5
+    ]
+  },
+  "wheel_bones": {
+    "wheel_fl": [
+      140.0,
+      -81.0,
+      35.5
+    ],
+    "wheel_fr": [
+      140.0,
+      81.0,
+      35.5
+    ],
+    "wheel_rl": [
+      -140.0,
+      -79.0,
+      37.2
+    ],
+    "wheel_rr": [
+      -140.0,
+      79.0,
+      37.2
+    ]
+  },
+  "exhausts": [
+    {
+      "pos": [
+        -86.37,
+        -95.97,
+        21.5
+      ],
+      "dir": [
+        -0.6198,
+        -0.7848,
+        0.0
+      ],
+      "radius_cm": 4.0
+    },
+    {
+      "pos": [
+        -86.37,
+        95.97,
+        21.5
+      ],
+      "dir": [
+        -0.6198,
+        0.7848,
+        0.0
+      ],
+      "radius_cm": 4.0
+    },
+    {
+      "pos": [
+        -86.37,
+        -95.97,
+        30.0
+      ],
+      "dir": [
+        -0.6198,
+        -0.7848,
+        0.0
+      ],
+      "radius_cm": 4.0
+    },
+    {
+      "pos": [
+        -86.37,
+        95.97,
+        30.0
+      ],
+      "dir": [
+        -0.6198,
+        0.7848,
+        0.0
+      ],
+      "radius_cm": 4.0
+    }
+  ],
+  "exhaust_bones": {
+    "exhaust_l": {
+      "pos": [
+        -86.37,
+        -95.97,
+        21.5
+      ],
+      "dir": [
+        -0.6198,
+        -0.7848,
+        0.0
+      ]
+    },
+    "exhaust_r": {
+      "pos": [
+        -86.37,
+        95.97,
+        21.5
+      ],
+      "dir": [
+        -0.6198,
+        0.7848,
+        0.0
+      ]
+    }
+  },
+  "headlights": [
+    [
+      238.42,
+      -63.5,
+      50.5
+    ],
+    [
+      238.42,
+      -63.5,
+      57.5
+    ],
+    [
+      238.42,
+      63.5,
+      50.5
+    ],
+    [
+      238.42,
+      63.5,
+      57.5
+    ]
+  ],
+  "taillights": [
+    [
+      -228.33,
+      -30.0,
+      74.5
+    ],
+    [
+      -228.33,
+      30.0,
+      74.5
+    ],
+    [
+      -228.27,
+      -57.5,
+      74.5
+    ],
+    [
+      -228.27,
+      57.5,
+      74.5
+    ]
+  ],
+  "brakelights": [
+    [
+      -228.73,
+      -30.0,
+      74.5
+    ],
+    [
+      -228.73,
+      30.0,
+      74.5
+    ],
+    [
+      -228.67,
+      -57.5,
+      74.5
+    ],
+    [
+      -228.67,
+      57.5,
+      74.5
+    ]
+  ],
+  "material_slots": [
+    "M_Brake",
+    "M_Brakelight",
+    "M_Carbon",
+    "M_Chrome",
+    "M_Exhaust",
+    "M_Glass",
+    "M_Headlight",
+    "M_Interior",
+    "M_Mirror",
+    "M_NeonUnderglow",
+    "M_Paint",
+    "M_PaintAccent",
+    "M_Rim",
+    "M_Taillight",
+    "M_Tire",
+    "M_Trim"
+  ],
+  "materials": {
+    "M_Paint": {
+      "color": "#B0101E",
+      "metallic": 0.45,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_PaintAccent": {
+      "color": "#F4F4EF",
+      "metallic": 0.15,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "coat_roughness": 0.03
+    },
+    "M_Carbon": {
+      "color": "#050507",
+      "metallic": 0.0,
+      "roughness": 0.5,
+      "coat": 0.06,
+      "coat_roughness": 0.1,
+      "specular": 0.1
+    },
+    "M_Glass": {
+      "color": "#06080E",
+      "metallic": 0.0,
+      "roughness": 0.1,
+      "alpha": 0.42,
+      "ior": 1.5
+    },
+    "M_Chrome": {
+      "color": "#E6E8EE",
+      "metallic": 1.0,
+      "roughness": 0.07
+    },
+    "M_Trim": {
+      "color": "#07080A",
+      "metallic": 0.0,
+      "roughness": 0.55
+    },
+    "M_Tire": {
+      "color": "#0D0D0F",
+      "metallic": 0.0,
+      "roughness": 0.86
+    },
+    "M_Rim": {
+      "color": "#D4D8DE",
+      "metallic": 1.0,
+      "roughness": 0.12
+    },
+    "M_Brake": {
+      "color": "#7A7D85",
+      "metallic": 1.0,
+      "roughness": 0.3
+    },
+    "M_Headlight": {
+      "color": "#FFFFFF",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#E8F6FF",
+      "strength": 30.0
+    },
+    "M_Taillight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2
+    },
+    "M_Brakelight": {
+      "color": "#5A0008",
+      "metallic": 0.0,
+      "roughness": 0.2,
+      "emission": "#FF1030",
+      "strength": 1.2,
+      "brake_strength": 4.0
+    },
+    "M_NeonUnderglow": {
+      "color": "#19E6FF",
+      "metallic": 0.0,
+      "roughness": 0.3,
+      "emission": "#19E6FF",
+      "strength": 35.0
+    },
+    "M_Interior": {
+      "color": "#3A1A1D",
+      "metallic": 0.0,
+      "roughness": 0.58
+    },
+    "M_Exhaust": {
+      "color": "#7A6A86",
+      "metallic": 1.0,
+      "roughness": 0.24
+    },
+    "M_Mirror": {
+      "color": "#DCE2EA",
+      "metallic": 1.0,
+      "roughness": 0.02
+    }
+  },
+  "paint_variants": [
+    {
+      "name": "Crimson Bite",
+      "base_hex": "#B0101E",
+      "metallic": 0.45,
+      "roughness": 0.24,
+      "coat": 1.0,
+      "accent_hex": "#F4F4EF",
+      "underglow_hex": "#FF2B3A"
+    },
+    {
+      "name": "Junkyard Black",
+      "base_hex": "#0C0D11",
+      "metallic": 0.55,
+      "roughness": 0.22,
+      "coat": 1.0,
+      "accent_hex": "#FFB000",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Big Block Blue",
+      "base_hex": "#1747C8",
+      "metallic": 0.55,
+      "roughness": 0.25,
+      "coat": 1.0,
+      "accent_hex": "#F4F4EF",
+      "underglow_hex": "#3FA9FF"
+    },
+    {
+      "name": "Hazard Amber",
+      "base_hex": "#FFAA00",
+      "metallic": 0.4,
+      "roughness": 0.28,
+      "coat": 1.0,
+      "accent_hex": "#141414",
+      "underglow_hex": "#FFB000"
+    },
+    {
+      "name": "Kennel Green",
+      "base_hex": "#0E4A2C",
+      "metallic": 0.55,
+      "roughness": 0.25,
+      "coat": 1.0,
+      "accent_hex": "#E2B340",
+      "underglow_hex": "#19E6FF"
+    },
+    {
+      "name": "Pit Gunmetal",
+      "base_hex": "#4A4F5A",
+      "metallic": 0.8,
+      "roughness": 0.26,
+      "coat": 1.0,
+      "accent_hex": "#FF2BD6",
+      "underglow_hex": "#FF2BD6"
+    }
+  ],
+  "default_variant": "Crimson Bite",
+  "mass_kg": 1620,
+  "top_speed_class": "C",
+  "stats": {
+    "speed": 6,
+    "acceleration": 8,
+    "handling": 4,
+    "braking": 5,
+    "nitro": 8,
+    "durability": 9
+  },
+  "skeleton": {
+    "bones": [
+      "root",
+      "wheel_fl",
+      "wheel_fr",
+      "wheel_rl",
+      "wheel_rr",
+      "exhaust_l",
+      "exhaust_r",
+      "caliper_fl",
+      "caliper_fr",
+      "caliper_rl",
+      "caliper_rr"
+    ],
+    "orientation": "all bones head->tail +Y (Blender), roll 0, identity rest",
+    "non_deforming": [
+      "exhaust_l",
+      "exhaust_r"
+    ]
+  },
+  "files": {
+    "glb": "Bulldog.glb",
+    "SK_LOD0": "SK_Bulldog.fbx",
+    "SK_LOD1": "SK_Bulldog_LOD1.fbx",
+    "SK_LOD2": "SK_Bulldog_LOD2.fbx",
+    "SK_LOD3": "SK_Bulldog_LOD3.fbx",
+    "SM_Bulldog_Body": "SM_Bulldog_Body.fbx",
+    "SM_Bulldog_Body_LOD1": "SM_Bulldog_Body_LOD1.fbx",
+    "SM_Bulldog_Body_LOD2": "SM_Bulldog_Body_LOD2.fbx",
+    "SM_Bulldog_Body_LOD3": "SM_Bulldog_Body_LOD3.fbx",
+    "SM_Bulldog_Wheel": "SM_Bulldog_Wheel.fbx",
+    "SM_Bulldog_WheelR": "SM_Bulldog_WheelR.fbx",
+    "SM_Bulldog_Wheel_LOD1": "SM_Bulldog_Wheel_LOD1.fbx",
+    "SM_Bulldog_Wheel_LOD2": "SM_Bulldog_Wheel_LOD2.fbx",
+    "SM_Bulldog_Wheel_LOD3": "SM_Bulldog_Wheel_LOD3.fbx",
+    "SM_Bulldog_WheelR_LOD1": "SM_Bulldog_WheelR_LOD1.fbx",
+    "SM_Bulldog_WheelR_LOD2": "SM_Bulldog_WheelR_LOD2.fbx",
+    "SM_Bulldog_WheelR_LOD3": "SM_Bulldog_WheelR_LOD3.fbx",
+    "SM_Bulldog_WheelRear": "SM_Bulldog_WheelRear.fbx",
+    "SM_Bulldog_WheelRearR": "SM_Bulldog_WheelRearR.fbx",
+    "SM_Bulldog_WheelRear_LOD1": "SM_Bulldog_WheelRear_LOD1.fbx",
+    "SM_Bulldog_WheelRear_LOD2": "SM_Bulldog_WheelRear_LOD2.fbx",
+    "SM_Bulldog_WheelRear_LOD3": "SM_Bulldog_WheelRear_LOD3.fbx",
+    "SM_Bulldog_WheelRearR_LOD1": "SM_Bulldog_WheelRearR_LOD1.fbx",
+    "SM_Bulldog_WheelRearR_LOD2": "SM_Bulldog_WheelRearR_LOD2.fbx",
+    "SM_Bulldog_WheelRearR_LOD3": "SM_Bulldog_WheelRearR_LOD3.fbx",
+    "SM_Bulldog_Caliper": "SM_Bulldog_Caliper.fbx",
+    "SM_Bulldog_CaliperR": "SM_Bulldog_CaliperR.fbx",
+    "SM_Bulldog_CaliperRear": "SM_Bulldog_CaliperRear.fbx",
+    "SM_Bulldog_CaliperRearR": "SM_Bulldog_CaliperRearR.fbx"
+  },
+  "notes": [
+    "Livery: racing stripes are painted into the body/canopy/louver/scoop faces as M_PaintAccent (twin 16 cm stripes at |y| 16.5-32.5 cm flanking the blower + 1.3 cm pinstripes, nose to tail; a 5.4 cm side strobe under the character line on the doors). Their colour is the variant accent_hex; calipers share it.",
+    "Side pipes: exhaust_l/_r sit on the lower of two stacked tips per side, just ahead of the rear wheels, pointing outward-back (dir in exhaust_bones); car.json exhausts lists all four tips.",
+    "Blower: polished case (M_Rim) + chrome ribs/pulley + black belt in a hood opening; the scoop shell is M_Paint.",
+    "Louvers: 16 conformal M_Paint shingles on the fastback glass (leading edge <= 1.2 cm proud, ~4 deg over the local glass slope) between side rails and front/rear bars; the stripes run straight across them.",
+    "Wheels: staggered deep dish, 20 in front / 21 in rear rims (rim_diameter_in), spoke face set 4.4 cm (front) / 6.6 cm (rear) inboard behind a stepped polished lip. Rear track 158 cm keeps the wide rear tire inside the haunch flare.",
+    "Interior: M_Interior is oxblood leather on this car; gauge faces are M_Rim (light alloy), needles M_Taillight. Extra previews: preview/cockpit_dash.png (gauge cluster through the driver's window), preview/cockpit_ws.png (through the windshield)."
+  ],
+  "paint_setup": {
+    "base_hex": "#B0101E",
+    "metallic": 0.45,
+    "roughness": 0.24,
+    "flake_size_mm": 0.6,
+    "flake_intensity": 0.3,
+    "flake_normal": "cars/_shared/T_CarPaint_Flake_N.png",
+    "flake_normal_format": "OpenGL (flip green in UE)",
+    "flake_tile_cm": 6.4,
+    "flake_uv_scale": 15.625,
+    "clearcoat": 1.0,
+    "clearcoat_roughness": 0.03,
+    "note": "Layered UE car paint on M_Paint: base = variant base_hex/metallic/roughness, flake layer = flake_normal sampled at UV0 * flake_uv_scale (paint faces: 1 UV = 1 m) blended by flake_intensity, clear coat on top with a flat normal. Per-variant values in paint_variants."
+  },
+  "textures": {
+    "T_Bulldog_Trim_BC": {
+      "file": "T_Bulldog_Trim_BC.png",
+      "size": 2048,
+      "color_space": "sRGB",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Bulldog_Trim_N": {
+      "file": "T_Bulldog_Trim_N.png",
+      "size": 2048,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Bulldog_Trim_ORM": {
+      "file": "T_Bulldog_Trim_ORM.png",
+      "size": 2048,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic",
+      "used_by": [
+        "M_Trim",
+        "M_Tire"
+      ]
+    },
+    "T_Bulldog_Carbon_N": {
+      "file": "T_Bulldog_Carbon_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_Bulldog_Carbon_ORM": {
+      "file": "T_Bulldog_Carbon_ORM.png",
+      "size": 1024,
+      "color_space": "linear",
+      "channels": "R AO, G roughness, B metallic (0)",
+      "used_by": [
+        "M_Carbon"
+      ]
+    },
+    "T_CarPaint_Flake_N": {
+      "file": "../_shared/T_CarPaint_Flake_N.png",
+      "size": 1024,
+      "color_space": "linear",
+      "normal": "OpenGL (flip green in UE)",
+      "used_by": [
+        "M_Paint (flake layer)"
+      ]
+    }
+  },
+  "uv_layout": {
+    "channel": "UV0 (the only UV map)",
+    "trim_sheet": {
+      "texture": "T_Bulldog_Trim_*",
+      "bands_v": {
+        "swatch": [
+          0.00586,
+          0.05664
+        ],
+        "grille": [
+          0.06836,
+          0.36914
+        ],
+        "sidewall": [
+          0.38086,
+          0.68164
+        ],
+        "tread": [
+          0.69336,
+          0.99414
+        ]
+      },
+      "wrap": "U tiles in every band, V stays inside its band",
+      "swatch": "plain M_Trim faces (pocket walls, frit, arch liners)",
+      "grille": "mesh grille panels, true scale: 1 U = 1.430 m, band height = 0.43 m",
+      "sidewall": "tire sidewalls, radial unwrap: v = rim -> shoulder, u = 0..1 once around",
+      "tread": "tire tread: v = inner -> outer edge, u = 0..1 once around"
+    },
+    "M_Carbon": "box projection, 1 UV = 10 cm (T_Bulldog_Carbon tiles, wrap)",
+    "M_Exhaust": "u = once around the tip, v = 0 at the lip -> 1 at the end cap (heat tint ramp)",
+    "other": "box projection, 1 UV = 1 m"
+  },
+  "exhaust_heat_tint": {
+    "slot": "M_Exhaust",
+    "input": "UV0.v (0 = lip, 1 = deep end of the pipe)",
+    "ramp": [
+      {
+        "pos": 0.0,
+        "hex": "#C9CDD4"
+      },
+      {
+        "pos": 0.04,
+        "hex": "#D8B46A"
+      },
+      {
+        "pos": 0.11,
+        "hex": "#C98A2E"
+      },
+      {
+        "pos": 0.2,
+        "hex": "#3E63D6"
+      },
+      {
+        "pos": 0.34,
+        "hex": "#7A3CFF"
+      },
+      {
+        "pos": 0.65,
+        "hex": "#2A1640"
+      },
+      {
+        "pos": 1.0,
+        "hex": "#0A0810"
+      }
+    ],
+    "note": "titanium heat tint: polished lip -> gold -> blue -> violet -> dark; pipes are 26 cm deep and end in a dark M_Trim cap"
+  },
+  "calipers": {
+    "caliper_fl": {
+      "pos": [
+        140.0,
+        -81.0,
+        35.5
+      ],
+      "bone": "caliper_fl",
+      "mesh": "SM_Bulldog_Caliper",
+      "angle_deg": 140
+    },
+    "caliper_fr": {
+      "pos": [
+        140.0,
+        81.0,
+        35.5
+      ],
+      "bone": "caliper_fr",
+      "mesh": "SM_Bulldog_CaliperR",
+      "angle_deg": 140
+    },
+    "caliper_rl": {
+      "pos": [
+        -140.0,
+        -79.0,
+        37.2
+      ],
+      "bone": "caliper_rl",
+      "mesh": "SM_Bulldog_CaliperRear",
+      "angle_deg": 140
+    },
+    "caliper_rr": {
+      "pos": [
+        -140.0,
+        79.0,
+        37.2
+      ],
+      "bone": "caliper_rr",
+      "mesh": "SM_Bulldog_CaliperRearR",
+      "angle_deg": 140
+    }
+  },
+  "calipers_note": "Calipers are separate meshes that do NOT spin: pivot at the hub centre (same as the wheel), place each at its wheel hub and follow the wheel's suspension travel and steering, but not its spin. In SK_Bulldog they are skinned 100% to caliper_fl/fr/rl/rr (children of root at the hubs). angle_deg: 0 = forward (+X), 90 = top (UE space is the same since the angle is in the X-Z plane).",
+  "normals": "Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute.",
+  "geometry_checks": {
+    "body_symmetrized": true,
+    "fair_normal_corners": 56430,
+    "underglow": {
+      "ok": true,
+      "verts": 56,
+      "enclosed": 0,
+      "uncovered": 0,
+      "max_gap_to_floor_m": 0.029,
+      "min_gap_to_floor_m": 0.0145
+    },
+    "floor_min_z": 0.14,
+    "cage_inside_canopy": {
+      "ok": true,
+      "verts": 0,
+      "outside": 0,
+      "min_clear_to_canopy_m": null
+    },
+    "paint_islands": {
+      "ok": true,
+      "small_islands": 11,
+      "max_area_m2": 0.1,
+      "area_tol": 0.1,
+      "one_sided": []
+    },
+    "paint_normal_splits": {
+      "LOD0": {
+        "paint_verts": 22243,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 0.83,
+        "dev_p99_deg": 17.97
+      },
+      "LOD1": {
+        "paint_verts": 11127,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 0.96,
+        "dev_p99_deg": 32.03
+      },
+      "LOD2": {
+        "paint_verts": 7866,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 1.32,
+        "dev_p99_deg": 59.15
+      },
+      "LOD3": {
+        "paint_verts": 2109,
+        "split_verts": 0,
+        "split_frac": 0.0,
+        "dev_p50_deg": 2.15,
+        "dev_p99_deg": 59.87
+      },
+      "limit_frac": 0.01,
+      "ok": true,
+      "note": "share of M_Paint/M_PaintAccent vertices (off design creases and open edges) whose corners carry different normals (> 0.5 deg): faceted / torn clear-coat reflections; must stay <= max(2 x LOD0, 1 %)"
+    }
+  },
+  "suspension": {
+    "max_raise_cm": 4.5,
+    "max_drop_cm": 8.0,
+    "arch_gap_cm": {
+      "front": 5.0,
+      "rear": 5.0
+    },
+    "note": "arch radius minus tire radius; keep Chaos suspension max raise <= max_raise_cm or the tire enters the fender"
+  },
+  "dims_m": [
+    4.77,
+    2.03,
+    1.285
+  ],
+  "body_dims_m": [
+    4.77,
+    2.03,
+    1.169
+  ],
+  "ground_clearance_cm": {
+    "body_min_z": 11.6,
+    "floor_shell_min_z": 14.0
+  },
+  "tris": {
+    "body": {
+      "LOD0": 89604,
+      "LOD1": 44801,
+      "LOD2": 22179,
+      "LOD3": 8691
+    },
+    "wheel_front": {
+      "LOD0": 5764,
+      "LOD1": 4204,
+      "LOD2": 2240,
+      "LOD3": 1404
+    },
+    "wheel_rear": {
+      "LOD0": 5764,
+      "LOD1": 4204,
+      "LOD2": 2240,
+      "LOD3": 1404
+    },
+    "sk_total": {
+      "LOD0": 113844,
+      "LOD1": 62801,
+      "LOD2": 31283,
+      "LOD3": 14451
+    },
+    "caliper_front": {
+      "LOD0": 296
+    },
+    "caliper_rear": {
+      "LOD0": 296
+    },
+    "sk_total_LOD0": 113844,
+    "source": "re-imported FBX files",
+    "build_time_counts": {
+      "body": {
+        "LOD0": 89604,
+        "LOD1": 44802,
+        "LOD2": 22400,
+        "LOD3": 8957
+      },
+      "wheel_front": {
+        "LOD0": 5764,
+        "LOD1": 4204,
+        "LOD2": 2240,
+        "LOD3": 1404
+      },
+      "wheel_rear": {
+        "LOD0": 5764,
+        "LOD1": 4204,
+        "LOD2": 2240,
+        "LOD3": 1404
+      },
+      "caliper_front": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "caliper_rear": {
+        "LOD0": 296,
+        "LOD1": 296,
+        "LOD2": 36,
+        "LOD3": 36
+      },
+      "sk_total_LOD0": 113844
+    }
+  },
+  "normal_check": {
+    "islands": 434,
+    "closed": 358,
+    "flipped": 10,
+    "open": 76
+  },
+  "validation": {
+    "checks": [
+      {
+        "file": "SK_Bulldog.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Bulldog.fbx",
+        "ok": true,
+        "dims_m": [
+          4.77,
+          2.03,
+          1.285
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.285
+        ]
+      },
+      {
+        "file": "SK_Bulldog.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Bulldog_LOD1.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Bulldog_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.77,
+          2.03,
+          1.285
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.285
+        ]
+      },
+      {
+        "file": "SK_Bulldog_LOD1.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Bulldog_LOD2.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Bulldog_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.772,
+          2.03,
+          1.288
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.285
+        ]
+      },
+      {
+        "file": "SK_Bulldog_LOD2.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SK_Bulldog_LOD3.fbx",
+        "ok": true,
+        "problems": []
+      },
+      {
+        "file": "SK_Bulldog_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.772,
+          2.03,
+          1.288
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.285
+        ]
+      },
+      {
+        "file": "SK_Bulldog_LOD3.fbx",
+        "ok": true,
+        "material_slots": 16,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Body.fbx",
+        "ok": true,
+        "dims_m": [
+          4.77,
+          2.03,
+          1.169
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.169
+        ]
+      },
+      {
+        "file": "SM_Bulldog_Body.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Body_LOD1.fbx",
+        "ok": true,
+        "dims_m": [
+          4.77,
+          2.03,
+          1.169
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.169
+        ]
+      },
+      {
+        "file": "SM_Bulldog_Body_LOD1.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Body_LOD2.fbx",
+        "ok": true,
+        "dims_m": [
+          4.772,
+          2.03,
+          1.169
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.169
+        ]
+      },
+      {
+        "file": "SM_Bulldog_Body_LOD2.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Body_LOD3.fbx",
+        "ok": true,
+        "dims_m": [
+          4.772,
+          2.03,
+          1.169
+        ],
+        "expected": [
+          4.77,
+          2.03,
+          1.169
+        ]
+      },
+      {
+        "file": "SM_Bulldog_Body_LOD3.fbx",
+        "ok": true,
+        "material_slots": 14,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Wheel.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_Wheel.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_WheelR.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Wheel_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_Wheel_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Wheel_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_Wheel_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Wheel_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_Wheel_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_WheelR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_WheelR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.355,
+        "expected_m": -0.355
+      },
+      {
+        "file": "SM_Bulldog_WheelR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRear.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRear.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRear_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRear_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRear_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRear_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRear_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRear_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR_LOD1.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR_LOD2.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "wheel_z_min_m": -0.372,
+        "expected_m": -0.372
+      },
+      {
+        "file": "SM_Bulldog_WheelRearR_LOD3.fbx",
+        "ok": true,
+        "material_slots": 5,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_Caliper.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_CaliperR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_CaliperRear.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "SM_Bulldog_CaliperRearR.fbx",
+        "ok": true,
+        "material_slots": 3,
+        "missing_slots": []
+      },
+      {
+        "file": "(build) underglow below floor",
+        "ok": true,
+        "verts": 56,
+        "enclosed": 0,
+        "uncovered": 0,
+        "max_gap_to_floor_m": 0.029,
+        "min_gap_to_floor_m": 0.0145
+      },
+      {
+        "file": "(build) interior cage inside the canopy",
+        "ok": true,
+        "verts": 0,
+        "outside": 0,
+        "min_clear_to_canopy_m": null
+      },
+      {
+        "file": "(build) paint islands: no one-sided M_Paint/M_PaintAccent island < 0.1 m2",
+        "ok": true,
+        "small_islands": 11,
+        "one_sided": 0
+      },
+      {
+        "file": "(build) body LOD paint normals: split share <= limit",
+        "ok": true,
+        "limit_frac": 0.01,
+        "LOD0": 0.0,
+        "LOD1": 0.0,
+        "LOD2": 0.0,
+        "LOD3": 0.0
+      }
+    ],
+    "files": {
+      "SK_Bulldog.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.8,
+              3.504,
+              0.372
+            ]
+          },
+          {
+            "name": "SK_Bulldog_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.77,
+              2.03,
+              1.169
+            ],
+            "tris": 89604
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 5764
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 5764
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RL",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 5764
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 5764
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -86.372,
+              95.971,
+              21.5
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -86.372,
+              -95.971,
+              21.5
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.77,
+          2.03,
+          1.285
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "wheel_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "wheel_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "caliper_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "caliper_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "caliper_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "exhaust_l": [
+            -86.372,
+            95.971,
+            21.5
+          ],
+          "exhaust_r": [
+            -86.372,
+            -95.971,
+            21.5
+          ]
+        }
+      },
+      "SK_Bulldog_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.8,
+              3.504,
+              0.372
+            ]
+          },
+          {
+            "name": "SK_Bulldog_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.77,
+              2.03,
+              1.169
+            ],
+            "tris": 44801
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 4204
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 4204
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RL_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 4204
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 4204
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -86.372,
+              95.971,
+              21.5
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -86.372,
+              -95.971,
+              21.5
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.77,
+          2.03,
+          1.285
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "wheel_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "wheel_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "caliper_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "caliper_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "caliper_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "exhaust_l": [
+            -86.372,
+            95.971,
+            21.5
+          ],
+          "exhaust_r": [
+            -86.372,
+            -95.971,
+            21.5
+          ]
+        }
+      },
+      "SK_Bulldog_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.8,
+              3.504,
+              0.372
+            ]
+          },
+          {
+            "name": "SK_Bulldog_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.772,
+              2.03,
+              1.169
+            ],
+            "tris": 22179
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 2240
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 2240
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RL_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 2240
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 2240
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -86.372,
+              95.971,
+              21.5
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -86.372,
+              -95.971,
+              21.5
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.772,
+          2.03,
+          1.288
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "wheel_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "wheel_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "caliper_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "caliper_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "caliper_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "exhaust_l": [
+            -86.372,
+            95.971,
+            21.5
+          ],
+          "exhaust_r": [
+            -86.372,
+            -95.971,
+            21.5
+          ]
+        }
+      },
+      "SK_Bulldog_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "Armature",
+            "type": "ARMATURE",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              2.8,
+              3.504,
+              0.372
+            ]
+          },
+          {
+            "name": "SK_Bulldog_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              4.772,
+              2.03,
+              1.169
+            ],
+            "tris": 8691
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Caliper_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.162,
+              0.062,
+              0.174
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Caliper_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.17,
+              0.062,
+              0.182
+            ],
+            "tris": 36
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 1404
+          },
+          {
+            "name": "SK_Bulldog_Wheel_FR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 1404
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RL_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.348,
+              0.744
+            ],
+            "tris": 1404
+          },
+          {
+            "name": "SK_Bulldog_Wheel_RR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "dims": [
+              0.744,
+              0.348,
+              0.744
+            ],
+            "tris": 1404
+          }
+        ],
+        "bones": [
+          [
+            "root",
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          [
+            "wheel_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "wheel_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "wheel_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_fl",
+            [
+              140.0,
+              81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_fr",
+            [
+              140.0,
+              -81.0,
+              35.5
+            ]
+          ],
+          [
+            "caliper_rl",
+            [
+              -140.0,
+              79.0,
+              37.2
+            ]
+          ],
+          [
+            "caliper_rr",
+            [
+              -140.0,
+              -79.0,
+              37.2
+            ]
+          ],
+          [
+            "exhaust_l",
+            [
+              -86.372,
+              95.971,
+              21.5
+            ]
+          ],
+          [
+            "exhaust_r",
+            [
+              -86.372,
+              -95.971,
+              21.5
+            ]
+          ]
+        ],
+        "materials": [
+          "M_Brake",
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.772,
+          2.03,
+          1.288
+        ],
+        "armature_object_scale": 0.01,
+        "bone_heads_file_units": {
+          "root": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "wheel_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "wheel_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "wheel_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "wheel_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "caliper_fl": [
+            140.0,
+            81.0,
+            35.5
+          ],
+          "caliper_fr": [
+            140.0,
+            -81.0,
+            35.5
+          ],
+          "caliper_rl": [
+            -140.0,
+            79.0,
+            37.2
+          ],
+          "caliper_rr": [
+            -140.0,
+            -79.0,
+            37.2
+          ],
+          "exhaust_l": [
+            -86.372,
+            95.971,
+            21.5
+          ],
+          "exhaust_r": [
+            -86.372,
+            -95.971,
+            21.5
+          ]
+        }
+      },
+      "SM_Bulldog_Body.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Body",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.77,
+              2.03,
+              1.169
+            ],
+            "tris": 89604
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.77,
+          2.03,
+          1.169
+        ]
+      },
+      "SM_Bulldog_Body_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Body_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.77,
+              2.03,
+              1.169
+            ],
+            "tris": 44801
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.77,
+          2.03,
+          1.169
+        ]
+      },
+      "SM_Bulldog_Body_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Body_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.772,
+              2.03,
+              1.169
+            ],
+            "tris": 22179
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.772,
+          2.03,
+          1.169
+        ]
+      },
+      "SM_Bulldog_Body_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Body_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              4.772,
+              2.03,
+              1.169
+            ],
+            "tris": 8691
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brakelight",
+          "M_Carbon",
+          "M_Chrome",
+          "M_Exhaust",
+          "M_Glass",
+          "M_Headlight",
+          "M_Interior",
+          "M_Mirror",
+          "M_NeonUnderglow",
+          "M_Paint",
+          "M_PaintAccent",
+          "M_Rim",
+          "M_Taillight",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          4.772,
+          2.03,
+          1.169
+        ]
+      },
+      "SM_Bulldog_Wheel.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Wheel",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 5764
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_WheelR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 5764
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_Wheel_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Wheel_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 4204
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_Wheel_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Wheel_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 2240
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_Wheel_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Wheel_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 1404
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_WheelR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 4204
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_WheelR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 2240
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_WheelR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.71,
+              0.263,
+              0.71
+            ],
+            "tris": 1404
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.71,
+          0.263,
+          0.71
+        ]
+      },
+      "SM_Bulldog_WheelRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 5764
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.349,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 5764
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.349,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRear_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRear_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 4204
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.349,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRear_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRear_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 2240
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.349,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRear_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRear_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.348,
+              0.744
+            ],
+            "tris": 1404
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.348,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRearR_LOD1.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRearR_LOD1",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 4204
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.349,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRearR_LOD2.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRearR_LOD2",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.349,
+              0.744
+            ],
+            "tris": 2240
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.349,
+          0.744
+        ]
+      },
+      "SM_Bulldog_WheelRearR_LOD3.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_WheelRearR_LOD3",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.744,
+              0.348,
+              0.744
+            ],
+            "tris": 1404
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Brake",
+          "M_Chrome",
+          "M_Rim",
+          "M_Tire",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.744,
+          0.348,
+          0.744
+        ]
+      },
+      "SM_Bulldog_Caliper.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_Caliper",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Bulldog_CaliperR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_CaliperR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.165,
+              0.068,
+              0.174
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.165,
+          0.068,
+          0.174
+        ]
+      },
+      "SM_Bulldog_CaliperRear.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_CaliperRear",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.172,
+          0.068,
+          0.182
+        ]
+      },
+      "SM_Bulldog_CaliperRearR.fbx": {
+        "objects": [
+          {
+            "name": "SM_Bulldog_CaliperRearR",
+            "type": "MESH",
+            "loc": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "scale": [
+              0.01,
+              0.01,
+              0.01
+            ],
+            "dims": [
+              0.172,
+              0.068,
+              0.182
+            ],
+            "tris": 296
+          }
+        ],
+        "bones": [],
+        "materials": [
+          "M_Chrome",
+          "M_PaintAccent",
+          "M_Trim"
+        ],
+        "world_dims_m_after_import": [
+          0.172,
+          0.068,
+          0.182
+        ]
+      }
+    },
+    "ok": true
+  }
+}
