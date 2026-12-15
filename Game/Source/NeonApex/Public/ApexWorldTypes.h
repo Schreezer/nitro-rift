@@ -49,7 +49,7 @@ struct FApexDrawKey
 	friend uint32 GetTypeHash(const FApexDrawKey& K)
 	{
 		uint32 H = HashCombine(::GetTypeHash(K.Mesh), ::GetTypeHash(K.Material0));
-		H = HashCombine(H, ::GetTypeHash(K.Group));
+		H = HashCombine(H, GetTypeHash(K.Group)); // unqualified: FName's hash is a hidden friend
 		H = HashCombine(H, ::GetTypeHash((uint8(K.Layer) << 4) | (K.bCollision ? 1 : 0) | (K.bShadow ? 2 : 0) | (K.bLumen ? 4 : 0) | (K.ForcedLod << 8)));
 		return HashCombine(H, ::GetTypeHash(K.CullDistance));
 	}

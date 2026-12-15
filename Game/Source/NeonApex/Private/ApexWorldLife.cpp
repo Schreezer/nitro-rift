@@ -1,0 +1,1083 @@
+// NEON APEX — world life (world pass, Agent D): actor, MPC driver, light pool, crowds, steam, rain, rotators.
+// Traffic and flights are in ApexWorldLifeMovers.cpp.
+//
+// Coordinates: X east, Y south, Z up (cm). Every ISM sits at the origin with absolute transforms, so instance
+// transforms are world transforms (the rain ISM is the exception: it follows the camera).
+#include "ApexWorldLife.h"
+#include "ApexAssetRegistry.h"
+#include "ApexCatalog.h"
+#include "ApexScenery.h"
+#include "ApexTrack.h"
+#include "ApexTrackLayouts.h"
+#include "ApexTypes.h"
+#include "ApexVehicle.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/CollisionProfile.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Stats/Stats.h"
+#include "UObject/ConstructorHelpers.h"
+
+DECLARE_STATS_GROUP(TEXT("ApexLife"), STATGROUP_ApexLife, STATCAT_Advanced);
+DECLARE_CYCLE_STAT(TEXT("ApexLife Tick"), STAT_ApexLifeTick, STATGROUP_ApexLife);
+
+static TAutoConsoleVariable<int32> CVarApexWorldLife(
+	TEXT("apex.World.Life"), 1,
+	TEXT("World life (side traffic, drones, flights, crowds, steam, rain, pooled lights). 0 hides it all."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarApexWorldRain(
+	TEXT("apex.World.Rain"), -1,
+	TEXT("Rain: -1 auto (on with -ApexRain or when the game asks), 0 off, 1 on."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarApexWorldLightPool(
+	TEXT("apex.World.LightPool"), 24,
+	TEXT("Pooled unshadowed point lights that follow the best light anchors near the camera (8 max by day)."),
+	ECVF_Default);
+
+namespace ApexLifeTuning
+{
+	inline const TCHAR* MPCPath = TEXT("/Game/NeonApex/Materials/World/MPC_ApexWorld.MPC_ApexWorld");
+	inline const FName MPCNames[5] = { FName(TEXT("Wetness")), FName(TEXT("RainAmount")), FName(TEXT("NeonPulse")), FName(TEXT("CrowdExcite")), FName(TEXT("WindStrength")) };
+	enum EMPC : int32 { MPCWetness = 0, MPCRain, MPCPulse, MPCCrowd, MPCWind };
+
+	constexpr float LightRange = 25000.f;          // anchors within 250 m of the camera compete for the pool
+	constexpr float LightFadeSeconds = 0.3f;
+	constexpr float RescoreSeconds = 0.2f;
+	constexpr int32 MaxPoolLights = 64;
+	constexpr int32 MaxInstanceUpdates = 1500;     // per frame, all movers + traffic
+	constexpr double TickBudgetMs = 0.4;
+	constexpr float RainHalfSize = 2000.f;         // 40 x 40 m
+	constexpr float RainHeight = 2000.f;           // 20 m
+	constexpr int32 RainCount = 4000;
+	constexpr int32 SteamMaxVents = 300;
+
+	inline float Smooth01(float X)
+	{
+		X = FMath::Clamp(X, 0.f, 1.f);
+		return X * X * (3.f - 2.f * X);
+	}
+}
+
+TWeakObjectPtr<AApexWorldLife> AApexWorldLife::Cached;
+
+// =================================================================================================== actor
+
+AApexWorldLife::AApexWorldLife()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	RootComponent = Root;
+
+	// Constructor references so the basic shapes cook with the game.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConeFinder(TEXT("/Engine/BasicShapes/Cone.Cone"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneFinder(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	CubeMesh = CubeFinder.Object;
+	SphereMesh = SphereFinder.Object;
+	ConeMesh = ConeFinder.Object;
+	PlaneMesh = PlaneFinder.Object;
+	CylinderMesh = CylinderFinder.Object;
+}
+
+AApexWorldLife* AApexWorldLife::Find(const UObject* WorldContext)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!World)
+	{
+		return nullptr;
+	}
+	if (AApexWorldLife* C = Cached.Get())
+	{
+		if (C->GetWorld() == World && IsValid(C))
+		{
+			return C;
+		}
+	}
+	TActorIterator<AApexWorldLife> It(World);
+	if (!It)
+	{
+		return nullptr;
+	}
+	Cached = *It;
+	return *It;
+}
+
+void AApexWorldLife::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (Cached.Get() == this)
+	{
+		Cached.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AApexWorldLife::SetRainEnabled(bool bEnable)
+{
+	bRainRequested = bEnable;
+}
+
+// =================================================================================================== init
+
+void AApexWorldLife::Init(const AApexTrack* Track, const FApexWorldAnchors& InAnchors, UApexAssetRegistry* Registry)
+{
+	const double T0 = FPlatformTime::Seconds();
+	UWorld* World = GetWorld();
+	if (!Track || !Track->IsBuilt() || !Track->GetLayout() || !World)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexLife: Init skipped (track not built)"));
+		return;
+	}
+
+	// Re-init: drop everything from a previous build.
+	for (UActorComponent* C : Generated)
+	{
+		if (C)
+		{
+			C->DestroyComponent();
+		}
+	}
+	Generated.Reset();
+	Materials.Reset();
+	Batches.Reset();
+	NamedBatches.Reset();
+	PoolLights.Reset();
+	Lanes.Reset();
+	NearLanes.Reset();
+	FlightPaths.Reset();
+	Movers.Reset();
+	Parts.Reset();
+	for (TArray<FVector>& F : ShowFormations)
+	{
+		F.Reset();
+	}
+	for (TArray<FLinearColor>& F : ShowColors)
+	{
+		F.Reset();
+	}
+	HeliRoot = nullptr;
+	HeliBeamPivot = nullptr;
+	bHeliPlaced = false;
+	ShowBatch = RainBatch = TrafficLightBatch = FlightGlowBatch = INDEX_NONE;
+	ShowFormation = -1;
+	NumCars = NumTrailCars = NumTrailLanes = NumDrones = NumFlights = NumCrowd = NumSteam = NumRain = NumSearchlights = 0;
+	LaneCursor = 0;
+
+	TrackPtr = Track;
+	WorldAnchors = InAnchors;
+	AssetRegistry = Registry ? Registry : UApexAssetRegistry::Get(this);
+	const FApexTrackLayout* Layout = Track->GetLayout();
+	bHarbor = Layout->Style == EApexSceneryStyle::Harbor;
+	bNight = Track->GetTheme().bNight;
+	Density = FMath::Clamp(ApexWorldFlags::GetWorldDensity(), 0.1f, 2.f);
+	Seed = GetTypeHash(Track->GetTrackId()) ^ 0x4C494645u;
+	StartTime = World->GetTimeSeconds();
+	bRainRequested = bRainRequested || FParse::Param(FCommandLine::Get(), TEXT("ApexRain"));
+
+	InitMPC();
+	bInitialized = true;
+
+	if (CVarApexWorldLife.GetValueOnGameThread() == 0)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexLife: apex.World.Life 0, only the MPC driver runs"));
+		bLifeVisible = false;
+		return;
+	}
+
+	InitLightPool();
+	InitCarTypes();
+	BuildTraffic();
+	BuildFlights();
+	BuildDroneShow();
+	BuildHeli();
+	BuildSearchlights();
+	BuildCrowds();
+	BuildSteam();
+	BuildRain();
+	FinishBatches();
+	RefreshRacers();
+	// Rotators turn every tick: a static component would refuse to move (and log every frame).
+	for (const FApexRotator& R : WorldAnchors.Rotators)
+	{
+		USceneComponent* C = R.Component.Get();
+		if (C && C->Mobility != EComponentMobility::Movable)
+		{
+			C->SetMobility(EComponentMobility::Movable);
+		}
+	}
+	bLifeVisible = true;
+
+	LogStats((FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
+void AApexWorldLife::LogStats(double BuildMs) const
+{
+	int32 Instances = 0;
+	for (const ApexLife::FBatch& B : Batches)
+	{
+		Instances += B.Xforms.Num();
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexLife: lanes %d cars %d drones %d lights %d (trail lanes %d / cars %d, show %d, flights %d, crowd %d, steam quads %d, rain %d, searchlights %d, rotators %d, batches %d, instances %d, MPC %s, built in %.1f ms)"),
+		Lanes.Num(), NumCars, NumDrones, PoolLights.Num(), NumTrailLanes, NumTrailCars,
+		ShowBatch != INDEX_NONE ? Batches[ShowBatch].Xforms.Num() : 0, NumFlights, NumCrowd, NumSteam, NumRain, NumSearchlights,
+		WorldAnchors.Rotators.Num(), Batches.Num(), Instances, MPCInstance.IsValid() ? TEXT("yes") : TEXT("missing"), BuildMs);
+}
+
+// =================================================================================================== helpers
+
+UMaterialInterface* AApexWorldLife::LoadWorldMaterial(const TCHAR* Name) const
+{
+	const FString Path = FString::Printf(TEXT("/Game/NeonApex/Materials/World/%s.%s"), Name, Name);
+	return LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+UMaterialInterface* AApexWorldLife::Glow(const FLinearColor& Color, float Strength)
+{
+	UMaterialInstanceDynamic* M = ApexAssets::MakeGlow(this, Color, Strength);
+	if (M)
+	{
+		Materials.Add(M);
+	}
+	return M;
+}
+
+UMaterialInterface* AApexWorldLife::Paint(const FLinearColor& Color, float Metallic, float Roughness)
+{
+	UMaterialInstanceDynamic* M = ApexAssets::MakePaint(this, Color, Metallic, Roughness);
+	if (M)
+	{
+		Materials.Add(M);
+	}
+	return M;
+}
+
+UMaterialInterface* AApexWorldLife::SoftBeamMaterial(const FLinearColor& Color, float Opacity, float Strength)
+{
+	// M_Apex_Smoke: translucent unlit, fresnel-soft edges on round meshes, UVFalloff 1 for quads. No opaque fallback:
+	// a solid cone or quad would look far worse than nothing.
+	if (!ApexAssets::HasAuthoredMaterial(ApexConst::SmokeMaterial))
+	{
+		return nullptr;
+	}
+	UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(ApexConst::SmokeMaterial), this);
+	if (!M)
+	{
+		return nullptr;
+	}
+	M->SetVectorParameterValue(ApexConst::ParamColor, Color);
+	M->SetScalarParameterValue(ApexConst::ParamOpacity, Opacity);
+	M->SetScalarParameterValue(ApexConst::ParamEmissive, Strength);
+	Materials.Add(M);
+	return M;
+}
+
+int32 AApexWorldLife::NewBatch(UStaticMesh* Mesh, UMaterialInterface* Material, FName SlotGroup, bool bMovable, float CullDistance, const TCHAR* Name)
+{
+	if (!Mesh)
+	{
+		return INDEX_NONE;
+	}
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(Name)));
+	if (!C)
+	{
+		return INDEX_NONE;
+	}
+	C->SetMobility(bMovable ? EComponentMobility::Movable : EComponentMobility::Static);
+	C->SetUsingAbsoluteLocation(true);
+	C->SetUsingAbsoluteRotation(true);
+	C->SetUsingAbsoluteScale(true);
+	C->SetStaticMesh(Mesh);
+	if (SlotGroup != NAME_None && AssetRegistry)
+	{
+		AssetRegistry->ApplySlotMaterials(C, SlotGroup);
+	}
+	if (Material)
+	{
+		C->SetMaterial(0, Material);
+	}
+	// Purely visual: no collision, no shadows, not in Lumen / distance fields / ray tracing (§9: Life layer).
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+	C->SetGenerateOverlapEvents(false);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(false);
+	C->bCastDynamicShadow = false;
+	C->bReceivesDecals = false;
+	C->bAffectDistanceFieldLighting = false;
+	C->bAffectDynamicIndirectLighting = false;
+	C->bVisibleInRayTracing = false;
+	C->SetNumCustomDataFloats(ApexWorldCD::Num);
+	if (CullDistance > 0.f)
+	{
+		C->SetCullDistances(0, FMath::RoundToInt(CullDistance));
+	}
+	C->SetupAttachment(Root);
+	// Before registering: a registered Static component refuses to move (and logs a mobility warning).
+	C->SetWorldTransform(FTransform::Identity);
+	C->RegisterComponent();
+	AddInstanceComponent(C);
+	Generated.Add(C);
+
+	ApexLife::FBatch& B = Batches.AddDefaulted_GetRef();
+	B.ISM = C;
+	return Batches.Num() - 1;
+}
+
+int32 AApexWorldLife::NamedBatch(FName Key, UStaticMesh* Mesh, TFunctionRef<UMaterialInterface*()> MakeMaterial, FName SlotGroup)
+{
+	if (const int32* Found = NamedBatches.Find(Key))
+	{
+		return *Found;
+	}
+	if (!Mesh)
+	{
+		return INDEX_NONE;
+	}
+	const int32 B = NewBatch(Mesh, MakeMaterial(), SlotGroup, true, 0.f, *Key.ToString());
+	if (B != INDEX_NONE)
+	{
+		NamedBatches.Add(Key, B);
+	}
+	return B;
+}
+
+int32 AApexWorldLife::AddInstance(int32 Batch, const FTransform& Xform, const FLinearColor& Tint, float Intensity, float Variant, float Phase)
+{
+	if (!Batches.IsValidIndex(Batch))
+	{
+		return INDEX_NONE;
+	}
+	ApexLife::FBatch& B = Batches[Batch];
+	B.Xforms.Add(Xform);
+	const float CD[ApexWorldCD::Num] = { Tint.R, Tint.G, Tint.B, Intensity, Variant, Phase, 0.3f, 0.f };
+	B.CD.Append(CD, ApexWorldCD::Num);
+	return B.Xforms.Num() - 1;
+}
+
+void AApexWorldLife::FinishBatches()
+{
+	for (ApexLife::FBatch& B : Batches)
+	{
+		if (!B.ISM)
+		{
+			continue;
+		}
+		if (B.Xforms.Num() == 0)
+		{
+			B.ISM->SetVisibility(false);
+			continue;
+		}
+		B.ISM->AddInstances(B.Xforms, /*bShouldReturnIndices*/ false, /*bWorldSpace*/ false, /*bUpdateNavigation*/ false);
+		const int32 N = B.Xforms.Num();
+		for (int32 i = 0; i < N; ++i)
+		{
+			B.ISM->SetCustomData(i, TArrayView<const float>(B.CD.GetData() + i * ApexWorldCD::Num, ApexWorldCD::Num), false);
+		}
+		B.ISM->MarkRenderStateDirty();
+		B.CD.Empty();
+		B.bDirty = false;
+	}
+}
+
+UStaticMeshComponent* AApexWorldLife::NewMeshComponent(USceneComponent* Parent, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Relative, const TCHAR* Name)
+{
+	if (!Mesh || !Parent)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), FName(Name)));
+	if (!C)
+	{
+		return nullptr;
+	}
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetStaticMesh(Mesh);
+	if (Material)
+	{
+		C->SetMaterial(0, Material);
+	}
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetGenerateOverlapEvents(false);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(false);
+	C->bReceivesDecals = false;
+	C->bAffectDistanceFieldLighting = false;
+	C->bAffectDynamicIndirectLighting = false;
+	C->bVisibleInRayTracing = false;
+	C->SetupAttachment(Parent);
+	C->SetRelativeTransform(Relative);
+	C->RegisterComponent();
+	AddInstanceComponent(C);
+	Generated.Add(C);
+	return C;
+}
+
+float AApexWorldLife::GroundZ(const FVector2D& XY) const
+{
+	const AApexTrack* Track = TrackPtr.Get();
+	const FApexTrackLayout* Layout = Track ? Track->GetLayout() : nullptr;
+	const float Water = (Layout && Layout->WaterRects.Num() > 0) ? Layout->WaterZ : -1.0e9f;
+	if (const AApexScenery* Scenery = Cast<AApexScenery>(GetOwner()))
+	{
+		return FMath::Max(Scenery->GetGroundHeight(XY), Water);
+	}
+	if (UWorld* World = GetWorld())
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(ApexLifeGround), false, this);
+		const FVector From(XY.X, XY.Y, 200000.f);
+		const FVector To(XY.X, XY.Y, -200000.f);
+		if (World->LineTraceSingleByChannel(Hit, From, To, ECC_WorldStatic, Params))
+		{
+			return FMath::Max((float)Hit.ImpactPoint.Z, Water);
+		}
+	}
+	return FMath::Max(Layout ? Layout->GroundZ : 0.f, Water);
+}
+
+FVector AApexWorldLife::NearestTrackPoint(const FVector& P) const
+{
+	const AApexTrack* Track = TrackPtr.Get();
+	if (!Track || Track->GetNumRoads() == 0)
+	{
+		return P;
+	}
+	const TArray<FApexTrackSample>& S = Track->GetRoad(0).Samples;
+	float Best = TNumericLimits<float>::Max();
+	FVector BestP = P;
+	for (int32 i = 0; i < S.Num(); i += 3)
+	{
+		const float D2 = (float)FVector::DistSquared2D(S[i].Location, P);
+		if (D2 < Best)
+		{
+			Best = D2;
+			BestP = S[i].Location;
+		}
+	}
+	return BestP;
+}
+
+FBox2D AApexWorldLife::TrackBounds() const
+{
+	FBox2D B(ForceInit);
+	if (const AApexTrack* Track = TrackPtr.Get())
+	{
+		for (int32 r = 0; r < Track->GetNumRoads(); ++r)
+		{
+			B += Track->GetRoad(r).Bounds;
+		}
+	}
+	if (!B.bIsValid)
+	{
+		B = FBox2D(FVector2D(-100000.f, -100000.f), FVector2D(100000.f, 100000.f));
+	}
+	return B;
+}
+
+void AApexWorldLife::RefreshRacers()
+{
+	Racers.Reset();
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexVehicle> It(World); It; ++It)
+		{
+			Racers.Add(*It);
+		}
+	}
+}
+
+// =================================================================================================== MPC
+
+void AApexWorldLife::InitMPC()
+{
+	using namespace ApexLifeTuning;
+	WorldMPC = LoadObject<UMaterialParameterCollection>(nullptr, MPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	MPCInstance.Reset();
+	for (int32 i = 0; i < 5; ++i)
+	{
+		bMPCHas[i] = false;
+		LastMPC[i] = -1.f;
+	}
+	if (!WorldMPC)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexLife: MPC_ApexWorld not found; wetness/rain/pulse/crowd parameters are not driven"));
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		MPCInstance = World->GetParameterCollectionInstance(WorldMPC);
+	}
+	for (int32 i = 0; i < 5; ++i)
+	{
+		bMPCHas[i] = WorldMPC->GetScalarParameterByName(MPCNames[i]) != nullptr;
+	}
+	// Start at the resting values so the road does not dry out / soak in during the countdown.
+	Wetness = bHarbor ? 0.65f : 0.f;
+	RainAmount = 0.f;
+	CrowdExcite = CrowdTarget = 0.3f;
+}
+
+void AApexWorldLife::TickMPC(float Dt, double Now)
+{
+	using namespace ApexLifeTuning;
+	const float WetTarget = bRainActive ? 1.f : (bHarbor ? 0.65f : 0.f);
+	const float WetRate = WetTarget > Wetness ? 0.25f : 0.08f;   // soaks in over ~4 s, dries over ~12 s
+	Wetness = FMath::FInterpConstantTo(Wetness, WetTarget, Dt, WetRate);
+	RainAmount = FMath::FInterpConstantTo(RainAmount, bRainActive ? 1.f : 0.f, Dt, 0.5f);
+	CrowdExcite += (CrowdTarget - CrowdExcite) * (1.f - FMath::Exp(-Dt / 0.5f));
+
+	UMaterialParameterCollectionInstance* Inst = MPCInstance.Get();
+	if (!Inst)
+	{
+		return;
+	}
+	const float Values[5] =
+	{
+		Wetness,
+		RainAmount,
+		0.5f + 0.5f * FMath::Sin(float(Now) * (2.f * UE_PI / 3.7f)),
+		CrowdExcite,
+		bHarbor ? 0.35f : 0.7f,
+	};
+	for (int32 i = 0; i < 5; ++i)
+	{
+		if (bMPCHas[i] && FMath::Abs(Values[i] - LastMPC[i]) > 0.002f)
+		{
+			Inst->SetScalarParameterValue(MPCNames[i], Values[i]);
+			LastMPC[i] = Values[i];
+		}
+	}
+}
+
+// =================================================================================================== light pool
+
+void AApexWorldLife::InitLightPool()
+{
+	using namespace ApexLifeTuning;
+	const int32 Wanted = FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights);
+	PoolSize = bNight ? Wanted : FMath::Min(8, Wanted);
+	AnchorState.Init(0, WorldAnchors.Lights.Num());
+	if (WorldAnchors.Lights.Num() == 0)
+	{
+		PoolSize = 0;
+	}
+	for (int32 i = 0; i < PoolSize; ++i)
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), FName(TEXT("LifePoolLight"))));
+		if (!L)
+		{
+			continue;
+		}
+		L->SetupAttachment(Root);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetUsingAbsoluteLocation(true);
+		L->IntensityUnits = ELightUnits::Candelas;   // UE-API-CHECK: ULocalLightComponent::IntensityUnits
+		L->Intensity = 0.f;
+		L->AttenuationRadius = 1500.f;
+		L->SourceRadius = 30.f;
+		L->CastShadows = false;
+		L->bAffectTranslucentLighting = false;
+		L->VolumetricScatteringIntensity = bNight ? 2.f : 1.f;
+		L->SetVisibility(false);
+		L->RegisterComponent();
+		AddInstanceComponent(L);
+		Generated.Add(L);
+		ApexLife::FPoolLight& P = PoolLights.AddDefaulted_GetRef();
+		P.Light = L;
+	}
+}
+
+void AApexWorldLife::TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd, bool bRescore)
+{
+	using namespace ApexLifeTuning;
+	if (PoolLights.Num() == 0)
+	{
+		return;
+	}
+	const TArray<FApexLightAnchor>& Anchors = WorldAnchors.Lights;
+
+	auto AssignLight = [&Anchors](ApexLife::FPoolLight& P, int32 AnchorIndex)
+	{
+		const FApexLightAnchor& A = Anchors[AnchorIndex];
+		P.Anchor = AnchorIndex;
+		P.Pending = INDEX_NONE;
+		P.Target = 1.f;
+		P.Fade = 0.f;
+		P.LastIntensity = -1.f;
+		P.Light->SetWorldLocation(A.Location);
+		P.Light->SetLightColor(A.Color);
+		P.Light->SetAttenuationRadius(FMath::Max(A.Radius, 100.f));
+		P.Light->SetIntensity(0.f);
+		P.Light->SetVisibility(true);
+	};
+
+	if (bRescore)
+	{
+		const int32 Wanted = FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights);
+		const int32 Active = FMath::Min(PoolLights.Num(), bNight ? Wanted : FMath::Min(8, Wanted));
+
+		// Score every anchor near the camera: Priority / (1 + d / 50 m) * (1 + 0.5 * dot(fwd, dir)).
+		ScoreScratch.Reset();
+		const float R2 = LightRange * LightRange;
+		for (int32 i = 0; i < Anchors.Num(); ++i)
+		{
+			const FVector Delta = Anchors[i].Location - CamLoc;
+			const float D2 = (float)Delta.SizeSquared();
+			if (D2 > R2)
+			{
+				continue;
+			}
+			const float D = FMath::Sqrt(D2);
+			const float Facing = D > 1.f ? (float)FVector::DotProduct(CamFwd, Delta / D) : 1.f;
+			const float Score = float(FMath::Max<uint8>(Anchors[i].Priority, 1)) / (1.f + D / 5000.f) * (1.f + 0.5f * Facing);
+			ScoreScratch.Emplace(Score, i);
+		}
+		if (ScoreScratch.Num() > Active)
+		{
+			ScoreScratch.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B) { return A.Key > B.Key; });
+			ScoreScratch.SetNum(Active, EAllowShrinking::No);
+		}
+		FMemory::Memzero(AnchorState.GetData(), AnchorState.Num());
+		for (const TPair<float, int32>& S : ScoreScratch)
+		{
+			AnchorState[S.Value] = 1;
+		}
+
+		// Stable matching: lights whose anchor is still chosen keep it; the rest fade out.
+		for (int32 l = 0; l < PoolLights.Num(); ++l)
+		{
+			ApexLife::FPoolLight& P = PoolLights[l];
+			if (l >= Active)
+			{
+				P.Target = 0.f;
+				P.Pending = INDEX_NONE;
+				continue;
+			}
+			if (P.Anchor != INDEX_NONE && AnchorState[P.Anchor] == 1 && P.Pending == INDEX_NONE)
+			{
+				AnchorState[P.Anchor] = 2;
+				P.Target = 1.f;
+			}
+			else
+			{
+				P.Target = 0.f;
+				if (P.Pending != INDEX_NONE)
+				{
+					if (AnchorState[P.Pending] == 1)
+					{
+						AnchorState[P.Pending] = 2;
+					}
+					else
+					{
+						P.Pending = INDEX_NONE;
+					}
+				}
+			}
+		}
+		// Hand the newly chosen anchors to idle lights first, then queue them behind lights that are fading out.
+		int32 Cursor = 0;
+		for (const TPair<float, int32>& S : ScoreScratch)
+		{
+			if (AnchorState[S.Value] != 1)
+			{
+				continue;
+			}
+			bool bPlaced = false;
+			for (int32 Pass = 0; Pass < 2 && !bPlaced; ++Pass)
+			{
+				for (int32 k = 0; k < Active; ++k)
+				{
+					ApexLife::FPoolLight& P = PoolLights[(Cursor + k) % Active];
+					const bool bIdle = P.Anchor == INDEX_NONE && P.Fade <= 0.f;
+					const bool bQueue = Pass == 1 && P.Target <= 0.f && P.Pending == INDEX_NONE && P.Anchor != INDEX_NONE;
+					if (Pass == 0 && bIdle)
+					{
+						AssignLight(P, S.Value);
+						bPlaced = true;
+					}
+					else if (bQueue)
+					{
+						P.Pending = S.Value;
+						bPlaced = true;
+					}
+					if (bPlaced)
+					{
+						Cursor = (Cursor + k + 1) % Active;
+						break;
+					}
+				}
+			}
+			AnchorState[S.Value] = 2;
+		}
+	}
+
+	// Fades (0.3 s), deferred reassignment and intensity updates.
+	const float Step = Dt / LightFadeSeconds;
+	const float DayScale = bNight ? 1.f : 0.6f;
+	for (ApexLife::FPoolLight& P : PoolLights)
+	{
+		if (P.Fade != P.Target)
+		{
+			P.Fade = P.Target > P.Fade ? FMath::Min(P.Target, P.Fade + Step) : FMath::Max(P.Target, P.Fade - Step);
+		}
+		if (P.Fade <= 0.f && P.Target <= 0.f)
+		{
+			if (P.Pending != INDEX_NONE)
+			{
+				AssignLight(P, P.Pending);
+			}
+			else if (P.Anchor != INDEX_NONE)
+			{
+				P.Anchor = INDEX_NONE;
+				P.LastIntensity = -1.f;
+				P.Light->SetIntensity(0.f);
+				P.Light->SetVisibility(false);
+				continue;
+			}
+		}
+		if (P.Anchor == INDEX_NONE)
+		{
+			continue;
+		}
+		const float Intensity = Anchors[P.Anchor].Intensity * DayScale * Smooth01(P.Fade);
+		if (FMath::Abs(Intensity - P.LastIntensity) > FMath::Max(1.f, 0.01f * P.LastIntensity))
+		{
+			P.Light->SetIntensity(Intensity);
+			P.LastIntensity = Intensity;
+		}
+	}
+}
+
+// =================================================================================================== crowds, steam, rain
+
+void AApexWorldLife::BuildCrowds()
+{
+	if (WorldAnchors.Crowds.Num() == 0 || !AssetRegistry)
+	{
+		return;
+	}
+	UStaticMesh* Card = AssetRegistry->GetPiece(EApexPiece::CrowdCard);
+	if (!Card)
+	{
+		Card = AssetRegistry->GetMesh(FName(TEXT("SM_Roadside_CrowdCard")));
+	}
+	if (!Card)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexLife: no SM_Roadside_CrowdCard, %d crowd zones left empty"), WorldAnchors.Crowds.Num());
+		return;
+	}
+	FName Group = AssetRegistry->GetPieceGroup(EApexPiece::CrowdCard);
+	if (Group == NAME_None)
+	{
+		Group = FName(TEXT("track_kit_roadside"));
+	}
+	const int32 Batch = NewBatch(Card, nullptr, Group, false, 45000.f, TEXT("LifeCrowd"));
+	if (Batch == INDEX_NONE)
+	{
+		return;
+	}
+
+	float Requested = 0.f;
+	for (const FApexCrowdZone& Z : WorldAnchors.Crowds)
+	{
+		Requested += FMath::Max(0, Z.Count) * Density;
+	}
+	const float MaxCards = (bHarbor ? 3000.f : 2000.f) * Density;
+	const float Scale = Requested > MaxCards ? MaxCards / Requested : 1.f;
+
+	FRandomStream Rng(int32(Seed ^ 0xC40Du));
+	for (const FApexCrowdZone& Z : WorldAnchors.Crowds)
+	{
+		const int32 N = FMath::RoundToInt(FMath::Max(0, Z.Count) * Density * Scale);
+		if (N <= 0)
+		{
+			continue;
+		}
+		const FVector C = Z.Xform.GetLocation();
+		const FVector AxisX = Z.Xform.GetUnitAxis(EAxis::X).GetSafeNormal2D(1.e-4f, FVector::ForwardVector);
+		const FVector AxisY(-AxisX.Y, AxisX.X, 0.f);
+		FVector2D ToTrack = FVector2D(NearestTrackPoint(C) - C);
+		if (!ToTrack.Normalize())
+		{
+			ToTrack = FVector2D(-AxisY);
+		}
+		// The card faces UE -Y: point local +Y away from the track so every spectator watches the cars.
+		const float BaseYaw = ApexWorldMath::YawForLocalY(-ToTrack);
+		const float SizeX = FMath::Max(100.f, (float)Z.SizeCm.X);
+		const float SizeY = FMath::Max(100.f, (float)Z.SizeCm.Y);
+		const int32 Rows = FMath::Clamp(FMath::RoundToInt(SizeY / 110.f), 1, 12);
+		const int32 Cols = FMath::Max(1, FMath::DivideAndRoundUp(N, Rows));
+		for (int32 i = 0; i < N; ++i)
+		{
+			const int32 Row = i / Cols;
+			const int32 Col = i % Cols;
+			const float LX = ((Col + 0.5f) / Cols - 0.5f) * SizeX + Rng.FRandRange(-18.f, 18.f);
+			const float LY = ((Row + 0.5f) / Rows - 0.5f) * SizeY + Rng.FRandRange(-15.f, 15.f);
+			const FVector P = C + AxisX * LX + AxisY * LY;
+			const float S = Rng.FRandRange(0.92f, 1.08f);
+			const FTransform X(FRotator(0.f, BaseYaw + Rng.FRandRange(-12.f, 12.f), 0.f), P, FVector(S));
+			AddInstance(Batch, X, FLinearColor::White, 1.f, float(Rng.RandRange(0, 15)), Rng.FRandRange(0.f, 2.f * UE_PI));
+			++NumCrowd;
+		}
+	}
+}
+
+void AApexWorldLife::BuildSteam()
+{
+	using namespace ApexLifeTuning;
+	if (WorldAnchors.SteamVents.Num() == 0 || !PlaneMesh)
+	{
+		return;
+	}
+	UMaterialInterface* Mat = LoadWorldMaterial(TEXT("MI_W_Steam"));
+	const bool bAuthored = Mat != nullptr;
+	if (!Mat)
+	{
+		Mat = SoftBeamMaterial(FLinearColor(0.55f, 0.6f, 0.7f), 0.22f, bNight ? 0.5f : 1.f);
+		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Mat))
+		{
+			MID->SetScalarParameterValue(TEXT("UVFalloff"), 1.f);
+		}
+	}
+	if (!Mat)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexLife: no steam material, %d vents skipped"), WorldAnchors.SteamVents.Num());
+		return;
+	}
+	const int32 Batch = NewBatch(PlaneMesh, Mat, NAME_None, false, 35000.f, TEXT("LifeSteam"));
+	if (Batch == INDEX_NONE)
+	{
+		return;
+	}
+	Batches[Batch].ISM->SetBoundsScale(4.f);   // the rise is WPO in the authored material
+
+	const int32 MaxVents = FMath::Max(1, FMath::RoundToInt(SteamMaxVents * Density));
+	const int32 Stride = FMath::Max(1, FMath::DivideAndRoundUp(WorldAnchors.SteamVents.Num(), MaxVents));
+	FRandomStream Rng(int32(Seed ^ 0x57EAu));
+	// The authored steam is two-sided: 4 quads at 45 deg. The smoke fallback is one-sided: 2 planes back to back.
+	const float YawStep = bAuthored ? 45.f : 90.f;
+	for (int32 v = 0; v < WorldAnchors.SteamVents.Num(); v += Stride)
+	{
+		const FVector Vent = WorldAnchors.SteamVents[v];
+		const float Yaw0 = Rng.FRandRange(0.f, 90.f);
+		const float Phase = Rng.FRandRange(0.f, 2.f * UE_PI);
+		const float H = Rng.FRandRange(550.f, 750.f);
+		for (int32 q = 0; q < 4; ++q)
+		{
+			// Plane: 100 cm in XY facing +Z. Roll 90 stands it up (local Y -> Z).
+			const FTransform X(FRotator(0.f, Yaw0 + q * YawStep, 90.f), Vent + FVector(0.f, 0.f, H * 0.5f), FVector(3.2f, H / 100.f, 1.f));
+			AddInstance(Batch, X, FLinearColor::White, 1.f, float(q), Phase);
+			++NumSteam;
+		}
+	}
+}
+
+void AApexWorldLife::BuildRain()
+{
+	using namespace ApexLifeTuning;
+	UMaterialInterface* Mat = LoadWorldMaterial(TEXT("MI_W_Rain"));
+	if (!Mat || !PlaneMesh)
+	{
+		// No CPU fallback: 4,000 streaks moved on the game thread would blow the 0.4 ms budget. The MPC still
+		// soaks the road (Wetness 1, RainAmount) when rain is on.
+		return;
+	}
+	RainBatch = NewBatch(PlaneMesh, Mat, NAME_None, true, 0.f, TEXT("LifeRain"));
+	if (RainBatch == INDEX_NONE)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* ISM = Batches[RainBatch].ISM;
+	ISM->SetBoundsScale(2.f);
+	ISM->SetTranslucentSortPriority(1);
+	const int32 N = FMath::RoundToInt(RainCount * FMath::Clamp(Density, 0.25f, 1.5f));
+	FRandomStream Rng(int32(Seed ^ 0x9A1Du));
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector P(Rng.FRandRange(-RainHalfSize, RainHalfSize), Rng.FRandRange(-RainHalfSize, RainHalfSize), Rng.FRandRange(-RainHeight * 0.3f, RainHeight * 0.7f));
+		const float Len = Rng.FRandRange(45.f, 80.f);
+		// Vertical streak quad (2 cm x 45..80 cm); WPO in M_Apex_Rain handles the fall and the camera wrap.
+		const FTransform X(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 90.f), P, FVector(0.025f, Len / 100.f, 1.f));
+		AddInstance(RainBatch, X, FLinearColor::White, 1.f, 0.f, Rng.FRandRange(0.f, 1.f));
+		++NumRain;
+	}
+	ISM->SetVisibility(false);
+}
+
+void AApexWorldLife::TickRain(const FVector& CamLoc)
+{
+	const int32 Mode = CVarApexWorldRain.GetValueOnGameThread();
+	bRainActive = bLifeVisible && (Mode < 0 ? bRainRequested : Mode > 0);
+	if (!Batches.IsValidIndex(RainBatch) || !Batches[RainBatch].ISM)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* ISM = Batches[RainBatch].ISM;
+	if (ISM->IsVisible() != bRainActive)
+	{
+		ISM->SetVisibility(bRainActive);
+	}
+	if (bRainActive)
+	{
+		// Snap to a 2 m grid: the material wraps the streaks around the camera, the component only keeps them in view.
+		const FVector Snapped(FMath::GridSnap(CamLoc.X, 200.0), FMath::GridSnap(CamLoc.Y, 200.0), FMath::GridSnap(CamLoc.Z, 200.0));
+		if (!ISM->GetComponentLocation().Equals(Snapped, 1.0))
+		{
+			ISM->SetWorldLocation(Snapped);
+		}
+	}
+}
+
+// =================================================================================================== tick
+
+void AApexWorldLife::TickRotators(float Dt)
+{
+	for (const FApexRotator& R : WorldAnchors.Rotators)
+	{
+		if (USceneComponent* C = R.Component.Get())
+		{
+			if (!R.RateDegPerSec.IsNearlyZero())
+			{
+				C->AddLocalRotation(R.RateDegPerSec * Dt);
+			}
+		}
+	}
+}
+
+void AApexWorldLife::SetLifeVisible(bool bVisible)
+{
+	bLifeVisible = bVisible;
+	SetActorHiddenInGame(!bVisible);
+	for (ApexLife::FPoolLight& P : PoolLights)
+	{
+		P.Anchor = INDEX_NONE;
+		P.Pending = INDEX_NONE;
+		P.Fade = P.Target = 0.f;
+		P.LastIntensity = -1.f;
+		if (P.Light)
+		{
+			P.Light->SetIntensity(0.f);
+			P.Light->SetVisibility(false);
+		}
+	}
+	RescoreTimer = 0.f;
+}
+
+void AApexWorldLife::PushDirtyBatches()
+{
+	for (ApexLife::FBatch& B : Batches)
+	{
+		if (B.bDirty && B.ISM && B.Xforms.Num() > 0 && B.ISM->GetInstanceCount() == B.Xforms.Num())
+		{
+			B.ISM->BatchUpdateInstancesTransforms(0, B.Xforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, /*bTeleport*/ false);
+		}
+		B.bDirty = false;
+	}
+}
+
+void AApexWorldLife::Tick(float DeltaSeconds)
+{
+	SCOPE_CYCLE_COUNTER(STAT_ApexLifeTick);
+	const double TickStart = FPlatformTime::Seconds();
+	Super::Tick(DeltaSeconds);
+	UWorld* World = GetWorld();
+	if (!bInitialized || !World)
+	{
+		return;
+	}
+	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+	const double Now = World->GetTimeSeconds() - StartTime;
+
+	FVector CamLoc = GetActorLocation();
+	FVector CamFwd = FVector::ForwardVector;
+	if (APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		CamLoc = PCM->GetCameraLocation();
+		CamFwd = PCM->GetCameraRotation().Vector();
+	}
+
+	// Life toggle (apex.World.Life) at runtime. Nothing was built when it was 0 at Init.
+	const bool bWantLife = CVarApexWorldLife.GetValueOnGameThread() != 0 && Batches.Num() + PoolLights.Num() > 0;
+	if (bWantLife != bLifeVisible)
+	{
+		SetLifeVisible(bWantLife);
+	}
+
+	RescoreTimer -= Dt;
+	const bool bRescore = RescoreTimer <= 0.f;
+	if (bRescore)
+	{
+		RescoreTimer = ApexLifeTuning::RescoreSeconds;
+		RacerRefreshTimer -= ApexLifeTuning::RescoreSeconds;
+		if (RacerRefreshTimer <= 0.f)
+		{
+			RacerRefreshTimer = 2.f;
+			RefreshRacers();
+		}
+		// CrowdExcite: 1 when any racer is inside a crowd zone's radius, 0.3 otherwise (smoothed in TickMPC).
+		CrowdTarget = 0.3f;
+		for (const FApexCrowdZone& Z : WorldAnchors.Crowds)
+		{
+			const FVector C = Z.Xform.GetLocation();
+			const float R2 = Z.ExciteRadius * Z.ExciteRadius;
+			for (const TWeakObjectPtr<AActor>& Racer : Racers)
+			{
+				const AActor* A = Racer.Get();
+				if (A && FVector::DistSquared(A->GetActorLocation(), C) < R2)
+				{
+					CrowdTarget = 1.f;
+					break;
+				}
+			}
+			if (CrowdTarget > 0.5f)
+			{
+				break;
+			}
+		}
+	}
+
+	TickRain(CamLoc);
+	TickMPC(Dt, Now);
+
+	if (bLifeVisible)
+	{
+		TickLightPool(Dt, CamLoc, CamFwd, bRescore);
+		TickRotators(Dt);
+		int32 Used = TickDroneShow(Now);
+		Used += TickMovers(Now);
+		TickTraffic(Now, CamLoc, bRescore, FMath::Max(0, ApexLifeTuning::MaxInstanceUpdates - Used));
+		TickHeli(Dt);
+		PushDirtyBatches();
+	}
+
+	const double Ms = (FPlatformTime::Seconds() - TickStart) * 1000.0;
+	TickMsAvg = TickMsAvg <= 0.0 ? Ms : FMath::Lerp(TickMsAvg, Ms, 0.02);
+	if (TickMsAvg > ApexLifeTuning::TickBudgetMs && Now - LastBudgetWarn > 30.0)
+	{
+		LastBudgetWarn = Now;
+		UE_LOG(LogApex, Warning, TEXT("ApexLife: tick %.3f ms (avg) is over the %.1f ms budget; try apex.World.Traffic 0.5 or apex.World.LightPool 16"),
+			TickMsAvg, ApexLifeTuning::TickBudgetMs);
+	}
+}

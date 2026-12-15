@@ -1,0 +1,1867 @@
+"""NITRO RIFT world-pass materials (Unreal Editor Python). Safe to run any number of times.
+
+Called from apex_setup.main() after the base materials and maps:
+    import apex_world_materials
+    apex_world_materials.run(globals())
+
+It can also run on its own (Tools > Execute Python Script, or -run=pythonscript -script=<this file>); it then
+imports apex_setup as a module (which does not run its main()) and borrows its graph helpers.
+
+Creates under /Game/NeonApex/Materials/World/:
+  MPC_ApexWorld          scalars Wetness, RainAmount, NeonPulse, CrowdExcite, WindStrength (AApexWorldLife drives them)
+  M_Apex_Surface         lit; Color/Metallic/Roughness, optional BC/N/ORM (UVScale), CD0..2 tint, Wettable, emissive
+  M_Apex_SurfaceMasked   same, masked + two-sided (foliage, chain-link, paint quads, decals), optional wind WPO
+  M_Apex_Neon            unlit; Color x EmissiveStrength x CD0..2 x CD3, blink, pulse, flicker, optional E texture/mask
+  M_Apex_ScreenAnim      unlit; TexA/B/C slide cycle every Period s (phase CD5), scanlines, pan U
+  M_Apex_Holo            translucent additive, two-sided, unlit; texture RGB x A, pan, flicker, scanlines
+  M_Apex_BldWindows      lit + emissive window atlas; V offset CD4, lit cells by hash < CD6, tint CD0..2, CD3
+  M_Apex_Skyline         unlit masked two-sided backdrop cards; BC.rgb*K + E*K2, haze
+  M_Apex_SkyDome         unlit IsSky dome; T_Env_Sky_Neon_BC (procedural gradient when missing)
+  M_Apex_Crowd           masked two-sided crowd cards; flipbook cell CD4, WPO bob x CrowdExcite
+  M_Apex_Water           lit harbor water; two panned normals, rain ripples x RainAmount, optional world UVs
+  M_Apex_Steam           translucent unlit smoke flipbook + WPO drift + depth fade
+  M_Apex_Rain            translucent unlit streaks; per-instance WPO fall x RainAmount
+  M_Apex_FacadeInterior  parallax interior atlas (only when environment_facades is imported)
+  M_Apex_FacadeNeon      facade neon atlas, word offset from CD4 (only when environment_facades is imported)
+  MI_W_*                 one instance per imported material slot (see MI_TABLE), plus a few named extras
+and rebuilds /Game/NeonApex/Materials/M_Apex_Road in place (same parameter names, so AApexTrack keeps working)
+with a UseRibbon static switch, textured asphalt and the wet puddle recipe.
+
+Every master has bUsedWithInstancedStaticMeshes. Per-instance custom data follows ApexWorldCD in
+Public/ApexWorldTypes.h: 0..2 tint, 3 intensity, 4 variant, 5 phase, 6 lit fraction, 7 extra. On meshes without
+custom data (procedural meshes, plain static meshes) every read returns the contract default.
+
+Texture names come from Content/NeonApex/Data/imported_assets.json. A missing texture (or a missing JSON) means a
+constant-value fallback plus a warning; the materials still compile and the game never looks worse than without them.
+The last step prints every material slot in the JSON that has no MI_W_* (coverage report).
+"""
+
+import json
+import os
+import traceback
+import types
+
+import unreal
+
+PREFIX = "[apex_world]"
+WORLD_DIR = "/Game/NeonApex/Materials/World"
+BASE_DIR = "/Game/NeonApex/Materials"
+MPC_NAME = "MPC_ApexWorld"
+JSON_REL = "NeonApex/Data/imported_assets.json"
+PARAM_GROUP = "Apex"
+
+MEL = unreal.MaterialEditingLibrary
+EAL = unreal.EditorAssetLibrary
+
+# MPC defaults. These are what the materials see before AApexWorldLife writes anything (or when it is disabled):
+# a damp-but-dry street, no rain, no beat pulse, a calm crowd, a light breeze.
+MPC_PARAMS = (
+    ("Wetness", 0.5),
+    ("RainAmount", 0.0),
+    ("NeonPulse", 0.0),
+    ("CrowdExcite", 0.3),
+    ("WindStrength", 0.3),
+)
+MPC_DEFAULTS = dict(MPC_PARAMS)
+
+# ApexWorldCD defaults (FApexInstanceDesc::CD) = what a material reads on anything that is not an instance.
+CD_DEFAULTS = (1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.3, 0.0)
+CD_TINT_R, CD_TINT_G, CD_TINT_B, CD_INTENSITY, CD_VARIANT, CD_PHASE, CD_LIT, CD_EXTRA = range(8)
+
+# Groups whose slots are bound by the world registry. Everything else (cars, ui, vfx) has its own materials.
+NON_WORLD_GROUP_PREFIXES = ("cars_", "ui", "vfx")
+
+S = None  # the apex_setup module (graph helpers, log/warn/error lists); set by run()
+
+
+# ----------------------------------------------------------------------------------------- small utils
+
+def log(msg):
+    S.log("{} {}".format(PREFIX, msg))
+
+
+def warn(msg):
+    S.warn("{} {}".format(PREFIX, msg))
+
+
+def error(msg):
+    S.error("{} {}".format(PREFIX, msg))
+
+
+def missing(ctx, msg):
+    """A missing texture is a warning, unless the whole JSON is missing (already warned once)."""
+    if ctx.imported.assets:
+        warn(msg)
+    else:
+        log("  " + msg)
+
+
+def srgb_to_linear(v):
+    return ((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92
+
+
+def lin(c):
+    """'#RRGGBB' (sRGB) -> linear tuple; tuples/lists are taken as linear already."""
+    if isinstance(c, str):
+        h = c.lstrip("#")
+        return tuple(srgb_to_linear(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+    return tuple(float(x) for x in c)
+
+
+def lc(c, a=1.0):
+    rgb = lin(c)
+    alpha = rgb[3] if len(rgb) > 3 else a
+    return unreal.LinearColor(rgb[0], rgb[1], rgb[2], alpha)
+
+
+def mprop(name):
+    return S.enum_value(unreal.MaterialProperty, name)
+
+
+def slot_mi_name(slot, group=None):
+    """M_Bld_Windows -> MI_W_Bld_Windows; with a group -> MI_W_<group>__Bld_Windows (ApexAssetRegistry contract)."""
+    s = slot[2:] if slot.startswith("M_") else slot
+    return "MI_W_{}__{}".format(group, s) if group else "MI_W_{}".format(s)
+
+
+def split_src(src):
+    if isinstance(src, tuple):
+        return src[0], src[1]
+    return src, ""
+
+
+def asset_obj_path(folder, name):
+    return "{}/{}.{}".format(folder, name, name)
+
+
+# ----------------------------------------------------------------------------------------- imported asset data
+
+class Imported(object):
+    """Reads imported_assets.json once. Every lookup may return None."""
+
+    def __init__(self):
+        self.data = {}
+        self.assets = {}
+        self.groups = {}
+        self.cache = {}
+        self.missing = set()
+        path = ""
+        try:
+            content = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())
+            path = os.path.join(content, JSON_REL)
+            with open(path, "r") as fh:
+                self.data = json.load(fh)
+            self.assets = self.data.get("assets", {}) or {}
+            self.groups = self.data.get("groups", {}) or {}
+            log("imported_assets.json: {} assets, {} groups (schema {})".format(
+                len(self.assets), len(self.groups), self.data.get("schema")))
+        except Exception as exc:  # noqa: BLE001 - a missing or broken JSON only disables textures
+            warn("imported_assets.json not readable ({}): {}. Every texture uses its constant fallback.".format(
+                path, exc))
+
+    def has_group(self, slug):
+        return slug in self.groups
+
+    def entry(self, name):
+        e = self.assets.get(name)
+        if e is None:
+            for key, val in self.assets.items():
+                if key.split("@")[0] == name:
+                    return val
+        return e
+
+    def texture(self, name):
+        """imported_texture(name): the loaded UTexture or None."""
+        if not name:
+            return None
+        if name in self.cache:
+            return self.cache[name]
+        tex = None
+        e = self.entry(name)
+        if e is not None and e.get("kind") == "texture" and e.get("path"):
+            try:
+                tex = EAL.load_asset(e["path"])
+            except Exception:  # noqa: BLE001
+                tex = None
+            if tex is not None and not isinstance(tex, unreal.Texture):
+                tex = None
+        if tex is None:
+            self.missing.add(name)
+        self.cache[name] = tex
+        return tex
+
+    def first_texture(self, names):
+        for n in names:
+            t = self.texture(n)
+            if t is not None:
+                return n, t
+        return None, None
+
+    def mesh_slots(self):
+        """[(group, asset, [slots])] for every imported mesh."""
+        out = []
+        for name, e in sorted(self.assets.items()):
+            if e.get("kind") != "mesh":
+                continue
+            slots = (e.get("import") or {}).get("material_slots") or []
+            out.append((e.get("group", ""), name.split("@")[0], slots))
+        return out
+
+
+def sampler_for(tex):
+    """Mirror of UMaterialExpressionTextureBase::GetSamplerTypeForTexture, so MI texture swaps compile."""
+    st = unreal.MaterialSamplerType
+    tc = unreal.TextureCompressionSettings
+    try:
+        comp = tex.get_editor_property("compression_settings")
+        srgb = bool(tex.get_editor_property("srgb"))
+    except Exception:  # noqa: BLE001
+        return None
+    virtual = False
+    try:
+        virtual = bool(tex.get_editor_property("virtual_texture_streaming"))  # UE-API-CHECK: UTexture2D property name
+    except Exception:  # noqa: BLE001
+        virtual = False
+
+    def is_comp(*names):
+        for n in names:
+            v = getattr(tc, n, None)
+            if v is not None and comp == v:
+                return True
+        return False
+
+    if is_comp("TC_NORMALMAP"):
+        name = "SAMPLERTYPE_NORMAL"
+    elif is_comp("TC_MASKS"):
+        name = "SAMPLERTYPE_MASKS"
+    elif is_comp("TC_GRAYSCALE", "TC_DISPLACEMENTMAP"):
+        name = "SAMPLERTYPE_GRAYSCALE" if srgb else "SAMPLERTYPE_LINEAR_GRAYSCALE"
+    elif is_comp("TC_ALPHA"):
+        name = "SAMPLERTYPE_ALPHA"
+    elif is_comp("TC_DISTANCE_FIELD_FONT"):
+        name = "SAMPLERTYPE_DISTANCE_FIELD_FONT"
+    elif is_comp("TC_HDR", "TC_HDR_COMPRESSED", "TC_HDR_F32", "TC_HALF_FLOAT", "TC_SINGLE_FLOAT"):
+        name = "SAMPLERTYPE_LINEAR_COLOR"
+    else:
+        name = "SAMPLERTYPE_COLOR" if srgb else "SAMPLERTYPE_LINEAR_COLOR"
+    if virtual:
+        vname = name.replace("SAMPLERTYPE_", "SAMPLERTYPE_VIRTUAL_")
+        if hasattr(st, vname):
+            name = vname
+    return getattr(st, name, None)
+
+
+# ----------------------------------------------------------------------------------------- graph adapter
+
+class W(object):
+    """Graph helper bound to one material: auto-positions nodes, caches shared inputs, records texture params."""
+
+    def __init__(self, ctx, mat):
+        self.ctx = ctx
+        self.mat = mat
+        self.g = S.Graph(mat)
+        self.rows = {}
+        self.cache = {}
+        self.tex_params = {}   # param name -> sampler type (or None if unknown)
+        self.switches = set()
+
+    def pos(self, col):
+        y = self.rows.get(col, -900)
+        self.rows[col] = y + 130
+        return -320 * col - 200, y
+
+    # --- constants and parameters
+    def scalar(self, name, value, col=6):
+        x, y = self.pos(col)
+        return self.g.scalar(name, value, x, y)
+
+    def vector(self, name, color, col=6):
+        x, y = self.pos(col)
+        rgb = lin(color)
+        return self.g.vector(name, rgb, x, y)
+
+    def const(self, value, col=6):
+        x, y = self.pos(col)
+        return self.g.const(value, x, y)
+
+    def const4(self, rgba, col=5):
+        x, y = self.pos(col)
+        a = rgba[3] if len(rgba) > 3 else 1.0
+        return self.g.expr(unreal.MaterialExpressionConstant4Vector, x, y,
+                           constant=unreal.LinearColor(rgba[0], rgba[1], rgba[2], a))
+
+    # --- shared inputs (one node each per material)
+    def _cached(self, key, make):
+        if key not in self.cache:
+            self.cache[key] = make()
+        return self.cache[key]
+
+    def uv(self, index=0):
+        return self._cached(("uv", index), lambda: self.g.texcoord(index, *self.pos(7)))
+
+    def cd(self, index, default=None):
+        d = CD_DEFAULTS[index] if default is None else default
+        return self._cached(("cd", index, d), lambda: self.g.instance_data(index, d, *self.pos(7)))
+
+    def rnd(self):
+        return self._cached("rnd", lambda: self.g.expr(unreal.MaterialExpressionPerInstanceRandom, *self.pos(7)))
+
+    def time(self):
+        return self._cached("time", lambda: self.g.expr(unreal.MaterialExpressionTime, *self.pos(7)))
+
+    def wp(self):
+        return self._cached("wp", lambda: self.g.expr(unreal.MaterialExpressionWorldPosition, *self.pos(7)))
+
+    def cam(self):
+        return self._cached("cam", lambda: self.g.expr(unreal.MaterialExpressionCameraPositionWS, *self.pos(7)))
+
+    def vcolor(self):
+        return self._cached("vc", lambda: self.g.expr(unreal.MaterialExpressionVertexColor, *self.pos(7)))
+
+    def vnormal(self):
+        return self._cached("vn", lambda: self.g.expr(unreal.MaterialExpressionVertexNormalWS, *self.pos(7)))
+
+    def mpc(self, name):
+        def make():
+            x, y = self.pos(7)
+            if self.ctx.mpc is None:
+                return self.g.const(MPC_DEFAULTS[name], x, y)
+            node = self.g.expr(unreal.MaterialExpressionCollectionParameter, x, y)
+            # Collection first: setting ParameterName looks its id up in the collection (PostEditChangeProperty).
+            node.set_editor_property("collection", self.ctx.mpc)  # UE-API-CHECK: MaterialExpressionCollectionParameter.collection
+            node.set_editor_property("parameter_name", name)       # UE-API-CHECK: ...parameter_name resolves ParameterId
+            return node
+        return self._cached(("mpc", name), make)
+
+    # --- composite helpers
+    def custom(self, desc, code, inputs, n, col=2):
+        x, y = self.pos(col)
+        pins = []
+        for entry in inputs:
+            node, out = split_src(entry[1])
+            pins.append((entry[0], node, out))
+        return self.g.custom(desc, code, pins, S.out_type(n), x, y)
+
+    def link_any(self, src, dst, names):
+        node, out = split_src(src)
+        for name in names:
+            if MEL.connect_material_expressions(node, out, dst, name):
+                return
+        raise RuntimeError("connect {}[{}] -> {}{} failed".format(node.get_name(), out, dst.get_name(), list(names)))
+
+    def tex(self, param, candidates, uv, fallback, col=4):
+        """Texture sample parameter (first existing candidate as default) or, if none exists, a float4 constant.
+        Returns (node, output) for a float4 value."""
+        name, tex = self.ctx.imported.first_texture(candidates)
+        if tex is None:
+            if candidates:
+                missing(self.ctx, "{}: no texture for {} (tried {}); constant fallback".format(
+                    self.mat.get_name(), param, ", ".join(candidates)))
+            return self.const4(fallback, col), ""
+        x, y = self.pos(col)
+        node = self.g.expr(unreal.MaterialExpressionTextureSampleParameter2D, x, y)
+        node.set_editor_property("parameter_name", param)
+        node.set_editor_property("group", PARAM_GROUP)
+        node.set_editor_property("texture", tex)
+        st = sampler_for(tex)
+        if st is not None:
+            S.set_prop(node, "sampler_type", st, required=False)
+        if uv is not None:
+            self.link_any(uv, node, ("UVs", "Coordinates"))  # UE-API-CHECK: TextureSample coordinate pin name
+        self.tex_params[param] = st
+        return node, "RGBA"  # UE-API-CHECK: TextureSample has an "RGBA" output (float4)
+
+    def switch(self, name, default, when_true, when_false, col=1):
+        x, y = self.pos(col)
+        node = self.g.expr(unreal.MaterialExpressionStaticSwitchParameter, x, y,
+                           parameter_name=name, default_value=bool(default), group=PARAM_GROUP)
+        # UE-API-CHECK: StaticSwitchParameter inputs are shown as True/False (A/B underneath)
+        self.link_any(when_true, node, ("True", "A"))
+        self.link_any(when_false, node, ("False", "B"))
+        self.switches.add(name)
+        return node
+
+    def tex_switch(self, switch_name, param, candidates, uv, fallback, default=False, col=4):
+        """Static switch between a texture parameter and a constant. MIs turn it on when they set the texture."""
+        sampled = self.tex(param, candidates, uv, fallback, col)
+        const = self.const4(fallback, col)
+        return self.switch(switch_name, default, sampled, const, col - 1)
+
+    def out(self, src, prop):
+        node, output = split_src(src)
+        self.g.out(node, mprop(prop), output)
+
+
+# ----------------------------------------------------------------------------------------- context
+
+class Ctx(object):
+    def __init__(self):
+        self.imported = Imported()
+        self.mpc = None
+        self.masters = {}       # name -> {"path": object path, "tex": {param: sampler}, "switches": set()}
+        self.created_mis = set()
+
+
+def configure_world(mat, blend="opaque", shading="lit", two_sided=False, nanite=False):
+    """apex_setup.configure() plus the blend modes and usage flags the world needs."""
+    base_blend = "translucent" if blend in ("translucent", "additive") else "opaque"
+    S.configure(mat, blend=base_blend, shading=shading, two_sided=two_sided)
+    if blend == "masked":
+        S.set_prop(mat, "blend_mode", S.enum_value(unreal.BlendMode, "BLEND_MASKED"))
+        S.set_prop(mat, "opacity_mask_clip_value", 0.5, required=False)
+    elif blend == "additive":
+        S.set_prop(mat, "blend_mode", S.enum_value(unreal.BlendMode, "BLEND_ADDITIVE"))
+    # Explicit: instanced meshes (ISM and HISM) are how the whole world is drawn.
+    S.set_prop(mat, "used_with_instanced_static_meshes", True, required=False)
+    # Imported meshes above 5k tris are Nanite (facade buildings, set pieces). A material bound at runtime without
+    # the Nanite usage flag would fall back to the default material, so opaque masters carry it.
+    if nanite:
+        S.set_prop(mat, "used_with_nanite", True, required=False)  # UE-API-CHECK: bUsedWithNanite python name
+
+
+def get_or_create_material(path_dir, name):
+    path = "{}/{}".format(path_dir, name)
+    if EAL.does_asset_exist(path):
+        mat = EAL.load_asset(path)
+        if not isinstance(mat, unreal.Material):
+            error("{} exists but is a {}, not a Material; delete it and re-run".format(path, type(mat).__name__))
+            return None
+        MEL.delete_all_material_expressions(mat)
+        log("  rebuilding existing {}".format(path))
+        return mat
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    mat = tools.create_asset(name, path_dir, unreal.Material, unreal.MaterialFactoryNew())
+    if mat is None:
+        error("could not create {}".format(path))
+        return None
+    log("  created {}".format(path))
+    return mat
+
+
+def build_master(ctx, name, builder, folder=WORLD_DIR):
+    log("material {}".format(name))
+    mat = get_or_create_material(folder, name)
+    if mat is None:
+        return False
+    w = W(ctx, mat)
+    ok = True
+    try:
+        builder(ctx, mat, w)
+    except Exception as exc:  # noqa: BLE001
+        ok = False
+        error("{} graph: {}\n{}".format(name, exc, traceback.format_exc()))
+    path = "{}/{}".format(folder, name)
+    try:
+        MEL.layout_material_expressions(mat)
+    except Exception:  # noqa: BLE001 - cosmetic only
+        pass
+    MEL.recompile_material(mat)
+    if not EAL.save_asset(path, only_if_is_dirty=False):
+        error("save failed for {}".format(path))
+        ok = False
+    else:
+        log("  saved {}{}".format(path, "" if ok else " (graph incomplete, see errors above)"))
+    ctx.masters[name] = {"path": asset_obj_path(folder, name), "tex": dict(w.tex_params), "switches": set(w.switches)}
+    return ok
+
+
+# ----------------------------------------------------------------------------------------- MPC
+
+def build_mpc(ctx):
+    path = "{}/{}".format(WORLD_DIR, MPC_NAME)
+    log("collection {}".format(path))
+    mpc = None
+    if EAL.does_asset_exist(path):
+        mpc = EAL.load_asset(path)
+        if not isinstance(mpc, unreal.MaterialParameterCollection):
+            error("{} exists but is a {}; delete it and re-run".format(path, type(mpc).__name__))
+            return None
+    else:
+        tools = unreal.AssetToolsHelpers.get_asset_tools()
+        mpc = tools.create_asset(MPC_NAME, WORLD_DIR, unreal.MaterialParameterCollection,
+                                 unreal.MaterialParameterCollectionFactoryNew())  # UE-API-CHECK: factory class name
+        if mpc is None:
+            error("could not create {}".format(path))
+            return None
+        log("  created {}".format(path))
+    # Keep existing entries (and their ids, which compiled materials reference); add missing ones, refresh defaults.
+    try:
+        params = list(mpc.get_editor_property("scalar_parameters"))
+        by_name = {}
+        for p in params:
+            by_name[str(p.get_editor_property("parameter_name"))] = p
+        changed = False
+        for pname, default in MPC_PARAMS:
+            p = by_name.get(pname)
+            if p is None:
+                p = unreal.CollectionScalarParameter()  # UE-API-CHECK: struct ctor creates a fresh parameter Id
+                p.set_editor_property("parameter_name", pname)
+                p.set_editor_property("default_value", float(default))
+                params.append(p)
+                changed = True
+            elif abs(float(p.get_editor_property("default_value")) - default) > 1e-6:
+                p.set_editor_property("default_value", float(default))
+                changed = True
+        if changed:
+            mpc.set_editor_property("scalar_parameters", params)
+        have = set(str(p.get_editor_property("parameter_name")) for p in mpc.get_editor_property("scalar_parameters"))
+        lacking = [n for n, _ in MPC_PARAMS if n not in have]
+    except Exception as exc:  # noqa: BLE001
+        error("{}: could not edit scalar_parameters ({}); materials use constant MPC defaults".format(path, exc))
+        return None
+    if lacking:
+        error("{}: parameters {} missing after edit; materials use constant MPC defaults".format(path, lacking))
+        return None
+    if not EAL.save_asset(path, only_if_is_dirty=False):
+        error("save failed for {}".format(path))
+    else:
+        log("  saved {} ({})".format(path, ", ".join("{}={}".format(n, d) for n, d in MPC_PARAMS)))
+    return mpc
+
+
+# ----------------------------------------------------------------------------------------- HLSL
+
+# --- M_Apex_Road ------------------------------------------------------------------------------------------
+ROAD_MASKS_HLSL = r"""
+// UV0.x = lateral metres from the left road edge, UV0.y = metres along the track.
+// Width: UV1.x (normalised lateral, if the track ever writes it), else vertex colour R (0..1 across, exact near
+// the right edge), else vertex colour G (= width / 40 m), else the RoadWidth parameter.
+float u = UV0.x;
+float v = UV0.y;
+float w = RoadWidth;
+if (UV1.x > 0.05) { w = u / UV1.x; }
+else if (VC.r > 0.25) { w = u / VC.r; }
+else if (VC.g > 0.05) { w = VC.g * 40.0; }
+w = max(w, 2.0 * EdgeInset + 1.0);
+
+float aa  = max(fwidth(u), 0.002) * 1.5;
+float aav = max(fwidth(v), 0.002) * 1.5;
+float hw  = 0.5 * LineWidth;
+
+float edgeL = 1.0 - smoothstep(hw - aa, hw + aa, abs(u - EdgeInset));
+float edgeR = 1.0 - smoothstep(hw - aa, hw + aa, abs(u - (w - EdgeInset)));
+
+float k = floor(u / LaneWidth + 0.5);
+float laneU = k * LaneWidth;
+float laneValid = step(0.5, k) * step(laneU, w - 0.6 * LaneWidth);
+float lane = 1.0 - smoothstep(hw - aa, hw + aa, abs(u - laneU));
+float period = max(DashLength + DashGap, 0.01);
+float pv = frac(v / period) * period;
+float dash = smoothstep(0.0, aav, pv) * (1.0 - smoothstep(DashLength - aav, DashLength, pv));
+float paint = saturate(max(max(edgeL, edgeR), lane * laneValid * dash));
+
+float gw = max(GlowWidth, 0.01);
+float gl = saturate(1.0 - u / gw);
+float gr = saturate(1.0 - (w - u) / gw);
+float glow = saturate(gl * gl + gr * gr);
+
+// Procedural wet patches: only used when T_RoadPuddles_M is not imported.
+float n1 = sin(u * 0.83 + sin(v * 0.071) * 2.3) * sin(v * 0.157 + sin(u * 0.29 + v * 0.013) * 3.1);
+float n2 = sin(v * 0.61 + u * 1.7) * sin(v * 0.23 - u * 0.4);
+float n = (n1 * 0.8 + n2 * 0.2) * 0.5 + 0.5;
+float wet = smoothstep(0.52, 0.8, n);
+
+return float3(paint, glow, wet);
+"""
+
+ROAD_GLOW_HLSL = "return GlowColor * (Strength * M.y) + LineColor * (LineEmissive * M.x);"
+
+# Off branch (textured asphalt, track_kit notes): puddle m = mask * PuddleAmount * Wetness.
+ROAD_M_HLSL = "return saturate(lerp(M.z, PM.r, HasTex) * PuddleAmount * Wet);"
+ROAD_BASE_HLSL = r"""
+float3 tint = clamp(Color / max(ColorReference, 1e-4), 0.0, 4.0);
+float3 asphalt = BC.rgb * tint * (1.0 - 0.10 * Pud);
+return lerp(asphalt, LineColor, M.x);
+"""
+ROAD_ROUGH_HLSL = r"""
+float r = ORM.g * (Roughness / max(RoughnessReference, 1e-3));
+r *= (1.0 - 0.45 * Pud);
+return saturate(lerp(r, 0.6, M.x));
+"""
+ROAD_NORMAL_HLSL = "return normalize(lerp(N.xyz, float3(0.0, 0.0, 1.0), saturate(0.6 * Pud)));"
+
+# On branch (road_detail ribbon): U = UV0.y / 10, V = vertex colour R (or mesh UVs for the sample tiles).
+RIBBON_UV_HLSL = r"""
+float2 track = float2(UV0.y / 10.0, VC.r);
+float2 uv = lerp(track, UV0, saturate(Mode));
+return float2(uv.x, clamp(uv.y, 0.002, 0.998));
+"""
+RIBBON_WETUV_HLSL = "return float2(RUV.x * 0.25 + Seed, RUV.y);"
+RIBBON_BASE_HLSL = r"""
+float w = saturate(Wet * PuddleAmount);
+float3 tint = clamp(Color / max(ColorReference, 1e-4), 0.0, 4.0);
+return BC.rgb * tint * lerp(1.0, 0.55, WM.r * w) * lerp(1.0, 0.85, WM.g * w);
+"""
+RIBBON_ROUGH_HLSL = r"""
+float w = saturate(Wet * PuddleAmount);
+float r = ORM.g * (Roughness / max(RoughnessReference, 1e-3));
+return saturate(lerp(r, 0.03, WM.r * w) * (1.0 - 0.35 * WM.g * w));
+"""
+RIBBON_NORMAL_HLSL = r"""
+float w = saturate(Wet * PuddleAmount);
+float s = 1.0 - 0.95 * WM.r * w;
+float3 n = normalize(float3(N.xy * s, N.z));
+n = normalize(n + float3(R.xy * (RippleStrength * Rain * WM.r * w * HasRipple), 0.0));
+return n;
+"""
+RIBBON_COAT_HLSL = "return saturate(WM.r * Wet * PuddleAmount);"
+RIPPLE_UV_HLSL = "return WP.xy / 100.0 + float2(0.0, Time * 0.35);"
+
+# --- M_Apex_Surface ---------------------------------------------------------------------------------------
+SURF_UV_HLSL = "return UV * Scale;"
+SURF_EUV_HLSL = "return UV + Time * float2(PanU, PanV);"
+SURF_WET_HLSL = r"""
+// Rain sits on surfaces that face up; walls keep a quarter of it.
+float up = lerp(0.25, 1.0, saturate(Nws.z));
+return saturate(Wet * up);
+"""
+SURF_BASE_HLSL = r"""
+float3 t = float3(I0, I1, I2);
+float3 c = Color * BC.rgb;
+// TintReplace = 1 (traffic paint): custom data is the final colour; untouched default data keeps Color.
+float unset = (t.x > 0.999 && t.y > 0.999 && t.z > 0.999) ? 1.0 : 0.0;
+float3 tinted = lerp(c * t, BC.rgb * t, TintReplace);
+return lerp(tinted, c, unset) * lerp(1.0, 0.8, Wet);
+"""
+SURF_ROUGH_HLSL = "return saturate(ORM.g * Roughness * lerp(1.0, 0.35, Wet));"
+SURF_METAL_HLSL = "return saturate(ORM.b + Metallic);"
+SURF_AO_HLSL = "return ORM.r;"
+SURF_NORMAL_HLSL = "return normalize(lerp(N.xyz, float3(0.0, 0.0, 1.0), 0.5 * Wet));"
+SURF_EMIS_HLSL = "return EmissiveColor * EmissiveStrength * I3 * lerp(ET.rgb, BC.rgb, EmissiveFromBase) * EM.r;"
+SURF_MASK_HLSL = "return BC.a * Opacity - AlphaClip + 0.5;"
+SURF_WIND_HLSL = r"""
+float ph = dot(WP.xy, float2(0.013, 0.017));
+float s = sin(Time * 1.7 + ph) + 0.5 * sin(Time * 3.1 + ph * 1.7);
+return float3(s * WindAmp * Wind, s * WindAmp * Wind * 0.6, 0.0);
+"""
+
+# --- M_Apex_Neon ------------------------------------------------------------------------------------------
+NEON_HLSL = r"""
+float3 t = float3(I0, I1, I2);
+float3 e = Color * Strength * t * I3 * ET.rgb * EM.r;
+float ph = Phase + BlinkOffset;
+float blink = 1.0;
+if (BlinkHz > 0.0) { blink = (frac(Time * BlinkHz + ph) < BlinkDuty) ? 1.0 : BlinkLow; }
+float pulse = 1.0;
+if (PulseHz > 0.0) { pulse = lerp(PulseMin, 1.0, 0.5 + 0.5 * sin(6.2831853 * (Time * PulseHz + ph))); }
+// Flicker only on the instances whose random is in the top FlickerChance (non-instanced meshes read 0: steady).
+float fl = 1.0;
+if (Rnd > 1.0 - FlickerChance)
+{
+	float tt = floor(Time * 13.0 + Rnd * 97.0);
+	float h = frac(sin(tt * 12.9898 + Rnd * 78.233) * 43758.5453);
+	fl = (h < 0.3) ? 0.12 : 1.0;
+}
+return e * blink * pulse * fl * (1.0 + NeonResponse * NeonPulse);
+"""
+
+# --- M_Apex_ScreenAnim ------------------------------------------------------------------------------------
+SCREEN_UV_HLSL = "return UV + float2(frac(Time * PanU), 0.0);"
+SCREEN_HLSL = r"""
+float n = clamp(floor(NumTex + 0.5), 1.0, 3.0);
+float per = max(Period, 0.1);
+float cyc = Time / per + Phase * n;
+float idx = fmod(floor(cyc), n);
+float f = frac(cyc);
+float3 c = (idx < 0.5) ? A.rgb : ((idx < 1.5) ? B.rgb : C.rgb);
+float fade = (n < 1.5) ? 1.0 : smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f);
+float scan = 1.0 - ScanAmount * (0.5 + 0.5 * sin(UV.y * ScanCount * 6.2831853));
+return c * fade * scan * Strength * float3(I0, I1, I2) * I3;
+"""
+
+# --- M_Apex_Holo ------------------------------------------------------------------------------------------
+HOLO_UV_HLSL = "return UV + frac(Time * float2(PanU, PanV));"
+HOLO_HLSL = r"""
+float tt = floor(Time * FlickerRate + Rnd * 31.0);
+float h = frac(sin(tt * 91.7 + Rnd * 13.1) * 43758.5453);
+float fl = lerp(1.0, (h < 0.2) ? 0.35 : 1.0, FlickerAmount);
+float scan = 1.0 - ScanAmount * (0.5 + 0.5 * sin(UV.y * ScanCount * 6.2831853 - Time * 4.0));
+float band = lerp(1.0, 0.55 + 0.45 * sin((UV.x - Time * PanU) * 6.2831853 * Bands), ProcBand);
+float3 t = float3(I0, I1, I2);
+return Color * Strength * T.rgb * T.a * t * I3 * fl * scan * band;
+"""
+
+# --- M_Apex_BldWindows ------------------------------------------------------------------------------------
+WIN_UV_HLSL = r"""
+// Variant = whole-floor offset as k/16 (city generator) or as an integer k.
+float vo = (Var >= 1.0) ? Var / 16.0 : Var;
+return UV + float2(0.0, vo);
+"""
+WIN_BASE_HLSL = "return BC.rgb * Color;"
+WIN_ROUGH_HLSL = "return saturate(ORM.g * Roughness);"
+WIN_EMIS_HLSL = r"""
+// Atlas = 16 bays across U and 16 floors along V. Keep a lit window when its cell hash is under LitFraction/0.33
+// (the atlas is ~33 % lit); above 0.33 a few dark rooms get a faint warm light so busy districts read fuller.
+float2 cell = floor(UVo * 16.0);
+float h = frac(sin(dot(cell, float2(12.9898, 78.233)) + Rnd * 437.585) * 43758.5453);
+float keep = step(h, saturate(LitFraction / 0.33));
+float lum = dot(E.rgb, float3(0.3, 0.59, 0.11));
+float h2 = frac(h * 7.31 + 0.17);
+float extra = (1.0 - step(0.02, lum)) * step(h2, saturate(LitFraction - 0.33) * 0.6);
+float3 e = E.rgb * keep + extra * WarmLight * 0.08;
+return e * float3(I0, I1, I2) * Strength * I3;
+"""
+
+# --- M_Apex_Skyline ---------------------------------------------------------------------------------------
+SKYLINE_HLSL = r"""
+float3 c = (BC.rgb * K + E.rgb * K2) * Color;
+return lerp(c, HazeColor * dot(c, float3(0.3, 0.59, 0.11)) + HazeColor * 0.02, saturate(HazeAmount));
+"""
+SKYLINE_MASK_HLSL = "return BC.a;"
+
+# --- M_Apex_SkyDome ---------------------------------------------------------------------------------------
+SKY_HLSL = "return T.rgb * Strength * Color;"
+SKY_FALLBACK_HLSL = r"""
+// No sky texture: dark violet zenith, magenta city glow at the horizon, dark sea below.
+float3 d = normalize(-CamVec);
+float z = d.z;
+float3 zen = float3(0.004, 0.003, 0.012);
+float3 hor = float3(0.12, 0.02, 0.10);
+float3 c = lerp(hor, zen, saturate(z * 3.0));
+c = lerp(float3(0.002, 0.002, 0.004), c, saturate(z * 20.0 + 1.0));
+return c * Strength * Color;
+"""
+
+# --- M_Apex_Crowd -----------------------------------------------------------------------------------------
+CROWD_UV_HLSL = r"""
+// Cell i of the 8x2 flipbook: UV offset ((i % 8) / 8, -(i / 8) * 0.5). Negative Variant keeps the mesh UVs.
+float i = floor(Var + 0.5);
+float2 off = (Var >= 0.0) ? float2(fmod(i, 8.0) / 8.0, -floor(i / 8.0) * 0.5) : float2(0.0, 0.0);
+return UV + off;
+"""
+CROWD_BASE_HLSL = "return BC.rgb * Color * float3(I0, I1, I2);"
+CROWD_MASK_HLSL = "return BC.a;"
+CROWD_WPO_HLSL = r"""
+float h = frac(sin(dot(floor(WP.xy / 250.0), float2(12.9898, 78.233))) * 43758.5453);
+float s = abs(sin(Time * Rate + (Phase + h) * 6.2831853));
+return float3(0.0, 0.0, s * Amp * Excite);
+"""
+
+# --- M_Apex_Water -----------------------------------------------------------------------------------------
+WATER_UV_HLSL = "return lerp(UV, WP.xy / max(WorldSize, 1.0), saturate(World));"
+WATER_UV1_HLSL = "return UV * Tile1 + Time * float2(0.012, 0.006) * Speed;"
+WATER_UV2_HLSL = "return UV * Tile2 + Time * float2(-0.008, 0.014) * Speed;"
+WATER_UVR_HLSL = "return UV * TileR + Time * float2(0.0, 0.6);"
+WATER_NORMAL_HLSL = r"""
+float3 n = float3(N1.xy + N2.xy, N1.z * N2.z);
+n = normalize(lerp(float3(0.0, 0.0, 1.0), normalize(n), saturate(Intensity)));
+n = normalize(n + float3(R.xy * RippleStrength * Rain, 0.0));
+return n;
+"""
+
+# --- M_Apex_Steam -----------------------------------------------------------------------------------------
+STEAM_UV_HLSL = r"""
+float fr = floor(frac(Time * Rate / 64.0 + Phase + Rnd) * 64.0);
+float2 cell = float2(fmod(fr, 8.0), floor(fr / 8.0));
+return (cell + frac(UV)) / 8.0;
+"""
+STEAM_EMIS_HLSL = "return T.rgb * Color * Brightness * float3(I0, I1, I2);"
+STEAM_OPACITY_HLSL = r"""
+float edge = smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.55, UV.y) * smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x);
+return saturate(T.a * Opacity * edge * I3);
+"""
+STEAM_WPO_HLSL = r"""
+float h = saturate(1.0 - UV.y);
+float ph = (Phase + Rnd) * 6.2831853;
+return float3(sin(Time * 0.7 + ph) * Sway * h, cos(Time * 0.5 + ph) * Sway * h, Rise * h * (0.6 + 0.4 * sin(Time * 0.3 + ph)));
+"""
+STEAM_FALLBACK_HLSL = r"""
+float r = length(UV - 0.5) * 2.0;
+float a = saturate(1.0 - r);
+return float4(1.0, 1.0, 1.0, a * a * (3.0 - 2.0 * a));
+"""
+
+# --- M_Apex_Rain ------------------------------------------------------------------------------------------
+RAIN_UV_HLSL = "return float2((floor(Rnd * 4.0) + frac(UV.x)) / 4.0, UV.y);"
+RAIN_FALLBACK_HLSL = r"""
+float x = abs(UV.x - 0.5) * 2.0;
+float a = saturate(1.0 - x * 3.0) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.7, UV.y);
+return float4(a, a, a, a);
+"""
+RAIN_EMIS_HLSL = "return Color * Brightness * T.r;"
+RAIN_OPACITY_HLSL = r"""
+float d = length(WP - Cam);
+float nearFade = saturate((d - NearFade) / max(NearFade, 1.0));
+return saturate(T.r * Opacity * Rain * nearFade);
+"""
+RAIN_WPO_HLSL = r"""
+// Per-instance offset only (identical for every vertex of a streak, so nothing tears). The ISM follows the camera;
+// each streak falls through BoxHeight and wraps back to the top with a random start.
+float H = max(BoxHeight, 100.0);
+float fall = frac(Time * FallSpeed / H + Rnd) * H;
+float drift = (fall / H - 0.5) * Slant;
+return float3(drift, drift * 0.35, 0.5 * H - fall);
+"""
+
+# --- facades ----------------------------------------------------------------------------------------------
+FAC_PARALLAX_HLSL = r"""
+// Interior mapping into one cell of the 4x4 room atlas (environment/facades manifest).
+float3 V = Vt;
+V.z = -V.z;
+if (FlipY > 0.5) { V.y = -V.y; }
+float2 cell = floor(UV * 4.0);
+float2 f    = frac(UV * 4.0);
+float3 l    = float3(V.x / Room.x, V.y / Room.y, max(V.z / Room.z, 1e-4));
+float2 s    = step(0.0, l.xy);
+float2 t2   = (s - f) / (l.xy + (s * 2.0 - 1.0) * 1e-5);
+float  t    = min(min(t2.x, t2.y), 1.0 / l.z);
+float3 h    = float3(f + l.xy * t, l.z * t);
+float  k    = 1.0 / (1.0 + h.z);
+float2 i    = clamp(0.5 + (h.xy - 0.5) * k, 0.004, 0.996);
+return (cell + i) / 4.0;
+"""
+FAC_INT_BASE_HLSL = "return BC.rgb * BaseDim;"
+FAC_INT_EMIS_HLSL = r"""
+// One random dimmer per 2 x 4 m pane in world space: CD6 (lit fraction) of the panes are lit.
+float3 c = floor(WP / float3(200.0, 200.0, 400.0));
+float h = frac(sin(dot(c, float3(12.9898, 78.233, 37.719))) * 43758.5453);
+float keep = step(h, saturate(LitFraction * 2.2));
+return E.rgb * M.r * Strength * I3 * keep * float3(I0, I1, I2);
+"""
+FAC_NEON_UV_HLSL = r"""
+// Word cells live in the lower half (UE UV v > 0.5). Vertical words: 8 columns (v 0.5-0.75); horizontal words:
+// 2 columns x 4 rows (v 0.75-1.0). Variant = word shift k (integer, or k/16 from the city generator).
+float k = floor(((Var < 1.0) ? Var * 16.0 : Var) + 0.5);
+float2 uv = UV;
+if (uv.y > 0.5 && uv.y < 0.75) { uv.x = frac(uv.x + k * 0.125); }
+else if (uv.y >= 0.75)
+{
+	uv.x = frac(uv.x + fmod(k, 2.0) * 0.5);
+	float row = fmod(floor(k / 2.0), 4.0);
+	uv.y = 0.75 + frac((uv.y - 0.75) / 0.25 + row * 0.25) * 0.25;
+}
+return uv;
+"""
+FAC_NEON_HLSL = "return E.rgb * Strength * float3(I0, I1, I2) * I3 * (1.0 + NeonResponse * NeonPulse);"
+
+
+# ----------------------------------------------------------------------------------------- texture candidates
+
+ASPHALT = ("T_RoadAsphalt_BC", "T_RoadAsphalt_N", "T_RoadAsphalt_ORM")
+RIBBON = ("T_Road_Ribbon_BC", "T_Road_Ribbon_N", "T_Road_Ribbon_ORM", "T_Road_Ribbon_WetMask")
+RIPPLE = ("T_RoadDetail_RainRipple_N",)
+
+COLOR_DEFAULTS = ("T_Env_Concrete_BC", "T_RoadsideConcrete_BC", "T_Concrete_BC", "T_Env_Sidewalk_BC",
+                  "T_RoadAsphalt_BC", "T_Prop_Hazard_BC")
+NORMAL_DEFAULTS = ("T_Env_Concrete_N", "T_RoadsideConcrete_N", "T_Concrete_N", "T_Env_Sidewalk_N", "T_RoadAsphalt_N")
+ORM_DEFAULTS = ("T_Env_Concrete_ORM", "T_RoadsideConcrete_ORM", "T_Concrete_ORM", "T_Env_Sidewalk_ORM",
+                "T_RoadAsphalt_ORM")
+EMIS_DEFAULTS = ("T_BoostPad_E", "T_Prop_VendingPanel_E", "T_Prop_NeonSignA_E", "T_Env_ShopInterior_E",
+                 "T_CheckpointPanel_E", "T_TunnelSigns_E")
+MASK_DEFAULTS = ("T_GantrySign_M", "T_ChevronSign_M")
+HOLO_DEFAULTS = ("T_Env_Holo_E", "T_Env_Beam_E", "T_Prop_HoloAd_E")
+AD_A = ("T_Ad_Volta_BC", "T_LEDScreen_Start_E")
+AD_B = ("T_Ad_NitroOil_BC", "T_LEDScreen_Idle_E")
+AD_C = ("T_Ad_Qubyte_BC", "T_LEDScreen_Finish_E")
+SKYLINE_BC = ("T_Env_Skyline_L1_BC", "T_Env_Skyline_L2_BC", "T_Env_Skyline_L3_BC", "T_Env_Mountains_BC")
+SKYLINE_E = ("T_Env_Skyline_L1_E", "T_Env_Skyline_L2_E", "T_Env_Skyline_L3_E", "T_Env_Mountains_E")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Road
+
+def build_road(ctx, mat, w):
+    S.configure(mat, shading="clearcoat")
+    uv0 = w.uv(0)
+    uv1 = w.uv(1)
+    vc = w.vcolor()
+    wet = w.mpc("Wetness")
+    rain = w.mpc("RainAmount")
+    p = {
+        "RoadWidth": w.scalar("RoadWidth", 18.0),
+        "LaneWidth": w.scalar("LaneWidth", 4.5),
+        "LineWidth": w.scalar("LineWidth", 0.15),
+        "EdgeInset": w.scalar("EdgeInset", 0.45),
+        "DashLength": w.scalar("DashLength", 3.0),
+        "DashGap": w.scalar("DashGap", 6.0),
+        "GlowWidth": w.scalar("GlowWidth", 0.35),
+    }
+    masks = w.custom("RoadMasks (paint, glow, wet)", ROAD_MASKS_HLSL,
+                     [("UV0", uv0), ("UV1", uv1), ("VC", vc)] + [(k, v) for k, v in p.items()], 3, col=4)
+
+    color = w.vector("Color", (0.02, 0.02, 0.025))
+    line_color = w.vector("LineColor", (0.85, 0.85, 0.9))
+    glow_color = w.vector("GlowColor", (0.0, 0.9, 1.0))
+    strength = w.scalar("EmissiveStrength", 6.0)
+    line_glow = w.scalar("LineEmissive", 0.35)
+    roughness = w.scalar("Roughness", 0.35)
+    metallic = w.scalar("Metallic", 0.0)
+    color_ref = w.scalar("ColorReference", 0.04)
+    rough_ref = w.scalar("RoughnessReference", 0.35)
+    puddle_amount = w.scalar("PuddleAmount", 1.0)
+    coat_rough = w.scalar("ClearCoatRoughness", 0.03)
+
+    # ---- Off: textured asphalt at 1 tile = 5 m on UV0 (metres), world-aligned puddles at 1 tile = 40 m.
+    tile = w.scalar("AsphaltTileMetres", 5.0)
+    a_uv = w.custom("AsphaltUV", "return UV0 / max(Tile, 0.01);", [("UV0", uv0), ("Tile", tile)], 2, col=5)
+    bc = w.tex("AsphaltBC", (ASPHALT[0],), a_uv, (0.04, 0.04, 0.04, 1.0))
+    nrm = w.tex("AsphaltN", (ASPHALT[1],), a_uv, (0.0, 0.0, 1.0, 1.0))
+    orm = w.tex("AsphaltORM", (ASPHALT[2],), a_uv, (1.0, 0.35, 0.0, 1.0))
+    p_tile = w.scalar("PuddleTileCm", 4000.0)
+    p_uv = w.custom("PuddleUV", "return WP.xy / max(Tile, 1.0);", [("WP", w.wp()), ("Tile", p_tile)], 2, col=5)
+    pm = w.tex("PuddleMask", ("T_RoadPuddles_M", "T_RoadPuddlesSparse_M"), p_uv, (0.0, 0.0, 0.0, 0.0))
+    has_tex = w.const(1.0 if "PuddleMask" in w.tex_params else 0.0)
+    m = w.custom("PuddleM", ROAD_M_HLSL,
+                 [("M", masks), ("PM", pm), ("HasTex", has_tex), ("PuddleAmount", puddle_amount), ("Wet", wet)], 1, col=3)
+    off_base = w.custom("RoadBase", ROAD_BASE_HLSL,
+                        [("BC", bc), ("M", masks), ("Pud", m), ("Color", color), ("ColorReference", color_ref),
+                         ("LineColor", line_color)], 3)
+    off_rough = w.custom("RoadRoughness", ROAD_ROUGH_HLSL,
+                         [("ORM", orm), ("M", masks), ("Pud", m), ("Roughness", roughness),
+                          ("RoughnessReference", rough_ref)], 1)
+    off_normal = w.custom("RoadNormal", ROAD_NORMAL_HLSL, [("N", nrm), ("Pud", m)], 3)
+    off_ao = w.custom("RoadAO", "return ORM.r;", [("ORM", orm)], 1)
+
+    # ---- On: road_detail ribbon (T_Road_Ribbon*), wet recipe from its manifest, ripples x RainAmount.
+    ribbon_ok = all(w.ctx.imported.texture(n) is not None for n in RIBBON)
+    if ribbon_ok:
+        mode = w.scalar("RibbonUVMode", 0.0)
+        seed = w.scalar("WetMaskSeed", 0.0)
+        r_uv = w.custom("RibbonUV", RIBBON_UV_HLSL, [("UV0", uv0), ("VC", vc), ("Mode", mode)], 2, col=5)
+        w_uv = w.custom("RibbonWetUV", RIBBON_WETUV_HLSL, [("RUV", r_uv), ("Seed", seed)], 2, col=5)
+        rbc = w.tex("RibbonBC", (RIBBON[0],), r_uv, (0.04, 0.04, 0.04, 1.0))
+        rn = w.tex("RibbonN", (RIBBON[1],), r_uv, (0.0, 0.0, 1.0, 1.0))
+        rorm = w.tex("RibbonORM", (RIBBON[2],), r_uv, (1.0, 0.35, 0.0, 1.0))
+        rwm = w.tex("RibbonWetMask", (RIBBON[3],), w_uv, (0.0, 0.0, 0.0, 0.0))
+        ripple_tex = w.ctx.imported.texture(RIPPLE[0])
+        ripple_uv = w.custom("RippleUV", RIPPLE_UV_HLSL, [("WP", w.wp()), ("Time", w.time())], 2, col=5)
+        ripple = w.tex("RippleN", RIPPLE, ripple_uv, (0.0, 0.0, 1.0, 1.0))
+        has_ripple = w.const(1.0 if ripple_tex is not None else 0.0)
+        ripple_strength = w.scalar("RippleStrength", 1.5)
+        on_base = w.custom("RibbonBase", RIBBON_BASE_HLSL,
+                           [("BC", rbc), ("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                            ("Color", color), ("ColorReference", color_ref)], 3)
+        on_rough = w.custom("RibbonRoughness", RIBBON_ROUGH_HLSL,
+                            [("ORM", rorm), ("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                             ("Roughness", roughness), ("RoughnessReference", rough_ref)], 1)
+        on_normal = w.custom("RibbonNormal", RIBBON_NORMAL_HLSL,
+                             [("N", rn), ("WM", rwm), ("R", ripple), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                              ("Rain", rain), ("RippleStrength", ripple_strength), ("HasRipple", has_ripple)], 3)
+        on_coat = w.custom("RibbonCoat", RIBBON_COAT_HLSL,
+                           [("WM", rwm), ("Wet", wet), ("PuddleAmount", puddle_amount)], 1)
+        on_ao = w.custom("RibbonAO", "return ORM.r;", [("ORM", rorm)], 1)
+    else:
+        log("  M_Apex_Road: road_detail ribbon textures not imported; UseRibbon defaults to off and mirrors the "
+            "asphalt branch until they land")
+        on_base, on_rough, on_normal, on_coat, on_ao = off_base, off_rough, off_normal, m, off_ao
+
+    default_on = ribbon_ok
+    w.out(w.switch("UseRibbon", default_on, on_base, off_base), "MP_BASE_COLOR")
+    w.out(w.switch("UseRibbon", default_on, on_rough, off_rough), "MP_ROUGHNESS")
+    w.out(w.switch("UseRibbon", default_on, on_normal, off_normal), "MP_NORMAL")
+    w.out(w.switch("UseRibbon", default_on, on_ao, off_ao), "MP_AMBIENT_OCCLUSION")
+    # Clear Coat shading model: CustomData0 = ClearCoat (the puddle film), CustomData1 = ClearCoatRoughness.
+    w.out(w.switch("UseRibbon", default_on, on_coat, m), "MP_CUSTOM_DATA0")  # UE-API-CHECK: MP_CUSTOM_DATA0/1
+    w.out(coat_rough, "MP_CUSTOM_DATA1")
+    w.out(metallic, "MP_METALLIC")
+    emis = w.custom("RoadGlow", ROAD_GLOW_HLSL,
+                    [("M", masks), ("GlowColor", glow_color), ("Strength", strength),
+                     ("LineColor", line_color), ("LineEmissive", line_glow)], 3)
+    w.out(emis, "MP_EMISSIVE_COLOR")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Surface(+Masked)
+
+def surface_graph(ctx, mat, w, masked):
+    if masked:
+        configure_world(mat, blend="masked", shading="lit", two_sided=True, nanite=False)
+    else:
+        configure_world(mat, blend="opaque", shading="lit", nanite=True)
+    uv_scale = w.scalar("UVScale", 1.0)
+    uv = w.custom("SurfUV", SURF_UV_HLSL, [("UV", w.uv(0)), ("Scale", uv_scale)], 2, col=5)
+    pan_u = w.scalar("EmissivePanU", 0.0)
+    pan_v = w.scalar("EmissivePanV", 0.0)
+    euv = w.custom("EmissiveUV", SURF_EUV_HLSL, [("UV", uv), ("Time", w.time()), ("PanU", pan_u), ("PanV", pan_v)],
+                   2, col=5)
+
+    bc = w.tex_switch("UseBaseTex", "BaseTex", COLOR_DEFAULTS, uv, (1.0, 1.0, 1.0, 1.0))
+    nrm = w.tex_switch("UseNormalTex", "NormalTex", NORMAL_DEFAULTS, uv, (0.0, 0.0, 1.0, 1.0))
+    orm = w.tex_switch("UseORMTex", "ORMTex", ORM_DEFAULTS, uv, (1.0, 1.0, 0.0, 1.0))
+    et = w.tex_switch("UseEmissiveTex", "EmissiveTex", EMIS_DEFAULTS, euv, (1.0, 1.0, 1.0, 1.0))
+    em = w.tex_switch("UseEmissiveMask", "EmissiveMask", MASK_DEFAULTS, uv, (1.0, 1.0, 1.0, 1.0))
+
+    wet_calc = w.custom("WetMask", SURF_WET_HLSL, [("Wet", w.mpc("Wetness")), ("Nws", w.vnormal())], 1, col=3)
+    wet = w.switch("Wettable", False, wet_calc, w.const(0.0, col=3), col=2)
+
+    color = w.vector("Color", (0.5, 0.5, 0.5))
+    tint_replace = w.scalar("TintReplace", 0.0)
+    base = w.custom("SurfBase", SURF_BASE_HLSL,
+                    [("BC", bc), ("Color", color), ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)),
+                     ("TintReplace", tint_replace), ("Wet", wet)], 3, col=1)
+    rough = w.custom("SurfRoughness", SURF_ROUGH_HLSL,
+                     [("ORM", orm), ("Roughness", w.scalar("Roughness", 0.5)), ("Wet", wet)], 1, col=1)
+    metal = w.custom("SurfMetallic", SURF_METAL_HLSL, [("ORM", orm), ("Metallic", w.scalar("Metallic", 0.0))], 1, col=1)
+    ao = w.custom("SurfAO", SURF_AO_HLSL, [("ORM", orm)], 1, col=1)
+    normal = w.custom("SurfNormal", SURF_NORMAL_HLSL, [("N", nrm), ("Wet", wet)], 3, col=1)
+    emis_calc = w.custom("SurfEmissive", SURF_EMIS_HLSL,
+                         [("EmissiveColor", w.vector("EmissiveColor", (1.0, 1.0, 1.0))),
+                          ("EmissiveStrength", w.scalar("EmissiveStrength", 1.0)), ("I3", w.cd(3)),
+                          ("ET", et), ("EM", em), ("BC", bc),
+                          ("EmissiveFromBase", w.scalar("EmissiveFromBase", 0.0))], 3, col=1)
+    emis = w.switch("UseEmissive", False, emis_calc, w.const(0.0, col=1), col=0)
+
+    w.out(base, "MP_BASE_COLOR")
+    w.out(rough, "MP_ROUGHNESS")
+    w.out(metal, "MP_METALLIC")
+    w.out(ao, "MP_AMBIENT_OCCLUSION")
+    w.out(normal, "MP_NORMAL")
+    w.out(emis, "MP_EMISSIVE_COLOR")
+    if masked:
+        mask = w.custom("SurfOpacityMask", SURF_MASK_HLSL,
+                        [("BC", bc), ("Opacity", w.scalar("Opacity", 1.0)),
+                         ("AlphaClip", w.scalar("AlphaClip", 0.5))], 1, col=1)
+        w.out(mask, "MP_OPACITY_MASK")
+        wind_calc = w.custom("Wind", SURF_WIND_HLSL,
+                             [("WP", w.wp()), ("Time", w.time()), ("Wind", w.mpc("WindStrength")),
+                              ("WindAmp", w.scalar("WindAmp", 6.0))], 3, col=1)
+        wind = w.switch("UseWind", False, wind_calc, w.const(0.0, col=1), col=0)
+        w.out(wind, "MP_WORLD_POSITION_OFFSET")
+
+
+def build_surface(ctx, mat, w):
+    surface_graph(ctx, mat, w, masked=False)
+
+
+def build_surface_masked(ctx, mat, w):
+    surface_graph(ctx, mat, w, masked=True)
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Neon
+
+def build_neon(ctx, mat, w):
+    configure_world(mat, shading="unlit", nanite=True)
+    uv = w.uv(0)
+    pan_u = w.scalar("EmissivePanU", 0.0)
+    pan_v = w.scalar("EmissivePanV", 0.0)
+    euv = w.custom("EmissiveUV", SURF_EUV_HLSL, [("UV", uv), ("Time", w.time()), ("PanU", pan_u), ("PanV", pan_v)],
+                   2, col=5)
+    et = w.tex_switch("UseEmissiveTex", "EmissiveTex", EMIS_DEFAULTS, euv, (1.0, 1.0, 1.0, 1.0))
+    em = w.tex_switch("UseEmissiveMask", "EmissiveMask", MASK_DEFAULTS, uv, (1.0, 1.0, 1.0, 1.0))
+    inputs = [
+        ("Color", w.vector("Color", (0.1, 0.9, 1.0))),
+        ("Strength", w.scalar("EmissiveStrength", 25.0)),
+        ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)), ("Phase", w.cd(5)),
+        ("ET", et), ("EM", em),
+        ("Time", w.time()), ("Rnd", w.rnd()),
+        ("BlinkHz", w.scalar("BlinkHz", 0.0)),
+        ("BlinkDuty", w.scalar("BlinkDuty", 0.5)),
+        ("BlinkLow", w.scalar("BlinkLow", 0.05)),
+        ("BlinkOffset", w.scalar("BlinkOffset", 0.0)),
+        ("PulseHz", w.scalar("PulseHz", 0.0)),
+        ("PulseMin", w.scalar("PulseMin", 0.7)),
+        ("FlickerChance", w.scalar("FlickerChance", 0.0)),
+        ("NeonResponse", w.scalar("NeonResponse", 0.15)),
+        ("NeonPulse", w.mpc("NeonPulse")),
+    ]
+    w.out(w.custom("NeonEmissive", NEON_HLSL, inputs, 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_ScreenAnim
+
+def build_screen(ctx, mat, w):
+    configure_world(mat, shading="unlit", nanite=True)
+    uv = w.uv(0)
+    suv = w.custom("ScreenUV", SCREEN_UV_HLSL, [("UV", uv), ("Time", w.time()), ("PanU", w.scalar("PanU", 0.0))],
+                   2, col=5)
+    a = w.tex("TexA", AD_A, suv, (0.6, 0.1, 0.5, 1.0))
+    b = w.tex("TexB", AD_B, suv, (0.1, 0.5, 0.7, 1.0))
+    c = w.tex("TexC", AD_C, suv, (0.7, 0.45, 0.05, 1.0))
+    inputs = [
+        ("A", a), ("B", b), ("C", c), ("UV", uv), ("Time", w.time()), ("Phase", w.cd(5)),
+        ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
+        ("NumTex", w.scalar("NumTex", 3.0)),
+        ("Period", w.scalar("Period", 8.0)),
+        ("ScanAmount", w.scalar("ScanAmount", 0.12)),
+        ("ScanCount", w.scalar("ScanCount", 240.0)),
+        ("Strength", w.scalar("EmissiveStrength", 5.0)),
+    ]
+    w.out(w.custom("ScreenEmissive", SCREEN_HLSL, inputs, 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Holo
+
+def build_holo(ctx, mat, w):
+    configure_world(mat, blend="additive", shading="unlit", two_sided=True)
+    uv = w.uv(0)
+    pan_u = w.scalar("PanU", 0.02)
+    huv = w.custom("HoloUV", HOLO_UV_HLSL, [("UV", uv), ("Time", w.time()), ("PanU", pan_u),
+                                            ("PanV", w.scalar("PanV", 0.0))], 2, col=5)
+    t = w.tex_switch("UseTexture", "HoloTex", HOLO_DEFAULTS, huv, (1.0, 1.0, 1.0, 1.0))
+    inputs = [
+        ("T", t), ("UV", uv), ("Time", w.time()), ("Rnd", w.rnd()), ("PanU", pan_u),
+        ("Color", w.vector("Color", (0.1, 0.9, 1.0))),
+        ("Strength", w.scalar("EmissiveStrength", 10.0)),
+        ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
+        ("FlickerAmount", w.scalar("FlickerAmount", 0.3)),
+        ("FlickerRate", w.scalar("FlickerRate", 9.0)),
+        ("ScanAmount", w.scalar("ScanAmount", 0.2)),
+        ("ScanCount", w.scalar("ScanCount", 60.0)),
+        ("ProcBand", w.scalar("ProcBand", 0.0)),
+        ("Bands", w.scalar("Bands", 6.0)),
+    ]
+    w.out(w.custom("HoloEmissive", HOLO_HLSL, inputs, 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_BldWindows
+
+def build_windows(ctx, mat, w):
+    configure_world(mat, shading="lit", nanite=True)
+    uvo = w.custom("WindowUV", WIN_UV_HLSL, [("UV", w.uv(0)), ("Var", w.cd(CD_VARIANT))], 2, col=5)
+    bc = w.tex("WindowsBC", ("T_Env_Windows_BC",), uvo, (0.05, 0.06, 0.08, 1.0))
+    nrm = w.tex("WindowsN", ("T_Env_Windows_N",), uvo, (0.0, 0.0, 1.0, 1.0))
+    orm = w.tex("WindowsORM", ("T_Env_Windows_ORM",), uvo, (1.0, 0.3, 0.3, 1.0))
+    e = w.tex("WindowsE", ("T_Env_Windows_E",), uvo, (0.0, 0.0, 0.0, 0.0))
+    w.out(w.custom("WindowBase", WIN_BASE_HLSL, [("BC", bc), ("Color", w.vector("Color", (1.0, 1.0, 1.0)))], 3),
+          "MP_BASE_COLOR")
+    w.out(w.custom("WindowRoughness", WIN_ROUGH_HLSL, [("ORM", orm), ("Roughness", w.scalar("Roughness", 1.0))], 1),
+          "MP_ROUGHNESS")
+    w.out(w.custom("WindowMetallic", SURF_METAL_HLSL, [("ORM", orm), ("Metallic", w.scalar("Metallic", 0.0))], 1),
+          "MP_METALLIC")
+    w.out(w.custom("WindowAO", SURF_AO_HLSL, [("ORM", orm)], 1), "MP_AMBIENT_OCCLUSION")
+    w.out(w.custom("WindowNormal", "return N.xyz;", [("N", nrm)], 3), "MP_NORMAL")
+    inputs = [
+        ("E", e), ("UVo", uvo), ("Rnd", w.rnd()), ("LitFraction", w.cd(CD_LIT)),
+        ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
+        ("WarmLight", w.vector("WarmLight", (1.0, 0.75, 0.45))),
+        ("Strength", w.scalar("EmissiveStrength", 8.0)),
+    ]
+    w.out(w.custom("WindowEmissive", WIN_EMIS_HLSL, inputs, 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Skyline
+
+def build_skyline(ctx, mat, w):
+    configure_world(mat, blend="masked", shading="unlit", two_sided=True)
+    uv = w.uv(0)
+    bc = w.tex("SkylineBC", SKYLINE_BC, uv, (0.02, 0.02, 0.035, 1.0))
+    e = w.tex_switch("UseEmissiveTex", "SkylineE", SKYLINE_E, uv, (0.0, 0.0, 0.0, 0.0), default=True)
+    inputs = [
+        ("BC", bc), ("E", e),
+        ("K", w.scalar("BaseScale", 0.6)),
+        ("K2", w.scalar("EmissiveScale", 1.5)),
+        ("Color", w.vector("Color", (1.0, 1.0, 1.0))),
+        ("HazeColor", w.vector("HazeColor", (0.06, 0.02, 0.16))),
+        ("HazeAmount", w.scalar("HazeAmount", 0.0)),
+    ]
+    w.out(w.custom("SkylineEmissive", SKYLINE_HLSL, inputs, 3, col=1), "MP_EMISSIVE_COLOR")
+    w.out(w.custom("SkylineMask", SKYLINE_MASK_HLSL, [("BC", bc)], 1, col=1), "MP_OPACITY_MASK")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_SkyDome
+
+def build_skydome(ctx, mat, w):
+    configure_world(mat, shading="unlit")
+    S.set_prop(mat, "is_sky", True, required=False)  # UE-API-CHECK: UMaterial::bIsSky python name
+    strength = w.scalar("Strength", 1.0)
+    color = w.vector("Color", (1.0, 1.0, 1.0))
+    name, tex = ctx.imported.first_texture(("T_Env_Sky_Neon_BC",))
+    if tex is not None:
+        t = w.tex("SkyTex", (name,), w.uv(0), (0.0, 0.0, 0.0, 1.0))
+        emis = w.custom("SkyEmissive", SKY_HLSL, [("T", t), ("Strength", strength), ("Color", color)], 3, col=1)
+    else:
+        missing(ctx, "M_Apex_SkyDome: T_Env_Sky_Neon_BC not imported; procedural gradient fallback")
+        cv = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
+        emis = w.custom("SkyGradient", SKY_FALLBACK_HLSL, [("CamVec", cv), ("Strength", strength), ("Color", color)],
+                        3, col=1)
+    w.out(emis, "MP_EMISSIVE_COLOR")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Crowd
+
+def build_crowd(ctx, mat, w):
+    configure_world(mat, blend="masked", shading="lit", two_sided=True)
+    cuv = w.custom("CrowdCell", CROWD_UV_HLSL, [("UV", w.uv(0)), ("Var", w.cd(CD_VARIANT, -1.0))], 2, col=5)
+    bc = w.tex("CrowdTex", ("T_CrowdCards_BC",), cuv, (0.15, 0.15, 0.2, 1.0))
+    w.out(w.custom("CrowdBase", CROWD_BASE_HLSL,
+                   [("BC", bc), ("Color", w.vector("Color", (1.0, 1.0, 1.0))),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2))], 3), "MP_BASE_COLOR")
+    w.out(w.scalar("Roughness", 0.8), "MP_ROUGHNESS")
+    w.out(w.custom("CrowdMask", CROWD_MASK_HLSL, [("BC", bc)], 1), "MP_OPACITY_MASK")
+    wpo = w.custom("CrowdBob", CROWD_WPO_HLSL,
+                   [("WP", w.wp()), ("Time", w.time()), ("Phase", w.cd(CD_PHASE)),
+                    ("Rate", w.scalar("BobRate", 6.0)), ("Amp", w.scalar("BobAmp", 12.0)),
+                    ("Excite", w.mpc("CrowdExcite"))], 3, col=1)
+    w.out(wpo, "MP_WORLD_POSITION_OFFSET")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Water
+
+def build_water(ctx, mat, w):
+    configure_world(mat, shading="lit")
+    world = w.switch("WorldAligned", False, w.const(1.0, col=3), w.const(0.0, col=3), col=3)
+    base_uv = w.custom("WaterUV", WATER_UV_HLSL,
+                       [("UV", w.uv(0)), ("WP", w.wp()), ("World", world),
+                        ("WorldSize", w.scalar("WorldSizeCm", 200000.0))], 2, col=5)
+    speed = w.scalar("PanSpeed", 1.0)
+    uv1 = w.custom("WaterUV1", WATER_UV1_HLSL, [("UV", base_uv), ("Time", w.time()),
+                                                ("Tile1", w.scalar("Tile1", 100.0)), ("Speed", speed)], 2, col=5)
+    uv2 = w.custom("WaterUV2", WATER_UV2_HLSL, [("UV", base_uv), ("Time", w.time()),
+                                                ("Tile2", w.scalar("Tile2", 170.0)), ("Speed", speed)], 2, col=5)
+    uvr = w.custom("WaterUVR", WATER_UVR_HLSL, [("UV", base_uv), ("Time", w.time()),
+                                                ("TileR", w.scalar("RippleTile", 900.0))], 2, col=5)
+    n1 = w.tex("WaterN", ("T_Env_Water_N",), uv1, (0.0, 0.0, 1.0, 1.0))
+    n2 = w.tex("WaterN2", ("T_Env_Water_N",), uv2, (0.0, 0.0, 1.0, 1.0))
+    rip = w.tex("RippleN", RIPPLE + ("T_Env_Water_N",), uvr, (0.0, 0.0, 1.0, 1.0))
+    normal = w.custom("WaterNormal", WATER_NORMAL_HLSL,
+                      [("N1", n1), ("N2", n2), ("R", rip), ("Rain", w.mpc("RainAmount")),
+                       ("Intensity", w.scalar("NormalIntensity", 0.4)),
+                       ("RippleStrength", w.scalar("RippleStrength", 0.8))], 3, col=1)
+    w.out(w.vector("Color", "#04060C"), "MP_BASE_COLOR")
+    w.out(w.scalar("Roughness", 0.04), "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.5), "MP_SPECULAR")
+    w.out(w.scalar("Metallic", 0.0), "MP_METALLIC")
+    w.out(normal, "MP_NORMAL")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Steam
+
+def build_steam(ctx, mat, w):
+    configure_world(mat, blend="translucent", shading="unlit", two_sided=True)
+    uv = w.uv(0)
+    phase = w.cd(CD_PHASE)
+    name, tex = ctx.imported.first_texture(("T_VFX_TireSmoke_Flipbook_BC", "T_VFX_DriftDust_Flipbook_BC"))
+    if tex is not None:
+        fuv = w.custom("SteamFlipbook", STEAM_UV_HLSL,
+                       [("UV", uv), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()),
+                        ("Rate", w.scalar("FlipRate", 10.0))], 2, col=5)
+        t = w.tex("SmokeTex", (name,), fuv, (1.0, 1.0, 1.0, 0.0))
+    else:
+        missing(ctx, "M_Apex_Steam: smoke flipbook not imported; soft disc fallback")
+        t = w.custom("SteamDisc", STEAM_FALLBACK_HLSL, [("UV", uv)], 4, col=4)
+    w.out(w.custom("SteamColor", STEAM_EMIS_HLSL,
+                   [("T", t), ("Color", w.vector("Color", (0.35, 0.38, 0.45))),
+                    ("Brightness", w.scalar("Brightness", 1.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2))], 3, col=1), "MP_EMISSIVE_COLOR")
+    alpha = w.custom("SteamAlpha", STEAM_OPACITY_HLSL,
+                     [("T", t), ("UV", uv), ("Opacity", w.scalar("Opacity", 0.45)), ("I3", w.cd(3))], 1, col=2)
+    depth_fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(2))
+    S.set_prop(depth_fade, "opacity_default", 1.0, required=False)
+    S.set_prop(depth_fade, "fade_distance_default", 80.0, required=False)
+    w.out(w.g.mul(alpha, depth_fade, *w.pos(1)), "MP_OPACITY")
+    wpo = w.custom("SteamDrift", STEAM_WPO_HLSL,
+                   [("UV", uv), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()),
+                    ("Sway", w.scalar("Sway", 25.0)), ("Rise", w.scalar("Rise", 40.0))], 3, col=1)
+    w.out(wpo, "MP_WORLD_POSITION_OFFSET")
+
+
+# ----------------------------------------------------------------------------------------- M_Apex_Rain
+
+def build_rain(ctx, mat, w):
+    configure_world(mat, blend="translucent", shading="unlit", two_sided=True)
+    uv = w.uv(0)
+    name, tex = ctx.imported.first_texture(("T_VFX_RainStreak_M",))
+    if tex is not None:
+        ruv = w.custom("RainCell", RAIN_UV_HLSL, [("UV", uv), ("Rnd", w.rnd())], 2, col=5)
+        t = w.tex("RainTex", (name,), ruv, (1.0, 1.0, 1.0, 1.0))
+    else:
+        missing(ctx, "M_Apex_Rain: T_VFX_RainStreak_M not imported; procedural streak fallback")
+        t = w.custom("RainStreak", RAIN_FALLBACK_HLSL, [("UV", uv)], 4, col=4)
+    w.out(w.custom("RainColor", RAIN_EMIS_HLSL,
+                   [("T", t), ("Color", w.vector("Color", (0.55, 0.6, 0.7))),
+                    ("Brightness", w.scalar("Brightness", 1.0))], 3, col=1), "MP_EMISSIVE_COLOR")
+    w.out(w.custom("RainAlpha", RAIN_OPACITY_HLSL,
+                   [("T", t), ("WP", w.wp()), ("Cam", w.cam()), ("Rain", w.mpc("RainAmount")),
+                    ("Opacity", w.scalar("Opacity", 0.35)), ("NearFade", w.scalar("NearFade", 250.0))], 1, col=1),
+          "MP_OPACITY")
+    w.out(w.custom("RainFall", RAIN_WPO_HLSL,
+                   [("Time", w.time()), ("Rnd", w.rnd()),
+                    ("FallSpeed", w.scalar("FallSpeed", 1100.0)), ("BoxHeight", w.scalar("BoxHeight", 2000.0)),
+                    ("Slant", w.scalar("Slant", 60.0))], 3, col=1), "MP_WORLD_POSITION_OFFSET")
+
+
+# ----------------------------------------------------------------------------------------- facades
+
+def build_facade_interior(ctx, mat, w):
+    configure_world(mat, shading="lit", nanite=True)
+    uv = w.uv(0)
+    cv = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
+    neg = w.custom("IntoWall", "return -CamVec;", [("CamVec", cv)], 3, col=6)
+    xf = w.g.expr(unreal.MaterialExpressionTransform, *w.pos(6))
+    # UE-API-CHECK: MaterialExpressionTransform enum names (World -> Tangent)
+    S.set_prop(xf, "transform_source_type",
+               S.enum_value(unreal.MaterialVectorCoordTransformSource, "TRANSFORMSOURCE_WORLD"))
+    S.set_prop(xf, "transform_type", S.enum_value(unreal.MaterialVectorCoordTransform, "TRANSFORM_TANGENT"))
+    w.link_any(neg, xf, ("", "Input"))
+    par = w.custom("InteriorParallax", FAC_PARALLAX_HLSL,
+                   [("UV", uv), ("Vt", xf), ("Room", w.vector("Room", (1.0, 1.0, 1.0))),
+                    ("FlipY", w.scalar("FlipY", 0.0))], 2, col=5)
+    auv = w.switch("Parallax", True, par, uv, col=5)
+    bc = w.tex("InteriorBC", ("T_Env_Interior_BC",), auv, (0.05, 0.05, 0.06, 1.0))
+    e = w.tex("InteriorE", ("T_Env_Interior_E",), auv, (0.0, 0.0, 0.0, 0.0))
+    m = w.tex("InteriorM", ("T_Env_Interior_M",), auv, (0.0, 0.0, 0.0, 0.0))
+    w.out(w.custom("InteriorBase", FAC_INT_BASE_HLSL, [("BC", bc), ("BaseDim", w.scalar("BaseDim", 0.35))], 3),
+          "MP_BASE_COLOR")
+    w.out(w.scalar("Roughness", 0.08), "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.5), "MP_SPECULAR")
+    w.out(w.custom("InteriorEmissive", FAC_INT_EMIS_HLSL,
+                   [("E", e), ("M", m), ("WP", w.wp()), ("LitFraction", w.cd(CD_LIT)),
+                    ("Strength", w.scalar("EmissiveStrength", 3.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3))], 3, col=1),
+          "MP_EMISSIVE_COLOR")
+
+
+def build_facade_neon(ctx, mat, w):
+    configure_world(mat, shading="unlit", nanite=True)
+    nuv = w.custom("WordOffset", FAC_NEON_UV_HLSL, [("UV", w.uv(0)), ("Var", w.cd(CD_VARIANT))], 2, col=5)
+    e = w.tex("FacadeNeonE", ("T_Env_FacadeNeon_E",), nuv, (0.0, 0.0, 0.0, 0.0))
+    w.out(w.custom("FacadeNeonEmissive", FAC_NEON_HLSL,
+                   [("E", e), ("Strength", w.scalar("EmissiveStrength", 12.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
+                    ("NeonResponse", w.scalar("NeonResponse", 0.15)), ("NeonPulse", w.mpc("NeonPulse"))], 3, col=1),
+          "MP_EMISSIVE_COLOR")
+
+
+MASTERS = (
+    ("M_Apex_Surface", build_surface, None),
+    ("M_Apex_SurfaceMasked", build_surface_masked, None),
+    ("M_Apex_Neon", build_neon, None),
+    ("M_Apex_ScreenAnim", build_screen, None),
+    ("M_Apex_Holo", build_holo, None),
+    ("M_Apex_BldWindows", build_windows, None),
+    ("M_Apex_Skyline", build_skyline, None),
+    ("M_Apex_SkyDome", build_skydome, None),
+    ("M_Apex_Crowd", build_crowd, None),
+    ("M_Apex_Water", build_water, None),
+    ("M_Apex_Steam", build_steam, None),
+    ("M_Apex_Rain", build_rain, None),
+    ("M_Apex_FacadeInterior", build_facade_interior, "environment_facades"),
+    ("M_Apex_FacadeNeon", build_facade_neon, "environment_facades"),
+)
+
+
+# ----------------------------------------------------------------------------------------- MI table
+
+# Texture parameter -> the static switch that enables it in the parent (None = no switch).
+TEX_SWITCH = {
+    "BaseTex": "UseBaseTex", "NormalTex": "UseNormalTex", "ORMTex": "UseORMTex",
+    "EmissiveTex": "UseEmissiveTex", "EmissiveMask": "UseEmissiveMask",
+    "HoloTex": "UseTexture", "SkylineE": "UseEmissiveTex",
+}
+
+
+def mi(name, parent, s=None, v=None, t=None, sw=None, req=None, screens=None):
+    return {"name": name, "parent": parent, "s": dict(s or {}), "v": dict(v or {}), "t": dict(t or {}),
+            "sw": dict(sw or {}), "req": req, "screens": list(screens or [])}
+
+
+def surf(name, color, rough=0.5, metal=0.0, bc=None, n=None, orm=None, uv=1.0, wet=False, emis=None,
+         emis_color=(1.0, 1.0, 1.0), etex=None, emask=None, efrombase=0.0, pan=None, tint_replace=0.0,
+         masked=False, clip=0.5, wind=False, req=None):
+    """Lit surface. Roughness multiplies ORM.g (1 without an ORM texture); Metallic adds to ORM.b."""
+    s = {"Roughness": rough, "Metallic": metal, "UVScale": uv, "TintReplace": tint_replace}
+    v = {"Color": color}
+    t = {}
+    sw = {"Wettable": bool(wet)}
+    if bc:
+        t["BaseTex"] = bc
+    if n:
+        t["NormalTex"] = n
+    if orm:
+        t["ORMTex"] = orm
+    if emis is not None:
+        sw["UseEmissive"] = True
+        s["EmissiveStrength"] = emis
+        s["EmissiveFromBase"] = efrombase
+        v["EmissiveColor"] = emis_color
+        if etex:
+            t["EmissiveTex"] = etex
+        if emask:
+            t["EmissiveMask"] = emask
+        if pan:
+            s["EmissivePanU"], s["EmissivePanV"] = pan
+    if masked:
+        s["AlphaClip"] = clip
+        sw["UseWind"] = bool(wind)
+    return mi(name, "M_Apex_SurfaceMasked" if masked else "M_Apex_Surface", s, v, t, sw, req)
+
+
+def neon(name, color, strength, blink=0.0, duty=0.5, low=0.05, offset=0.0, pulse=0.0, pmin=0.7, flicker=0.0,
+         etex=None, emask=None, pan=None, req=None):
+    s = {"EmissiveStrength": strength, "BlinkHz": blink, "BlinkDuty": duty, "BlinkLow": low, "BlinkOffset": offset,
+         "PulseHz": pulse, "PulseMin": pmin, "FlickerChance": flicker}
+    t = {}
+    if etex:
+        t["EmissiveTex"] = etex
+    if emask:
+        t["EmissiveMask"] = emask
+    if pan:
+        s["EmissivePanU"], s["EmissivePanV"] = pan
+    return mi(name, "M_Apex_Neon", s, {"Color": color}, t, None, req)
+
+
+def glass(name, color, opacity, rough=0.05, metal=0.0):
+    return mi(name, "M_Apex_Glass", {"Opacity": opacity, "Roughness": rough, "Metallic": metal}, {"Color": color})
+
+
+def holo(name, color, strength, tex=None, pan=0.0, flicker=0.3, scan=0.2, band=0.0, bands=6.0, req=None):
+    s = {"EmissiveStrength": strength, "PanU": pan, "FlickerAmount": flicker, "ScanAmount": scan,
+         "ProcBand": band, "Bands": bands}
+    t = {"HoloTex": tex} if tex else {}
+    return mi(name, "M_Apex_Holo", s, {"Color": color}, t, None, req)
+
+
+def screen(name, texs, strength, period=8.0, scan=0.12, req=None):
+    return mi(name, "M_Apex_ScreenAnim", {"EmissiveStrength": strength, "Period": period, "ScanAmount": scan},
+              None, None, None, req, screens=texs)
+
+
+def skyline(name, bc, e, k, k2, color=(1.0, 1.0, 1.0), haze=0.0, haze_color=(0.06, 0.02, 0.16)):
+    t = {"SkylineBC": bc}
+    sw = {"UseEmissiveTex": bool(e)}
+    if e:
+        t["SkylineE"] = e
+    return mi(name, "M_Apex_Skyline", {"BaseScale": k, "EmissiveScale": k2, "HazeAmount": haze},
+              {"Color": color, "HazeColor": haze_color}, t, sw)
+
+
+CYAN, MAGENTA, VIOLET, AMBER = "#19E6FF", "#FF2BD6", "#7A3CFF", "#FFB000"
+CONC = ("T_Env_Concrete_BC", "T_Env_Concrete_N", "T_Env_Concrete_ORM")
+RS_CONC = ("T_RoadsideConcrete_BC", "T_RoadsideConcrete_N", "T_RoadsideConcrete_ORM")
+TK_CONC = ("T_Concrete_BC", "T_Concrete_N", "T_Concrete_ORM")
+PROPS = "environment_props"
+ROAD = "track_kit_road"
+
+
+def mi_table():
+    """Slot MIs transcribed from the group manifests (props.json / traffic.json / rs_lib.py / usage notes)."""
+    n = slot_mi_name
+    T = []
+
+    # ---- environment/city
+    T += [
+        mi(n("M_Bld_Windows"), "M_Apex_BldWindows", {"EmissiveStrength": 8.0}, None,
+           {"WindowsBC": "T_Env_Windows_BC", "WindowsN": "T_Env_Windows_N", "WindowsORM": "T_Env_Windows_ORM",
+            "WindowsE": "T_Env_Windows_E"}),
+        surf(n("M_Bld_Frame"), "#1C2133", 0.45, 0.6),
+        surf(n("M_Bld_Roof"), "#2A2D38", 0.85, n=CONC[1], wet=True),
+        surf(n("M_Bld_Metal"), "#8A90A0", 0.35, 0.9),
+        surf(n("M_Bld_Paint"), "#D8DCE6", 0.6),
+        surf(n("M_ShopWall"), "#23202C", 0.7),
+        glass(n("M_ShopGlass"), lin("#0B1220"), 0.28, 0.05),
+        neon(n("M_ShopInterior"), (1.0, 1.0, 1.0), 3.0, etex="T_Env_ShopInterior_E"),
+        surf(n("M_Awning_Amber"), "#A86A00", 0.75),
+        surf(n("M_Awning_Cyan"), "#0F7F92", 0.75),
+        surf(n("M_Awning_Magenta"), "#9C1A86", 0.75),
+        neon(n("M_Neon_Cyan"), CYAN, 25.0, flicker=0.03),
+        neon(n("M_Neon_Magenta"), MAGENTA, 25.0, flicker=0.03),
+        neon(n("M_Neon_Violet"), VIOLET, 30.0, flicker=0.03),
+        neon(n("M_Neon_Amber"), AMBER, 20.0, flicker=0.03),
+        neon(n("M_Neon_Red"), "#FF2020", 30.0, blink=1.0, duty=0.5, low=0.05),
+        neon(n("M_Neon_White"), "#E8F6FF", 16.0),
+        neon(n("M_Spire_RiftCore"), MAGENTA, 65.0, pulse=0.45, pmin=0.7),
+        neon(n("M_Spire_Beacon"), "#BFF4FF", 110.0),
+        holo(n("M_Holo"), (1.0, 1.0, 1.0), 10.0, tex="T_Env_Holo_E", pan=0.02),
+        holo(n("M_Spire_Beam"), (1.0, 1.0, 1.0), 8.0, tex="T_Env_Beam_E", flicker=0.0, scan=0.05),
+        surf(n("M_Sidewalk"), (1.0, 1.0, 1.0), 1.0, bc="T_Env_Sidewalk_BC", n="T_Env_Sidewalk_N",
+             orm="T_Env_Sidewalk_ORM", wet=True),
+        surf(n("M_Curb"), (1.0, 1.0, 1.0), 1.0, bc=CONC[0], n=CONC[1], orm=CONC[2], wet=True),
+        surf(n("M_PierDeck"), (1.0, 1.0, 1.0), 1.0, bc="T_Env_PierDeck_BC", n="T_Env_PierDeck_N",
+             orm="T_Env_PierDeck_ORM", wet=True),
+        surf(n("M_Pier_Wood"), "#3A3230", 0.8, wet=True),
+        surf(n("M_Pier_Concrete"), "#5A5C66", 0.85, n=CONC[1], wet=True),
+        surf(n("M_PalmLeaf"), (1.0, 1.0, 1.0), 0.6, bc="T_Env_PalmLeaf_BC", masked=True, clip=0.33, wind=True),
+        surf(n("M_PalmTrunk"), (1.0, 1.0, 1.0), 0.8, bc="T_Env_PalmTrunk_BC", n="T_Env_PalmTrunk_N"),
+        surf(n("M_PalmNut"), "#3B2A1A", 0.7),
+        skyline(n("M_Skyline_L1"), "T_Env_Skyline_L1_BC", "T_Env_Skyline_L1_E", 0.65, 1.6),
+        skyline(n("M_Skyline_L2"), "T_Env_Skyline_L2_BC", "T_Env_Skyline_L2_E", 0.6, 1.4, haze=0.12),
+        skyline(n("M_Skyline_L3"), "T_Env_Skyline_L3_BC", "T_Env_Skyline_L3_E", 0.5, 1.2, haze=0.35,
+                haze_color=(0.05, 0.015, 0.14)),
+        skyline(n("M_Mountains"), "T_Env_Mountains_BC", "T_Env_Mountains_E", 0.55, 1.5),
+        mi(n("M_SkyDome"), "M_Apex_SkyDome", {"Strength": 1.0}),
+        mi(n("M_Water"), "M_Apex_Water", None, None, None, {"WorldAligned": False}),
+    ]
+    # Extras referenced by name in the plan (scenery water swap, sunset backdrop, life actor).
+    T += [
+        mi("MI_W_HarborWater", "M_Apex_Water", {"WorldSizeCm": 200000.0}, None, None, {"WorldAligned": True}),
+        skyline("MI_W_MountainCard_Sunset", "T_Env_Mountains_BC", None, 0.9, 0.0, color=(1.0, 0.55, 0.35),
+                haze=0.25, haze_color=(0.9, 0.4, 0.2)),
+        mi("MI_W_Steam", "M_Apex_Steam"),
+        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Rise": 80.0, "Sway": 60.0},
+           {"Color": (0.55, 0.4, 0.25)}),
+        mi("MI_W_Rain", "M_Apex_Rain"),
+        surf("MI_W_SolarPanel", (0.015, 0.03, 0.09), 0.15, 0.6),
+        surf("MI_W_Heliostat", (0.85, 0.88, 0.92), 0.05, 1.0),
+    ]
+
+    # ---- environment/props: shared M_Prop_* slots (props.json)
+    T += [
+        surf(n("M_Prop_Concrete"), "#8E8C86", 0.88, n=CONC[1], orm=CONC[2], wet=True),
+        neon(n("M_Prop_FlashLamp"), AMBER, 30.0, blink=1.5, duty=0.5, low=0.5 / 30.0),
+        glass(n("M_Prop_Glass"), lin("#9EC4FF"), 0.35, 0.05),
+        surf(n("M_Prop_Hazard"), (1.0, 1.0, 1.0), 0.5, bc="T_Prop_Hazard_BC"),
+        holo(n("M_Prop_HoloAd"), (1.0, 1.0, 1.0), 3.0, tex="T_Prop_HoloAd_E", pan=0.05, flicker=0.5, scan=0.3),
+        neon(n("M_Prop_Lamp"), "#FFE3B0", 20.0),
+        surf(n("M_Prop_MetalDark"), "#2B303B", 0.42, 0.75),
+        neon(n("M_Prop_NeonCyan"), CYAN, 15.0, flicker=0.03),
+        neon(n("M_Prop_NeonMagenta"), MAGENTA, 15.0, flicker=0.03),
+        neon(n("M_Prop_NeonViolet"), VIOLET, 15.0, flicker=0.03),
+        neon(n("M_Prop_NeonSignA"), (1.0, 1.0, 1.0), 8.0, etex="T_Prop_NeonSignA_E", flicker=0.05),
+        neon(n("M_Prop_NeonSignB"), (1.0, 1.0, 1.0), 8.0, etex="T_Prop_NeonSignB_E", flicker=0.05),
+        surf(n("M_Prop_NewsStand"), (1.0, 1.0, 1.0), 0.5, bc="T_Prop_NewsStand_BC"),
+        surf(n("M_Prop_PaintBlue"), "#1C4DB0", 0.4, 0.3),
+        surf(n("M_Prop_PaintGreen"), "#1C5238", 0.45, 0.3),
+        surf(n("M_Prop_PaintRed"), "#B3121C", 0.38, 0.3),
+        surf(n("M_Prop_PaintViolet"), "#3A2470", 0.35, 0.4),
+        surf(n("M_Prop_PaintWhite"), "#DADDE2", 0.4, 0.1),
+        surf(n("M_Prop_PaintYellow"), "#FFB000", 0.4, 0.2),
+        surf(n("M_Prop_PlasticOrange"), "#FF4E12", 0.45),
+        surf(n("M_Prop_Reflective"), "#F2F2F2", 0.25, 0.2),
+        surf(n("M_Prop_Rubber"), "#151515", 0.9),
+        neon(n("M_Prop_SignalAmber"), AMBER, 25.0),
+        neon(n("M_Prop_SignalGreen"), "#19FF8C", 25.0),
+        neon(n("M_Prop_SignalRed"), "#FF1A1A", 25.0),
+        surf(n("M_Prop_Steel"), "#A3A8B0", 0.28, 1.0),
+        surf(n("M_Prop_VendingPanel"), (1.0, 1.0, 1.0), 0.2, bc="T_Prop_VendingPanel_BC", emis=4.0,
+             etex="T_Prop_VendingPanel_E"),
+        surf(n("M_Prop_Wood"), "#A06A3A", 0.72),
+        surf(n("M_Prop_WoodDark"), "#6B4426", 0.8),
+    ]
+
+    # ---- environment/props: traffic slots (traffic.json). Group-qualified: M_Glass/M_Rim/... mean other things
+    # in other kits. Paint takes its colour from custom data 0..2 (AApexWorldLife writes the paint variant).
+    T += [
+        surf(n("M_Paint", PROPS), "#C8CCD4", 0.3, 0.6, tint_replace=1.0),
+        surf(n("M_PaintAccent", PROPS), "#E8EAEE", 0.35, 0.2),
+        surf(n("M_Glass", PROPS), "#0C1322", 0.04, 0.4),
+        surf(n("M_Trim", PROPS), "#14161B", 0.55, 0.2),
+        surf(n("M_Chrome", PROPS), "#D7DCE2", 0.12, 1.0),
+        surf(n("M_Tire", PROPS), "#151515", 0.9),
+        surf(n("M_Rim", PROPS), "#8A9099", 0.3, 1.0),
+        neon(n("M_Headlight", PROPS), "#E8F6FF", 40.0),
+        neon(n("M_Taillight", PROPS), "#FF1030", 25.0),
+        neon(n("M_LightbarRed", PROPS), "#FF1A2E", 60.0, blink=2.5, duty=0.5, low=0.02),
+        neon(n("M_LightbarBlue", PROPS), "#1F5BFF", 60.0, blink=2.5, duty=0.5, low=0.02, offset=0.5),
+        neon(n("M_TaxiSign", PROPS), (1.0, 1.0, 1.0), 6.0, etex="T_Traffic_TaxiSign_E"),
+        neon(n("M_BusDest", PROPS), (1.0, 1.0, 1.0), 8.0, etex="T_Traffic_BusDest_E"),
+        surf(n("M_Decal_Haul", PROPS), (1.0, 1.0, 1.0), 0.4, bc="T_Traffic_HaulLivery_BC", masked=True),
+        surf(n("M_Decal_Parcel", PROPS), (1.0, 1.0, 1.0), 0.4, bc="T_Traffic_ParcelLivery_BC", masked=True),
+        surf(n("M_Decal_Patrol", PROPS), (1.0, 1.0, 1.0), 0.35, bc="T_Traffic_PatrolDecal_BC", masked=True),
+    ]
+
+    # ---- track_kit/roadside (rs_lib.py MATS + manifest table); slot names are unique to this kit.
+    T += [
+        surf(n("M_ArcadeSign"), (1.0, 1.0, 1.0), 0.4, bc="T_ArcadeSign_150_BC", emis=3.0, efrombase=1.0),
+        surf(n("M_BarrierStripe"), (1.0, 1.0, 1.0), 0.55, bc="T_BarrierStripe_BC"),
+        screen(n("M_BillboardScreen"), ["T_Ad_Volta_BC", "T_Ad_NitroOil_BC", "T_Ad_Qubyte_BC"], 5.0),
+        screen("MI_W_BillboardScreen_B", ["T_Ad_RocketRamen_BC", "T_Ad_RiftWave_BC", "T_Ad_Skydash_BC"], 5.0),
+        surf(n("M_ChainLink"), (1.0, 1.0, 1.0), 0.4, 0.8, bc="T_ChainLink_BC", masked=True),
+        surf(n("M_Checker"), (1.0, 1.0, 1.0), 0.5, bc="T_Checker_BC"),
+        neon(n("M_CheckpointPanel"), (1.0, 1.0, 1.0), 12.0, etex="T_CheckpointPanel_E"),
+        neon(n("M_ChevronSign"), AMBER, 8.0, emask="T_ChevronSign_M"),
+        surf(n("M_Concrete"), (1.0, 1.0, 1.0), 1.0, bc=RS_CONC[0], n=RS_CONC[1], orm=RS_CONC[2], wet=True),
+        surf(n("M_ConcreteDark"), (0.32, 0.34, 0.40), 1.0, bc=RS_CONC[0], n=RS_CONC[1], orm=RS_CONC[2], wet=True),
+        mi(n("M_CrowdCard"), "M_Apex_Crowd", None, None, {"CrowdTex": "T_CrowdCards_BC"}),
+        surf(n("M_FenceBanner"), (1.0, 1.0, 1.0), 0.6, bc="T_FenceBanner_BC", emis=1.2, efrombase=1.0),
+        neon(n("M_FloodLight"), (0.9, 0.95, 1.0), 60.0),
+        surf(n("M_GantrySign"), (1.0, 1.0, 1.0), 0.45, bc="T_GantrySign_BC", emis=2.4, efrombase=1.0,
+             emask="T_GantrySign_M"),
+        glass(n("M_Glass"), (0.04, 0.07, 0.1), 0.28, 0.05),
+        surf(n("M_HazardStripe"), (1.0, 1.0, 1.0), 0.5, bc="T_HazardStripe_BC"),
+        holo(n("M_HoloRing"), CYAN, 10.0, pan=0.25, flicker=0.15, scan=0.0, band=1.0, bands=6.0),
+        screen(n("M_LEDScreen"), ["T_LEDScreen_Start_E"], 12.0, scan=0.08),
+        screen(n("M_LEDScreenStrip"), ["T_LEDScreen_Lap_E", "T_LEDScreen_Sector_E"], 12.0, period=6.0, scan=0.08),
+        neon(n("M_NeonAmber"), AMBER, 20.0),
+        neon(n("M_NeonCyan"), CYAN, 30.0),
+        neon(n("M_NeonMagenta"), MAGENTA, 30.0),
+        neon(n("M_NeonViolet"), VIOLET, 30.0),
+        surf(n("M_PlasticRed"), "#D11A22", 0.4),
+        surf(n("M_PlasticWhite"), (0.82, 0.82, 0.8), 0.4),
+        surf(n("M_PlasticYellow"), "#F2B705", 0.4),
+        surf(n("M_Reflector"), (0.2, 0.1, 0.0), 0.3, emis=1.5, emis_color=AMBER),
+        surf(n("M_Rubber"), (0.018, 0.018, 0.02), 0.82),
+        surf(n("M_Seat"), "#1E3FAE", 0.45),
+        surf(n("M_SeatAccent"), "#B0127F", 0.45),
+        neon(n("M_ShortcutSign"), (1.0, 1.0, 1.0), 8.0, etex="T_ShortcutSign_R_E"),
+        # Start lights: standby glow only; the race-start sequence needs a MID driven from C++.
+        neon(n("M_StartLightGreen"), (0.1, 1.0, 0.3), 0.5),
+        neon(n("M_StartLightRed"), (1.0, 0.03, 0.02), 3.0),
+        surf(n("M_SteelDark"), (0.035, 0.04, 0.05), 0.42, 0.75),
+        surf(n("M_SteelGalv"), (0.55, 0.57, 0.6), 0.36, 1.0),
+        surf(n("M_SteelMid"), (0.16, 0.18, 0.21), 0.38, 0.8),
+        surf(n("M_TirePaintRed"), "#C8142B", 0.6),
+        surf(n("M_TirePaintWhite"), (0.8, 0.8, 0.8), 0.6),
+        neon(n("M_TunnelLight"), (1.0, 0.9, 0.78), 40.0),
+        surf(n("M_TunnelPanel"), (0.26, 0.3, 0.36), 0.28, 0.5),
+        neon(n("M_TunnelSign"), (1.0, 1.0, 1.0), 8.0, etex="T_TunnelSigns_E"),
+    ]
+
+    # ---- track_kit/road (+ ramps): group-qualified (M_Road, M_Curb, M_Rim... collide with other kits).
+    T += [
+        surf(n("M_Road", ROAD), (1.0, 1.0, 1.0), 1.0, bc=ASPHALT[0], n=ASPHALT[1], orm=ASPHALT[2], wet=True),
+        surf(n("M_RoadPaint", ROAD), (1.0, 1.0, 1.0), 0.32, bc="T_RoadMarkings_BC", masked=True),
+        surf(n("M_Curb", ROAD), (1.0, 1.0, 1.0), 0.45, bc="T_Curb_BC", wet=True),
+        surf(n("M_RoadEdge", ROAD), (1.0, 1.0, 1.0), 1.0, bc=TK_CONC[0], n=TK_CONC[1], orm=TK_CONC[2], wet=True),
+        neon(n("M_NeonEdge", ROAD), CYAN, 18.0),
+        neon(n("M_NeonEdgeMagenta", ROAD), MAGENTA, 18.0),
+        neon(n("M_NeonEdgeAmber", ROAD), AMBER, 14.0),
+        surf(n("M_BoostPad", ROAD), (1.0, 1.0, 1.0), 0.2, 0.6, bc="T_BoostPad_BC", emis=10.0, etex="T_BoostPad_E",
+             pan=(0.0, -1.5)),
+        surf(n("M_SteelPlate", ROAD), (1.0, 1.0, 1.0), 1.0, bc="T_SteelPlate_BC", n="T_SteelPlate_N",
+             orm="T_SteelPlate_ORM", wet=True),
+        surf(n("M_Hazard", ROAD), (1.0, 1.0, 1.0), 0.5, bc="T_HazardStripes_BC"),
+        surf(n("M_Steel", ROAD), (0.06, 0.065, 0.08), 0.32, 0.75),
+        surf(n("M_Rim", ROAD), (0.55, 0.56, 0.6), 0.3, 1.0),
+        surf(n("M_Rubber", ROAD), (0.015, 0.015, 0.015), 0.7),
+        surf(n("M_TrailerPaint", ROAD), (0.62, 0.64, 0.68), 0.38, 0.3),
+        surf(n("M_TrailerAccent", ROAD), (0.30, 0.12, 0.85), 0.4),
+        surf(n("M_Dirt", ROAD), (0.55, 0.42, 0.30), 1.0, bc=TK_CONC[0], n=TK_CONC[1], orm=TK_CONC[2], wet=True),
+    ]
+
+    # ---- environment/facades (only once that group is imported). The merged buildings are Nanite, so the glass
+    # is an opaque dark mirror (Nanite has no translucency).
+    fac = "environment_facades"
+    T += [
+        surf(n("M_FacadeTrim"), (1.0, 1.0, 1.0), 1.0, bc="T_Env_FacadeTrim_BC", n="T_Env_FacadeTrim_N",
+             orm="T_Env_FacadeTrim_ORM", wet=True, req=fac),
+        mi(n("M_FacadeInterior"), "M_Apex_FacadeInterior", {"EmissiveStrength": 3.0}, None,
+           {"InteriorBC": "T_Env_Interior_BC", "InteriorE": "T_Env_Interior_E", "InteriorM": "T_Env_Interior_M"},
+           req=fac),
+        surf(n("M_FacadeGlass"), "#0B1220", 0.04, 0.2, req=fac),
+        mi(n("M_FacadeNeon"), "M_Apex_FacadeNeon", {"EmissiveStrength": 12.0}, None,
+           {"FacadeNeonE": "T_Env_FacadeNeon_E"}, req=fac),
+    ]
+
+    # ---- environment/road_detail (only once its textures are imported).
+    T += [
+        mi(n("M_Road_Ribbon"), "M_Apex_Road",
+           {"RibbonUVMode": 1.0, "EmissiveStrength": 0.0, "LineEmissive": 0.0, "Roughness": 0.35,
+            "RoughnessReference": 0.35, "ColorReference": 0.04},
+           {"Color": (0.04, 0.04, 0.04)}, None, {"UseRibbon": True}, req="tex:T_Road_Ribbon_BC"),
+        surf(n("M_RoadDetail_Metal"), (1.0, 1.0, 1.0), 1.0, bc="T_RoadDetail_Metal_BC", n="T_RoadDetail_Metal_N",
+             orm="T_RoadDetail_Metal_ORM", wet=True, req="tex:T_RoadDetail_Metal_BC"),
+    ]
+    return T
+
+
+# ----------------------------------------------------------------------------------------- MI builder
+
+def requirement_met(ctx, req):
+    if not req:
+        return True
+    if req.startswith("tex:"):
+        return ctx.imported.texture(req[4:]) is not None
+    return ctx.imported.has_group(req)
+
+
+def get_or_create_mi(name):
+    path = "{}/{}".format(WORLD_DIR, name)
+    if EAL.does_asset_exist(path):
+        mic = EAL.load_asset(path)
+        if not isinstance(mic, unreal.MaterialInstanceConstant):
+            error("{} exists but is a {}, not a MaterialInstanceConstant; delete it and re-run".format(
+                path, type(mic).__name__))
+            return None
+        MEL.clear_all_material_instance_parameters(mic)  # UE-API-CHECK: also clears static switch overrides
+        return mic
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    mic = tools.create_asset(name, WORLD_DIR, unreal.MaterialInstanceConstant,
+                             unreal.MaterialInstanceConstantFactoryNew())
+    if mic is None:
+        error("could not create {}".format(path))
+    return mic
+
+
+def parent_info(ctx, parent):
+    info = ctx.masters.get(parent)
+    if info is not None:
+        return info
+    # Materials built by apex_setup itself (M_Apex_Glass, M_Apex_Road when rebuilt here is recorded in masters).
+    return {"path": asset_obj_path(BASE_DIR, parent), "tex": {}, "switches": set()}
+
+
+def set_switch(mic, name, value):
+    fn = getattr(MEL, "set_material_instance_static_switch_parameter_value", None)  # UE-API-CHECK: 5.x MEL function
+    if fn is None:
+        error("MaterialEditingLibrary.set_material_instance_static_switch_parameter_value is missing; "
+              "{} keeps the parent's {}".format(mic.get_name(), name))
+        return False
+    return fn(mic, name, bool(value)) is not False
+
+
+def build_mi(ctx, spec):
+    name = spec["name"]
+    if not requirement_met(ctx, spec["req"]):
+        log("  skip {} (needs {})".format(name, spec["req"]))
+        return None
+    info = parent_info(ctx, spec["parent"])
+    parent = EAL.load_asset(info["path"])
+    if parent is None:
+        error("{}: parent {} not found".format(name, info["path"]))
+        return False
+    mic = get_or_create_mi(name)
+    if mic is None:
+        return False
+    MEL.set_material_instance_parent(mic, parent)
+    ok = True
+
+    for pname, value in spec["s"].items():
+        if MEL.set_material_instance_scalar_parameter_value(mic, pname, float(value)) is False:
+            warn("{}: scalar {} not found on {}".format(name, pname, spec["parent"]))
+    for pname, value in spec["v"].items():
+        if MEL.set_material_instance_vector_parameter_value(mic, pname, lc(value)) is False:
+            warn("{}: vector {} not found on {}".format(name, pname, spec["parent"]))
+
+    switches = dict(spec["sw"])
+    for pname, tex_name in spec["t"].items():
+        sw = TEX_SWITCH.get(pname)
+        tex = ctx.imported.texture(tex_name)
+        usable = tex is not None and pname in info["tex"]
+        if usable:
+            want = info["tex"][pname]
+            have = sampler_for(tex)
+            if want is not None and have is not None and want != have:
+                warn("{}: {} has sampler {} but {}.{} expects {}; texture skipped".format(
+                    name, tex_name, have, spec["parent"], pname, want))
+                usable = False
+        if usable:
+            MEL.set_material_instance_texture_parameter_value(mic, pname, tex)
+        elif tex is None:
+            missing(ctx, "{}: texture {} not imported; {} uses its constant fallback".format(name, tex_name, pname))
+        elif pname not in info["tex"]:
+            warn("{}: {} is not a texture parameter on {} (its default texture was missing at build time)".format(
+                name, pname, spec["parent"]))
+        if sw:
+            switches[sw] = usable
+
+    if spec["screens"]:
+        found = [ctx.imported.texture(t) for t in spec["screens"]]
+        found = [t for t in found if t is not None]
+        if len(found) < len(spec["screens"]):
+            missing(ctx, "{}: {} of {} screen textures imported".format(name, len(found), len(spec["screens"])))
+        for i, tex in enumerate(found[:3]):
+            pname = ("TexA", "TexB", "TexC")[i]
+            if pname in info["tex"]:
+                MEL.set_material_instance_texture_parameter_value(mic, pname, tex)
+        MEL.set_material_instance_scalar_parameter_value(mic, "NumTex", float(max(1, min(3, len(found)))))
+
+    for sname, value in switches.items():
+        if sname not in info["switches"]:
+            if value:
+                warn("{}: static switch {} not on {}".format(name, sname, spec["parent"]))
+            continue
+        if not set_switch(mic, sname, value):
+            warn("{}: could not set static switch {}".format(name, sname))
+
+    try:
+        MEL.update_material_instance(mic)
+    except Exception as exc:  # noqa: BLE001
+        warn("{}: update_material_instance raised {}".format(name, exc))
+    path = "{}/{}".format(WORLD_DIR, name)
+    if not EAL.save_asset(path, only_if_is_dirty=False):
+        error("save failed for {}".format(path))
+        ok = False
+    if ok:
+        ctx.created_mis.add(name)
+    return ok
+
+
+# ----------------------------------------------------------------------------------------- coverage report
+
+def is_world_group(group):
+    return not any(group == p or group.startswith(p) for p in NON_WORLD_GROUP_PREFIXES)
+
+
+def mi_exists(ctx, name):
+    return name in ctx.created_mis or EAL.does_asset_exist("{}/{}".format(WORLD_DIR, name))
+
+
+def coverage_report(ctx):
+    log("coverage: material slots in imported_assets.json without a MI_W_* (registry lookup "
+        "MI_W_<group>__<slot> -> MI_W_<slot>)")
+    if not ctx.imported.assets:
+        log("  (no imported_assets.json: nothing to check)")
+        return
+    missing = {}
+    other = {}
+    covered = 0
+    for group, asset, slots in ctx.imported.mesh_slots():
+        for slot in slots:
+            if mi_exists(ctx, slot_mi_name(slot, group)) or mi_exists(ctx, slot_mi_name(slot)):
+                covered += 1
+                continue
+            bucket = missing if is_world_group(group) else other
+            bucket.setdefault(group, {}).setdefault(slot, []).append(asset)
+    total_missing = sum(len(v) for v in missing.values())
+    log("  world slots covered: {} uses; missing: {} distinct slots".format(covered, total_missing))
+    for group in sorted(missing):
+        for slot in sorted(missing[group]):
+            assets = missing[group][slot]
+            log("  MISSING {:<22} {:<28} -> {} or {}  (used by {}{})".format(
+                group, slot, slot_mi_name(slot, group), slot_mi_name(slot), ", ".join(assets[:3]),
+                " +{}".format(len(assets) - 3) if len(assets) > 3 else ""))
+    for group in sorted(other):
+        log("  (not bound by the world registry) {}: {}".format(group, ", ".join(sorted(other[group]))))
+    if ctx.imported.missing:
+        log("  textures referenced but not imported: {}".format(", ".join(sorted(ctx.imported.missing))))
+
+
+# ----------------------------------------------------------------------------------------- entry point
+
+def run(setup_module=None):
+    """Build the world materials. setup_module = the running apex_setup, as a module or its globals() dict
+    (shares its ERRORS/WARNINGS lists, so the setup summary and exit status include this step)."""
+    global S
+    standalone = setup_module is None
+    if standalone:
+        import apex_setup as setup_module  # noqa: F811 - imported as a module, so its main() does not run
+    if isinstance(setup_module, dict):
+        setup_module = types.SimpleNamespace(**setup_module)
+    S = setup_module
+    log("world materials starting")
+    for folder in (BASE_DIR, WORLD_DIR):
+        if not EAL.does_directory_exist(folder):
+            EAL.make_directory(folder)
+
+    ctx = Ctx()
+    try:
+        ctx.mpc = build_mpc(ctx)
+    except Exception as exc:  # noqa: BLE001
+        error("MPC: {}\n{}".format(exc, traceback.format_exc()))
+        ctx.mpc = None
+
+    # M_Apex_Road keeps its path and parameter names (AApexTrack makes MIDs from it).
+    built = 0
+    total = 1
+    if build_master(ctx, "M_Apex_Road", build_road, folder=BASE_DIR):
+        built += 1
+    for name, builder, group in MASTERS:
+        if group and not ctx.imported.has_group(group):
+            log("material {}: skipped ({} not imported)".format(name, group))
+            continue
+        total += 1
+        if build_master(ctx, name, builder):
+            built += 1
+    log("world masters: {}/{} built cleanly".format(built, total))
+
+    # M_Apex_Glass comes from apex_setup and has no texture parameters or switches.
+    ctx.masters.setdefault("M_Apex_Glass", {"path": asset_obj_path(BASE_DIR, "M_Apex_Glass"), "tex": {},
+                                            "switches": set()})
+    made = 0
+    attempted = 0
+    for spec in mi_table():
+        try:
+            res = build_mi(ctx, spec)
+        except Exception as exc:  # noqa: BLE001
+            error("{}: {}\n{}".format(spec["name"], exc, traceback.format_exc()))
+            res = False
+        if res is None:
+            continue
+        attempted += 1
+        if res:
+            made += 1
+    log("world material instances: {}/{} saved".format(made, attempted))
+
+    try:
+        coverage_report(ctx)
+    except Exception as exc:  # noqa: BLE001
+        warn("coverage report failed: {}".format(exc))
+
+    if standalone:
+        if S.ERRORS:
+            unreal.log_error("APEX_WORLD_MATERIALS: FAILED ({} errors)".format(len(S.ERRORS)))
+            raise RuntimeError("apex_world_materials failed with {} errors".format(len(S.ERRORS)))
+        unreal.log("APEX_WORLD_MATERIALS: OK ({} warnings)".format(len(S.WARNINGS)))
+    return ctx
+
+
+if __name__ == "__main__":
+    run()

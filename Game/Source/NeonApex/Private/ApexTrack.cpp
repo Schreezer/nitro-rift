@@ -4,6 +4,7 @@
 #include "ApexEnvironment.h"
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
+#include "ApexAssetRegistry.h"
 #include "Components/SceneComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -1541,9 +1542,12 @@ void AApexTrack::BuildTunnels()
 		return;
 	}
 	const FApexTrackRoad& Main = Roads[0];
+	// World pass: the set pieces place the imported portal meshes (which also hide the terrain seam), so the
+	// procedural portal frames and headwalls are skipped then. Gated so the track never loses its portals.
+	const bool bImportedPortals = ApexWorldFlags::UseImportedTunnelPortals(this) && AApexScenery::SetPiecesPlaceTrackDressing(this);
 	UInstancedStaticMeshComponent* RibISM = NewInstancedComponent(TEXT("TunnelRibs"), CubeMesh, GlowSecondaryMID, false);
-	UInstancedStaticMeshComponent* PortalISM = NewInstancedComponent(TEXT("TunnelPortals"), CubeMesh, GlowAccentMID, false);
-	UInstancedStaticMeshComponent* HeadwallISM = NewInstancedComponent(TEXT("TunnelHeadwalls"), CubeMesh, WallMID, true);
+	UInstancedStaticMeshComponent* PortalISM = bImportedPortals ? nullptr : NewInstancedComponent(TEXT("TunnelPortals"), CubeMesh, GlowAccentMID, false);
+	UInstancedStaticMeshComponent* HeadwallISM = bImportedPortals ? nullptr : NewInstancedComponent(TEXT("TunnelHeadwalls"), CubeMesh, WallMID, true);
 	TArray<FTransform> Ribs, Portals, Headwalls;
 	const float H = TunnelHeight;
 	const float Slab = 60.f;
@@ -1898,14 +1902,20 @@ void AApexTrack::BuildStartGantry()
 		M.Commit(PMC, 0, false, Mat);
 		PMC->SetCastShadow(false);
 	};
-	UMaterialInstanceDynamic* ArchMID = ApexAssets::MakeGlow(this, Layout->Theme.GlowPrimary, Layout->Theme.GlowStrength * 2.2f);
-	BuildArch(0.f, Hw + 380.f, 1550.f, 90.f, ArchMID);
-	BuildArch(-1100.f, Hw + 300.f, 1250.f, 55.f, GlowSecondaryMID);
-	BuildArch(1100.f, Hw + 300.f, 1250.f, 55.f, GlowSecondaryMID);
+	// World pass: when the set pieces place SM_Roadside_StartFinishGantry at D 0, the procedural arches, towers and
+	// banner beam would stand inside it, so only the chequered line and the lights are kept.
+	const bool bImportedGantry = ApexWorldFlags::UseImportedStartGantry(this) && AApexScenery::SetPiecesPlaceTrackDressing(this);
+	if (!bImportedGantry)
+	{
+		UMaterialInstanceDynamic* ArchMID = ApexAssets::MakeGlow(this, Layout->Theme.GlowPrimary, Layout->Theme.GlowStrength * 2.2f);
+		BuildArch(0.f, Hw + 380.f, 1550.f, 90.f, ArchMID);
+		BuildArch(-1100.f, Hw + 300.f, 1250.f, 55.f, GlowSecondaryMID);
+		BuildArch(1100.f, Hw + 300.f, 1250.f, 55.f, GlowSecondaryMID);
+	}
 
 	// Towers at the arch feet, a banner beam with abstract chevrons, and the chequered line.
-	UInstancedStaticMeshComponent* Towers = NewInstancedComponent(TEXT("GantryTowers"), CubeMesh, DarkMetalMID, true);
-	UInstancedStaticMeshComponent* Bands = NewInstancedComponent(TEXT("GantryBands"), CubeMesh, GlowAccentMID, false);
+	UInstancedStaticMeshComponent* Towers = bImportedGantry ? nullptr : NewInstancedComponent(TEXT("GantryTowers"), CubeMesh, DarkMetalMID, true);
+	UInstancedStaticMeshComponent* Bands = bImportedGantry ? nullptr : NewInstancedComponent(TEXT("GantryBands"), CubeMesh, GlowAccentMID, false);
 	UInstancedStaticMeshComponent* Checks = NewInstancedComponent(TEXT("StartLine"), CubeMesh, GlowWhiteMID, false);
 	TArray<FTransform> TowerX, BandX, CheckX;
 	const float TowerOff = Hw + 520.f;
@@ -2030,6 +2040,52 @@ void AApexTrack::BuildPillars()
 	{
 		return;
 	}
+	// World pass: the imported hammerhead pier (SM_Road_ElevatedPillar, pivot at the deck's road top, footing at
+	// -14 m, 17.5 m wide) replaces the procedural column + cap + ring; a plain column extends it to the ground
+	// under taller decks.
+	UApexAssetRegistry* Registry = ApexWorldFlags::UseImportedPillars(this) ? UApexAssetRegistry::Get(this) : nullptr;
+	UStaticMesh* PierMesh = Registry ? Registry->GetPiece(EApexPiece::ElevatedPillar) : nullptr;
+	if (PierMesh)
+	{
+		UInstancedStaticMeshComponent* Piers = NewInstancedComponent(TEXT("PillarPiers"), PierMesh, nullptr, true);
+		if (Piers)
+		{
+			Registry->ApplySlotMaterials(Piers, Registry->GetPieceGroup(EApexPiece::ElevatedPillar));
+		}
+		UInstancedStaticMeshComponent* Extensions = NewInstancedComponent(TEXT("PillarExtensions"), CylinderMesh, UndersideMID, true);
+		TArray<FTransform> PierX, ExtX;
+		constexpr float PierHeight = 1400.f;     // pivot (road top) to the footing's ground line
+		constexpr float KitDeckWidth = 1750.f;   // the kit's elevated deck is 17.5 m wide
+		// The kit's girder is deeper than our deck: lift the pier so its cap top meets our underside.
+		const float CapTopZ = (float)PierMesh->GetBoundingBox().Max.Z;
+		const float Lift = FMath::Clamp(-RoadThickness - CapTopZ, -RoadThickness, 200.f);
+		const float BaseZ = FMath::Max(Layout->GroundZ, Layout->WaterZ);
+		for (int32 r = 0; r < Roads.Num(); ++r)
+		{
+			const FApexTrackRoad& Road = Roads[r];
+			const int32 Step = FMath::Max(1, FMath::RoundToInt(4000.f / Road.Spacing));
+			for (int32 i = Step / 2; i < Road.Samples.Num(); i += Step)
+			{
+				const FApexTrackSample& S = Road.Samples[i];
+				if (!S.bRoad || S.bTunnel || S.Location.Z - Layout->GroundZ < 700.f)
+				{
+					continue;
+				}
+				const FVector Pivot = S.Location + S.Up * Lift;
+				PierX.Add(FTransform(FRotationMatrix::MakeFromXZ(S.Forward, S.Up).ToQuat(), Pivot, FVector(1.f, 2.f * S.HalfWidth / KitDeckWidth, 1.f)));
+				if ((float)S.Location.Z - BaseZ > PierHeight)
+				{
+					const float TopZ = (float)Pivot.Z - PierHeight + 50.f;   // overlaps the footing a little
+					const float BottomZ = Layout->GroundZ - 2500.f;           // buried, also below the seabed
+					ExtX.Add(FTransform(FQuat::Identity, FVector(S.Location.X, S.Location.Y, (TopZ + BottomZ) * 0.5f), FVector(2.6f, 2.6f, (TopZ - BottomZ) / 100.f)));
+				}
+			}
+		}
+		AddInstancesSafe(Piers, PierX);
+		AddInstancesSafe(Extensions, ExtX);
+		return;
+	}
+
 	UInstancedStaticMeshComponent* Columns = NewInstancedComponent(TEXT("PillarColumns"), CylinderMesh, UndersideMID, true);
 	UInstancedStaticMeshComponent* Caps = NewInstancedComponent(TEXT("PillarCaps"), CubeMesh, UndersideMID, true);
 	UInstancedStaticMeshComponent* Rings = NewInstancedComponent(TEXT("PillarRings"), CylinderMesh, GlowSecondaryMID, false);

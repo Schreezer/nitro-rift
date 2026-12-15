@@ -3,7 +3,10 @@
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
 #include "ApexTypes.h"
+#include "ApexScenery.h"
+#include "ApexAssetRegistry.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -17,6 +20,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureCube.h"
+#include "HAL/IConsoleManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/SoftObjectPath.h"
 // ASkyAtmosphere is declared in Components/SkyAtmosphereComponent.h (included above). UE-API-CHECK
@@ -31,6 +37,17 @@ namespace ApexEnvLocal
 	constexpr float CameraShutter = 1.f;
 	constexpr float CameraFStop = 4.f;
 	constexpr float CameraEV100 = 4.f;
+
+	// World pass (docs/world-pass-plan.md §4 Agent A task 4).
+	constexpr float NightLumenDistance = 30000.f;     // Lumen scene view + max trace distance at night (city depth)
+	constexpr float DayLumenDistance = 20000.f;       // canyon
+	constexpr float NightVolumetricFogDistance = 12000.f;
+	constexpr float CubemapSkyLightIntensity = 3.5f;
+
+	TAutoConsoleVariable<int32> CVarMoonShadows(
+		TEXT("apex.World.MoonShadows"), 0,
+		TEXT("Night themes: 1 = the moon casts (virtual) shadows, 0 = off (default; the neon does the lighting and VSM time goes to the city)."),
+		ECVF_Default);
 }
 using namespace ApexEnvLocal;   // named (not anonymous) so unity builds cannot clash with other files' helpers
 
@@ -238,6 +255,7 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 			SkyLight->RecaptureSky();               // real-time capture updates anyway; this forces the first frame
 		}
 	}
+	ApplyWorldSky(Theme);
 }
 
 void AApexEnvironment::ApplyLight(const FApexTrackTheme& T)
@@ -256,6 +274,8 @@ void AApexEnvironment::ApplyLight(const FApexTrackTheme& T)
 	// Low sun: long dynamic shadows and soft light shafts through the canyon. Night: the moon only needs
 	// shadows near the car; the neon does the rest.
 	Sun->SetDynamicShadowDistanceMovableLight(T.bNight ? 15000.f : 40000.f); // UE-API-CHECK: setter exists on UDirectionalLightComponent
+	// World pass: the canyon sun keeps its VSM shadows; the moon's are off unless apex.World.MoonShadows asks.
+	Sun->SetCastShadows(!T.bNight || CVarMoonShadows.GetValueOnGameThread() != 0);
 	Sun->SetVolumetricScatteringIntensity(T.bNight ? 2.f : 1.2f);
 	Sun->SetEnableLightShaftBloom(!T.bNight);       // UE-API-CHECK: light shaft bloom setters
 	Sun->SetBloomScale(0.08f);
@@ -299,7 +319,7 @@ void AApexEnvironment::ApplyFog(const FApexTrackTheme& T)
 	HeightFog->SetVolumetricFogScatteringDistribution(T.bNight ? 0.4f : 0.7f);
 	HeightFog->SetVolumetricFogAlbedo(T.bNight ? FColor(200, 205, 255) : FColor(255, 225, 200));
 	HeightFog->SetVolumetricFogExtinctionScale(T.VolumetricFogExtinction);
-	HeightFog->SetVolumetricFogDistance(T.bNight ? 9000.f : 14000.f);
+	HeightFog->SetVolumetricFogDistance(T.bNight ? NightVolumetricFogDistance : 14000.f);
 	HeightFog->SetVolumetricFogStartDistance(0.f);    // UE-API-CHECK: setter added in 5.x
 }
 
@@ -441,10 +461,11 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.LumenSceneLightingQuality = 1.f;
 	S.bOverride_LumenFinalGatherQuality = true;
 	S.LumenFinalGatherQuality = 1.f;
+	// The night city reads deeper (towers 1-2 km out bounce and reflect); the canyon keeps the cheaper range.
 	S.bOverride_LumenMaxTraceDistance = true;
-	S.LumenMaxTraceDistance = 20000.f;                  // UE-API-CHECK: Lumen PP field names
+	S.LumenMaxTraceDistance = T.bNight ? NightLumenDistance : DayLumenDistance;   // UE-API-CHECK: Lumen PP field names
 	S.bOverride_LumenSceneViewDistance = true;
-	S.LumenSceneViewDistance = 20000.f;
+	S.LumenSceneViewDistance = T.bNight ? NightLumenDistance : DayLumenDistance;
 
 	// Software Lumen (mesh SDF tracing, no hardware RT). The track's road, walls and neon strips are procedural
 	// meshes, which have no distance field, so Lumen's scene only sees them through screen traces plus the hidden
@@ -476,4 +497,120 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.LumenSkylightLeakingTint = T.bNight ? FLinearColor::LerpUsingHSV(FLinearColor::White, T.GlowPrimary, 0.35f) : FLinearColor::White;
 	S.bOverride_LumenMaxRoughnessToTraceReflections = true;
 	S.LumenMaxRoughnessToTraceReflections = 0.5f;
+}
+
+void AApexEnvironment::ApplyWorldSky(const FApexTrackTheme& T)
+{
+	UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this);
+	const AApexTrack* Track = AApexTrack::Get(this);
+
+	// Where the dome and the city glow go: the track centre, turned toward the landmark when the city built one.
+	FVector Center(0.f, 0.f, 0.f);
+	float DomeYaw = 0.f;
+	if (Track && Track->IsBuilt() && Track->GetNumRoads() > 0)
+	{
+		const FVector2D C2 = Track->GetRoad(0).Bounds.GetCenter();
+		Center = FVector(C2.X, C2.Y, Track->GetLayout() ? Track->GetLayout()->GroundZ : 0.f);
+		const AApexScenery* Scenery = Track->GetScenery();
+		if (Scenery && !Scenery->GetAnchors().LandmarkLocation.IsNearlyZero())
+		{
+			const FVector ToLandmark = Scenery->GetAnchors().LandmarkLocation - Center;
+			if (!FVector2D(ToLandmark.X, ToLandmark.Y).IsNearlyZero())
+			{
+				// The dome's city glow is painted at its local -X: yaw = landmark yaw - 180.
+				DomeYaw = FMath::RadiansToDegrees(FMath::Atan2((float)ToLandmark.Y, (float)ToLandmark.X)) - 180.f;
+			}
+		}
+	}
+
+	// 1. Sky dome (night only, and only with both the mesh and its unlit IsSky material).
+	UStaticMesh* DomeMesh = (T.bNight && Registry) ? Registry->GetPiece(EApexPiece::SkyDome) : nullptr;
+	UMaterialInterface* DomeMat = DomeMesh ? Registry->GetSlotMaterial(FName(TEXT("SkyDome")), NAME_None) : nullptr;
+	const bool bDome = DomeMesh && DomeMat;
+	if (bDome)
+	{
+		if (!SkyDome)
+		{
+			SkyDome = NewObject<UStaticMeshComponent>(this, TEXT("WorldSkyDome"));
+			if (SkyDome)
+			{
+				SkyDome->SetupAttachment(Root);
+				SkyDome->SetMobility(EComponentMobility::Movable);
+				SkyDome->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				SkyDome->SetGenerateOverlapEvents(false);
+				SkyDome->SetCanEverAffectNavigation(false);
+				SkyDome->SetCastShadow(false);
+				SkyDome->bAffectDistanceFieldLighting = false;
+				SkyDome->bAffectDynamicIndirectLighting = false;
+				SkyDome->bReceivesDecals = false;
+				SkyDome->bNeverDistanceCull = true;
+				SkyDome->RegisterComponent();
+				AddInstanceComponent(SkyDome);
+			}
+		}
+		if (SkyDome)
+		{
+			SkyDome->SetStaticMesh(DomeMesh);
+			SkyDome->SetMaterial(0, DomeMat);
+			SkyDome->SetWorldLocationAndRotation(Center, FRotator(0.f, DomeYaw, 0.f));
+			SkyDome->SetVisibility(true);
+		}
+	}
+	else if (SkyDome)
+	{
+		SkyDome->SetVisibility(false);
+	}
+	const bool bDomeShown = bDome && SkyDome;
+
+	// 2. The SkyAtmosphere is off only while the dome replaces it (the canyon keeps atmosphere and clouds).
+	if (SkyAtmosphere && !bMapHasAtmosphere)
+	{
+		if (bDomeShown)
+		{
+			SkyAtmosphere->SetVisibility(false);
+			SkyAtmosphere->Deactivate();
+		}
+		else if (!SkyAtmosphere->IsVisible())
+		{
+			SkyAtmosphere->SetVisibility(true);
+			SkyAtmosphere->Activate();
+		}
+	}
+
+	// 3. Sky light from the neon HDR cubemap at night. The importer brings the HDR in as an equirect 2D texture
+	//    unless it is converted to a cube, so this is guarded: otherwise the real-time capture (which sees the dome)
+	//    stays on.
+	if (SkyLight && !bMapHasSkyLight)
+	{
+		UTextureCube* Cube = (T.bNight && Registry) ? Cast<UTextureCube>(Registry->GetTexture(FName(TEXT("T_Env_Sky_Neon_HDR")))) : nullptr;
+		if (Cube)
+		{
+			SkyLight->SourceType = ESkyLightSourceType::SLS_SpecifiedCubemap;
+			SkyLight->SetRealTimeCapture(false);
+			SkyLight->SetCubemap(Cube);
+			SkyLight->SetSourceCubemapAngle(FMath::Fmod(DomeYaw + 360.f, 360.f));
+			SkyLight->SetIntensity(CubemapSkyLightIntensity);
+			bSkyLightFromCubemap = true;
+		}
+		else if (bSkyLightFromCubemap)
+		{
+			SkyLight->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+			SkyLight->SetRealTimeCapture(true);
+			SkyLight->SetIntensity(T.SkyLightIntensity);
+			bSkyLightFromCubemap = false;
+		}
+		if (SkyLight->IsRegistered() && (bDomeShown || Cube))
+		{
+			SkyLight->RecaptureSky();
+		}
+	}
+
+	static bool bLogged = false;
+	if (!bLogged && T.bNight)
+	{
+		bLogged = true;
+		UE_LOG(LogApex, Log, TEXT("ApexEnvironment: world sky dome %s, cubemap sky light %s, moon shadows %d."),
+			bDomeShown ? TEXT("on") : TEXT("off (mesh or MI_W_SkyDome missing)"), bSkyLightFromCubemap ? TEXT("on") : TEXT("off"),
+			CVarMoonShadows.GetValueOnGameThread());
+	}
 }

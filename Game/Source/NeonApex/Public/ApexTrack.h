@@ -183,6 +183,8 @@ public:
 	UStaticMesh* GetCubeMesh() const { return CubeMesh; }
 	UStaticMesh* GetCylinderMesh() const { return CylinderMesh; }
 	UStaticMesh* GetSphereMesh() const { return SphereMesh; }
+	/** The scenery actor spawned by the last build (null before a build). */
+	AApexScenery* GetScenery() const { return Scenery; }
 
 	/** Start the race build automatically on BeginPlay (for test maps without the race game mode). */
 	UPROPERTY(EditAnywhere, Category = "Apex|Track")

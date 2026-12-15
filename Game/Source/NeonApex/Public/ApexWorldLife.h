@@ -1,0 +1,323 @@
+// NEON APEX — world life (world pass, Agent D): everything in the city and the canyon that moves or reacts.
+//
+// AApexScenery spawns one AApexWorldLife after the static world is built and calls Init(Track, Anchors, Registry).
+// It owns:
+//  - the MPC driver (MPC_ApexWorld: Wetness, RainAmount, NeonPulse, CrowdExcite, WindStrength; guarded, may not exist);
+//  - a pool of 24 unshadowed point lights (8 by day) that follow the best-scoring light anchors near the camera,
+//    with stable matching and 0.3 s fades so nothing pops (the neon halos in volumetric fog, highlights on wet road);
+//  - side traffic on every FApexLanePath (one movable ISM per body / wheel type, BatchUpdateInstancesTransforms)
+//    and light-trail lanes (2 emissive boxes per car);
+//  - flights: traffic drones, the drone show ("NR" monogram), airships, spire searchlights, the metro train,
+//    the canyon news helicopter, hot-air balloons, bird flocks and dust devils;
+//  - crowd cards, steam vents, optional camera-following rain, and the scenery's rotators.
+//
+// Every imported mesh and world material is optional: missing pieces fall back to basic shapes with
+// ApexAssets::MakeGlow / MakePaint, or the feature is skipped when it has no sensible fallback (rain, crowds).
+// CVars (owned here): apex.World.Life, apex.World.Rain, apex.World.LightPool, apex.World.Traffic. Flag: -ApexRain.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Templates/Function.h"
+
+#include "ApexWorldTypes.h"
+#include "ApexWorldLife.generated.h"
+
+class AApexTrack;
+class UApexAssetRegistry;
+class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
+class UPointLightComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UMaterialParameterCollection;
+class UMaterialParameterCollectionInstance;
+class UStaticMesh;
+class USceneComponent;
+
+/** Plain data used by AApexWorldLife (not reflected). */
+namespace ApexLife
+{
+	/** One ISM whose instances live in world space (the component sits at the origin with absolute transforms). */
+	struct FBatch
+	{
+		UInstancedStaticMeshComponent* ISM = nullptr;   // kept alive through AApexWorldLife::Generated
+		TArray<FTransform> Xforms;
+		TArray<float> CD;                              // ApexWorldCD::Num floats per instance (uploaded at the end of Init)
+		bool bDirty = false;                           // push the whole batch at the end of this tick
+	};
+
+	/** A polyline with cumulative lengths. Loops repeat their first point at the end. */
+	struct FPath
+	{
+		TArray<FVector> Points;
+		TArray<float> Cum;
+		float Length = 0.f;
+		bool bLoop = true;
+		FBox Bounds = FBox(ForceInit);
+
+		bool Build(const TArray<FVector>& InPoints, bool bInLoop);
+		/** Position at arc length S (wrapped for loops, clamped otherwise). InOutSeg caches the segment between calls. */
+		FVector Sample(float S, int32& InOutSeg, FVector* OutDir = nullptr) const;
+	};
+
+	enum ECarType : int32 { Sedan, Hatchback, Taxi, Van, BoxTruck, Bus, Police, NumCarTypes };
+
+	struct FCarType
+	{
+		int32 BodyBatch = INDEX_NONE;
+		int32 CabinBatch = INDEX_NONE;                 // procedural fallback only
+		int32 WheelBatch = INDEX_NONE;
+		FTransform BodyLocal = FTransform::Identity;
+		FTransform CabinLocal = FTransform::Identity;
+		FTransform WheelLocal[4];
+		FVector HeadLocal = FVector(240.f, 0.f, 70.f);
+		FVector TailLocal = FVector(-240.f, 0.f, 85.f);
+		float Width = 200.f;
+		float Length = 480.f;
+		TArray<FLinearColor> Paints;
+		bool bProcedural = true;
+	};
+
+	/** A run of instances one lane owns in one batch (pushed with a single BatchUpdateInstancesTransforms). */
+	struct FRange
+	{
+		int32 Batch = INDEX_NONE;
+		int32 Start = 0;
+		int32 Count = 0;
+	};
+
+	struct FLane
+	{
+		FPath Path;
+		float SpeedCms = 1600.f;
+		float Spacing = 2000.f;
+		float Offset = 0.f;
+		bool bTrail = false;
+		TArray<uint8> Types;
+		TArray<int32> Seg;
+		TArray<int32> BodyInst;
+		TArray<int32> CabinInst;
+		TArray<int32> WheelInst;                       // first of 4
+		TArray<int32> LightInst;                       // first of 2 (head, tail), INDEX_NONE if none
+		TArray<FRange> Ranges;
+		int32 InstancesPerUpdate = 0;
+		float CamDist = 0.f;
+	};
+
+	/** One instance moved with a mover. World = Local * Spin(about the mover's Z) * MoverRoot. */
+	struct FPart
+	{
+		int32 Batch = INDEX_NONE;
+		int32 Inst = INDEX_NONE;
+		FTransform Local = FTransform::Identity;
+		float BlinkHz = 0.f;                           // > 0: strobe (hidden most of the cycle)
+		float BlinkPhase = 0.f;
+		float SpinDegPerSec = 0.f;
+		float FlapHz = 0.f;                            // birds: wing span pumps on local Y
+		FVector Wander = FVector::ZeroVector;          // birds: per-bird drift amplitude (cm)
+	};
+
+	/** Something that travels a path: a drone, an airship, a balloon, a bird flock, a train car, a dust devil. */
+	struct FMover
+	{
+		int32 Path = INDEX_NONE;
+		float S0 = 0.f;
+		float SpeedCms = 1000.f;
+		float BobAmp = 0.f;
+		float BobHz = 0.f;
+		float Phase = 0.f;
+		int32 PartStart = 0;
+		int32 PartCount = 0;
+		int32 Seg = 0;
+		bool bPitch = false;                           // trains follow the path's slope, everything else stays level
+		EApexFlightKind Kind = EApexFlightKind::Drone;
+	};
+
+	struct FPoolLight
+	{
+		UPointLightComponent* Light = nullptr;        // kept alive through AApexWorldLife::Generated
+		int32 Anchor = INDEX_NONE;
+		int32 Pending = INDEX_NONE;                    // next anchor once this light has faded out
+		float Fade = 0.f;
+		float Target = 0.f;
+		float LastIntensity = -1.f;
+	};
+}
+
+UCLASS()
+class NEONAPEX_API AApexWorldLife : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AApexWorldLife();
+
+	/** Build every moving thing from the anchors. Call once, after the scenery is built. Registry may be null. */
+	void Init(const AApexTrack* Track, const FApexWorldAnchors& InAnchors, UApexAssetRegistry* Registry);
+
+	/** First world-life actor in the world (cached). */
+	static AApexWorldLife* Find(const UObject* WorldContext);
+
+	/** Game-side rain request. apex.World.Rain 0/1 overrides it; -1 (auto) honours it (default: -ApexRain). */
+	void SetRainEnabled(bool bEnable);
+	bool IsRaining() const { return bRainActive; }
+
+	virtual void Tick(float DeltaSeconds) override;
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Life") TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY() TArray<TObjectPtr<UActorComponent>> Generated;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Materials;   // keeps every MID / loaded material alive
+	UPROPERTY() TObjectPtr<UMaterialParameterCollection> WorldMPC;
+	UPROPERTY() TObjectPtr<UApexAssetRegistry> AssetRegistry;
+	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> ConeMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> PlaneMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
+
+private:
+	// ------------------------------------------------------------------ build (ApexWorldLife.cpp)
+	void InitMPC();
+	void InitLightPool();
+	void BuildCrowds();
+	void BuildSteam();
+	void BuildRain();
+	void FinishBatches();
+	void LogStats(double BuildMs) const;
+
+	// ------------------------------------------------------------------ build (ApexWorldLifeMovers.cpp)
+	void InitCarTypes();
+	void BuildTraffic();
+	void BuildFlights();
+	void BuildDroneShow();
+	void BuildHeli();
+	void BuildSearchlights();
+	void AddDrone(int32 PathIndex, float S0, float SpeedCms, FRandomStream& Rng);
+	void AddPathHeli(int32 PathIndex, float S0, float SpeedCms, FRandomStream& Rng);
+	void AddAirship(int32 PathIndex, float S0, float SpeedCms, FRandomStream& Rng);
+	void AddBalloon(int32 PathIndex, float S0, float SpeedCms, FRandomStream& Rng);
+	void AddBirdFlock(int32 PathIndex, int32 NumBirds, float SpeedCms, FRandomStream& Rng);
+	void AddDustDevil(int32 PathIndex, float SpeedCms, FRandomStream& Rng);
+	bool AddTrain(int32 PathIndex, int32 NumTrainCars, float SpeedCms);
+	/** Adds an instance placed at Local (moved by the mover tick) and its part record. The pointer dies on the next AddPart. */
+	ApexLife::FPart* AddPart(int32 Batch, const FTransform& Local, const FLinearColor& Tint = FLinearColor::White, float Intensity = 1.f);
+	int32 AddLoopPath(const FVector& Center, float RadiusX, float RadiusY, float YawDeg, float HeightAboveGround, int32 NumPoints, float Wobble, FRandomStream& Rng);
+
+	// ------------------------------------------------------------------ tick
+	void TickMPC(float Dt, double Now);
+	void TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd, bool bRescore);
+	void TickRain(const FVector& CamLoc);
+	void TickRotators(float Dt);
+	int32 TickTraffic(double Now, const FVector& CamLoc, bool bRescore, int32 Budget);
+	int32 TickMovers(double Now);
+	int32 TickDroneShow(double Now);
+	void TickHeli(float Dt);
+	void UpdateLane(ApexLife::FLane& Lane, double Now, bool bPush);
+	void PushDirtyBatches();
+	void SetLifeVisible(bool bVisible);
+	void RefreshRacers();
+
+	// ------------------------------------------------------------------ helpers
+	/** Batch shared by every caller that asks for the same key (created on first use). */
+	int32 NamedBatch(FName Key, UStaticMesh* Mesh, TFunctionRef<UMaterialInterface*()> MakeMaterial, FName SlotGroup = NAME_None);
+	int32 NewBatch(UStaticMesh* Mesh, UMaterialInterface* Material, FName SlotGroup, bool bMovable, float CullDistance, const TCHAR* Name);
+	int32 AddInstance(int32 Batch, const FTransform& Xform, const FLinearColor& Tint = FLinearColor::White, float Intensity = 1.f, float Variant = 0.f, float Phase = 0.f);
+	UStaticMeshComponent* NewMeshComponent(USceneComponent* Parent, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Relative, const TCHAR* Name);
+	UMaterialInterface* LoadWorldMaterial(const TCHAR* Name) const;   // /Game/NeonApex/Materials/World/<Name>, nullptr if missing
+	UMaterialInterface* Glow(const FLinearColor& Color, float Strength);
+	UMaterialInterface* Paint(const FLinearColor& Color, float Metallic, float Roughness);
+	UMaterialInterface* SoftBeamMaterial(const FLinearColor& Color, float Opacity, float Strength);
+	float GroundZ(const FVector2D& XY) const;
+	FVector NearestTrackPoint(const FVector& P) const;
+	FBox2D TrackBounds() const;
+
+	// ------------------------------------------------------------------ state
+	TWeakObjectPtr<const AApexTrack> TrackPtr;
+	FApexWorldAnchors WorldAnchors;
+	bool bInitialized = false;
+	bool bNight = true;
+	bool bHarbor = true;
+	float Density = 1.f;
+	uint32 Seed = 0;
+	double StartTime = 0.0;
+
+	TArray<ApexLife::FBatch> Batches;
+	TMap<FName, int32> NamedBatches;
+
+	// MPC
+	TWeakObjectPtr<UMaterialParameterCollectionInstance> MPCInstance;
+	bool bMPCHas[5] = { false, false, false, false, false };   // Wetness, RainAmount, NeonPulse, CrowdExcite, WindStrength
+	float LastMPC[5] = { -1.f, -1.f, -1.f, -1.f, -1.f };
+	float Wetness = 0.f;
+	float RainAmount = 0.f;
+	float CrowdExcite = 0.3f;
+	float CrowdTarget = 0.3f;
+
+	// light pool
+	TArray<ApexLife::FPoolLight> PoolLights;
+	int32 PoolSize = 0;
+	float RescoreTimer = 0.f;
+	TArray<TPair<float, int32>> ScoreScratch;
+	TArray<uint8> AnchorState;                         // 0 not chosen, 1 chosen, 2 chosen and served
+
+	// traffic
+	ApexLife::FCarType CarTypes[ApexLife::NumCarTypes];
+	TArray<ApexLife::FLane> Lanes;
+	TArray<int32> NearLanes;
+	int32 LaneCursor = 0;
+	int32 TrafficLightBatch = INDEX_NONE;
+	int32 NumCars = 0;
+	int32 NumTrailCars = 0;
+	int32 NumTrailLanes = 0;
+
+	// flights
+	TArray<ApexLife::FPath> FlightPaths;
+	TArray<ApexLife::FMover> Movers;
+	TArray<ApexLife::FPart> Parts;
+	int32 FlightGlowBatch = INDEX_NONE;
+	int32 NumDrones = 0;
+	int32 NumFlights = 0;
+
+	// drone show
+	int32 ShowBatch = INDEX_NONE;
+	TArray<FVector> ShowFormations[4];                 // offsets in show space (U, V, F) cm
+	TArray<FLinearColor> ShowColors[4];
+	FVector ShowCenter = FVector::ZeroVector;
+	FVector ShowU = FVector::RightVector;
+	FVector ShowV = FVector::UpVector;
+	FVector ShowF = FVector::ForwardVector;
+	float ShowScale = 6000.f;
+	float ShowDotScale = 2.f;
+	int32 ShowFormation = -1;
+
+	// helicopter (canyon)
+	UPROPERTY() TObjectPtr<USceneComponent> HeliRoot;
+	UPROPERTY() TObjectPtr<USceneComponent> HeliBeamPivot;
+	FVector HeliVel = FVector::ZeroVector;
+	bool bHeliPlaced = false;
+
+	// rain
+	int32 RainBatch = INDEX_NONE;
+	bool bRainRequested = false;
+	bool bRainActive = false;
+
+	// racers (for CrowdExcite and the helicopter)
+	TArray<TWeakObjectPtr<AActor>> Racers;
+	float RacerRefreshTimer = 0.f;
+
+	// stats
+	int32 NumCrowd = 0;
+	int32 NumSteam = 0;
+	int32 NumRain = 0;
+	int32 NumSearchlights = 0;
+	bool bLifeVisible = true;
+	double TickMsAvg = 0.0;
+	double LastBudgetWarn = -1000.0;
+
+	static TWeakObjectPtr<AApexWorldLife> Cached;
+};

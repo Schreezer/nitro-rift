@@ -758,6 +758,15 @@ def main():
             error("map {}: {}\n{}".format(path, exc, traceback.format_exc()))
     log("maps: {}/2 ready".format(maps_ok))
 
+    # World pass: MPC_ApexWorld, M_Apex_Road rebuild, world masters and MI_W_* (apex_world_materials.py).
+    try:
+        import importlib
+        import apex_world_materials
+        importlib.reload(apex_world_materials)  # pick up edits when re-run inside a live editor
+        apex_world_materials.run(globals())
+    except Exception as exc:  # noqa: BLE001
+        error("world materials: {}\n{}".format(exc, traceback.format_exc()))
+
     for w in WARNINGS:
         unreal.log_warning("{} warning: {}".format(PREFIX, w))
     if ERRORS:

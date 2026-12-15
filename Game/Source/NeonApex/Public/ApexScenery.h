@@ -12,10 +12,17 @@
 //    ravines, a rock arch over each barrel roll, rocks, cacti;
 //  - both: light poles on the wall tops (emissive heads; only poles near the start get real point lights) and
 //    roadside neon glyph boards.
+//
+// World pass (docs/world-pass-plan.md §2): the scenery is also the world context the new generators run in. It
+// implements IApexWorldQuery (placement queries), IApexInstanceSink (bucketed ISM/HISM instancing with per-instance
+// custom data, flushed once) and IApexProceduralKit (today's procedural look as a fallback), builds the
+// FApexWorldContext and owns the anchors (lights, lanes, crowds...) the world-life actor and the environment read.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+
+#include "ApexWorldTypes.h"
 #include "ApexScenery.generated.h"
 
 class AApexTrack;
@@ -77,8 +84,24 @@ struct FApexSceneryQuaySpot
 	FVector2D Along = FVector2D(1.f, 0.f);
 };
 
+/** A jump / roll flight envelope, sampled along its road (see IApexWorldQuery::InFlightEnvelope). */
+struct FApexSceneryFlightEnvelope
+{
+	struct FSample
+	{
+		FVector2D P = FVector2D::ZeroVector;
+		FVector2D Right2D = FVector2D(0.f, 1.f);
+		float HalfLateral = 1000.f;   // road half width + 4 m
+		float ZLo = 0.f;
+		float ZHi = 0.f;
+	};
+	TArray<FSample> Samples;
+	FBox2D Bounds = FBox2D(ForceInit);
+	float Step = 400.f;
+};
+
 UCLASS()
-class NEONAPEX_API AApexScenery : public AActor
+class NEONAPEX_API AApexScenery : public AActor, public IApexWorldQuery, public IApexInstanceSink, public IApexProceduralKit
 {
 	GENERATED_BODY()
 
@@ -91,6 +114,47 @@ public:
 
 	/** Terrain height at an XY location, cm (valid after BuildForTrack; clamps to the terrain edge). */
 	float GetGroundHeight(const FVector2D& XY) const;
+
+	/** Lights, lanes, crowds, flights and the landmark written by the world generators (valid after BuildForTrack). */
+	const FApexWorldAnchors& GetAnchors() const { return Anchors; }
+
+	/** The context the world generators run in: this actor is the query, the sink and the kit. Valid during and
+	 *  after BuildForTrack (the terrain, grids and water must exist). Resets nothing. */
+	FApexWorldContext MakeWorldContext(const AApexTrack* Track);
+
+	/** True when FApexSetPieces dresses this track (it then places the imported start gantry and tunnel portals, so
+	 *  the track drops its procedural arches and portal frames). False for tracks without set pieces, which keep
+	 *  their procedural dressing even when the meshes are imported (the game never looks worse). */
+	static bool SetPiecesPlaceTrackDressing(const AApexTrack* Track);
+
+	// ------------------------------------------------------------------ IApexWorldQuery
+	virtual float GroundHeight(const FVector2D& XY) const override;
+	/** Min over all roads of (2D distance - half width - wall); SearchRadius if nothing is that close. */
+	virtual float RoadClearance(const FVector2D& XY, float SearchRadius) const override;
+	/** True if an oriented rectangle (centre, X axis, half sizes) keeps Margin clear of every road. */
+	virtual bool FootprintClear(const FVector2D& Center, const FVector2D& AxisX, float HalfX, float HalfY, float Margin) const override;
+	virtual bool InWater(const FVector2D& XY, float Margin) const override;
+	virtual float WaterEdgeDistance(const FVector2D& XY) const override;      // 0 in water
+	virtual bool TryOccupy(const FVector2D& Center, float Radius) override;
+	virtual bool IsOccupied(const FVector2D& Center) const override;
+	virtual bool NearTrackFeature(int32 Road, float Distance, float Margin) const override;
+	virtual bool InFlightEnvelope(const FVector& P, float Radius) const override;
+	virtual FBox2D GetTerrainBounds() const override { return TerrainBounds; }
+	/** The water surface; very low (-100 km) on tracks without water, so max(ground, water) stays the ground. */
+	virtual float GetWaterZ() const override;
+	virtual void GetQuayEdge(TArray<FVector2D>& OutPoints, TArray<FVector2D>& OutLandNormals) const override;
+
+	// ------------------------------------------------------------------ IApexInstanceSink
+	virtual void Add(const FApexDrawKey& Key, const FApexInstanceDesc& Inst) override;
+	virtual UStaticMeshComponent* AddMovable(const FApexDrawKey& Key, const FTransform& Xform) override;
+
+	// ------------------------------------------------------------------ IApexProceduralKit (today's look)
+	virtual void AddBuilding(const FVector2D& Center, float YawDeg, float SizeX, float SizeY, float Height, bool bFrontRow, const FVector2D& FacingRoad, bool bFar) override;
+	virtual void AddGlyph(const FVector& Center, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking) override;
+	virtual void AddBox(int32 MatId, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision) override;
+	virtual void AddCylinder(int32 MatId, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision) override;
+	virtual void AddCraneRow() override;
+	virtual void AddContainerYardsNearQuays() override;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -118,7 +182,14 @@ private:
 	void BuildBarrelRollLandmarks(const AApexTrack* Track);
 	void BuildLightPoles(const AApexTrack* Track);
 	void BuildRoadsideGlyphs(const AApexTrack* Track);
+	void BuildCraneRow();
 	void FlushInstances();
+	/** Creates one ISM/HISM per draw key from the world sink, with custom data, culling, LOD, Lumen and slot MIs. */
+	void FlushWorldSink();
+	void BuildFlightEnvelopes(const AApexTrack* Track);
+	/** Shared setup of world-sink components (ISM, HISM and movables) from their draw key. */
+	void ConfigureWorldComponent(UStaticMeshComponent* C, const FApexDrawKey& Key) const;
+	UMaterialInterface* KitMaterial(int32 MatId) const;
 
 	// ------------------------------------------------------------------ terrain / placement queries
 	float TerrainHeight(const FVector2D& XY) const;          // full shaped height (used to fill the grid)
@@ -133,15 +204,9 @@ private:
 	float CoarseBaseAt(const FVector2D& XY) const;           // smoothed road height (canyon terrain follows it)
 	float SampleCoarse(const TArray<float>& Field, const FVector2D& XY) const;
 	float WaterWeight(const FVector2D& XY) const;            // 1 in water, 0 on land (10 m quay ramp outside)
-	bool InWater(const FVector2D& XY, float Margin) const;
-	float WaterEdgeDistance(const FVector2D& XY) const;      // 0 in water
-	/** Min over all roads of (2D distance - half width - wall); SearchRadius if nothing is that close. */
-	float RoadClearance(const FVector2D& XY, float SearchRadius, int32* OutNearest = nullptr) const;
-	/** True if an oriented rectangle (centre, X axis, half sizes) keeps Margin clear of every road. */
-	bool FootprintClear(const FVector2D& Center, const FVector2D& AxisX, float HalfX, float HalfY, float Margin) const;
+	/** RoadClearance that also returns the index of the nearest road point (INDEX_NONE if none in range). */
+	float RoadClearanceNearest(const FVector2D& XY, float SearchRadius, int32* OutNearest) const;
 	bool NearTrackFeature(const AApexTrack* Track, int32 Road, float Distance, float Margin) const;
-	bool TryOccupy(const FVector2D& Center, float Radius);
-	bool IsOccupied(const FVector2D& Center) const;
 	template <typename FuncType> void ForEachRoadPoint(const FVector2D& XY, float Radius, FuncType&& Fn) const;
 
 	// ------------------------------------------------------------------ instancing helpers
@@ -150,8 +215,6 @@ private:
 	void AddBox(UMaterialInterface* Material, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision = false, bool bShadow = true, float CullDistance = 0.f);
 	void AddBeam(UMaterialInterface* Material, const FVector& A, const FVector& B, float Thickness, bool bCollision = false, bool bShadow = true);
 	void AddCylinder(UMaterialInterface* Material, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision = false, bool bShadow = true, float CullDistance = 0.f);
-	void AddGlyph(const FVector& Center, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking);
-	void AddBuilding(const FVector2D& Center, float YawDeg, float SizeX, float SizeY, float Height, bool bFrontRow, const FVector2D& FacingRoad, bool bFar);
 	void AddCrane(const FVector& Base, const FVector& Along, const FVector& BoomDir, float Span, float Height);
 	void AddContainerYard(const FVector2D& Center, const FVector2D& Along, int32 Rows, int32 Cols);
 	void AddMesa(const FVector2D& Center, float Radius, float Height, bool bButte, bool bFar, bool bCollision);
@@ -202,6 +265,18 @@ private:
 	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> Pending;
 	TMap<FString, UInstancedStaticMeshComponent*> ISMCache;
 	int32 NumPointLights = 0;
+
+	// world pass
+	TMap<FApexDrawKey, TArray<FApexInstanceDesc>> WorldSink;   // draw key -> instances, flushed by FlushWorldSink
+	FApexWorldAnchors Anchors;
+	TArray<FApexSceneryFlightEnvelope> FlightEnvelopes;
+	TWeakObjectPtr<const AApexTrack> BuiltTrack;
+	bool bCranesBuilt = false;
+	int32 NumMovables = 0;
+
+	/** The world-life actor (AApexWorldLife, spawned and initialised at the end of BuildForTrack). Typed as AActor so
+	 *  this header does not depend on it; destroyed by ClearScenery (rebuild and EndPlay). */
+	UPROPERTY(Transient) TObjectPtr<AActor> Life;
 
 	// shared materials (also referenced from Materials)
 	UPROPERTY() TObjectPtr<UMaterialInterface> GroundMat;

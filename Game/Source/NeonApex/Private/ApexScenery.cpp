@@ -6,9 +6,15 @@
 #include "ApexTrackLayouts.h"
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
+#include "ApexAssetRegistry.h"
+#include "ApexSetPieces.h"
+#include "ApexCityGenerator.h"
+#include "ApexWorldLife.h"
 #include "Async/ParallelFor.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -37,6 +43,9 @@ namespace ApexSceneryTuning
 	constexpr int32 MaxPointLights = 12;
 	constexpr float FloorHeight = 350.f;
 	constexpr int32 MaxDistrictBuildings = 380;
+	constexpr int32 HismMinInstances = 64;     // world sink: HISM only pays off past this many instances (and with LODs)
+	constexpr int32 BudgetComponents = 300;    // §9: world ISM/HISM components
+	constexpr int32 BudgetColliding = 3000;    // §9: colliding instances
 
 	enum EKind : uint8 { KindShape = 0, KindGap = 1, KindTunnel = 2, KindViaduct = 3 };
 
@@ -173,6 +182,19 @@ void AApexScenery::ClearScenery()
 	GroundMat = WaterMat = DarkMat = ConcreteMat = CraneMat = CactusMat = BeaconMat = LampMat = nullptr;
 	NumPointLights = 0;
 	Layout = nullptr;
+
+	// World pass.
+	if (IsValid(Life))
+	{
+		Life->Destroy();
+	}
+	Life = nullptr;
+	WorldSink.Reset();
+	Anchors = FApexWorldAnchors();
+	FlightEnvelopes.Reset();
+	BuiltTrack.Reset();
+	bCranesBuilt = false;
+	NumMovables = 0;
 }
 
 void AApexScenery::BuildForTrack(const AApexTrack* Track)
@@ -216,20 +238,71 @@ void AApexScenery::BuildForTrack(const AApexTrack* Track)
 	BuildGroundRing();
 	BuildWater();
 
-	// Landmarks and roadside boards first so they reserve their ground before the fill props.
-	BuildBarrelRollLandmarks(Track);
-	BuildRoadsideGlyphs(Track);
-	if (Layout->Style == EApexSceneryStyle::Harbor)
+	// World pass (docs/world-pass-plan.md §2). This actor is the query, the instance sink and the procedural kit.
+	BuiltTrack = Track;
+	BuildFlightEnvelopes(Track);
+	FApexWorldContext Ctx = MakeWorldContext(Track);
+
+	// Set pieces run first so they claim their ground and flight envelopes before anything else is placed.
+	FApexSetPieces SetPieces;
+	SetPieces.Build(Ctx);
+
+	// Barrel-roll landmarks reserve their ground before the fill props (unless a set piece already dressed every roll).
+	if (!SetPieces.HandlesBarrelRollLandmarks())
 	{
-		BuildHarbor(Track);
+		BuildBarrelRollLandmarks(Track);
 	}
-	else
+
+	// The city generator replaces today's fill when the imported city kit exists (CanBuild is false without the JSON).
+	FApexCityStats City;
+	if (FApexCityGenerator::CanBuild(Ctx))
 	{
-		BuildCanyon(Track);
+		City = FApexCityGenerator().Build(Ctx);
 	}
-	BuildLightPoles(Track);
+	const bool bCityReplacesFill = City.bReplacesFill;
+	const bool bCityStreetLights = City.bStreetLights;
+
+	if (!bCityReplacesFill)
+	{
+		// Today's look.
+		BuildRoadsideGlyphs(Track);
+		if (Layout->Style == EApexSceneryStyle::Harbor)
+		{
+			BuildHarbor(Track);
+		}
+		else
+		{
+			BuildCanyon(Track);
+		}
+	}
+	else if (Layout->Style == EApexSceneryStyle::Canyon)
+	{
+		BuildCanyon(Track);   // mesas, rocks and cacti stay; the city profile adds on top
+	}
+	if (!bCityStreetLights)
+	{
+		BuildLightPoles(Track);
+	}
 	FlushInstances();
+	FlushWorldSink();
 	BuildLumenProxies(Track);
+
+	// World life is spawned last: it reads the finished anchors (lights, lanes, crowds, flights, rotators). It is owned
+	// by this actor (it asks the owner for ground heights) and destroyed by ClearScenery on rebuild and in EndPlay.
+	if (UWorld* World = GetWorld())
+	{
+		FActorSpawnParameters LifeParams;
+		LifeParams.Owner = this;
+		LifeParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AApexWorldLife* WorldLife = World->SpawnActor<AApexWorldLife>(AApexWorldLife::StaticClass(), FTransform::Identity, LifeParams);
+		if (WorldLife)
+		{
+			Life = WorldLife;
+			WorldLife->Init(Track, Anchors, Ctx.Registry);
+		}
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexScenery: world context density %.2f, night %d, seed %08x, %d flight envelopes, anchors: %d lights %d lanes %d crowds."),
+		Ctx.Density, Ctx.bNight ? 1 : 0, Ctx.TrackSeed, FlightEnvelopes.Num(), Anchors.Lights.Num(), Anchors.Lanes.Num(), Anchors.Crowds.Num());
 
 	UE_LOG(LogApex, Log, TEXT("ApexScenery: '%s' in %.0f ms: terrain %dx%d @ %.0f cm, %d components, %d point lights."),
 		*Layout->Id.ToString(), (FPlatformTime::Seconds() - StartTime) * 1000.0, TerrainNX, TerrainNY, TerrainSpacing,
@@ -294,6 +367,19 @@ void AApexScenery::CreateMaterials(const FApexTrackTheme& T)
 	BeaconMat = MakeGlowMat(FLinearColor(1.f, 0.04f, 0.02f), S * 1.6f);
 	LampMat = MakeGlowMat(FLinearColor(1.f, 0.88f, 0.7f), S * 1.5f);
 	WaterMat = MakePaintMat(T.WaterColor, 0.f, 0.03f);   // near-mirror: Lumen reflects the neon skyline
+	// World pass: the authored harbour water (Agent E) replaces the flat paint when it exists.
+	if (UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this))
+	{
+		UMaterialInterface* Water = Registry->GetSlotMaterial(FName(TEXT("HarborWater")), NAME_None);
+		if (!Water)
+		{
+			Water = Registry->GetSlotMaterial(FName(TEXT("M_Water")), FName(TEXT("environment_city")));
+		}
+		if (Water)
+		{
+			WaterMat = Water;
+		}
+	}
 
 	UMaterialInstanceDynamic* G = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(ApexConst::GroundMaterial), this);
 	if (G)
@@ -1182,7 +1268,12 @@ void AApexScenery::BuildWater()
 
 // =================================================================================================== placement queries
 
-float AApexScenery::RoadClearance(const FVector2D& XY, float SearchRadius, int32* OutNearest) const
+float AApexScenery::RoadClearance(const FVector2D& XY, float SearchRadius) const
+{
+	return RoadClearanceNearest(XY, SearchRadius, nullptr);
+}
+
+float AApexScenery::RoadClearanceNearest(const FVector2D& XY, float SearchRadius, int32* OutNearest) const
 {
 	float Best = SearchRadius;
 	int32 BestIdx = INDEX_NONE;
@@ -1909,11 +2000,14 @@ void AApexScenery::BuildBarrelRollLandmarks(const AApexTrack* Track)
 	}
 }
 
-void AApexScenery::BuildHarbor(const AApexTrack* Track)
+void AApexScenery::BuildCraneRow()
 {
 	using namespace ApexSceneryTuning;
-
-	// 1. Quay cranes every ~140 m along the water edges, booms out over the water.
+	if (bCranesBuilt)
+	{
+		return;
+	}
+	bCranesBuilt = true;
 	int32 Since = 99;
 	for (const FApexSceneryQuaySpot& Q : QuaySpots)
 	{
@@ -1938,6 +2032,14 @@ void AApexScenery::BuildHarbor(const AApexTrack* Track)
 		Since = 0;
 		AddCrane(To3(Base2, Layout->GroundZ), To3(Q.Along), To3(-Q.LandNormal), Span, Rng.FRandRange(3600.f, 4600.f));
 	}
+}
+
+void AApexScenery::BuildHarbor(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+
+	// 1. Quay cranes every ~140 m along the water edges, booms out over the water.
+	BuildCraneRow();
 
 	// 2. Front row: buildings lining every road, set back 16-30 m from the wall, facing it.
 	for (int32 R = 0; R < Track->GetNumRoads(); ++R)
@@ -2017,7 +2119,7 @@ void AApexScenery::BuildHarbor(const AApexTrack* Track)
 			continue;
 		}
 		int32 Nearest = INDEX_NONE;
-		const float Clear = RoadClearance(C, 12000.f, &Nearest);
+		const float Clear = RoadClearanceNearest(C, 12000.f, &Nearest);
 		const FVector2D Along = (Nearest != INDEX_NONE && Clear < 12000.f) ? RoadPoints[Nearest].Fwd2D : FVector2D(1.f, 0.f);
 		const float Quay = WaterEdgeDistance(C);
 		if (Quay < 14000.f && Rng.FRand() < 0.7f)
@@ -2368,5 +2470,396 @@ void AApexScenery::BuildRoadsideGlyphs(const AApexTrack* Track)
 			AddCylinder(DarkMat, Post, Up, 30.f, CenterZ - GZ + 100.f, false, true);
 		}
 		AddGlyph(To3(C, CenterZ), N, Size, Rng.RandRange(0, 7), Rng.RandRange(0, 2), true);
+	}
+}
+
+// =================================================================================================== world pass: context + queries
+
+bool AApexScenery::SetPiecesPlaceTrackDressing(const AApexTrack* Track)
+{
+	// BuildForTrack always runs FApexSetPieces::Build, which places the imported StartGantry (both tracks) and
+	// TunnelPortal meshes (neon_harbor's bay tunnel) for the tracks it authors pieces for (see FApexSetPieces::Build).
+	const FApexTrackLayout* L = Track ? Track->GetLayout() : nullptr;
+	return L && (L->Id == FName(TEXT("neon_harbor")) || L->Id == FName(TEXT("solar_canyon")));
+}
+
+FApexWorldContext AApexScenery::MakeWorldContext(const AApexTrack* Track)
+{
+	FApexWorldContext Ctx;
+	Ctx.Track = Track;
+	Ctx.Layout = Layout;
+	Ctx.Registry = UApexAssetRegistry::Get(this);
+	Ctx.Query = this;
+	Ctx.Sink = this;
+	Ctx.Kit = this;
+	Ctx.Anchors = &Anchors;
+	Ctx.Density = ApexWorldFlags::GetWorldDensity();
+	Ctx.bNight = Layout ? Layout->Theme.bNight : true;
+	// A string hash (not the FName index) so the seed is the same in every run, editor or packaged.
+	Ctx.TrackSeed = Layout ? FCrc::StrCrc32(*Layout->Id.ToString().ToLower()) : 0u;
+	return Ctx;
+}
+
+float AApexScenery::GroundHeight(const FVector2D& XY) const
+{
+	return GetGroundHeight(XY);
+}
+
+bool AApexScenery::NearTrackFeature(int32 Road, float Distance, float Margin) const
+{
+	const AApexTrack* Track = BuiltTrack.Get();
+	if (!Track || Road < 0 || Road >= Track->GetNumRoads())
+	{
+		return false;
+	}
+	return NearTrackFeature(Track, Road, Distance, Margin);
+}
+
+float AApexScenery::GetWaterZ() const
+{
+	if (!Layout || Layout->WaterRects.Num() == 0)
+	{
+		return -10000000.f;
+	}
+	return Layout->WaterZ;
+}
+
+void AApexScenery::GetQuayEdge(TArray<FVector2D>& OutPoints, TArray<FVector2D>& OutLandNormals) const
+{
+	OutPoints.Reset(QuaySpots.Num());
+	OutLandNormals.Reset(QuaySpots.Num());
+	for (const FApexSceneryQuaySpot& Q : QuaySpots)
+	{
+		OutPoints.Add(Q.P);
+		OutLandNormals.Add(Q.LandNormal);
+	}
+}
+
+void AApexScenery::BuildFlightEnvelopes(const AApexTrack* Track)
+{
+	// One envelope per jump / roll / kicker: [ramp start, landing end] along its road, the road half width + 4 m
+	// either side, and from 2 m under to 25 m over the higher of the lip and the local road (a superset of the
+	// contract's lip-Z band, so nothing solid sits on a ramp that climbs to the lip).
+	FlightEnvelopes.Reset();
+	for (const FApexTrackFeature& F : Track->GetFeatures())
+	{
+		float D0 = 0.f, D1 = 0.f;
+		switch (F.Type)
+		{
+		case EApexTrackFeatureType::BigJump:
+			D0 = F.Distance - F.Length;
+			D1 = F.Distance + F.Gap + F.LandingLength;
+			break;
+		case EApexTrackFeatureType::BarrelRoll:
+		case EApexTrackFeatureType::Kicker:
+			D0 = F.Distance - F.Length;
+			D1 = F.Distance + 4000.f + F.ObstacleLength;   // same flight reach NearTrackFeature uses
+			break;
+		default:
+			continue;
+		}
+		if (F.Road < 0 || F.Road >= Track->GetNumRoads())
+		{
+			continue;
+		}
+		const FApexTrackRoad& Road = Track->GetRoad(F.Road);
+		if (Road.Samples.Num() < 2)
+		{
+			continue;
+		}
+		const float LipZ = (float)Track->GetRoadTransform(F.Road, F.Distance, F.Lateral).GetLocation().Z + F.Height;
+		FApexSceneryFlightEnvelope Env;
+		const int32 Steps = FMath::Max(1, FMath::CeilToInt((D1 - D0) / Env.Step));
+		const float Step = (D1 - D0) / (float)Steps;
+		Env.Step = Step;
+		for (int32 K = 0; K <= Steps; ++K)
+		{
+			const float D = D0 + Step * K;
+			const FTransform X = Track->GetRoadTransform(F.Road, D);
+			const FVector L = X.GetLocation();
+			const FVector R = X.GetRotation().GetRightVector();
+			const int32 Idx = FMath::Clamp(FMath::RoundToInt(D / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
+			FApexSceneryFlightEnvelope::FSample S;
+			S.P = FVector2D(L.X, L.Y);
+			S.Right2D = FVector2D(R.X, R.Y).GetSafeNormal();
+			if (S.Right2D.IsNearlyZero())
+			{
+				S.Right2D = FVector2D(0.f, 1.f);
+			}
+			S.HalfLateral = Road.Samples[Idx].HalfWidth + 400.f + FMath::Abs(F.Lateral);
+			S.ZLo = FMath::Min((float)L.Z, LipZ) - 200.f;
+			S.ZHi = FMath::Max((float)L.Z, LipZ) + 2500.f;
+			Env.Samples.Add(S);
+			Env.Bounds += S.P + S.Right2D * S.HalfLateral;
+			Env.Bounds += S.P - S.Right2D * S.HalfLateral;
+		}
+		if (Env.Samples.Num() > 0)
+		{
+			FlightEnvelopes.Add(MoveTemp(Env));
+		}
+	}
+}
+
+bool AApexScenery::InFlightEnvelope(const FVector& P, float Radius) const
+{
+	const FVector2D P2(P.X, P.Y);
+	const float R = FMath::Max(Radius, 0.f);
+	for (const FApexSceneryFlightEnvelope& Env : FlightEnvelopes)
+	{
+		if (P2.X < Env.Bounds.Min.X - R || P2.X > Env.Bounds.Max.X + R || P2.Y < Env.Bounds.Min.Y - R || P2.Y > Env.Bounds.Max.Y + R)
+		{
+			continue;
+		}
+		// Each sample covers a slab half a step either side of it along the road.
+		const float HalfStep = Env.Step * 0.5f + R;
+		for (const FApexSceneryFlightEnvelope::FSample& S : Env.Samples)
+		{
+			const FVector2D Off = P2 - S.P;
+			const FVector2D Fwd(S.Right2D.Y, -S.Right2D.X);
+			if (FMath::Abs((float)FVector2D::DotProduct(Off, Fwd)) > HalfStep)
+			{
+				continue;
+			}
+			if (FMath::Abs((float)FVector2D::DotProduct(Off, S.Right2D)) > S.HalfLateral + R)
+			{
+				continue;
+			}
+			if (P.Z + R >= S.ZLo && P.Z - R <= S.ZHi)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+// =================================================================================================== world pass: instance sink
+
+void AApexScenery::Add(const FApexDrawKey& Key, const FApexInstanceDesc& Inst)
+{
+	if (!Key.Mesh)
+	{
+		return;
+	}
+	WorldSink.FindOrAdd(Key).Add(Inst);
+}
+
+void AApexScenery::ConfigureWorldComponent(UStaticMeshComponent* C, const FApexDrawKey& Key) const
+{
+	C->SetStaticMesh(Key.Mesh);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(Key.bShadow);
+	if (Key.bCollision)
+	{
+		C->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);   // the chase camera never snags on props
+	}
+	else
+	{
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	C->SetGenerateOverlapEvents(false);
+	if (Key.ForcedLod > 0)
+	{
+		C->SetForcedLodModel(Key.ForcedLod);
+	}
+	if (!Key.bLumen)
+	{
+		C->bAffectDistanceFieldLighting = false;
+		C->bAffectDynamicIndirectLighting = false;
+	}
+	if (Key.Material0)
+	{
+		C->SetMaterial(0, Key.Material0);
+	}
+	else if (UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this))
+	{
+		Registry->ApplySlotMaterials(C, Key.Group);
+	}
+}
+
+UStaticMeshComponent* AApexScenery::AddMovable(const FApexDrawKey& Key, const FTransform& Xform)
+{
+	if (!Key.Mesh)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), FName(TEXT("WorldMovable"))));
+	if (!C)
+	{
+		return nullptr;
+	}
+	C->SetMobility(EComponentMobility::Movable);
+	ConfigureWorldComponent(C, Key);
+	if (Key.CullDistance > 0.f)
+	{
+		C->SetCachedMaxDrawDistance(Key.CullDistance);
+		C->LDMaxDrawDistance = Key.CullDistance;
+	}
+	C->SetupAttachment(Root);
+	C->SetWorldTransform(Xform);
+	C->RegisterComponent();
+	AddInstanceComponent(C);
+	Generated.Add(C);
+	++NumMovables;
+	return C;
+}
+
+void AApexScenery::FlushWorldSink()
+{
+	using namespace ApexSceneryTuning;
+	int32 NumComps = 0, NumHism = 0, NumInstances = 0, NumColliding = 0;
+	for (TPair<FApexDrawKey, TArray<FApexInstanceDesc>>& It : WorldSink)
+	{
+		const FApexDrawKey& Key = It.Key;
+		const TArray<FApexInstanceDesc>& Insts = It.Value;
+		if (!Key.Mesh || Insts.Num() == 0)
+		{
+			continue;
+		}
+		// HISM (per-cluster culling + LOD) only pays off for many instances of a non-Nanite mesh with real LODs.
+		const bool bHism = !Key.Mesh->HasValidNaniteData() && Key.Mesh->GetNumLODs() >= 2 && Insts.Num() > HismMinInstances;
+		UInstancedStaticMeshComponent* C = bHism
+			? NewObject<UHierarchicalInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UHierarchicalInstancedStaticMeshComponent::StaticClass(), FName(TEXT("WorldHISM"))))
+			: NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(TEXT("WorldISM"))));
+		if (!C)
+		{
+			continue;
+		}
+		C->SetMobility(EComponentMobility::Static);
+		ConfigureWorldComponent(C, Key);
+		C->SetNumCustomDataFloats(ApexWorldCD::Num);
+		if (Key.CullDistance > 0.f)
+		{
+			C->SetCullDistances(FMath::RoundToInt(Key.CullDistance * 0.9f), FMath::RoundToInt(Key.CullDistance));
+		}
+		C->SetupAttachment(Root);
+		C->RegisterComponent();
+		AddInstanceComponent(C);
+		Generated.Add(C);
+
+		TArray<FTransform> Xforms;
+		Xforms.Reserve(Insts.Num());
+		for (const FApexInstanceDesc& I : Insts)
+		{
+			Xforms.Add(I.Xform);
+		}
+		// UE-API-CHECK: AddInstances(Transforms, bShouldReturnIndices, bWorldSpace[, bUpdateNavigation]) in 5.9.
+		C->AddInstances(Xforms, false, true, false);
+		for (int32 I = 0; I < Insts.Num(); ++I)
+		{
+			C->SetCustomData(I, MakeArrayView(Insts[I].CD, ApexWorldCD::Num), false);
+		}
+		C->MarkRenderStateDirty();
+
+		++NumComps;
+		NumHism += bHism ? 1 : 0;
+		NumInstances += Insts.Num();
+		NumColliding += Key.bCollision ? Insts.Num() : 0;
+	}
+	WorldSink.Reset();
+	if (NumComps > 0 || NumMovables > 0)
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexScenery: world sink %d comps (%d HISM), %d instances, %d colliding, %d movables."),
+			NumComps, NumHism, NumInstances, NumColliding, NumMovables);
+	}
+	if (NumComps > BudgetComponents || NumColliding > BudgetColliding)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexScenery: world sink over budget (%d/%d components, %d/%d colliding instances)."),
+			NumComps, BudgetComponents, NumColliding, BudgetColliding);
+	}
+}
+
+// =================================================================================================== world pass: procedural kit
+
+UMaterialInterface* AApexScenery::KitMaterial(int32 MatId) const
+{
+	auto Pick = [](const TArray<TObjectPtr<UMaterialInterface>>& Arr, int32 I) -> UMaterialInterface*
+	{
+		return Arr.Num() > 0 ? Arr[FMath::Clamp(I, 0, Arr.Num() - 1)].Get() : nullptr;
+	};
+	UMaterialInterface* M = nullptr;
+	switch (MatId)
+	{
+	case IApexProceduralKit::Dark:          M = DarkMat; break;
+	case IApexProceduralKit::Concrete:      M = ConcreteMat; break;
+	case IApexProceduralKit::Crane:         M = CraneMat; break;
+	case IApexProceduralKit::GlowPrimary:   M = Pick(GlowMats, 0); break;
+	case IApexProceduralKit::GlowSecondary: M = Pick(GlowMats, 1); break;
+	case IApexProceduralKit::GlowAccent:    M = Pick(GlowMats, 2); break;
+	case IApexProceduralKit::GlowWhite:     M = Pick(GlowMats, 3); break;
+	case IApexProceduralKit::Beacon:        M = BeaconMat; break;
+	case IApexProceduralKit::Lamp:          M = LampMat; break;
+	case IApexProceduralKit::Rock0:         M = Pick(RockMats, 0); break;
+	case IApexProceduralKit::Rock1:         M = Pick(RockMats, 1); break;
+	case IApexProceduralKit::Rock2:         M = Pick(RockMats, 2); break;
+	default:
+		// Building0, Building0 + 1, ... cycle through the building paints.
+		if (MatId >= IApexProceduralKit::Building0 && BuildingMats.Num() > 0)
+		{
+			M = BuildingMats[(MatId - IApexProceduralKit::Building0) % BuildingMats.Num()];
+		}
+		break;
+	}
+	return M ? M : DarkMat.Get();
+}
+
+void AApexScenery::AddBox(int32 MatId, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision)
+{
+	// Emissive pieces cast no shadow (same rule as the existing builders).
+	const bool bGlow = MatId >= IApexProceduralKit::GlowPrimary && MatId <= IApexProceduralKit::Lamp;
+	AddBox(KitMaterial(MatId), Center, AxisX, AxisZ, SizeCm, bCollision, !bGlow);
+}
+
+void AApexScenery::AddCylinder(int32 MatId, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision)
+{
+	const bool bGlow = MatId >= IApexProceduralKit::GlowPrimary && MatId <= IApexProceduralKit::Lamp;
+	AddCylinder(KitMaterial(MatId), Center, Axis, Diameter, Length, bCollision, !bGlow);
+}
+
+void AApexScenery::AddCraneRow()
+{
+	if (Layout && QuaySpots.Num() > 0)
+	{
+		BuildCraneRow();
+	}
+}
+
+void AApexScenery::AddContainerYardsNearQuays()
+{
+	// The container-yard half of BuildHarbor's district pass, for when the city generator replaces the fill:
+	// yards on a jittered 56 m grid within 140 m of a quay, never on a road, in the water or on claimed ground.
+	using namespace ApexSceneryTuning;
+	if (!Layout || QuaySpots.Num() == 0 || ContainerMats.Num() == 0)
+	{
+		return;
+	}
+	const float Step = 5600.f;
+	int32 Placed = 0;
+	const int32 MaxYards = FMath::Max(4, FMath::RoundToInt(60.f * ApexWorldFlags::GetWorldDensity()));
+	for (float Y = (float)TerrainBounds.Min.Y + 4000.f; Y < TerrainBounds.Max.Y - 4000.f && Placed < MaxYards; Y += Step)
+	{
+		for (float X = (float)TerrainBounds.Min.X + 4000.f; X < TerrainBounds.Max.X - 4000.f && Placed < MaxYards; X += Step)
+		{
+			const FVector2D C(X + Rng.FRandRange(-1500.f, 1500.f), Y + Rng.FRandRange(-1500.f, 1500.f));
+			if (WaterEdgeDistance(C) > 14000.f || InWater(C, 2500.f) || IsOccupied(C) || Rng.FRand() > 0.7f)
+			{
+				continue;
+			}
+			int32 Nearest = INDEX_NONE;
+			const float Clear = RoadClearanceNearest(C, 12000.f, &Nearest);
+			const FVector2D Along = (Nearest != INDEX_NONE && Clear < 12000.f) ? RoadPoints[Nearest].Fwd2D : FVector2D(1.f, 0.f);
+			const int32 Rows = Rng.RandRange(2, 4);
+			const int32 Cols = Rng.RandRange(3, 5);
+			const float HX = Cols * 1350.f * 0.5f + 400.f;
+			const float HY = Rows * 290.f * 0.5f + 700.f;
+			if (!FootprintClear(C, Along, HX, HY, 1200.f) || InWater(C, FMath::Max(HX, HY)) ||
+				InFlightEnvelope(FVector(C.X, C.Y, GetGroundHeight(C)), FMath::Max(HX, HY)) || !TryOccupy(C, FMath::Sqrt(HX * HX + HY * HY)))
+			{
+				continue;
+			}
+			AddContainerYard(C, Along, Rows, Cols);
+			++Placed;
+		}
 	}
 }

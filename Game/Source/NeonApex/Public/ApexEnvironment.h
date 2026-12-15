@@ -8,6 +8,10 @@
 //    no film grain, light vignette, white balance / saturation, Lumen GI + reflections.
 // Any of the first four that the map already provides (an ADirectionalLight, ASkyAtmosphere, ASkyLight or
 // AExponentialHeightFog actor) is left to the map: ours is switched off so nothing is lit twice.
+//
+// World pass (night themes, only when the imported assets exist): an unlit sky dome (SM_Env_SkyDome + MI_W_SkyDome)
+// turned so its city glow sits behind the landmark, the SkyAtmosphere off while the dome shows, and a cubemap sky
+// light (T_Env_Sky_Neon_HDR, when it is imported as a cube). Moon shadows follow apex.World.MoonShadows (default off).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -21,6 +25,7 @@ class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UVolumetricCloudComponent;
+class UStaticMeshComponent;
 class UMaterialInterface;
 class APostProcessVolume;
 
@@ -69,6 +74,9 @@ protected:
 	/** Spawned on first ApplyTheme. */
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> PostVolume;
 
+	/** World-pass night sky dome; created on demand, hidden for day themes. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SkyDome;
+
 private:
 	void DisableComponentsTheMapProvides();
 	void EnsurePostVolume();
@@ -77,6 +85,8 @@ private:
 	void ApplyFog(const FApexTrackTheme& T);
 	void ApplyClouds(const FApexTrackTheme& T);
 	void ApplyPost(const FApexTrackTheme& T);
+	/** Sky dome, atmosphere toggle and cubemap sky light (after the base sky light settings). */
+	void ApplyWorldSky(const FApexTrackTheme& T);
 
 	FApexTrackTheme Applied;
 	bool bHasTheme = false;
@@ -85,4 +95,5 @@ private:
 	bool bMapHasAtmosphere = false;
 	bool bMapHasSkyLight = false;
 	bool bMapHasFog = false;
+	bool bSkyLightFromCubemap = false;
 };
