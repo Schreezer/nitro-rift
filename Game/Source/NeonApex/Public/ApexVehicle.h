@@ -1,0 +1,434 @@
+// NEON APEX — the player / rival car (system 1: vehicle).
+//
+// Arcade physics on a simulated UBoxComponent: 4 raycast wheels (spring + damper), speed-preserving lateral
+// grip, a drive curve tuned from FApexCarSpec::Accel0To100 / TopSpeedKmh, speed-scaled downforce, yaw assist,
+// held-angle drifting, tiered nitro (normal / perfect / shockwave), air control + stunt detection, takedowns,
+// wrecks with slow-mo, ghosted respawns, near misses and slipstream.
+//
+// Wheel order everywhere: 0 = front-left, 1 = front-right, 2 = rear-left, 3 = rear-right.
+// Contract: docs/ARCHITECTURE.md section 1.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "CollisionQueryParams.h"
+#include "ApexTypes.h"
+#include "ApexVehicle.generated.h"
+
+class UBoxComponent;
+class USceneComponent;
+class UStaticMeshComponent;
+class UPrimitiveComponent;
+class USpringArmComponent;
+class UCameraComponent;
+class UStaticMesh;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UPhysicalMaterial;
+class UApexVehicleFXComponent;
+class UApexEngineAudioComponent;
+class AApexTrack;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FApexScoreEventSignature, EApexScoreEvent, Event, float, Value);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FApexWreckedSignature, AActor*, ByWhom);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FApexRespawnedSignature);
+
+/** Camera presets cycled by CycleCamera(). */
+UENUM(BlueprintType)
+enum class EApexCameraPreset : uint8
+{
+	ChaseNear,
+	ChaseFar,
+	Hood,
+};
+
+/** Per-wheel simulation + visual state (plain data, not reflected). */
+struct FApexWheelState
+{
+	FVector AttachLocal = FVector::ZeroVector;   // suspension top, body-local
+	bool bFront = false;
+	bool bLeft = false;
+	bool bGrounded = false;
+	bool bSkidding = false;
+	float Compression = 0.f;                     // cm, 0..SuspTravel(+bump)
+	float HitDistance = 0.f;                     // cm from attach point along -Up
+	FVector ContactPoint = FVector::ZeroVector;  // world
+	FVector ContactNormal = FVector::UpVector;   // world
+	float VisualZ = 0.f;                         // body-local wheel centre Z (smoothed)
+	float SpinDeg = 0.f;
+	float SteerDeg = 0.f;
+};
+
+/** Cached neighbour (other racer or traffic car) for near miss, slipstream, shockwave and ghost checks. */
+struct FApexProximityEntry
+{
+	TWeakObjectPtr<AActor> Actor;
+	bool bIsVehicle = false;
+	bool bSeen = false;
+	bool bHasPrev = false;
+	FVector PrevLocation = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;      // cm/s (finite-differenced for kinematic traffic)
+	float PrevLongitudinal = 0.f;
+	float NearMissCooldownUntil = 0.f;
+	float TouchedUntil = 0.f;
+};
+
+/** One recent takedown victim, so repeated hit callbacks don't double-count. */
+struct FApexRecentVictim
+{
+	TWeakObjectPtr<AActor> Actor;
+	float Time = -100.f;
+};
+
+UCLASS()
+class NEONAPEX_API AApexVehicle : public APawn
+{
+	GENERATED_BODY()
+
+public:
+	AApexVehicle();
+
+	// ------------------------------------------------------------------ setup
+	/** Builds physics tuning, the placeholder (or imported) body and the camera for this spec. Safe to call again. */
+	void SetupFromSpec(const FApexCarSpec& Spec, const FLinearColor& Paint, bool bIsPlayerCar);
+
+	/** Menu turntable: disables physics, input, wreck / respawn logic and the vehicle camera. */
+	void SetPreviewMode(bool b);
+	bool IsPreviewMode() const { return bPreviewMode; }
+	/** Optional slow yaw spin while in preview mode (deg/s, 0 = the menu rotates the actor itself). */
+	void SetPreviewSpin(float DegPerSec) { PreviewSpinDegPerSec = DegPerSec; }
+
+	// ------------------------------------------------------------------ inputs (-1..1 or 0..1, set every frame)
+	void SetThrottle(float V);
+	void SetSteering(float V);
+	void SetBrake(float V);
+	void SetHandbrake(bool b);
+	void SetNitroHeld(bool b);
+	void SetAirRoll(float V);
+
+	void RequestRespawn();
+	void Wreck(AActor* InstigatorActor);
+	void TeleportTo(const FTransform& T, bool bKeepSpeed = false);
+	void AddNitro(float Amount01);                     // pickups, rewards
+	void ApplyBoostPad(float ExtraSpeedKmh, float Seconds);
+	void AddAirSpin(const FVector& AngularVelDeg);     // world-space deg/s added to the body
+	void SetInputEnabled(bool b);                      // false during countdown/finish (AI uses too)
+	void SetGhosted(bool b);
+
+	/** Cycle chase near -> chase far -> hood. */
+	void CycleCamera();
+
+	/** Rubber-banding hook for the AI (clamped 0.8..1.2). Multiplies top speed and drive. 1 = spec. */
+	void SetTopSpeedMultiplier(float Mult);
+
+	// ------------------------------------------------------------------ state
+	float GetSpeedKmh() const;
+	float GetForwardSpeedKmh() const;
+	float GetTopSpeedKmh() const;
+	float GetNitroAmount() const { return NitroAmount; }
+	EApexNitroTier GetNitroTier() const { return NitroTier; }
+	bool IsPerfectWindowOpen() const;
+	bool IsDrifting() const { return bDrifting; }
+	/** Absolute slip angle in degrees while drifting, 0 otherwise. */
+	float GetDriftAngle() const { return bDrifting ? FMath::Abs(SlipAngleDeg) : 0.f; }
+	/** Live drift chain score (finished segments in the chain + the current drift). */
+	float GetDriftChainScore() const { return DriftChainScore + DriftSegmentScore * DriftChainMultiplier(); }
+	bool IsAirborne() const { return bIsAirborne; }
+	float GetAirTime() const { return bIsAirborne ? AirTime : 0.f; }
+	bool IsWrecked() const { return bWrecked; }
+	bool IsGhosted() const { return bGhosted; }
+	float GetEngineRPM01() const { return EngineRPM01; }
+	/** Raw throttle input (also while input is disabled, so the race can detect a perfect start). */
+	float GetThrottle() const { return ThrottleInput; }
+	/** Smoothed steering actually applied, -1..1. */
+	float GetSteering() const { return SteerSmoothed; }
+	int32 GetNumWheelsOnGround() const { return NumWheelsOnGround; }
+	bool IsWheelSkidding(int32 i) const;
+	FVector GetWheelContactPoint(int32 i) const;
+	const FApexCarSpec& GetSpec() const { return Spec; }
+	bool IsPlayerCar() const { return bIsPlayer; }
+	FLinearColor GetPaint() const { return Paint; }
+	UCameraComponent* GetCamera() const { return Camera; }
+	USpringArmComponent* GetSpringArm() const { return SpringArm; }
+	UBoxComponent* GetBody() const { return Body; }
+
+	// Extra read-only state for FX / HUD / AI (additions beyond the contract; all optional to use).
+	float GetBrake() const { return bInputEnabled ? BrakeInput : 0.f; }
+	bool IsHandbrakeOn() const { return bInputEnabled && bHandbrakeInput; }
+	bool IsSlipstreaming() const { return bSlipstreaming; }
+	bool IsBoostPadActive() const { return BoostPadTimer > 0.f; }
+	/** Downward speed (cm/s) of the most recent landing; FX can scale its landing thump by it. */
+	float GetLastLandingSpeed() const { return LastLandingSpeed; }
+	/** World time of the most recent landing (seconds). */
+	float GetLastLandingTime() const { return LastLandingTime; }
+	EApexCameraPreset GetCameraPreset() const { return CameraPreset; }
+	/** Spring arm length of the current preset before FX pull-in; FX should scale from this, not accumulate. */
+	float GetBaseArmLength() const { return BaseArmLength; }
+	UApexVehicleFXComponent* GetFX() const { return FX; }
+	UApexEngineAudioComponent* GetEngineAudio() const { return EngineAudio; }
+	USceneComponent* GetVisualRoot() const { return VisualRoot; }
+	/** Signed drift direction: +1 right, -1 left, 0 when not drifting. */
+	float GetDriftDirection() const { return bDrifting ? DriftDir : 0.f; }
+
+	UPROPERTY(BlueprintReadWrite, Category = "Apex")
+	FText RacerName; // set by game mode
+
+	// ------------------------------------------------------------------ events
+	UPROPERTY(BlueprintAssignable, Category = "Apex")
+	FApexScoreEventSignature OnScoreEvent;
+
+	UPROPERTY(BlueprintAssignable, Category = "Apex")
+	FApexWreckedSignature OnWrecked;
+
+	UPROPERTY(BlueprintAssignable, Category = "Apex")
+	FApexRespawnedSignature OnRespawned;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	UFUNCTION()
+	void OnBodyHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+
+	// ------------------------------------------------------------------ components
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<UBoxComponent> Body;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<USceneComponent> VisualRoot;
+
+	/** Child of VisualRoot holding the body shell; tilted for visual pitch/roll lean (wheels don't lean). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<USceneComponent> LeanRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<USpringArmComponent> SpringArm;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<UApexVehicleFXComponent> FX;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<UApexEngineAudioComponent> EngineAudio;
+
+private:
+	// ------------------------------------------------------------------ per-tick frame cache
+	struct FFrame
+	{
+		float Dt = 0.f;
+		float Now = 0.f;
+		FTransform TM;
+		FVector Loc, Fwd, Right, Up;
+		FVector Vel, AngVelDeg;
+		FVector GroundN = FVector::UpVector;
+		FVector FwdG = FVector::ForwardVector, RightG = FVector::RightVector;
+		float Speed = 0.f, FwdSpeed = 0.f, LatSpeed = 0.f;
+		float GroundedFrac = 0.f;
+	};
+
+	// setup / visuals
+	void ApplyDefaultSpecIfNeeded();
+	void ClearVisuals();
+	void BuildVisuals();
+	void BuildPlaceholderBody();
+	void BuildImportedBody(UStaticMesh* Mesh);
+	void BuildWheels(UStaticMesh* ImportedWheel);
+	UStaticMeshComponent* AddPart(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Loc, const FVector& SizeCm, const FRotator& Rot, UMaterialInterface* Mat);
+	UStaticMeshComponent* AddBox(const FVector& LocGround, const FVector& SizeCm, UMaterialInterface* Mat, const FRotator& Rot = FRotator::ZeroRotator);
+	UStaticMesh* GetCube() const;
+	UStaticMesh* GetCylinder() const;
+	UStaticMesh* GetSphere() const;
+	void ApplyCameraPreset(bool bSnap);
+	void ResetDynamicState();
+
+	// simulation
+	void BuildFrame(FFrame& F, float Dt) const;
+	void UpdateSuspension(FFrame& F);
+	void UpdateAirState(FFrame& F);
+	void UpdateNitro(const FFrame& F);
+	void FireShockwave(const FFrame& F);
+	void ApplyGroundForces(FFrame& F);
+	void ApplyDriftForces(FFrame& F, float VTopEff);
+	void UpdateDriftState(const FFrame& F);
+	void EndDrift(bool bPayout);
+	void FlushDriftChain(bool bPayout);
+	void ApplyAirControl(const FFrame& F);
+	void ApplyIdleHold(const FFrame& F);
+	void UpdateProximity(const FFrame& F);
+	void RefreshProximityList(const FFrame& F);
+	void UpdateAutoRespawn(const FFrame& F);
+	void UpdateWreck(const FFrame& F);
+	void UpdateGhost(const FFrame& F);
+	void UpdateVisuals(const FFrame& F);
+	void UpdateCamera(const FFrame& F);
+	void UpdateEngineRPM(const FFrame& F);
+	void UpdateSlowMo();
+	float ComputeEffectiveTopSpeed() const;
+	float LateralAccelLimit(float Speed) const;
+	float DriftChainMultiplier() const { return FMath::Min(1.f + 0.5f * (float)FMath::Max(DriftChainCount - 1, 0), 3.f); }
+
+	// events / collisions
+	void HandleVehicleHit(AApexVehicle* Other, const FHitResult& Hit);
+	void HandleTrafficHit(AActor* Traffic, const FHitResult& Hit);
+	void HandleWorldHit(const FVector& NormalImpulse, const FHitResult& Hit);
+	void RegisterTakedown(AActor* Victim, bool bRival);
+	bool WasRecentVictim(const AActor* Actor, float Now, float Window) const;
+	void AddRecentVictim(AActor* Actor, float Now);
+	FApexProximityEntry* FindProximity(const AActor* Actor);
+	void FireScore(EApexScoreEvent Event, float Value);
+	void StartSlowMo(float Dilation, float RealSeconds);
+	void RespawnNow(float SpeedKmh);
+	bool ComputeRespawnTransform(FTransform& OutT);
+	void RestoreCameraAfterWreck();
+	AApexTrack* GetTrack();
+
+	// ------------------------------------------------------------------ data
+	UPROPERTY() FApexCarSpec Spec;
+	FLinearColor Paint = FLinearColor::White;
+	bool bIsPlayer = false;
+	bool bSpecApplied = false;
+	bool bPreviewMode = false;
+	float PreviewSpinDegPerSec = 0.f;
+
+	// engine basic shapes (constructor references so they are cooked)
+	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
+	UPROPERTY() TObjectPtr<UPhysicalMaterial> BodyPhysMat;
+
+	// runtime-built visuals
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> BuiltComponents;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> WheelSteerNodes;
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> WheelSpinNodes;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PaintMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlassMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TrimMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TireMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RimMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> AccentMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HeadlightMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TaillightMID;
+
+	TWeakObjectPtr<AApexTrack> CachedTrack;
+	float TrackLookupCooldown = 0.f;
+
+	// geometry (cm, body-local; actor origin = box centre)
+	float BodyLength = 460.f, BodyWidth = 200.f, BodyHeight = 115.f;
+	float WheelRadius = 36.f, TireWidth = 28.f;
+	float BoxHalfZ = 25.f;
+	float GroundZ = -43.f;          // local Z of the ground plane at rest
+	float WheelRestZ = -7.f;        // local Z of the wheel centre at rest
+	FApexWheelState Wheels[4];
+	FCollisionQueryParams TraceParams;
+
+	// tuning derived from spec
+	float Mass = 1400.f;
+	float TopSpeedCms = 7778.f;
+	float LaunchAccel = 900.f;      // A0 of the drive curve, cm/s^2
+	float NitroAccel = 700.f;
+	float NitroBurnPerSec = 0.22f;
+	float GripRate = 10.f;
+	float YawResponse = 11.f;
+	float MaxDriftAngle = 35.f;
+	float TopSpeedMultiplier = 1.f;
+
+	// inputs
+	float ThrottleInput = 0.f, SteerInput = 0.f, BrakeInput = 0.f, AirRollInput = 0.f;
+	bool bHandbrakeInput = false, bNitroHeldInput = false;
+	bool bInputEnabled = true;
+	float SteerSmoothed = 0.f;
+
+	// ground / air
+	int32 NumWheelsOnGround = 0;
+	bool bIsAirborne = false;
+	float AirTime = 0.f;            // time with no wheels on the ground
+	float GroundedTime = 0.f;
+	float AirRollAccum = 0.f, AirYawAccum = 0.f;
+	float AirSpinAssistTimer = 0.f;
+	float LastLandingSpeed = 0.f;
+	float LastLandingTime = -100.f;
+	FVector PrevVelocity = FVector::ZeroVector;
+	FVector SmoothedLocalAccel = FVector::ZeroVector;
+
+	// drift
+	bool bDrifting = false;
+	float DriftDir = 0.f;
+	float SlipAngleDeg = 0.f;
+	float DriftTime = 0.f;
+	float DriftCounterSteerTime = 0.f;
+	float DriftNeutralTime = 0.f;
+	float DriftCooldown = 0.f;
+	float DriftRecoverTimer = 0.f;
+	float DriftSegmentScore = 0.f;
+	float DriftChainScore = 0.f;
+	int32 DriftChainCount = 0;
+	float DriftChainTimer = 0.f;
+
+	// nitro
+	float NitroAmount = 0.f;
+	EApexNitroTier NitroTier = EApexNitroTier::Off;
+	bool bPrevNitroHeld = false;
+	float NitroBurnTime = 0.f;
+	float NitroReleaseTime = -100.f;
+	float ShockwaveTimer = 0.f;
+	float NitroBonusSmoothed = 0.f;
+
+	// boost pad / slipstream
+	float BoostPadTimer = 0.f;
+	float BoostPadExtraCms = 0.f;
+	bool bSlipstreaming = false;
+	float SlipstreamTime = 0.f;
+	float SlipstreamLostTime = 0.f;
+	bool bSlipstreamEventFired = false;
+	float SlipstreamBonus = 0.f;
+
+	// wreck / respawn / ghost
+	bool bWrecked = false;
+	float WreckTimer = 0.f;
+	float PreWreckSpeedKmh = 0.f;
+	bool bGhosted = false;
+	float GhostTimer = 0.f;         // > 0 counts down to auto-unghost; <= 0 = manual
+	float GhostFlashTimer = 0.f;
+	bool bGhostFlashVisible = true;
+	float RespawnCooldown = 0.f;
+	float UpsideDownTimer = 0.f, StuckTimer = 0.f, OffTrackTimer = 0.f;
+	float OffTrackCheckTimer = 0.f;
+	float LastGoodTimer = 0.f;
+	bool bHasLastGood = false;
+	FVector LastGoodLocation = FVector::ZeroVector;
+	FTransform LastGoodTransform = FTransform::Identity;
+	bool bCameraHeld = false;
+	FVector HeldCameraLocation = FVector::ZeroVector;
+
+	// collisions
+	FVector PreHitVelocity = FVector::ZeroVector;     // cached in Tick before physics runs
+	FVector PreHitAngularVelocity = FVector::ZeroVector;
+	float LastWallDeflectTime = -100.f;
+	float LastTakedownTime = -100.f;
+	int32 TakedownCombo = 0;
+	FApexRecentVictim RecentVictims[8];
+	int32 RecentVictimCursor = 0;
+
+	// proximity
+	TArray<FApexProximityEntry> Proximity;
+	float ProximityRefreshTimer = 0.f;
+
+	// slow-mo (player only)
+	bool bOwnsSlowMo = false;
+	float SlowMoRealRemaining = 0.f;
+
+	// camera
+	EApexCameraPreset CameraPreset = EApexCameraPreset::ChaseNear;
+	float BaseArmLength = 560.f;
+	float CameraBasePitch = -9.f;
+	float CameraInterpSpeed = 9.f;
+	FRotator CameraRotation = FRotator::ZeroRotator;
+	bool bCameraRotationInit = false;
+
+	// visuals
+	float EngineRPM01 = 0.f;
+	float TaillightLevel = -1.f;
+};

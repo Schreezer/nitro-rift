@@ -1,0 +1,202 @@
+// NEON APEX — procedural scenery around a track (system 3: track & world).
+//
+// Spawned by AApexTrack::BuildTrack, which then calls BuildForTrack(this). Everything is placed relative to the
+// track's precomputed samples and NEVER on a road (every prop is checked against the 2D footprint of all roads):
+//  - terrain: a tiled height-field mesh with collision. Roads shape it with fill (embankment) and cut slopes,
+//    lower roads always win at crossings, tunnels get covered, jump gaps get a ravine (canyon), water rects get a
+//    seabed with quay walls (harbor). A far ground ring carries it to the horizon.
+//  - water planes (harbor);
+//  - harbor: instanced towers with emissive window bands, abstract neon glyph signs (no text, no brands),
+//    quay cranes, a crane gantry straddling the barrel-roll ramp, container yards with flood masts, a far skyline;
+//  - canyon: mesas and buttes with caprock, cliff blocks along the ledge shortcut, rock pillars framing the jump
+//    ravines, a rock arch over each barrel roll, rocks, cacti;
+//  - both: light poles on the wall tops (emissive heads; only poles near the start get real point lights) and
+//    roadside neon glyph boards.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ApexScenery.generated.h"
+
+class AApexTrack;
+class USceneComponent;
+class UStaticMesh;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
+struct FApexTrackLayout;
+struct FApexTrackTheme;
+
+/** One road sample as the scenery sees it (2D + height). Plain data. */
+struct FApexSceneryRoadPoint
+{
+	FVector2D P = FVector2D::ZeroVector;
+	FVector2D Right2D = FVector2D(0.f, 1.f);
+	FVector2D Fwd2D = FVector2D(1.f, 0.f);
+	float Z = 0.f;
+	float HalfWidth = 900.f;
+	float Edge = 1200.f;       // half width + wall + shoulder: terrain is flat to the road out to here
+	float BankSlope = 0.f;     // dZ per cm of lateral offset (right +)
+	float FillTaper = 1.f;     // harbor: embankments fade out as the road climbs onto a viaduct
+	float RoofZ = 0.f;         // tunnels: terrain must stay above this
+	float Curvature = 0.f;
+	int32 Road = 0;
+	int32 Index = 0;           // sample index on its road
+	uint8 Kind = 0;            // 0 shapes terrain, 1 jump gap, 2 tunnel, 3 viaduct (does not shape terrain)
+};
+
+/** A ravine cut across the road under a jump gap. */
+struct FApexSceneryRavine
+{
+	FVector2D Center = FVector2D::ZeroVector;
+	FVector2D Fwd = FVector2D(1.f, 0.f);
+	float HalfLength = 3000.f;   // along the road (half the gap)
+	float HalfLateral = 15000.f; // across the road
+	float FloorZ = -3000.f;
+	float RoadZ = 0.f;
+	float RoadHalfWidth = 1200.f;
+};
+
+/** A point on a quay edge (harbor), used to stand cranes on. */
+struct FApexSceneryQuaySpot
+{
+	FVector2D P = FVector2D::ZeroVector;      // on the water edge
+	FVector2D LandNormal = FVector2D(0.f, 1.f);
+	FVector2D Along = FVector2D(1.f, 0.f);
+};
+
+UCLASS()
+class NEONAPEX_API AApexScenery : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AApexScenery();
+
+	/** Build everything for this track (clears a previous build). The track must be built. */
+	void BuildForTrack(const AApexTrack* Track);
+	void ClearScenery();
+
+	/** Terrain height at an XY location, cm (valid after BuildForTrack; clamps to the terrain edge). */
+	float GetGroundHeight(const FVector2D& XY) const;
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Scenery") TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> CylinderMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> SphereMesh;
+
+	UPROPERTY() TArray<TObjectPtr<UActorComponent>> Generated;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Materials;   // keeps every MID alive
+
+private:
+	// ------------------------------------------------------------------ build steps
+	void CreateMaterials(const FApexTrackTheme& Theme);
+	void GatherRoadPoints(const AApexTrack* Track);
+	void BuildRoadGrid();
+	void BuildCoarseFields();
+	void BuildTerrain();
+	void BuildGroundRing();
+	void BuildWater();
+	void BuildHarbor(const AApexTrack* Track);
+	void BuildCanyon(const AApexTrack* Track);
+	void BuildBarrelRollLandmarks(const AApexTrack* Track);
+	void BuildLightPoles(const AApexTrack* Track);
+	void BuildRoadsideGlyphs(const AApexTrack* Track);
+	void FlushInstances();
+
+	// ------------------------------------------------------------------ terrain / placement queries
+	float TerrainHeight(const FVector2D& XY) const;          // full shaped height (used to fill the grid)
+	float NaturalHeight(const FVector2D& XY) const;          // before roads shape it
+	float CoarseDistAt(const FVector2D& XY) const;           // approx. distance to the nearest road edge
+	float CoarseBaseAt(const FVector2D& XY) const;           // smoothed road height (canyon terrain follows it)
+	float SampleCoarse(const TArray<float>& Field, const FVector2D& XY) const;
+	float WaterWeight(const FVector2D& XY) const;            // 1 in water, 0 on land (10 m quay ramp outside)
+	bool InWater(const FVector2D& XY, float Margin) const;
+	float WaterEdgeDistance(const FVector2D& XY) const;      // 0 in water
+	/** Min over all roads of (2D distance - half width - wall); SearchRadius if nothing is that close. */
+	float RoadClearance(const FVector2D& XY, float SearchRadius, int32* OutNearest = nullptr) const;
+	/** True if an oriented rectangle (centre, X axis, half sizes) keeps Margin clear of every road. */
+	bool FootprintClear(const FVector2D& Center, const FVector2D& AxisX, float HalfX, float HalfY, float Margin) const;
+	bool NearTrackFeature(const AApexTrack* Track, int32 Road, float Distance, float Margin) const;
+	bool TryOccupy(const FVector2D& Center, float Radius);
+	bool IsOccupied(const FVector2D& Center) const;
+	template <typename FuncType> void ForEachRoadPoint(const FVector2D& XY, float Radius, FuncType&& Fn) const;
+
+	// ------------------------------------------------------------------ instancing helpers
+	UInstancedStaticMeshComponent* GetISM(UStaticMesh* Mesh, UMaterialInterface* Material, bool bCollision, bool bShadow, float CullDistance);
+	void AddMesh(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Xform, bool bCollision = false, bool bShadow = true, float CullDistance = 0.f);
+	void AddBox(UMaterialInterface* Material, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision = false, bool bShadow = true, float CullDistance = 0.f);
+	void AddBeam(UMaterialInterface* Material, const FVector& A, const FVector& B, float Thickness, bool bCollision = false, bool bShadow = true);
+	void AddCylinder(UMaterialInterface* Material, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision = false, bool bShadow = true, float CullDistance = 0.f);
+	void AddGlyph(const FVector& Center, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking);
+	void AddBuilding(const FVector2D& Center, float YawDeg, float SizeX, float SizeY, float Height, bool bFrontRow, const FVector2D& FacingRoad, bool bFar);
+	void AddCrane(const FVector& Base, const FVector& Along, const FVector& BoomDir, float Span, float Height);
+	void AddContainerYard(const FVector2D& Center, const FVector2D& Along, int32 Rows, int32 Cols);
+	void AddMesa(const FVector2D& Center, float Radius, float Height, bool bButte, bool bFar, bool bCollision);
+	UProceduralMeshComponent* NewMesh(const TCHAR* BaseName, bool bCollision);
+	UMaterialInstanceDynamic* MakeGlowMat(const FLinearColor& Color, float Strength);
+	UMaterialInstanceDynamic* MakePaintMat(const FLinearColor& Color, float Metallic, float Roughness);
+
+	// ------------------------------------------------------------------ state
+	const FApexTrackLayout* Layout = nullptr;
+	FRandomStream Rng;
+	float WallThickness = 45.f;
+	float TunnelHeight = 760.f;
+
+	TArray<FApexSceneryRoadPoint> RoadPoints;
+	TArray<FApexSceneryRavine> Ravines;
+	TArray<FApexSceneryQuaySpot> QuaySpots;
+	float MaxEdge = 1500.f;
+
+	// dense spatial grid over road points (CSR layout)
+	FVector2D GridOrigin = FVector2D::ZeroVector;
+	float GridCell = 4000.f;
+	int32 GridNX = 0;
+	int32 GridNY = 0;
+	TArray<int32> CellStart;
+	TArray<int32> CellItems;
+
+	// coarse fields (50 m)
+	FVector2D CoarseOrigin = FVector2D::ZeroVector;
+	float CoarseCell = 5000.f;
+	int32 CoarseNX = 0;
+	int32 CoarseNY = 0;
+	TArray<float> CoarseDist;
+	TArray<float> CoarseBase;
+
+	// terrain height grid
+	FBox2D TerrainBounds = FBox2D(ForceInit);
+	FVector2D TerrainOrigin = FVector2D::ZeroVector;
+	float TerrainSpacing = 1000.f;
+	int32 TerrainNX = 0;
+	int32 TerrainNY = 0;
+	TArray<float> Heights;
+
+	// prop occupancy (10 m cells)
+	TSet<FIntPoint> Occupied;
+
+	// instancing (components are owned through Generated)
+	TMap<UInstancedStaticMeshComponent*, TArray<FTransform>> Pending;
+	TMap<FString, UInstancedStaticMeshComponent*> ISMCache;
+	int32 NumPointLights = 0;
+
+	// shared materials (also referenced from Materials)
+	UPROPERTY() TObjectPtr<UMaterialInterface> GroundMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> WaterMat;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> GlowMats;      // primary, secondary, accent, warm white
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> WindowMats;    // warm, cool (dim window bands)
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> BuildingMats;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> RockMats;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> ContainerMats;
+	UPROPERTY() TObjectPtr<UMaterialInterface> DarkMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> ConcreteMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> CraneMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> CactusMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> BeaconMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> LampMat;
+};

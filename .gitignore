@@ -16,3 +16,4 @@ Game/.idea/
 Game/*.code-workspace
 Packaged/
 .DS_Store
+__pycache__/

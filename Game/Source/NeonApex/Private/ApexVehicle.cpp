@@ -1,0 +1,2649 @@
+// NEON APEX — arcade vehicle (system 1). See ApexVehicle.h and docs/ARCHITECTURE.md section 1.
+#include "ApexVehicle.h"
+
+#include "ApexCatalog.h"
+#include "ApexTrack.h"
+#include "ApexTrafficCar.h"
+#include "ApexVehicleFXComponent.h"
+#include "ApexEngineAudioComponent.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/PrimitiveComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/EngineTypes.h"
+#include "Engine/HitResult.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "UObject/ConstructorHelpers.h"
+
+// =====================================================================================================
+// Tuning. Units: cm, s, deg. Everything is per unit mass (accelerations) so cars of any mass behave alike;
+// mass only matters for collisions and takedown momentum.
+// =====================================================================================================
+namespace ApexVeh
+{
+	constexpr float Gravity = 980.f;
+
+	// suspension
+	constexpr float SuspTravel = 30.f;            // spring length, cm
+	constexpr float StaticCompression = 7.f;      // compression at 1 g -> ~1.9 Hz ride, firm and planted
+	constexpr float SpringK = Gravity / StaticCompression;     // accel per cm of compression
+	constexpr float DampingRatio = 0.55f;
+	constexpr float MaxSpringAccelPerWheel = 6.f * Gravity;
+	constexpr float BumpStopStart = 0.88f * SuspTravel;
+	constexpr float BumpStopK = 5.f * SpringK;
+
+	// gravity shaping
+	constexpr float GroundExtraDown = 0.25f * Gravity;      // constant extra stick on the ground
+	constexpr float GroundSpeedDownAtTop = 1.0f * Gravity;  // extra downforce at top speed (scales with v^2)
+	constexpr float AirGravityScale = 0.85f;                // jumps hang a little
+
+	// drive
+	constexpr float DriveCurveExponent = 2.8f;    // higher = keeps pulling closer to top speed
+	constexpr float BrakeDecel = 1.45f * Gravity;
+	constexpr float ReverseMaxCms = 45.f * ApexConst::KmhToCms;
+	constexpr float RollingDrag = 55.f;
+	constexpr float EngineBrake = 110.f;
+	constexpr float CoastAirDragAtTop = 0.12f * Gravity;
+	constexpr float OverspeedPull = 0.7f;         // 1/s, how fast we bleed back to top speed after a boost
+
+	// steering
+	constexpr float MinTurnRadius = 520.f;
+	constexpr float SteerRateIn = 5.5f;           // input units / s
+	constexpr float SteerRateOut = 9.f;
+
+	// drift
+	constexpr float DriftMinSpeed = 70.f * ApexConst::KmhToCms;
+	constexpr float DriftExitSpeed = 48.f * ApexConst::KmhToCms;
+	constexpr float DriftMinAngle = 14.f;
+	constexpr float DriftMaxPathRate = 1.05f;     // rad/s
+	constexpr float DriftMaxLatAccel = 3.4f * Gravity;
+	constexpr float DriftSlipGain = 5.f;          // (deg/s)/deg
+	constexpr float DriftYawResponse = 11.f;
+	constexpr float DriftDragPerSec = 0.035f;     // fraction of speed per second at max angle
+	constexpr float DriftNitroPerSec = 0.06f;
+	constexpr float DriftScorePerSec = 260.f;
+	constexpr float DriftChainWindow = 1.25f;
+	constexpr float DriftMinPayout = 120.f;
+
+	// nitro
+	constexpr float NitroBonusNormal = 0.25f;
+	constexpr float NitroBonusPerfect = 0.35f;
+	constexpr float NitroBonusShockwave = 0.50f;
+	constexpr float PerfectWindowOpen = 0.40f;
+	constexpr float PerfectWindowClose = 0.75f;
+	constexpr float ShockwaveDuration = 2.2f;
+	constexpr float ShockwaveKick = 30.f * ApexConst::KmhToCms;
+	constexpr float ShockwaveRadius = 1200.f;
+	constexpr float ShockwaveWreckRadius = 700.f;
+
+	// rewards
+	constexpr float NitroNearMiss = 0.08f;
+	constexpr float NitroAirPerSec = 0.05f;
+	constexpr float NitroBarrelRoll = 0.20f;
+	constexpr float NitroFlatSpin = 0.15f;
+	constexpr float NitroTakedown = 0.25f;
+	constexpr float NitroSlipPerSec = 0.04f;
+
+	// air
+	constexpr float AirborneDelay = 0.15f;
+	constexpr float BigAirTime = 1.2f;
+	constexpr float AirYawRate = 190.f;
+	constexpr float AirRollRate = 420.f;
+	constexpr float AirControlGain = 4.f;
+
+	// collisions
+	constexpr float TakedownMinSpeed = 80.f * ApexConst::KmhToCms;
+	constexpr float TakedownMinClosing = 400.f;
+	constexpr float WallWreckSpeed = 2400.f;      // ~86 km/h straight into a wall
+	constexpr float WallWreckCos = 0.8f;
+	constexpr float AssumedTrafficMass = 1300.f;
+
+	// near miss / slipstream
+	constexpr float NearMissLateral = 350.f;
+	constexpr float NearMissVertical = 300.f;
+	constexpr float NearMissRelSpeed = 40.f * ApexConst::KmhToCms;
+	constexpr float NearMissMinSpeed = 60.f * ApexConst::KmhToCms;
+	constexpr float NearMissCooldown = 1.5f;
+	constexpr float SlipMaxDist = 2500.f;
+	constexpr float SlipMaxLateral = 400.f;
+	constexpr float SlipMinSpeed = 100.f * ApexConst::KmhToCms;
+	constexpr float ProximityRadius = 8000.f;
+	constexpr float ProximityRefresh = 0.5f;
+
+	// wreck / respawn
+	constexpr float WreckDuration = 2.0f;
+	constexpr float GhostDuration = 1.5f;
+	constexpr float AutoRespawnUpsideDown = 2.5f;
+	constexpr float AutoRespawnStuck = 2.5f;
+	constexpr float AutoRespawnOffTrack = 3.0f;
+
+	FORCEINLINE float SafeDiv(float A, float B) { return FMath::Abs(B) > KINDA_SMALL_NUMBER ? A / B : 0.f; }
+}
+
+// =====================================================================================================
+// Construction
+// =====================================================================================================
+
+AApexVehicle::AApexVehicle()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+
+	AutoPossessPlayer = EAutoReceiveInput::Disabled;
+	AutoPossessAI = EAutoPossessAI::Disabled;
+	// Never let a controller rotate the physics body.
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationRoll = false;
+
+	Body = CreateDefaultSubobject<UBoxComponent>(TEXT("Body"));
+	RootComponent = Body;
+	Body->SetBoxExtent(FVector(230.f, 94.f, 25.f), false);
+	Body->SetCollisionProfileName(TEXT("ApexVehicle"));
+	Body->SetSimulatePhysics(true);
+	Body->SetEnableGravity(true);
+	Body->SetNotifyRigidBodyCollision(true);
+	Body->SetGenerateOverlapEvents(true);
+	Body->SetUseCCD(true);
+	Body->SetLinearDamping(0.01f);
+	Body->SetAngularDamping(0.3f);
+	Body->SetCanEverAffectNavigation(false);
+	Body->BodyInstance.InertiaTensorScale = FVector(1.5f, 1.25f, 1.0f); // resists collision-induced rolls
+	Body->SetHiddenInGame(true);
+
+	VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
+	VisualRoot->SetupAttachment(Body);
+
+	LeanRoot = CreateDefaultSubobject<USceneComponent>(TEXT("LeanRoot"));
+	LeanRoot->SetupAttachment(VisualRoot);
+
+	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm->SetupAttachment(Body);
+	SpringArm->SetUsingAbsoluteRotation(true);      // we drive the rotation: level through barrel rolls
+	SpringArm->bUsePawnControlRotation = false;
+	SpringArm->bInheritPitch = false;
+	SpringArm->bInheritYaw = false;
+	SpringArm->bInheritRoll = false;
+	SpringArm->TargetArmLength = 560.f;
+	SpringArm->TargetOffset = FVector(0.f, 0.f, 165.f);
+	SpringArm->bEnableCameraLag = true;
+	SpringArm->CameraLagSpeed = 13.f;
+	SpringArm->CameraLagMaxDistance = 220.f;
+	SpringArm->bEnableCameraRotationLag = false;
+	SpringArm->bDoCollisionTest = true;
+	SpringArm->ProbeSize = 14.f;
+	SpringArm->ProbeChannel = ECC_Camera;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
+	Camera->bUsePawnControlRotation = false;
+	Camera->SetFieldOfView(90.f);
+
+	FX = CreateDefaultSubobject<UApexVehicleFXComponent>(TEXT("VehicleFX"));
+
+	EngineAudio = CreateDefaultSubobject<UApexEngineAudioComponent>(TEXT("EngineAudio"));
+	EngineAudio->SetupAttachment(Body);
+
+	// Engine basic shapes are always present; referencing them here also makes sure they get cooked.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(ApexConst::CubeMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(ApexConst::CylinderMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(ApexConst::SphereMesh);
+	CubeMesh = CubeFinder.Object;
+	CylinderMesh = CylinderFinder.Object;
+	SphereMesh = SphereFinder.Object;
+
+	Proximity.Reserve(48);
+}
+
+void AApexVehicle::BeginPlay()
+{
+	Super::BeginPlay();
+
+	TraceParams = FCollisionQueryParams(SCENE_QUERY_STAT(ApexWheelTrace), false, this);
+	TraceParams.bReturnPhysicalMaterial = false;
+
+	if (Body)
+	{
+		Body->OnComponentHit.AddDynamic(this, &AApexVehicle::OnBodyHit);
+	}
+	// SetupFromSpec is normally called right after spawning; if nobody does (car dropped into a map by hand),
+	// the first Tick applies the first catalog car.
+}
+
+void AApexVehicle::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (bOwnsSlowMo)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		bOwnsSlowMo = false;
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AApexVehicle::ApplyDefaultSpecIfNeeded()
+{
+	if (!bSpecApplied)
+	{
+		const FApexCarSpec& Default = ApexCatalog::GetCar(0);
+		SetupFromSpec(Default, Default.DefaultPaint, false);
+	}
+}
+
+// =====================================================================================================
+// Setup
+// =====================================================================================================
+
+void AApexVehicle::SetupFromSpec(const FApexCarSpec& InSpec, const FLinearColor& InPaint, bool bInIsPlayerCar)
+{
+	using namespace ApexVeh;
+
+	Spec = InSpec;
+	Paint = InPaint;
+	bIsPlayer = bInIsPlayerCar;
+	bSpecApplied = true;
+
+	// ---- geometry
+	BodyLength = FMath::Max(Spec.BodyExtent.X, 250.f);
+	BodyWidth = FMath::Max(Spec.BodyExtent.Y, 140.f);
+	BodyHeight = FMath::Max(Spec.BodyExtent.Z, 80.f);
+	WheelRadius = FMath::Clamp(Spec.WheelRadius, 22.f, 60.f);
+	TireWidth = WheelRadius * 0.78f;
+	BoxHalfZ = BodyHeight * 0.22f;
+	GroundZ = -BoxHalfZ - 0.5f * WheelRadius;
+	WheelRestZ = GroundZ + WheelRadius;
+
+	const float AttachZ = WheelRestZ + SuspTravel - StaticCompression;
+	const float FrontX = BodyLength * (Spec.BodyStyle == EApexBodyStyle::Hatch ? 0.35f : 0.33f);
+	const float RearX = -BodyLength * (Spec.BodyStyle == EApexBodyStyle::Muscle ? 0.31f : 0.33f);
+	const float WheelY = BodyWidth * 0.5f - TireWidth * 0.5f + 1.f;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		W = FApexWheelState();
+		W.bFront = i < 2;
+		W.bLeft = (i % 2) == 0;
+		W.AttachLocal = FVector(W.bFront ? FrontX : RearX, W.bLeft ? -WheelY : WheelY, AttachZ);
+		W.VisualZ = WheelRestZ;
+	}
+
+	// ---- physics body
+	if (Body)
+	{
+		Body->SetBoxExtent(FVector(BodyLength * 0.5f, BodyWidth * 0.47f, BoxHalfZ), true);
+		Mass = FMath::Max(Spec.MassKg, 300.f);
+		Body->SetMassOverrideInKg(NAME_None, Mass, true);
+		Body->SetCenterOfMass(FVector(0.f, 0.f, -BoxHalfZ * 0.6f)); // UE-API-CHECK: SetCenterOfMass(FVector Offset, FName Bone) still on UPrimitiveComponent in 5.8
+
+		if (!BodyPhysMat)
+		{
+			// Low friction body so wall scrapes and wreck tumbles slide instead of grabbing. Wheels are raycasts,
+			// so this never affects grip.
+			BodyPhysMat = NewObject<UPhysicalMaterial>(this, TEXT("ApexBodyPhysMat"));
+			BodyPhysMat->Friction = 0.12f;
+			BodyPhysMat->Restitution = 0.12f;
+			BodyPhysMat->bOverrideFrictionCombineMode = true;           // UE-API-CHECK: UPhysicalMaterial combine-mode fields in 5.8
+			BodyPhysMat->FrictionCombineMode = EFrictionCombineMode::Min;
+		}
+		Body->SetPhysMaterialOverride(BodyPhysMat);
+	}
+
+	// ---- handling tuning from the spec
+	const float Handling = FMath::Clamp(Spec.Handling, 0.f, 1.f);
+	const float NitroStat = FMath::Clamp(Spec.Nitro, 0.f, 1.f);
+	TopSpeedCms = FMath::Max(Spec.TopSpeedKmh, 60.f) * ApexConst::KmhToCms;
+
+	// Solve the launch acceleration A0 of a(v) = A0 * (1 - (v/vtop)^p) so 0-100 km/h takes exactly Accel0To100 s.
+	{
+		const float V100 = FMath::Min(100.f * ApexConst::KmhToCms, TopSpeedCms * 0.9f);
+		constexpr int32 Steps = 200;
+		const float Dv = V100 / Steps;
+		double Integral = 0.0;
+		for (int32 s = 0; s < Steps; ++s)
+		{
+			const float V = (s + 0.5f) * Dv;
+			const float Shape = 1.f - FMath::Pow(V / TopSpeedCms, DriveCurveExponent);
+			Integral += Dv / FMath::Max(Shape, 0.05f);
+		}
+		LaunchAccel = (float)(Integral / FMath::Max(Spec.Accel0To100, 0.8f));
+	}
+
+	NitroAccel = 550.f + 320.f * NitroStat;                    // cm/s^2 on top of the drive curve
+	NitroBurnPerSec = 1.f / (3.0f + 2.5f * NitroStat);         // a full bar lasts 3.0..5.5 s
+	GripRate = 7.f + 6.f * Handling;
+	YawResponse = 7.f + 7.f * Handling;
+	MaxDriftAngle = 30.f + 8.f * Handling;
+
+	BuildVisuals();
+	ApplyCameraPreset(true);
+
+	const bool bUseCamera = bIsPlayer && !bPreviewMode;
+	if (SpringArm)
+	{
+		SpringArm->bDoCollisionTest = bUseCamera;
+		SpringArm->SetComponentTickEnabled(bUseCamera);
+	}
+	if (Camera)
+	{
+		if (bUseCamera) { Camera->Activate(); } else { Camera->Deactivate(); }
+	}
+
+	ResetDynamicState();
+}
+
+void AApexVehicle::ResetDynamicState()
+{
+	SteerSmoothed = 0.f;
+	NumWheelsOnGround = 0;
+	bIsAirborne = false;
+	AirTime = 0.f;
+	GroundedTime = 0.f;
+	AirRollAccum = AirYawAccum = 0.f;
+	AirSpinAssistTimer = 0.f;
+	bDrifting = false;
+	DriftDir = 0.f;
+	SlipAngleDeg = 0.f;
+	DriftSegmentScore = 0.f;
+	DriftRecoverTimer = 0.f;
+	UpsideDownTimer = StuckTimer = OffTrackTimer = 0.f;
+	PrevVelocity = FVector::ZeroVector;
+	SmoothedLocalAccel = FVector::ZeroVector;
+	bCameraRotationInit = false;
+	for (FApexWheelState& W : Wheels)
+	{
+		W.bGrounded = false;
+		W.bSkidding = false;
+		W.Compression = 0.f;
+	}
+}
+
+UStaticMesh* AApexVehicle::GetCube() const { return CubeMesh ? CubeMesh.Get() : ApexAssets::LoadMesh(ApexConst::CubeMesh); }
+UStaticMesh* AApexVehicle::GetCylinder() const { return CylinderMesh ? CylinderMesh.Get() : ApexAssets::LoadMesh(ApexConst::CylinderMesh); }
+UStaticMesh* AApexVehicle::GetSphere() const { return SphereMesh ? SphereMesh.Get() : ApexAssets::LoadMesh(ApexConst::SphereMesh); }
+
+void AApexVehicle::ClearVisuals()
+{
+	for (USceneComponent* C : BuiltComponents)
+	{
+		if (C)
+		{
+			C->DestroyComponent();
+		}
+	}
+	BuiltComponents.Reset();
+	WheelSteerNodes.Reset();
+	WheelSpinNodes.Reset();
+}
+
+UStaticMeshComponent* AApexVehicle::AddPart(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Loc, const FVector& SizeCm, const FRotator& Rot, UMaterialInterface* Mat)
+{
+	if (!Mesh || !Parent)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(Mesh);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetGenerateOverlapEvents(false);
+	C->SetCanEverAffectNavigation(false);
+	C->bReceivesDecals = false;
+	C->SetupAttachment(Parent);
+	C->SetRelativeLocationAndRotation(Loc, Rot);
+	C->SetRelativeScale3D(SizeCm / 100.f); // basic shapes are 100 cm
+	if (Mat)
+	{
+		C->SetMaterial(0, Mat);
+	}
+	C->RegisterComponent();
+	BuiltComponents.Add(C);
+	return C;
+}
+
+UStaticMeshComponent* AApexVehicle::AddBox(const FVector& LocGround, const FVector& SizeCm, UMaterialInterface* Mat, const FRotator& Rot)
+{
+	// LocGround.Z is measured from the ground plane, which keeps the style tables readable.
+	return AddPart(GetCube(), LeanRoot, FVector(LocGround.X, LocGround.Y, GroundZ + LocGround.Z), SizeCm, Rot, Mat);
+}
+
+void AApexVehicle::BuildVisuals()
+{
+	ClearVisuals();
+
+	PaintMID = ApexAssets::MakePaint(this, Paint, 0.65f, 0.22f);
+	GlassMID = ApexAssets::MakePaint(this, FLinearColor(0.01f, 0.014f, 0.03f), 0.9f, 0.04f);
+	TrimMID = ApexAssets::MakePaint(this, FLinearColor(0.018f, 0.018f, 0.022f), 0.3f, 0.55f);
+	TireMID = ApexAssets::MakePaint(this, FLinearColor(0.012f, 0.012f, 0.012f), 0.0f, 0.9f);
+	RimMID = ApexAssets::MakePaint(this, FLinearColor(0.42f, 0.44f, 0.48f), 0.95f, 0.18f);
+	AccentMID = ApexAssets::MakeGlow(this, Spec.AccentGlow, 14.f);
+	HeadlightMID = ApexAssets::MakeGlow(this, FLinearColor(1.f, 0.95f, 0.85f), 40.f);
+	TaillightMID = ApexAssets::MakeGlow(this, FLinearColor(1.f, 0.02f, 0.04f), 16.f);
+	TaillightLevel = -1.f;
+
+	UStaticMesh* ImportedBody = nullptr;
+	if (!Spec.BodyMesh.IsNull())
+	{
+		ImportedBody = Cast<UStaticMesh>(Spec.BodyMesh.TryLoad());
+	}
+	UStaticMesh* ImportedWheel = nullptr;
+	if (!Spec.WheelMesh.IsNull())
+	{
+		ImportedWheel = Cast<UStaticMesh>(Spec.WheelMesh.TryLoad());
+	}
+
+	if (ImportedBody)
+	{
+		BuildImportedBody(ImportedBody);
+	}
+	else
+	{
+		BuildPlaceholderBody();
+	}
+	BuildWheels(ImportedWheel);
+}
+
+void AApexVehicle::BuildImportedBody(UStaticMesh* Mesh)
+{
+	const FBoxSphereBounds B = Mesh->GetBounds();
+	const float SrcLen = FMath::Max(B.BoxExtent.X * 2.f, 1.f);
+	const float Scale = BodyLength / SrcLen;
+	const float BottomLocal = GroundZ + 0.35f * WheelRadius;
+	const FVector Loc(-B.Origin.X * Scale, -B.Origin.Y * Scale, BottomLocal - (B.Origin.Z - B.BoxExtent.Z) * Scale);
+
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(Mesh);
+	C->SetMobility(EComponentMobility::Movable);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetGenerateOverlapEvents(false);
+	C->SetCanEverAffectNavigation(false);
+	C->SetupAttachment(LeanRoot);
+	C->SetRelativeLocation(Loc);
+	C->SetRelativeScale3D(FVector(Scale));
+	// Repaint slots that look like body paint; keep the imported materials everywhere else.
+	const TArray<FName> Slots = C->GetMaterialSlotNames();
+	for (int32 i = 0; i < Slots.Num(); ++i)
+	{
+		const FString S = Slots[i].ToString();
+		if (S.Contains(TEXT("Paint")) || S.Contains(TEXT("Body")) || S.Contains(TEXT("Car")))
+		{
+			C->SetMaterial(i, PaintMID);
+		}
+	}
+	if (Slots.Num() == 1)
+	{
+		C->SetMaterial(0, PaintMID);
+	}
+	C->RegisterComponent();
+	BuiltComponents.Add(C);
+
+	// Keep the neon identity on imported cars: underglow strips.
+	const float L = BodyLength, W = BodyWidth, R = WheelRadius;
+	AddBox(FVector(0.f, -(W * 0.5f - 6.f), 0.42f * R), FVector(L * 0.62f, 3.f, 2.5f), AccentMID);
+	AddBox(FVector(0.f, (W * 0.5f - 6.f), 0.42f * R), FVector(L * 0.62f, 3.f, 2.5f), AccentMID);
+}
+
+void AApexVehicle::BuildPlaceholderBody()
+{
+	const float L = BodyLength, W = BodyWidth, H = BodyHeight, R = WheelRadius;
+	const float FloorW = W - 2.f * TireWidth - 10.f;
+
+	// Common: floor pan between the wheels (so the body never looks hollow from low angles).
+	AddBox(FVector(0.f, 0.f, 0.45f * R + 0.3f * R), FVector(L * 0.86f, FloorW, 0.6f * R), TrimMID);
+
+	auto SideStrips = [&](float Z, float Len)
+	{
+		AddBox(FVector(0.f, -(W * 0.5f + 1.f), Z), FVector(Len, 3.f, 3.f), AccentMID);
+		AddBox(FVector(0.f, (W * 0.5f + 1.f), Z), FVector(Len, 3.f, 3.f), AccentMID);
+	};
+	auto Headlights = [&](float X, float Z, float Wd, float Ht)
+	{
+		AddBox(FVector(X, -W * 0.30f, Z), FVector(4.f, Wd, Ht), HeadlightMID);
+		AddBox(FVector(X, W * 0.30f, Z), FVector(4.f, Wd, Ht), HeadlightMID);
+	};
+	auto Struts = [&](float X, float Z0, float Z1)
+	{
+		const float Ht = FMath::Max(Z1 - Z0, 2.f);
+		AddBox(FVector(X, -W * 0.28f, Z0 + Ht * 0.5f), FVector(5.f, 3.f, Ht), TrimMID);
+		AddBox(FVector(X, W * 0.28f, Z0 + Ht * 0.5f), FVector(5.f, 3.f, Ht), TrimMID);
+	};
+
+	switch (Spec.BodyStyle)
+	{
+	case EApexBodyStyle::Muscle:
+	{
+		const float SlabTop = R + 0.36f * H;
+		AddBox(FVector(0.f, 0.f, R + 0.18f * H), FVector(L, W, 0.36f * H), PaintMID);
+		// long hood with a scoop
+		AddBox(FVector(L * 0.22f, 0.f, SlabTop + 0.03f * H), FVector(L * 0.18f, W * 0.30f, 0.06f * H), TrimMID);
+		AddBox(FVector(L * 0.30f, 0.f, SlabTop + 0.03f * H), FVector(3.f, W * 0.26f, 0.04f * H), AccentMID);
+		// boxy cabin set back + roof
+		AddBox(FVector(-L * 0.12f, 0.f, SlabTop + 0.14f * H), FVector(L * 0.34f, W * 0.80f, 0.28f * H), GlassMID);
+		AddBox(FVector(-L * 0.13f, 0.f, SlabTop + 0.30f * H), FVector(L * 0.30f, W * 0.80f, 0.04f * H), PaintMID);
+		// twin neon stripes over the body
+		AddBox(FVector(L * 0.05f, -W * 0.08f, SlabTop + 0.4f), FVector(L * 0.85f, W * 0.06f, 1.f), AccentMID);
+		AddBox(FVector(L * 0.05f, W * 0.08f, SlabTop + 0.4f), FVector(L * 0.85f, W * 0.06f, 1.f), AccentMID);
+		// ducktail
+		AddBox(FVector(-L * 0.46f, 0.f, SlabTop + 0.04f * H), FVector(L * 0.08f, W * 0.96f, 0.05f * H), PaintMID, FRotator(10.f, 0.f, 0.f));
+		// bumpers
+		AddBox(FVector(L * 0.5f + 2.f, 0.f, R + 0.06f * H), FVector(6.f, W * 0.98f, 0.12f * H), TrimMID);
+		AddBox(FVector(-L * 0.5f - 2.f, 0.f, R + 0.06f * H), FVector(6.f, W * 0.98f, 0.12f * H), TrimMID);
+		SideStrips(R + 0.02f * H, L * 0.8f);
+		Headlights(L * 0.5f + 1.f, R + 0.26f * H, W * 0.18f, 0.07f * H);
+		AddBox(FVector(-L * 0.5f - 1.f, 0.f, R + 0.27f * H), FVector(4.f, W * 0.86f, 0.06f * H), TaillightMID);
+		break;
+	}
+	case EApexBodyStyle::Hatch:
+	{
+		const float SlabTop = R + 0.34f * H;
+		AddBox(FVector(0.f, 0.f, R + 0.17f * H), FVector(L, W, 0.34f * H), PaintMID);
+		// short sloped nose
+		AddBox(FVector(L * 0.36f, 0.f, SlabTop + 0.02f * H), FVector(L * 0.26f, W * 0.94f, 0.07f * H), PaintMID, FRotator(-8.f, 0.f, 0.f));
+		// tall long cabin + roof + roof spoiler
+		AddBox(FVector(-L * 0.10f, 0.f, SlabTop + 0.17f * H), FVector(L * 0.58f, W * 0.86f, 0.34f * H), GlassMID);
+		AddBox(FVector(-L * 0.10f, 0.f, SlabTop + 0.36f * H), FVector(L * 0.56f, W * 0.86f, 0.04f * H), PaintMID);
+		AddBox(FVector(-L * 0.40f, 0.f, SlabTop + 0.37f * H), FVector(L * 0.10f, W * 0.86f, 0.03f * H), PaintMID, FRotator(-8.f, 0.f, 0.f));
+		AddBox(FVector(-L * 0.36f, 0.f, SlabTop + 0.395f * H), FVector(L * 0.02f, W * 0.80f, 2.f), AccentMID);
+		// bumpers
+		AddBox(FVector(L * 0.5f + 2.f, 0.f, R + 0.05f * H), FVector(6.f, W * 0.96f, 0.10f * H), TrimMID);
+		AddBox(FVector(-L * 0.5f - 2.f, 0.f, R + 0.05f * H), FVector(6.f, W * 0.96f, 0.10f * H), TrimMID);
+		SideStrips(R + 0.02f * H, L * 0.78f);
+		Headlights(L * 0.5f + 1.f, R + 0.25f * H, W * 0.22f, 0.08f * H);
+		// vertical corner tail lights
+		AddBox(FVector(-L * 0.5f - 1.f, -W * 0.40f, SlabTop + 0.05f * H), FVector(4.f, W * 0.12f, 0.24f * H), TaillightMID);
+		AddBox(FVector(-L * 0.5f - 1.f, W * 0.40f, SlabTop + 0.05f * H), FVector(4.f, W * 0.12f, 0.24f * H), TaillightMID);
+		break;
+	}
+	case EApexBodyStyle::Prototype:
+	{
+		const float SlabTop = R + 0.22f * H;
+		// narrow tub + side pods over the wheels
+		AddBox(FVector(0.f, 0.f, R + 0.11f * H), FVector(L * 0.95f, W * 0.62f, 0.22f * H), PaintMID);
+		AddBox(FVector(-L * 0.02f, -(W * 0.5f - W * 0.09f), R + 0.14f * H), FVector(L * 0.84f, W * 0.18f, 0.28f * H), PaintMID);
+		AddBox(FVector(-L * 0.02f, (W * 0.5f - W * 0.09f), R + 0.14f * H), FVector(L * 0.84f, W * 0.18f, 0.28f * H), PaintMID);
+		// pointed nose + low front wing
+		AddBox(FVector(L * 0.40f, 0.f, SlabTop - 0.02f * H), FVector(L * 0.22f, W * 0.55f, 0.08f * H), PaintMID, FRotator(-9.f, 0.f, 0.f));
+		AddBox(FVector(L * 0.47f, 0.f, 0.55f * R), FVector(L * 0.09f, W * 1.0f, 0.03f * H), TrimMID);
+		AddBox(FVector(L * 0.47f + L * 0.045f, 0.f, 0.55f * R), FVector(2.f, W * 0.98f, 0.02f * H), AccentMID);
+		// bubble canopy
+		AddPart(GetSphere(), LeanRoot, FVector(L * 0.03f, 0.f, GroundZ + SlabTop + 0.06f * H), FVector(L * 0.36f, W * 0.42f, 0.34f * H), FRotator::ZeroRotator, GlassMID);
+		// shark fin with a glowing edge
+		AddBox(FVector(-L * 0.28f, 0.f, SlabTop + 0.19f * H), FVector(L * 0.32f, 4.f, 0.38f * H), PaintMID);
+		AddBox(FVector(-L * 0.28f, 0.f, SlabTop + 0.38f * H + 1.f), FVector(L * 0.30f, 5.f, 2.f), AccentMID);
+		// big rear wing on struts
+		const float WingZ = SlabTop + 0.34f * H;
+		AddBox(FVector(-L * 0.46f, 0.f, WingZ), FVector(L * 0.10f, W * 1.0f, 0.04f * H), TrimMID);
+		Struts(-L * 0.45f, SlabTop, WingZ);
+		SideStrips(R + 0.02f * H, L * 0.7f);
+		Headlights(L * 0.48f, R + 0.12f * H, W * 0.14f, 0.05f * H);
+		AddBox(FVector(-L * 0.5f - 1.f, 0.f, R + 0.16f * H), FVector(4.f, W * 0.70f, 0.05f * H), TaillightMID);
+		break;
+	}
+	case EApexBodyStyle::Wedge:
+	default:
+	{
+		const float SlabTop = R + 0.30f * H;
+		AddBox(FVector(0.f, 0.f, R + 0.15f * H), FVector(L, W, 0.30f * H), PaintMID);
+		// raked nose wedge and rear deck
+		AddBox(FVector(L * 0.33f, 0.f, SlabTop + 0.02f * H), FVector(L * 0.32f, W * 0.98f, 0.10f * H), PaintMID, FRotator(-10.f, 0.f, 0.f));
+		AddBox(FVector(-L * 0.33f, 0.f, SlabTop + 0.05f * H), FVector(L * 0.30f, W * 0.96f, 0.12f * H), PaintMID, FRotator(4.f, 0.f, 0.f));
+		// low canopy + roof
+		AddBox(FVector(-L * 0.04f, 0.f, SlabTop + 0.15f * H), FVector(L * 0.40f, W * 0.74f, 0.30f * H), GlassMID);
+		AddBox(FVector(-L * 0.06f, 0.f, SlabTop + 0.31f * H), FVector(L * 0.26f, W * 0.70f, 0.04f * H), PaintMID);
+		// rear wing on struts
+		const float WingZ = SlabTop + 0.24f * H;
+		AddBox(FVector(-L * 0.45f, 0.f, WingZ), FVector(L * 0.10f, W * 0.92f, 0.035f * H), TrimMID);
+		AddBox(FVector(-L * 0.45f - L * 0.05f, 0.f, WingZ), FVector(2.f, W * 0.90f, 0.03f * H), AccentMID);
+		Struts(-L * 0.44f, SlabTop + 0.08f * H, WingZ);
+		// diffuser
+		AddBox(FVector(-L * 0.49f, 0.f, R * 0.75f), FVector(L * 0.04f, W * 0.8f, 0.10f * H), TrimMID);
+		SideStrips(R + 0.02f * H, L * 0.78f);
+		Headlights(L * 0.5f + 1.f, R + 0.23f * H, W * 0.20f, 0.05f * H);
+		AddBox(FVector(-L * 0.5f - 1.f, 0.f, R + 0.24f * H), FVector(4.f, W * 0.82f, 0.05f * H), TaillightMID);
+		break;
+	}
+	}
+}
+
+void AApexVehicle::BuildWheels(UStaticMesh* ImportedWheel)
+{
+	const float R = WheelRadius;
+	const float D = 2.f * R;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FApexWheelState& W = Wheels[i];
+
+		USceneComponent* Steer = NewObject<USceneComponent>(this);
+		Steer->SetupAttachment(VisualRoot);
+		Steer->SetRelativeLocation(FVector(W.AttachLocal.X, W.AttachLocal.Y, WheelRestZ));
+		Steer->RegisterComponent();
+		BuiltComponents.Add(Steer);
+		WheelSteerNodes.Add(Steer);
+
+		USceneComponent* Spin = NewObject<USceneComponent>(this);
+		Spin->SetupAttachment(Steer);
+		Spin->RegisterComponent();
+		BuiltComponents.Add(Spin);
+		WheelSpinNodes.Add(Spin);
+
+		if (ImportedWheel)
+		{
+			const FBoxSphereBounds B = ImportedWheel->GetBounds();
+			const float SrcR = FMath::Max3(B.BoxExtent.X, B.BoxExtent.Z, 1.f);
+			const float S = R / SrcR;
+			// Assume the mesh axle is along Y with the face toward +Y; flip the left side so the face points out.
+			AddPart(ImportedWheel, Spin, -B.Origin * S, FVector(S * 100.f), W.bLeft ? FRotator(0.f, 180.f, 0.f) : FRotator::ZeroRotator, nullptr);
+			continue;
+		}
+
+		const FRotator Axle(0.f, 0.f, 90.f); // cylinder Z axis -> Y (axle)
+		const float Out = W.bLeft ? -1.f : 1.f;
+		AddPart(GetCylinder(), Spin, FVector::ZeroVector, FVector(D, D, TireWidth), Axle, TireMID);
+		AddPart(GetCylinder(), Spin, FVector(0.f, Out * 0.8f, 0.f), FVector(D * 0.66f, D * 0.66f, TireWidth + 1.5f), Axle, RimMID);
+		// glowing spoke bars: spinning wheels read clearly at night
+		AddPart(GetCube(), Spin, FVector(0.f, Out * 1.2f, 0.f), FVector(D * 0.60f, TireWidth + 3.f, R * 0.12f), FRotator::ZeroRotator, AccentMID);
+		AddPart(GetCube(), Spin, FVector(0.f, Out * 1.2f, 0.f), FVector(R * 0.12f, TireWidth + 3.f, D * 0.60f), FRotator::ZeroRotator, TrimMID);
+	}
+}
+
+// =====================================================================================================
+// Camera
+// =====================================================================================================
+
+void AApexVehicle::ApplyCameraPreset(bool bSnap)
+{
+	if (!SpringArm)
+	{
+		return;
+	}
+	const float SizeScale = FMath::Clamp(BodyLength / 460.f, 0.8f, 1.25f);
+	switch (CameraPreset)
+	{
+	case EApexCameraPreset::ChaseFar:
+		BaseArmLength = 820.f * SizeScale;
+		SpringArm->TargetOffset = FVector(0.f, 0.f, 235.f * SizeScale);
+		SpringArm->SetRelativeLocation(FVector::ZeroVector);
+		SpringArm->bEnableCameraLag = true;
+		SpringArm->CameraLagSpeed = 11.f;
+		SpringArm->CameraLagMaxDistance = 260.f;
+		CameraBasePitch = -11.f;
+		CameraInterpSpeed = 8.f;
+		break;
+	case EApexCameraPreset::Hood:
+		BaseArmLength = 0.f;
+		SpringArm->TargetOffset = FVector::ZeroVector;
+		SpringArm->SetRelativeLocation(FVector(BodyLength * 0.12f, 0.f, GroundZ + BodyHeight * 0.80f));
+		SpringArm->bEnableCameraLag = false;
+		CameraBasePitch = -3.f;
+		CameraInterpSpeed = 30.f;
+		break;
+	case EApexCameraPreset::ChaseNear:
+	default:
+		BaseArmLength = 560.f * SizeScale;
+		SpringArm->TargetOffset = FVector(0.f, 0.f, 165.f * SizeScale);
+		SpringArm->SetRelativeLocation(FVector::ZeroVector);
+		SpringArm->bEnableCameraLag = true;
+		SpringArm->CameraLagSpeed = 13.f;
+		SpringArm->CameraLagMaxDistance = 220.f;
+		CameraBasePitch = -9.f;
+		CameraInterpSpeed = 9.f;
+		break;
+	}
+	SpringArm->TargetArmLength = BaseArmLength;
+	if (bSnap)
+	{
+		bCameraRotationInit = false;
+	}
+}
+
+void AApexVehicle::CycleCamera()
+{
+	CameraPreset = (EApexCameraPreset)(((uint8)CameraPreset + 1) % 3);
+	ApplyCameraPreset(true);
+}
+
+// =====================================================================================================
+// Inputs and simple setters
+// =====================================================================================================
+
+void AApexVehicle::SetThrottle(float V) { ThrottleInput = FMath::Clamp(V, 0.f, 1.f); }
+void AApexVehicle::SetSteering(float V) { SteerInput = FMath::Clamp(V, -1.f, 1.f); }
+void AApexVehicle::SetBrake(float V) { BrakeInput = FMath::Clamp(V, 0.f, 1.f); }
+void AApexVehicle::SetHandbrake(bool b) { bHandbrakeInput = b; }
+void AApexVehicle::SetNitroHeld(bool b) { bNitroHeldInput = b; }
+void AApexVehicle::SetAirRoll(float V) { AirRollInput = FMath::Clamp(V, -1.f, 1.f); }
+
+void AApexVehicle::SetTopSpeedMultiplier(float Mult) { TopSpeedMultiplier = FMath::Clamp(Mult, 0.8f, 1.2f); }
+
+void AApexVehicle::SetInputEnabled(bool b)
+{
+	if (bInputEnabled == b)
+	{
+		return;
+	}
+	bInputEnabled = b;
+	if (!b)
+	{
+		if (NitroTier != EApexNitroTier::Shockwave)
+		{
+			NitroTier = EApexNitroTier::Off;
+		}
+		if (bDrifting)
+		{
+			EndDrift(true);
+		}
+		FlushDriftChain(true);
+	}
+	bPrevNitroHeld = false;
+}
+
+void AApexVehicle::AddNitro(float Amount01)
+{
+	if (bPreviewMode)
+	{
+		return;
+	}
+	NitroAmount = FMath::Clamp(NitroAmount + Amount01, 0.f, 1.f);
+}
+
+void AApexVehicle::ApplyBoostPad(float ExtraSpeedKmh, float Seconds)
+{
+	if (bPreviewMode || bWrecked)
+	{
+		return;
+	}
+	const float ExtraCms = FMath::Max(ExtraSpeedKmh, 0.f) * ApexConst::KmhToCms;
+	BoostPadExtraCms = FMath::Max(BoostPadExtraCms * (BoostPadTimer > 0.f ? 1.f : 0.f), ExtraCms);
+	BoostPadTimer = FMath::Max(BoostPadTimer, Seconds);
+	// Instant kick of ~40% of the extra speed along the heading; the rest comes from the raised cap + accel.
+	if (Body && Body->IsSimulatingPhysics())
+	{
+		const FVector Fwd = GetActorForwardVector();
+		Body->AddImpulse(Fwd * ExtraCms * 0.4f, NAME_None, true);
+	}
+	FireScore(EApexScoreEvent::BoostPad, ExtraSpeedKmh);
+}
+
+void AApexVehicle::AddAirSpin(const FVector& AngularVelDeg)
+{
+	if (bPreviewMode || bWrecked || !Body || !Body->IsSimulatingPhysics())
+	{
+		return;
+	}
+	Body->SetPhysicsAngularVelocityInDegrees(AngularVelDeg, true);
+	AirSpinAssistTimer = 1.6f; // suspend air auto-levelling / damping so the spin carries through
+}
+
+float AApexVehicle::GetSpeedKmh() const
+{
+	return Body ? Body->GetPhysicsLinearVelocity().Size() * ApexConst::CmsToKmh : 0.f;
+}
+
+float AApexVehicle::GetForwardSpeedKmh() const
+{
+	return Body ? FVector::DotProduct(Body->GetPhysicsLinearVelocity(), GetActorForwardVector()) * ApexConst::CmsToKmh : 0.f;
+}
+
+float AApexVehicle::GetTopSpeedKmh() const
+{
+	return TopSpeedCms * TopSpeedMultiplier * ApexConst::CmsToKmh;
+}
+
+bool AApexVehicle::IsPerfectWindowOpen() const
+{
+	if (NitroTier != EApexNitroTier::Off || bWrecked || NitroAmount <= 0.02f)
+	{
+		return false;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	const float T = World->GetTimeSeconds() - NitroReleaseTime;
+	return T >= ApexVeh::PerfectWindowOpen && T <= ApexVeh::PerfectWindowClose;
+}
+
+bool AApexVehicle::IsWheelSkidding(int32 i) const
+{
+	return (i >= 0 && i < 4) ? (Wheels[i].bGrounded && Wheels[i].bSkidding) : false;
+}
+
+FVector AApexVehicle::GetWheelContactPoint(int32 i) const
+{
+	if (i < 0 || i >= 4)
+	{
+		return GetActorLocation();
+	}
+	if (Wheels[i].bGrounded)
+	{
+		return Wheels[i].ContactPoint;
+	}
+	const FApexWheelState& W = Wheels[i];
+	return GetActorTransform().TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.VisualZ - WheelRadius));
+}
+
+void AApexVehicle::FireScore(EApexScoreEvent Event, float Value)
+{
+	OnScoreEvent.Broadcast(Event, Value);
+}
+
+AApexTrack* AApexVehicle::GetTrack()
+{
+	if (AApexTrack* T = CachedTrack.Get())
+	{
+		return T;
+	}
+	if (TrackLookupCooldown <= 0.f)
+	{
+		TrackLookupCooldown = 1.f; // tolerate a missing track without searching every frame
+		CachedTrack = AApexTrack::Get(this);
+	}
+	return CachedTrack.Get();
+}
+
+// =====================================================================================================
+// Preview / ghost
+// =====================================================================================================
+
+void AApexVehicle::SetPreviewMode(bool b)
+{
+	bPreviewMode = b;
+	if (!Body)
+	{
+		return;
+	}
+	if (b)
+	{
+		Body->SetSimulatePhysics(false);
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		bInputEnabled = false;
+		bWrecked = false;
+		NitroTier = EApexNitroTier::Off;
+		bDrifting = false;
+		if (Camera) { Camera->Deactivate(); }
+		if (SpringArm) { SpringArm->SetComponentTickEnabled(false); }
+		// Engine audio keeps running: UApexEngineAudioComponent drops to PreviewVolumeScale when not simulating.
+		if (VisualRoot) { VisualRoot->SetVisibility(true, true); }
+		LeanRoot->SetRelativeRotation(FRotator::ZeroRotator);
+		for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
+		{
+			Wheels[i].VisualZ = WheelRestZ;
+			WheelSteerNodes[i]->SetRelativeLocationAndRotation(FVector(Wheels[i].AttachLocal.X, Wheels[i].AttachLocal.Y, WheelRestZ), FRotator::ZeroRotator);
+		}
+	}
+	else
+	{
+		Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Body->SetSimulatePhysics(true);
+		bInputEnabled = true;
+		const bool bUseCamera = bIsPlayer;
+		if (Camera && bUseCamera) { Camera->Activate(); }
+		if (SpringArm) { SpringArm->SetComponentTickEnabled(bUseCamera); }
+		ResetDynamicState();
+	}
+}
+
+void AApexVehicle::SetGhosted(bool b)
+{
+	bGhosted = b;
+	GhostTimer = 0.f; // manual unless the respawn path sets a duration right after
+	if (Body)
+	{
+		const ECollisionResponse R = b ? ECR_Ignore : ECR_Block;
+		Body->SetCollisionResponseToChannel(ECC_PhysicsBody, R);   // other AApexVehicle bodies (profile ApexVehicle)
+		Body->SetCollisionResponseToChannel(ECC_Vehicle, R);
+		Body->SetCollisionResponseToChannel(ECC_Pawn, R);
+		// CONTRACT-REQUEST: traffic collision object type. If AApexTrafficCar uses WorldDynamic we cannot ignore it
+		// here without also ignoring dynamic track pieces; ghosted cars skip takedown/wreck logic against traffic instead.
+	}
+	if (!b && VisualRoot)
+	{
+		VisualRoot->SetVisibility(true, true);
+		bGhostFlashVisible = true;
+	}
+}
+
+// =====================================================================================================
+// Wreck / respawn / teleport
+// =====================================================================================================
+
+void AApexVehicle::Wreck(AActor* InstigatorActor)
+{
+	if (bWrecked || bPreviewMode || bGhosted || !Body)
+	{
+		return;
+	}
+	bWrecked = true;
+	WreckTimer = ApexVeh::WreckDuration;
+	PreWreckSpeedKmh = GetSpeedKmh();
+	NitroTier = EApexNitroTier::Off;
+	ShockwaveTimer = 0.f;
+	BoostPadTimer = 0.f;
+	if (bDrifting)
+	{
+		EndDrift(false);
+	}
+	FlushDriftChain(false);
+
+	// Tumble: keep some momentum, pop up, spin hard. Push away from whoever hit us.
+	FVector V = Body->GetPhysicsLinearVelocity() * 0.6f;
+	V.Z = FMath::Max(V.Z, 0.f) + FMath::FRandRange(550.f, 800.f);
+	if (InstigatorActor)
+	{
+		const FVector Away = (GetActorLocation() - InstigatorActor->GetActorLocation()).GetSafeNormal2D();
+		V += Away * 650.f;
+	}
+	Body->SetPhysicsLinearVelocity(V);
+	const FVector Fwd = GetActorForwardVector();
+	const FVector Up = GetActorUpVector();
+	const float RollSign = FMath::RandBool() ? 1.f : -1.f;
+	const FVector Spin = Fwd * RollSign * FMath::FRandRange(260.f, 420.f) + Up * FMath::FRandRange(-220.f, 220.f) + GetActorRightVector() * FMath::FRandRange(-120.f, 120.f);
+	Body->SetPhysicsAngularVelocityInDegrees(Spin);
+
+	if (bIsPlayer)
+	{
+		StartSlowMo(0.3f, 0.6f);
+		// Camera holds its position and watches the wreck. We pin the spring arm (not the camera: the FX
+		// component owns the camera's relative transform for shake / pull-in deltas).
+		if (Camera && Camera->IsActive() && SpringArm)
+		{
+			HeldCameraLocation = Camera->GetComponentLocation() + FVector(0.f, 0.f, 60.f);
+			SpringArm->SetUsingAbsoluteLocation(true);
+			SpringArm->bEnableCameraLag = false;
+			SpringArm->bDoCollisionTest = false;
+			SpringArm->TargetArmLength = 0.f;
+			SpringArm->TargetOffset = FVector::ZeroVector;
+			SpringArm->SetWorldLocation(HeldCameraLocation);
+			bCameraHeld = true;
+		}
+	}
+
+	FireScore(EApexScoreEvent::Wrecked, 0.f);
+	OnWrecked.Broadcast(InstigatorActor);
+}
+
+void AApexVehicle::RestoreCameraAfterWreck()
+{
+	if (bCameraHeld && SpringArm)
+	{
+		SpringArm->SetUsingAbsoluteLocation(false);
+		SpringArm->bDoCollisionTest = bIsPlayer && !bPreviewMode;
+		bCameraHeld = false;
+		ApplyCameraPreset(true); // restores relative location, arm length, offset and lag
+	}
+	bCameraHeld = false;
+}
+
+void AApexVehicle::RequestRespawn()
+{
+	if (bPreviewMode || bWrecked || RespawnCooldown > 0.f)
+	{
+		return;
+	}
+	RespawnNow(60.f);
+}
+
+bool AApexVehicle::ComputeRespawnTransform(FTransform& OutT)
+{
+	AApexTrack* Track = GetTrack();
+	const FVector From = bHasLastGood ? LastGoodLocation : GetActorLocation();
+	if (Track)
+	{
+		float Dist = Track->GetDistanceAlongTrack(From);
+		const float LapLen = Track->GetLapLength();
+		// Never respawn on a ramp face or a landing slope: back up so there is runway before the jump.
+		if (Track->IsJumpAhead(Dist, 3000.f))
+		{
+			Dist -= 3000.f;
+			if (Dist < 0.f && LapLen > 0.f)
+			{
+				Dist += LapLen;
+			}
+		}
+		OutT = Track->GetRespawnTransform(Dist);
+	}
+	else if (bHasLastGood)
+	{
+		OutT = LastGoodTransform;
+		FRotator R = OutT.Rotator();
+		R.Pitch = 0.f;
+		R.Roll = 0.f;
+		OutT.SetRotation(R.Quaternion());
+	}
+	else
+	{
+		return false;
+	}
+
+	// Settle on whatever surface is actually there (ramps, landing slopes) without going onto tunnel roofs.
+	if (UWorld* World = GetWorld())
+	{
+		const FVector Up = OutT.GetRotation().GetUpVector();
+		const FVector Start = OutT.GetLocation() + Up * 450.f;
+		const FVector End = OutT.GetLocation() - Up * 600.f;
+		FHitResult Hit;
+		if (World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, TraceParams) && Hit.ImpactNormal.Z > 0.5f)
+		{
+			OutT.SetLocation(Hit.ImpactPoint + Hit.ImpactNormal * (-GroundZ + 12.f));
+			return true;
+		}
+	}
+	OutT.SetLocation(OutT.GetLocation() + FVector(0.f, 0.f, -GroundZ + 30.f));
+	return true;
+}
+
+void AApexVehicle::RespawnNow(float SpeedKmh)
+{
+	FTransform T;
+	if (!ComputeRespawnTransform(T))
+	{
+		T = GetActorTransform();
+		T.SetLocation(T.GetLocation() + FVector(0.f, 0.f, 200.f));
+		FRotator R = T.Rotator();
+		R.Pitch = R.Roll = 0.f;
+		T.SetRotation(R.Quaternion());
+	}
+
+	bWrecked = false;
+	WreckTimer = 0.f;
+	RestoreCameraAfterWreck();
+
+	TeleportTo(T, false);
+	if (Body && Body->IsSimulatingPhysics())
+	{
+		const float Cms = FMath::Min(SpeedKmh * ApexConst::KmhToCms, TopSpeedCms * 0.6f);
+		Body->SetPhysicsLinearVelocity(T.GetRotation().GetForwardVector() * Cms);
+	}
+
+	SetGhosted(true);
+	GhostTimer = ApexVeh::GhostDuration;
+	GhostFlashTimer = 0.f;
+	RespawnCooldown = 1.0f;
+	OnRespawned.Broadcast();
+}
+
+void AApexVehicle::TeleportTo(const FTransform& T, bool bKeepSpeed)
+{
+	if (!Body)
+	{
+		return;
+	}
+	const float KeptSpeed = bKeepSpeed ? FMath::Max(FVector::DotProduct(Body->GetPhysicsLinearVelocity(), GetActorForwardVector()), 0.f) : 0.f;
+	FTransform Clean = T;
+	Clean.SetScale3D(FVector::OneVector);
+	SetActorTransform(Clean, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Body->IsSimulatingPhysics())
+	{
+		Body->SetPhysicsLinearVelocity(Clean.GetRotation().GetForwardVector() * KeptSpeed);
+		Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+	}
+	if (bDrifting)
+	{
+		EndDrift(false);
+	}
+	ResetDynamicState();
+	PreHitVelocity = Body->GetPhysicsLinearVelocity();
+	PrevVelocity = PreHitVelocity;
+	bHasLastGood = false;
+	LastGoodTimer = 0.f;
+}
+
+void AApexVehicle::StartSlowMo(float Dilation, float RealSeconds)
+{
+	if (!bIsPlayer)
+	{
+		return;
+	}
+	if (bOwnsSlowMo && Dilation >= UGameplayStatics::GetGlobalTimeDilation(this))
+	{
+		// already in a stronger slow-mo; just make sure it lasts long enough
+		SlowMoRealRemaining = FMath::Max(SlowMoRealRemaining, RealSeconds);
+		return;
+	}
+	UGameplayStatics::SetGlobalTimeDilation(this, Dilation);
+	SlowMoRealRemaining = RealSeconds;
+	bOwnsSlowMo = true;
+}
+
+void AApexVehicle::UpdateSlowMo()
+{
+	if (!bOwnsSlowMo)
+	{
+		return;
+	}
+	SlowMoRealRemaining -= (float)FApp::GetDeltaTime(); // real (undilated) frame time
+	if (SlowMoRealRemaining <= 0.f)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		bOwnsSlowMo = false;
+	}
+}
+
+// =====================================================================================================
+// Tick
+// =====================================================================================================
+
+void AApexVehicle::BuildFrame(FFrame& F, float Dt) const
+{
+	F.Dt = Dt;
+	F.Now = GetWorld()->GetTimeSeconds();
+	F.TM = Body->GetComponentTransform();
+	F.Loc = F.TM.GetLocation();
+	const FQuat Q = F.TM.GetRotation();
+	F.Fwd = Q.GetForwardVector();
+	F.Right = Q.GetRightVector();
+	F.Up = Q.GetUpVector();
+	F.Vel = Body->GetPhysicsLinearVelocity();
+	F.AngVelDeg = Body->GetPhysicsAngularVelocityInDegrees();
+	F.Speed = F.Vel.Size();
+	F.FwdSpeed = FVector::DotProduct(F.Vel, F.Fwd);
+	F.GroundN = FVector::UpVector;
+	F.FwdG = F.Fwd;
+	F.RightG = F.Right;
+	F.LatSpeed = FVector::DotProduct(F.Vel, F.Right);
+	F.GroundedFrac = 0.f;
+}
+
+void AApexVehicle::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateSlowMo();
+
+	if (!Body)
+	{
+		return;
+	}
+	ApplyDefaultSpecIfNeeded();
+
+	if (bPreviewMode)
+	{
+		if (!FMath::IsNearlyZero(PreviewSpinDegPerSec))
+		{
+			AddActorWorldRotation(FRotator(0.f, PreviewSpinDegPerSec * DeltaSeconds, 0.f));
+		}
+		EngineRPM01 = 0.f;
+		return;
+	}
+
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.0005f, 1.f / 30.f);
+	TrackLookupCooldown -= Dt;
+	RespawnCooldown -= Dt;
+
+	FFrame F;
+	BuildFrame(F, Dt);
+	PreHitVelocity = F.Vel;
+	PreHitAngularVelocity = F.AngVelDeg;
+
+	UpdateSuspension(F);
+	UpdateGhost(F);
+
+	if (bWrecked)
+	{
+		NumWheelsOnGround = 0; // no driving while tumbling
+		UpdateWreck(F);
+		UpdateVisuals(F);
+		UpdateEngineRPM(F);
+		PrevVelocity = F.Vel;
+		return;
+	}
+
+	UpdateAirState(F);
+	UpdateNitro(F);
+
+	// timers
+	if (BoostPadTimer > 0.f)
+	{
+		BoostPadTimer -= Dt;
+		if (BoostPadTimer <= 0.f) { BoostPadExtraCms = 0.f; }
+	}
+	AirSpinAssistTimer = FMath::Max(0.f, AirSpinAssistTimer - Dt);
+	DriftCooldown = FMath::Max(0.f, DriftCooldown - Dt);
+	DriftRecoverTimer = FMath::Max(0.f, DriftRecoverTimer - Dt);
+
+	// steering smoothing (keyboard -> analog feel); faster back to centre
+	{
+		const float Target = bInputEnabled ? SteerInput : 0.f;
+		const bool bTowardCentre = FMath::Abs(Target) < FMath::Abs(SteerSmoothed) || (Target * SteerSmoothed < 0.f);
+		const float Rate = bTowardCentre ? ApexVeh::SteerRateOut : ApexVeh::SteerRateIn;
+		SteerSmoothed = FMath::FInterpConstantTo(SteerSmoothed, Target, Dt, Rate);
+	}
+
+	if (NumWheelsOnGround > 0)
+	{
+		ApplyGroundForces(F);
+	}
+	else
+	{
+		ApplyAirControl(F);
+	}
+
+	UpdateProximity(F);
+	UpdateAutoRespawn(F);
+	UpdateVisuals(F);
+	UpdateCamera(F);
+	UpdateEngineRPM(F);
+	PrevVelocity = F.Vel;
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Suspension: 4 raycasts, spring + damper force at each attach point.
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateSuspension(FFrame& F)
+{
+	using namespace ApexVeh;
+	UWorld* World = GetWorld();
+	static const float DampC = 2.f * DampingRatio * FMath::Sqrt(SpringK);
+	const float QuarterMass = Mass * 0.25f;
+	const float RayLen = SuspTravel + WheelRadius;
+	const FVector Down = -F.Up;
+
+	NumWheelsOnGround = 0;
+	FVector NormalSum = FVector::ZeroVector;
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		const FVector A = F.TM.TransformPosition(W.AttachLocal);
+		FHitResult Hit;
+		const bool bHit = World->LineTraceSingleByChannel(Hit, A, A + Down * RayLen, ECC_Visibility, TraceParams)
+			&& FVector::DotProduct(Hit.ImpactNormal, F.Up) > 0.3f;
+
+		W.bGrounded = bHit;
+		if (!bHit)
+		{
+			W.Compression = 0.f;
+			W.HitDistance = RayLen;
+			continue;
+		}
+
+		++NumWheelsOnGround;
+		W.HitDistance = Hit.Distance;
+		W.Compression = FMath::Max(0.f, RayLen - Hit.Distance);
+		W.ContactPoint = Hit.ImpactPoint;
+		W.ContactNormal = Hit.ImpactNormal;
+		NormalSum += Hit.ImpactNormal;
+
+		const FVector PointVel = Body->GetPhysicsLinearVelocityAtPoint(A);
+		const float VAlongUp = FVector::DotProduct(PointVel, F.Up); // < 0 when compressing
+		float Accel = SpringK * W.Compression - DampC * VAlongUp;
+		if (W.Compression > BumpStopStart)
+		{
+			Accel += BumpStopK * (W.Compression - BumpStopStart);
+		}
+		Accel = FMath::Clamp(Accel, 0.f, MaxSpringAccelPerWheel);
+		Body->AddForceAtLocation(F.Up * (Accel * QuarterMass), A);
+	}
+
+	F.GroundedFrac = NumWheelsOnGround * 0.25f;
+	if (NumWheelsOnGround > 0)
+	{
+		F.GroundN = NormalSum.GetSafeNormal();
+		F.FwdG = FVector::VectorPlaneProject(F.Fwd, F.GroundN).GetSafeNormal();
+		if (F.FwdG.IsNearlyZero())
+		{
+			F.FwdG = F.Fwd;
+		}
+		F.RightG = FVector::CrossProduct(F.GroundN, F.FwdG);
+		F.FwdSpeed = FVector::DotProduct(F.Vel, F.FwdG);
+		F.LatSpeed = FVector::DotProduct(F.Vel, F.RightG);
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Airborne / landing / stunts
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateAirState(FFrame& F)
+{
+	using namespace ApexVeh;
+
+	if (NumWheelsOnGround == 0)
+	{
+		if (AirTime <= 0.f)
+		{
+			// takeoff: start counting rotation for stunts
+			AirRollAccum = 0.f;
+			AirYawAccum = 0.f;
+		}
+		AirTime += F.Dt;
+		GroundedTime = 0.f;
+		if (!bIsAirborne && AirTime > AirborneDelay)
+		{
+			bIsAirborne = true;
+		}
+
+		// Stunts: integrate spin about the car's own axes. Each full turn pays out immediately.
+		const float RollRate = -FVector::DotProduct(F.AngVelDeg, F.Fwd);
+		const float YawRate = FVector::DotProduct(F.AngVelDeg, F.Up);
+		AirRollAccum += RollRate * F.Dt;
+		AirYawAccum += YawRate * F.Dt;
+		while (FMath::Abs(AirRollAccum) >= 360.f)
+		{
+			AirRollAccum -= FMath::Sign(AirRollAccum) * 360.f;
+			FireScore(EApexScoreEvent::BarrelRoll, 1.f);
+			AddNitro(NitroBarrelRoll);
+		}
+		while (FMath::Abs(AirYawAccum) >= 360.f)
+		{
+			AirYawAccum -= FMath::Sign(AirYawAccum) * 360.f;
+			FireScore(EApexScoreEvent::FlatSpin, 1.f);
+			AddNitro(NitroFlatSpin);
+		}
+		if (bIsAirborne && bInputEnabled)
+		{
+			AddNitro(NitroAirPerSec * F.Dt);
+		}
+		return;
+	}
+
+	GroundedTime += F.Dt;
+	if (bIsAirborne && (NumWheelsOnGround >= 2 || GroundedTime > 0.1f))
+	{
+		// landing
+		const float Upright = FVector::DotProduct(F.Up, F.GroundN);
+		LastLandingSpeed = FMath::Max(0.f, -FVector::DotProduct(PrevVelocity, F.GroundN));
+		LastLandingTime = F.Now;
+		const float FlightTime = AirTime;
+
+		if (Upright > 0.5f)
+		{
+			// Soft, controlled landing: kill tumble, trim the bounce.
+			const FVector W = F.AngVelDeg;
+			const FVector YawPart = F.Up * FVector::DotProduct(W, F.Up);
+			Body->SetPhysicsAngularVelocityInDegrees(YawPart * 0.6f + (W - YawPart) * 0.2f);
+			const float IntoGround = FVector::DotProduct(F.Vel, F.GroundN);
+			if (IntoGround < -300.f)
+			{
+				Body->SetPhysicsLinearVelocity(F.Vel - F.GroundN * (IntoGround * 0.35f));
+			}
+
+			// Forgiving stunt completion: landing upright after 270+ degrees means the rotation was basically done.
+			if (FMath::Abs(AirRollAccum) >= 270.f)
+			{
+				FireScore(EApexScoreEvent::BarrelRoll, 1.f);
+				AddNitro(NitroBarrelRoll);
+			}
+			if (FMath::Abs(AirYawAccum) >= 300.f)
+			{
+				FireScore(EApexScoreEvent::FlatSpin, 1.f);
+				AddNitro(NitroFlatSpin);
+			}
+			if (FlightTime > BigAirTime)
+			{
+				FireScore(EApexScoreEvent::BigAir, FlightTime);
+			}
+		}
+		bIsAirborne = false;
+		AirRollAccum = AirYawAccum = 0.f;
+	}
+	if (!bIsAirborne)
+	{
+		AirTime = 0.f;
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Nitro: normal hold, perfect re-tap, full-bar shockwave
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateNitro(const FFrame& F)
+{
+	using namespace ApexVeh;
+	const bool bHeld = bNitroHeldInput && bInputEnabled && !bWrecked;
+	const bool bPressed = bHeld && !bPrevNitroHeld;
+	bPrevNitroHeld = bHeld;
+
+	float TargetBonus = 0.f;
+
+	if (NitroTier == EApexNitroTier::Shockwave)
+	{
+		ShockwaveTimer -= F.Dt;
+		NitroAmount = FMath::Max(0.f, NitroAmount - F.Dt / ShockwaveDuration);
+		if (ShockwaveTimer <= 0.f)
+		{
+			NitroTier = (bHeld && NitroAmount > 0.02f) ? EApexNitroTier::Normal : EApexNitroTier::Off;
+			NitroBurnTime = 0.f;
+		}
+	}
+	else
+	{
+		if (bPressed)
+		{
+			if (NitroAmount >= 0.995f)
+			{
+				FireShockwave(F);
+			}
+			else if (NitroAmount > 0.02f)
+			{
+				const bool bPerfect = IsPerfectWindowOpen();
+				NitroTier = bPerfect ? EApexNitroTier::Perfect : EApexNitroTier::Normal;
+				NitroBurnTime = 0.f;
+				if (bPerfect)
+				{
+					FireScore(EApexScoreEvent::PerfectNitro, 1.f);
+				}
+				// Nitro ignition / landing / crash one-shots are played by UApexVehicleFXComponent from our state.
+			}
+			NitroReleaseTime = -100.f;
+		}
+		else if (bHeld && NitroTier == EApexNitroTier::Off && NitroAmount > 0.05f)
+		{
+			// Still holding after a refill (pickup / near miss): resume burning.
+			NitroTier = EApexNitroTier::Normal;
+			NitroBurnTime = 0.f;
+		}
+
+		if (NitroTier == EApexNitroTier::Normal || NitroTier == EApexNitroTier::Perfect)
+		{
+			if (!bHeld)
+			{
+				// Releasing after a real burn arms the perfect window (opens 0.4 s later, ~0.35 s long).
+				if (NitroBurnTime >= 0.2f && NitroAmount > 0.02f)
+				{
+					NitroReleaseTime = F.Now;
+				}
+				NitroTier = EApexNitroTier::Off;
+			}
+			else
+			{
+				NitroBurnTime += F.Dt;
+				NitroAmount -= NitroBurnPerSec * F.Dt;
+				if (NitroAmount <= 0.f)
+				{
+					NitroAmount = 0.f;
+					NitroTier = EApexNitroTier::Off;
+				}
+			}
+		}
+	}
+
+	switch (NitroTier)
+	{
+	case EApexNitroTier::Normal: TargetBonus = NitroBonusNormal; break;
+	case EApexNitroTier::Perfect: TargetBonus = NitroBonusPerfect; break;
+	case EApexNitroTier::Shockwave: TargetBonus = NitroBonusShockwave; break;
+	default: break;
+	}
+	// Ramp the cap up quickly, let it fall slowly (the overspeed pull handles the rest).
+	NitroBonusSmoothed = FMath::FInterpTo(NitroBonusSmoothed, TargetBonus, F.Dt, TargetBonus > NitroBonusSmoothed ? 8.f : 2.f);
+}
+
+void AApexVehicle::FireShockwave(const FFrame& F)
+{
+	using namespace ApexVeh;
+	NitroTier = EApexNitroTier::Shockwave;
+	ShockwaveTimer = ShockwaveDuration;
+	NitroBurnTime = 0.f;
+	Body->AddImpulse(F.Fwd * ShockwaveKick, NAME_None, true);
+	FireScore(EApexScoreEvent::Shockwave, 1.f);
+
+	// Knock back everything close; very close cars are wrecked (counts as takedowns).
+	RefreshProximityList(F);
+	ProximityRefreshTimer = ApexVeh::ProximityRefresh;
+	for (int32 i = 0; i < Proximity.Num(); ++i)
+	{
+		AActor* Other = Proximity[i].Actor.Get();
+		if (!Other)
+		{
+			continue;
+		}
+		const FVector Delta = Other->GetActorLocation() - F.Loc;
+		const float Dist = Delta.Size();
+		if (Dist > ShockwaveRadius)
+		{
+			continue;
+		}
+		const FVector Away = Delta.GetSafeNormal2D();
+		if (AApexVehicle* Car = Cast<AApexVehicle>(Other))
+		{
+			if (Car->IsGhosted() || Car->IsWrecked() || !Car->GetBody())
+			{
+				continue;
+			}
+			const float Falloff = 1.f - Dist / ShockwaveRadius;
+			Car->GetBody()->AddImpulse(Away * (900.f + 900.f * Falloff) + FVector(0.f, 0.f, 350.f + 400.f * Falloff), NAME_None, true);
+			if (Dist < ShockwaveWreckRadius)
+			{
+				Car->Wreck(this);
+				if (Car->IsWrecked())
+				{
+					RegisterTakedown(Car, true);
+				}
+			}
+		}
+		else if (AApexTrafficCar* Traffic = Cast<AApexTrafficCar>(Other))
+		{
+			if (!Traffic->IsSmashed() && !WasRecentVictim(Traffic, F.Now, 5.f))
+			{
+				Traffic->Wreck(this);
+				AddRecentVictim(Traffic, F.Now);
+				RegisterTakedown(Traffic, false);
+			}
+		}
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Ground handling
+// -----------------------------------------------------------------------------------------------------
+float AApexVehicle::ComputeEffectiveTopSpeed() const
+{
+	return TopSpeedCms * TopSpeedMultiplier * (1.f + NitroBonusSmoothed) * (1.f + SlipstreamBonus)
+		+ (BoostPadTimer > 0.f ? BoostPadExtraCms : 0.f);
+}
+
+float AApexVehicle::LateralAccelLimit(float Speed) const
+{
+	const float Handling = FMath::Clamp(Spec.Handling, 0.f, 1.f);
+	const float SpeedFrac = FMath::Clamp(Speed / FMath::Max(TopSpeedCms, 1.f), 0.f, 1.2f);
+	return ApexVeh::Gravity * (1.8f + 1.2f * Handling) * (1.f + 0.5f * SpeedFrac); // downforce grows grip with speed
+}
+
+void AApexVehicle::ApplyIdleHold(const FFrame& F)
+{
+	// Input disabled (countdown / after the finish): hold still on the grid, coast gently to a stop otherwise.
+	const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
+	const float Sp = Vg.Size();
+	if (Sp < 300.f)
+	{
+		Body->AddForce(-Vg * 6.f * F.GroundedFrac, NAME_None, true);
+	}
+	else
+	{
+		Body->AddForce(-Vg.GetSafeNormal() * 250.f * F.GroundedFrac, NAME_None, true);
+	}
+}
+
+void AApexVehicle::ApplyGroundForces(FFrame& F)
+{
+	using namespace ApexVeh;
+	const float Dt = F.Dt;
+	const float GF = F.GroundedFrac;
+	const float VTopEff = ComputeEffectiveTopSpeed();
+	const float TopNoBoost = TopSpeedCms * TopSpeedMultiplier;
+
+	// --- downforce: planted, never floaty
+	{
+		const float SpeedFrac = F.Speed / FMath::Max(TopNoBoost, 1.f);
+		const float Down = GroundExtraDown + GroundSpeedDownAtTop * FMath::Min(SpeedFrac * SpeedFrac, 1.6f);
+		Body->AddForce(-F.GroundN * Down * GF, NAME_None, true);
+	}
+
+	// --- keep upright on the ground + damp suspension wobble (roll/pitch)
+	{
+		const FVector W = F.AngVelDeg;
+		const FVector YawPart = F.GroundN * FVector::DotProduct(W, F.GroundN);
+		const FVector Perp = W - YawPart;
+		const float DampScale = AirSpinAssistTimer > 0.f ? 0.3f : 1.f;
+		FVector Torque = -Perp * 3.5f * DampScale;
+		const FVector Axis = FVector::CrossProduct(F.Up, F.GroundN);
+		const float AxisLen = Axis.Size();
+		if (AxisLen > 0.17f && AirSpinAssistTimer <= 0.f) // > ~10 deg off the surface
+		{
+			const float AngleDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Min(AxisLen, 1.f)));
+			Torque += (Axis / AxisLen) * AngleDeg * 6.f;
+		}
+		Body->AddTorqueInDegrees(Torque * GF, NAME_None, true); // UE-API-CHECK: AddTorqueInDegrees(Torque, Bone, bAccelChange)
+	}
+
+	if (!bInputEnabled)
+	{
+		ApplyIdleHold(F);
+		// still damp yaw so it doesn't spin on the grid
+		const float YawRate = FVector::DotProduct(F.AngVelDeg, F.GroundN);
+		Body->AddTorqueInDegrees(F.GroundN * (-YawRate * 6.f) * GF, NAME_None, true);
+		bDrifting = false;
+		for (FApexWheelState& Wh : Wheels) { Wh.bSkidding = false; }
+		return;
+	}
+
+	UpdateDriftState(F);
+
+	const float Throttle = ThrottleInput;
+	const float Brake = BrakeInput;
+	const bool bNitro = NitroTier != EApexNitroTier::Off;
+	const float vF = F.FwdSpeed;
+
+	// --- longitudinal
+	float Accel = 0.f;
+	const float DriveThrottle = bNitro ? 1.f : Throttle;
+	if (DriveThrottle > 0.01f && vF > -150.f)
+	{
+		const float Frac = FMath::Clamp(vF / FMath::Max(VTopEff, 1.f), 0.f, 1.f);
+		float A = LaunchAccel * TopSpeedMultiplier * (1.f - FMath::Pow(Frac, DriveCurveExponent)) * DriveThrottle;
+		if (vF < VTopEff)
+		{
+			if (bNitro)
+			{
+				const float TierMul = NitroTier == EApexNitroTier::Shockwave ? 1.7f : (NitroTier == EApexNitroTier::Perfect ? 1.3f : 1.f);
+				A += NitroAccel * TierMul;
+			}
+			if (BoostPadTimer > 0.f)
+			{
+				A += 0.8f * Gravity;
+			}
+			if (bSlipstreaming)
+			{
+				A += 60.f;
+			}
+		}
+		if (bDrifting)
+		{
+			A *= 0.92f;
+		}
+		Accel += A;
+	}
+	else if (Throttle > 0.01f && vF <= -150.f)
+	{
+		Accel += BrakeDecel * Throttle; // throttle while rolling backwards = brake
+	}
+
+	if (Brake > 0.01f)
+	{
+		if (vF > 150.f)
+		{
+			// A brake tap starts a drift; once drifting, brake only scrubs a little speed.
+			Accel -= BrakeDecel * Brake * (bDrifting ? 0.2f : 1.f);
+		}
+		else if (Throttle < 0.1f && !bNitro)
+		{
+			if (vF > -ReverseMaxCms)
+			{
+				Accel -= LaunchAccel * 0.55f * Brake;
+			}
+		}
+	}
+
+	if (bHandbrakeInput && !bDrifting && vF > 150.f)
+	{
+		Accel -= 0.55f * Gravity;
+	}
+
+	if (DriveThrottle <= 0.01f && Brake <= 0.01f)
+	{
+		// coasting: rolling resistance + engine braking + air drag
+		const float S = FMath::Sign(vF);
+		const float AirK = CoastAirDragAtTop / FMath::Max(TopNoBoost * TopNoBoost, 1.f);
+		Accel -= S * (RollingDrag + EngineBrake + AirK * vF * vF);
+		if (FMath::Abs(vF) < 60.f)
+		{
+			Accel = -vF * 4.f; // parking hold so the car doesn't creep on slopes
+		}
+	}
+
+	if (vF > VTopEff)
+	{
+		Accel -= (vF - VTopEff) * OverspeedPull + 40.f;
+	}
+
+	if (bDrifting)
+	{
+		// drive along the direction of travel during a drift (cleaner arc), plus a small angle-based scrub
+		const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
+		const FVector Dir = Vg.GetSafeNormal();
+		const float AngleFrac = FMath::Clamp(FMath::Abs(SlipAngleDeg) / FMath::Max(MaxDriftAngle, 1.f), 0.f, 1.2f);
+		Accel -= Vg.Size() * DriftDragPerSec * AngleFrac;
+		Body->AddForce(Dir * Accel * GF, NAME_None, true);
+		ApplyDriftForces(F, VTopEff);
+		return;
+	}
+
+	Body->AddForce(F.FwdG * Accel * GF, NAME_None, true);
+
+	// --- lateral grip (speed preserving: most of the scrubbed sideways speed is turned into forward speed)
+	const float ALatLimit = LateralAccelLimit(F.Speed);
+	{
+		const float vLat = F.LatSpeed;
+		float Grip = GripRate;
+		if (DriftRecoverTimer > 0.f) { Grip *= 0.45f; }
+		if (bHandbrakeInput) { Grip *= 0.4f; }
+		const float vLatNew = vLat * FMath::Exp(-Grip * Dt);
+		float ALat = FMath::Clamp((vLatNew - vLat) / Dt, -ALatLimit * 1.2f, ALatLimit * 1.2f);
+		float AFwd = 0.f;
+		if (vF > 300.f)
+		{
+			const float vLatAfter = vLat + ALat * Dt;
+			const float Lost = vLat * vLat - vLatAfter * vLatAfter;
+			if (Lost > 0.f)
+			{
+				const float vFNew = FMath::Sqrt(vF * vF + Lost * 0.85f);
+				AFwd = FMath::Min((vFNew - vF) / Dt, 0.6f * Gravity);
+			}
+		}
+		Body->AddForce((F.RightG * ALat + F.FwdG * AFwd) * GF, NAME_None, true);
+
+		// skid flags for FX (smoke / marks)
+		const bool bLatSkid = FMath::Abs(vLat) > 420.f;
+		const bool bBrakeSkid = Brake > 0.8f && vF > 1100.f;
+		const bool bLaunch = Throttle > 0.9f && vF < 900.f && vF > -50.f && LaunchAccel > 1000.f;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			Wheels[i].bSkidding = bLatSkid || bBrakeSkid || (!Wheels[i].bFront && (bLaunch || (bHandbrakeInput && vF > 400.f)));
+		}
+	}
+
+	// --- yaw assist: steer commands a yaw rate, consistent with available grip; auto-straightens at zero input
+	{
+		const float AbsV = FMath::Abs(vF);
+		const float YawFromRadius = AbsV / MinTurnRadius;
+		const float YawFromGrip = ALatLimit / FMath::Max(AbsV, 1.f) * 1.08f;
+		float YawMaxDeg = FMath::RadiansToDegrees(FMath::Min(YawFromRadius, YawFromGrip));
+		if (bHandbrakeInput)
+		{
+			YawMaxDeg *= 1.35f; // handbrake turns below drift speed
+		}
+		const float Dir = vF < -50.f ? -1.f : 1.f;
+		const float Target = SteerSmoothed * YawMaxDeg * Dir;
+		const float Current = FVector::DotProduct(F.AngVelDeg, F.GroundN);
+		float Resp = YawResponse;
+		if (FMath::Abs(SteerSmoothed) < 0.05f)
+		{
+			Resp *= 1.4f; // snappier auto-straightening
+		}
+		Body->AddTorqueInDegrees(F.GroundN * ((Target - Current) * Resp) * GF, NAME_None, true);
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Drift: velocity follows a commanded arc, heading holds a target slip angle
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateDriftState(const FFrame& F)
+{
+	using namespace ApexVeh;
+	const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
+	const float Sp = Vg.Size();
+	if (Sp > 200.f)
+	{
+		const FVector Dir = Vg / Sp;
+		const float SinA = FVector::DotProduct(FVector::CrossProduct(Dir, F.FwdG), F.GroundN);
+		const float CosA = FVector::DotProduct(Dir, F.FwdG);
+		SlipAngleDeg = FMath::RadiansToDegrees(FMath::Atan2(SinA, CosA));
+	}
+	else
+	{
+		SlipAngleDeg = 0.f;
+	}
+
+	// chain timer runs while not drifting
+	if (!bDrifting && DriftChainCount > 0)
+	{
+		DriftChainTimer -= F.Dt;
+		if (DriftChainTimer <= 0.f)
+		{
+			FlushDriftChain(true);
+		}
+	}
+
+	if (!bDrifting)
+	{
+		const bool bWantsDrift = (bHandbrakeInput || BrakeInput > 0.35f) && FMath::Abs(SteerInput) > 0.4f;
+		if (bWantsDrift && DriftCooldown <= 0.f && F.FwdSpeed > DriftMinSpeed && NumWheelsOnGround >= 3)
+		{
+			bDrifting = true;
+			DriftDir = FMath::Sign(SteerInput);
+			DriftTime = 0.f;
+			DriftCounterSteerTime = 0.f;
+			DriftNeutralTime = 0.f;
+			DriftSegmentScore = 0.f;
+			if (DriftChainCount == 0)
+			{
+				DriftChainScore = 0.f;
+			}
+			DriftChainCount = FMath::Min(DriftChainCount + 1, 5);
+			// kick the tail out
+			Body->SetPhysicsAngularVelocityInDegrees(F.GroundN * DriftDir * 40.f, true);
+		}
+		return;
+	}
+
+	// --- drifting: exit conditions
+	DriftTime += F.Dt;
+	const float SteerInto = SteerInput * DriftDir;
+	DriftCounterSteerTime = SteerInto < -0.35f ? DriftCounterSteerTime + F.Dt : 0.f;
+	DriftNeutralTime = FMath::Abs(SteerInput) < 0.15f && !bHandbrakeInput ? DriftNeutralTime + F.Dt : 0.f;
+
+	const bool bExit = Sp < DriftExitSpeed
+		|| DriftCounterSteerTime > 0.3f
+		|| DriftNeutralTime > 0.55f
+		|| NumWheelsOnGround < 2
+		|| F.FwdSpeed < 0.f;
+	if (bExit)
+	{
+		EndDrift(true);
+		return;
+	}
+
+	// --- score + nitro
+	const float AbsSlip = FMath::Abs(SlipAngleDeg);
+	if (AbsSlip > 8.f)
+	{
+		const float Rate = DriftScorePerSec * FMath::Clamp(AbsSlip / 30.f, 0.f, 1.4f) * FMath::Clamp(Sp / (150.f * ApexConst::KmhToCms), 0.3f, 2.f);
+		DriftSegmentScore += Rate * F.Dt;
+		AddNitro(DriftNitroPerSec * F.Dt);
+	}
+}
+
+void AApexVehicle::ApplyDriftForces(FFrame& F, float VTopEff)
+{
+	using namespace ApexVeh;
+	const FVector Vg = FVector::VectorPlaneProject(F.Vel, F.GroundN);
+	const float Sp = Vg.Size();
+	if (Sp < 1.f)
+	{
+		return;
+	}
+	const FVector Dir = Vg / Sp;
+	const float SteerInto = FMath::Clamp(SteerSmoothed * DriftDir, -1.f, 1.f);
+	const float S01 = FMath::Clamp(0.5f + 0.5f * SteerInto + (bHandbrakeInput ? 0.15f : 0.f), 0.f, 1.f);
+
+	// path: rotate the velocity at a commanded rate (tighter when steering in, wider when counter-steering)
+	const float PathRate = DriftDir * FMath::Lerp(0.25f, 1.f, S01) * FMath::Min(DriftMaxPathRate, DriftMaxLatAccel / Sp); // rad/s
+	const FVector TurnPerp = FVector::CrossProduct(F.GroundN, Dir);
+	Body->AddForce(TurnPerp * (Sp * PathRate) * F.GroundedFrac, NAME_None, true);
+
+	// heading: hold the target slip angle on top of the path rotation
+	const float TargetSlip = DriftDir * FMath::Lerp(DriftMinAngle, MaxDriftAngle, S01);
+	const float DesiredYaw = FMath::RadiansToDegrees(PathRate) + (TargetSlip - SlipAngleDeg) * DriftSlipGain;
+	const float Current = FVector::DotProduct(F.AngVelDeg, F.GroundN);
+	Body->AddTorqueInDegrees(F.GroundN * ((DesiredYaw - Current) * DriftYawResponse) * F.GroundedFrac, NAME_None, true);
+
+	const bool bFrontSkid = FMath::Abs(SlipAngleDeg) > 22.f;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Wheels[i].bSkidding = !Wheels[i].bFront || bFrontSkid;
+	}
+	(void)VTopEff;
+}
+
+void AApexVehicle::EndDrift(bool bPayout)
+{
+	if (!bDrifting)
+	{
+		return;
+	}
+	bDrifting = false;
+	DriftCooldown = 0.2f;
+	DriftRecoverTimer = 0.3f; // softer grip for a moment so the straighten-up is smooth, not a snap
+	if (bPayout)
+	{
+		DriftChainScore += DriftSegmentScore * DriftChainMultiplier();
+		DriftChainTimer = ApexVeh::DriftChainWindow;
+	}
+	else
+	{
+		DriftChainScore = 0.f;
+		DriftChainCount = 0;
+	}
+	DriftSegmentScore = 0.f;
+	DriftDir = 0.f;
+}
+
+void AApexVehicle::FlushDriftChain(bool bPayout)
+{
+	if (bPayout && DriftChainScore >= ApexVeh::DriftMinPayout)
+	{
+		FireScore(EApexScoreEvent::Drift, FMath::RoundToFloat(DriftChainScore));
+	}
+	DriftChainScore = 0.f;
+	DriftChainCount = 0;
+	DriftChainTimer = 0.f;
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Air control, lighter gravity, pre-landing levelling
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::ApplyAirControl(const FFrame& F)
+{
+	using namespace ApexVeh;
+
+	// ~0.85 g while airborne: jumps hang a little
+	Body->AddForce(FVector(0.f, 0.f, Gravity * (1.f - AirGravityScale)), NAME_None, true);
+
+	for (FApexWheelState& Wh : Wheels) { Wh.bSkidding = false; }
+	if (bDrifting && AirTime > 0.4f)
+	{
+		EndDrift(true);
+	}
+
+	const FVector W = F.AngVelDeg;
+	const bool bAssist = AirSpinAssistTimer > 0.f;
+	const float Steer = bInputEnabled ? SteerSmoothed : 0.f;
+	const float Roll = bInputEnabled ? AirRollInput : 0.f;
+
+	FVector Torque = FVector::ZeroVector;
+
+	// yaw: steer sets a target spin rate; no input lets the spin carry with mild damping
+	const float YawRate = FVector::DotProduct(W, F.Up);
+	if (FMath::Abs(Steer) > 0.1f)
+	{
+		Torque += F.Up * ((Steer * AirYawRate - YawRate) * AirControlGain * 0.75f);
+	}
+	else if (!bAssist)
+	{
+		Torque += F.Up * (-YawRate * 0.8f);
+	}
+
+	// roll: positive input rolls right (right side down). Angular velocity about -Fwd rolls right.
+	const float RollRate = -FVector::DotProduct(W, F.Fwd);
+	if (FMath::Abs(Roll) > 0.1f)
+	{
+		Torque += -F.Fwd * ((Roll * AirRollRate - RollRate) * AirControlGain);
+	}
+	else if (!bAssist)
+	{
+		Torque += -F.Fwd * (-RollRate * 0.6f);
+	}
+
+	// pitch: nose gently follows the trajectory so jumps look like flights, not tumbles
+	if (!bAssist && F.Speed > 500.f && FMath::Abs(Roll) < 0.1f)
+	{
+		const float VelPitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(F.Vel.Z / F.Speed, -1.f, 1.f)));
+		const float TargetPitch = FMath::Clamp(VelPitch, -35.f, 25.f);
+		const float CurPitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(F.Fwd.Z, -1.f, 1.f)));
+		const float NoseUpRate = -FVector::DotProduct(W, F.Right);   // +Right angular velocity pitches nose down
+		const float DesiredRate = FMath::Clamp((TargetPitch - CurPitch) * 2.5f, -90.f, 90.f);
+		if (F.Up.Z > 0.3f)
+		{
+			Torque += -F.Right * ((DesiredRate - NoseUpRate) * 3.f);
+		}
+	}
+
+	// pre-landing levelling: if the ground is close and we're roughly upright, align to it
+	if (FMath::Abs(Roll) < 0.3f)
+	{
+		FHitResult Hit;
+		const FVector Start = F.Loc;
+		const FVector End = Start - FVector(0.f, 0.f, 1500.f);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, TraceParams))
+		{
+			const float FallSpeed = FMath::Max(-F.Vel.Z, 50.f);
+			const float TimeToImpact = Hit.Distance / FallSpeed;
+			const float Upright = FVector::DotProduct(F.Up, Hit.ImpactNormal);
+			if (TimeToImpact < 0.45f && Upright > 0.35f)
+			{
+				const FVector Axis = FVector::CrossProduct(F.Up, Hit.ImpactNormal);
+				const float AxisLen = Axis.Size();
+				const float AngleDeg = FMath::RadiansToDegrees(FMath::Atan2(AxisLen, Upright));
+				const FVector DesiredPerp = AxisLen > KINDA_SMALL_NUMBER ? (Axis / AxisLen) * AngleDeg * 6.f : FVector::ZeroVector;
+				const FVector CurPerp = W - F.Up * YawRate;
+				// override roll/pitch control with levelling (keep yaw control)
+				Torque = F.Up * FVector::DotProduct(Torque, F.Up) + (DesiredPerp - CurPerp) * 8.f;
+			}
+		}
+	}
+
+	Body->AddTorqueInDegrees(Torque, NAME_None, true);
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Proximity: near misses, slipstream (cached neighbour list, refreshed every 0.5 s)
+// -----------------------------------------------------------------------------------------------------
+FApexProximityEntry* AApexVehicle::FindProximity(const AActor* Actor)
+{
+	for (FApexProximityEntry& E : Proximity)
+	{
+		if (E.Actor.Get() == Actor)
+		{
+			return &E;
+		}
+	}
+	return nullptr;
+}
+
+void AApexVehicle::RefreshProximityList(const FFrame& F)
+{
+	using namespace ApexVeh;
+	UWorld* World = GetWorld();
+	const float R2 = ProximityRadius * ProximityRadius;
+	for (FApexProximityEntry& E : Proximity)
+	{
+		E.bSeen = false;
+	}
+
+	auto Consider = [&](AActor* A, bool bVehicle)
+	{
+		if (!A || A == this || A->IsActorBeingDestroyed())
+		{
+			return;
+		}
+		if (FVector::DistSquared(A->GetActorLocation(), F.Loc) > R2)
+		{
+			return;
+		}
+		if (FApexProximityEntry* Existing = FindProximity(A))
+		{
+			Existing->bSeen = true;
+			return;
+		}
+		FApexProximityEntry& E = Proximity.AddDefaulted_GetRef();
+		E.Actor = A;
+		E.bIsVehicle = bVehicle;
+		E.bSeen = true;
+		E.bHasPrev = false;
+	};
+
+	for (TActorIterator<AApexVehicle> It(World); It; ++It)
+	{
+		Consider(*It, true);
+	}
+	for (TActorIterator<AApexTrafficCar> It(World); It; ++It)
+	{
+		Consider(*It, false);
+	}
+
+	for (int32 i = Proximity.Num() - 1; i >= 0; --i)
+	{
+		if (!Proximity[i].bSeen || !Proximity[i].Actor.IsValid())
+		{
+			Proximity.RemoveAtSwap(i, 1, EAllowShrinking::No); // UE-API-CHECK: EAllowShrinking overload (5.4+)
+		}
+	}
+}
+
+void AApexVehicle::UpdateProximity(const FFrame& F)
+{
+	using namespace ApexVeh;
+	ProximityRefreshTimer -= F.Dt;
+	if (ProximityRefreshTimer <= 0.f)
+	{
+		ProximityRefreshTimer = ProximityRefresh;
+		RefreshProximityList(F);
+	}
+
+	const bool bCanScore = bInputEnabled && !bWrecked && !bGhosted;
+	bool bSlipNow = false;
+
+	for (FApexProximityEntry& E : Proximity)
+	{
+		AActor* Other = E.Actor.Get();
+		if (!Other)
+		{
+			continue;
+		}
+		const FVector OLoc = Other->GetActorLocation();
+		E.Velocity = Other->GetVelocity(); // AApexTrafficCar overrides GetVelocity with its kinematic velocity
+		E.PrevLocation = OLoc;
+
+		const FVector Rel = OLoc - F.Loc;
+		const float Longi = FVector::DotProduct(Rel, F.Fwd);
+		const float Lat = FMath::Abs(FVector::DotProduct(Rel, F.Right));
+		const float Vert = FMath::Abs(FVector::DotProduct(Rel, F.Up));
+
+		bool bOtherOut = false;
+		if (E.bIsVehicle)
+		{
+			if (const AApexVehicle* Car = Cast<AApexVehicle>(Other))
+			{
+				bOtherOut = Car->IsWrecked() || Car->IsGhosted();
+			}
+		}
+		else if (const AApexTrafficCar* Traffic = Cast<AApexTrafficCar>(Other))
+		{
+			bOtherOut = Traffic->IsSmashed() || WasRecentVictim(Other, F.Now, 6.f);
+		}
+
+		// near miss: we pass it (it goes from ahead of our centre to behind) close alongside, fast, untouched
+		if (bCanScore && !bOtherOut && E.bHasPrev && E.PrevLongitudinal > 0.f && Longi <= 0.f
+			&& Lat < NearMissLateral && Vert < NearMissVertical
+			&& F.Now >= E.NearMissCooldownUntil && F.Now >= E.TouchedUntil)
+		{
+			const float RelFwd = FVector::DotProduct(F.Vel - E.Velocity, F.Fwd);
+			if (RelFwd > NearMissRelSpeed && F.FwdSpeed > NearMissMinSpeed)
+			{
+				E.NearMissCooldownUntil = F.Now + NearMissCooldown;
+				FireScore(EApexScoreEvent::NearMiss, 1.f);
+				AddNitro(NitroNearMiss);
+			}
+		}
+		E.PrevLongitudinal = Longi;
+		E.bHasPrev = true;
+
+		// slipstream: tucked in behind an opponent heading the same way
+		if (E.bIsVehicle && !bOtherOut && Longi > 300.f && Longi < SlipMaxDist && Lat < SlipMaxLateral && Vert < 400.f
+			&& F.FwdSpeed > SlipMinSpeed && FVector::DotProduct(Other->GetActorForwardVector(), F.Fwd) > 0.8f)
+		{
+			bSlipNow = true;
+		}
+	}
+
+	bSlipstreaming = bSlipNow && bCanScore && NumWheelsOnGround > 0;
+	if (bSlipstreaming)
+	{
+		SlipstreamTime += F.Dt;
+		SlipstreamLostTime = 0.f;
+		AddNitro(NitroSlipPerSec * F.Dt);
+		if (!bSlipstreamEventFired && SlipstreamTime > 1.0f)
+		{
+			bSlipstreamEventFired = true;
+			FireScore(EApexScoreEvent::Slipstream, 0.f);
+		}
+	}
+	else
+	{
+		SlipstreamTime = 0.f;
+		SlipstreamLostTime += F.Dt;
+		if (SlipstreamLostTime > 2.f)
+		{
+			bSlipstreamEventFired = false;
+		}
+	}
+	// small drag reduction while drafting (eased)
+	SlipstreamBonus = FMath::FInterpTo(SlipstreamBonus, bSlipstreaming ? 0.04f : 0.f, F.Dt, 2.f);
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Auto-respawn + last good position
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateAutoRespawn(const FFrame& F)
+{
+	using namespace ApexVeh;
+	AApexTrack* Track = GetTrack();
+
+	// fell off the world
+	const float KillZ = Track ? Track->GetMinZ() - 2000.f : -100000.f;
+	if (F.Loc.Z < KillZ)
+	{
+		RespawnNow(80.f);
+		return;
+	}
+
+	OffTrackCheckTimer -= F.Dt;
+	bool bOffTrackChecked = false;
+	bool bOffTrackNow = false;
+	if (OffTrackCheckTimer <= 0.f)
+	{
+		OffTrackCheckTimer = 0.25f;
+		bOffTrackChecked = true;
+		bOffTrackNow = Track ? Track->IsOffTrack(F.Loc) : false;
+		if (!bIsAirborne && bOffTrackNow && bInputEnabled)
+		{
+			OffTrackTimer += 0.25f;
+		}
+		else if (!bOffTrackNow)
+		{
+			OffTrackTimer = 0.f;
+		}
+	}
+
+	// remember where we were last driving properly
+	LastGoodTimer -= F.Dt;
+	if (LastGoodTimer <= 0.f && NumWheelsOnGround >= 3 && F.Up.Z > 0.7f && !bGhosted)
+	{
+		const bool bOnTrack = !Track || (bOffTrackChecked ? !bOffTrackNow : OffTrackTimer <= 0.f);
+		if (bOnTrack)
+		{
+			LastGoodTimer = 0.5f;
+			LastGoodLocation = F.Loc;
+			LastGoodTransform = F.TM;
+			bHasLastGood = true;
+		}
+	}
+
+	if (!bInputEnabled)
+	{
+		UpsideDownTimer = StuckTimer = 0.f;
+		return;
+	}
+
+	UpsideDownTimer = (F.Up.Z < 0.2f && F.Speed < 700.f) ? UpsideDownTimer + F.Dt : 0.f;
+	StuckTimer = (F.Speed < 280.f && (ThrottleInput > 0.3f || BrakeInput > 0.3f)) ? StuckTimer + F.Dt : 0.f;
+
+	if (UpsideDownTimer > AutoRespawnUpsideDown || StuckTimer > AutoRespawnStuck || OffTrackTimer > AutoRespawnOffTrack)
+	{
+		const float Speed = OffTrackTimer > AutoRespawnOffTrack ? 80.f : 50.f;
+		RespawnNow(Speed);
+	}
+}
+
+void AApexVehicle::UpdateWreck(const FFrame& F)
+{
+	WreckTimer -= F.Dt;
+	if (bCameraHeld && SpringArm)
+	{
+		const FVector Look = F.Loc - HeldCameraLocation;
+		if (!Look.IsNearlyZero())
+		{
+			CameraRotation = FMath::RInterpTo(CameraRotation, Look.Rotation(), F.Dt, 10.f);
+			CameraRotation.Roll = 0.f;
+			SpringArm->SetWorldRotation(CameraRotation);
+		}
+	}
+	for (FApexWheelState& Wh : Wheels) { Wh.bSkidding = false; }
+	if (WreckTimer <= 0.f)
+	{
+		// rolling restart: half the speed we had, at least 90 km/h
+		RespawnNow(FMath::Max(PreWreckSpeedKmh * 0.5f, 90.f));
+	}
+}
+
+void AApexVehicle::UpdateGhost(const FFrame& F)
+{
+	if (!bGhosted)
+	{
+		return;
+	}
+	// flash
+	GhostFlashTimer -= F.Dt;
+	if (GhostFlashTimer <= 0.f && VisualRoot)
+	{
+		GhostFlashTimer = 0.08f;
+		bGhostFlashVisible = !bGhostFlashVisible;
+		VisualRoot->SetVisibility(bGhostFlashVisible, true);
+	}
+	if (GhostTimer > 0.f)
+	{
+		GhostTimer -= F.Dt;
+		if (GhostTimer <= 0.f)
+		{
+			// don't pop into a car we're overlapping: wait until clear
+			bool bBlocked = false;
+			for (const FApexProximityEntry& E : Proximity)
+			{
+				const AActor* A = E.Actor.Get();
+				if (E.bIsVehicle && A && FVector::DistSquared(A->GetActorLocation(), F.Loc) < FMath::Square(BodyLength * 1.0f))
+				{
+					bBlocked = true;
+					break;
+				}
+			}
+			if (bBlocked)
+			{
+				GhostTimer = 0.2f;
+			}
+			else
+			{
+				SetGhosted(false);
+			}
+		}
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Visuals: wheels, body lean, tail lights
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateVisuals(const FFrame& F)
+{
+	const float Dt = F.Dt;
+	const float SpeedFrac = FMath::Clamp(FMath::Abs(F.FwdSpeed) / FMath::Max(TopSpeedCms, 1.f), 0.f, 1.f);
+	const float MaxSteerVis = FMath::Lerp(32.f, 10.f, SpeedFrac);
+
+	for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		const float FullDroopZ = W.AttachLocal.Z - ApexVeh::SuspTravel;
+		const float TargetZ = W.bGrounded ? (W.AttachLocal.Z - (W.HitDistance - WheelRadius)) : FullDroopZ;
+		W.VisualZ = W.bGrounded ? TargetZ : FMath::FInterpTo(W.VisualZ, TargetZ, Dt, 12.f);
+
+		float SteerDeg = 0.f;
+		if (W.bFront && !bWrecked)
+		{
+			SteerDeg = bDrifting ? FMath::Clamp(-SlipAngleDeg * 0.8f, -35.f, 35.f) : SteerSmoothed * MaxSteerVis;
+		}
+		W.SteerDeg = FMath::FInterpTo(W.SteerDeg, SteerDeg, Dt, 14.f);
+
+		float SpinRate = 0.f; // deg/s
+		if (W.bGrounded)
+		{
+			SpinRate = FMath::RadiansToDegrees(F.FwdSpeed / WheelRadius);
+			if (!W.bFront && bHandbrakeInput && !bDrifting && bInputEnabled) { SpinRate = 0.f; }
+			if (!W.bFront && bDrifting) { SpinRate *= 1.3f; }
+		}
+		else
+		{
+			const float FreeSpin = FMath::RadiansToDegrees((F.FwdSpeed + ThrottleInput * 1500.f) / WheelRadius);
+			SpinRate = FreeSpin;
+		}
+		W.SpinDeg = FMath::Fmod(W.SpinDeg + SpinRate * Dt, 360.f);
+
+		if (USceneComponent* Steer = WheelSteerNodes[i])
+		{
+			Steer->SetRelativeLocationAndRotation(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.VisualZ), FRotator(0.f, W.SteerDeg, 0.f));
+		}
+		if (WheelSpinNodes.IsValidIndex(i) && WheelSpinNodes[i])
+		{
+			WheelSpinNodes[i]->SetRelativeRotation(FRotator(-W.SpinDeg, 0.f, 0.f));
+		}
+	}
+
+	// body lean from (smoothed) local acceleration: squat under power, dive under brakes, roll out of corners
+	if (LeanRoot)
+	{
+		const FVector WorldAccel = (F.Vel - PrevVelocity) / FMath::Max(Dt, 0.001f);
+		const FVector LocalAccel(FVector::DotProduct(WorldAccel, F.Fwd), FVector::DotProduct(WorldAccel, F.Right), 0.f);
+		SmoothedLocalAccel = FMath::VInterpTo(SmoothedLocalAccel, NumWheelsOnGround > 0 && !bWrecked ? LocalAccel : FVector::ZeroVector, Dt, 6.f);
+		const float Pitch = FMath::Clamp(SmoothedLocalAccel.X / ApexVeh::Gravity * 2.2f, -3.5f, 3.f);
+		const float Roll = FMath::Clamp(-SmoothedLocalAccel.Y / ApexVeh::Gravity * 2.6f, -4.5f, 4.5f);
+		LeanRoot->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
+	}
+
+	// tail lights brighten under braking
+	if (TaillightMID)
+	{
+		const float Level = (GetBrake() > 0.1f || IsHandbrakeOn()) ? 60.f : 16.f;
+		if (!FMath::IsNearlyEqual(Level, TaillightLevel))
+		{
+			TaillightLevel = Level;
+			TaillightMID->SetScalarParameterValue(ApexConst::ParamEmissive, Level);
+		}
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Camera: level chase cam that swings toward the direction of travel in drifts and jumps
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateCamera(const FFrame& F)
+{
+	if (!bIsPlayer || !SpringArm || bCameraHeld)
+	{
+		return;
+	}
+	const FVector Fwd2D = FVector(F.Fwd.X, F.Fwd.Y, 0.f);
+	const float HeadingYaw = Fwd2D.SizeSquared() > 0.01f ? Fwd2D.Rotation().Yaw : CameraRotation.Yaw;
+	const FVector Vel2D(F.Vel.X, F.Vel.Y, 0.f);
+	const float Speed2D = Vel2D.Size();
+
+	float Blend = 0.f;
+	if (CameraPreset != EApexCameraPreset::Hood && Speed2D > 300.f && F.FwdSpeed > -100.f)
+	{
+		Blend = bIsAirborne ? 0.7f : (bDrifting ? 0.45f : 0.12f);
+		Blend *= FMath::Clamp(Speed2D / 1500.f, 0.f, 1.f);
+	}
+	float TargetYaw = HeadingYaw;
+	if (Blend > 0.f)
+	{
+		const float VelYaw = Vel2D.Rotation().Yaw;
+		TargetYaw = HeadingYaw + FMath::FindDeltaAngleDegrees(HeadingYaw, VelYaw) * Blend;
+	}
+	float TargetPitch = CameraBasePitch;
+	if (NumWheelsOnGround > 0)
+	{
+		const float GroundPitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(F.FwdG.Z, -1.f, 1.f)));
+		TargetPitch += FMath::Clamp(GroundPitch * (CameraPreset == EApexCameraPreset::Hood ? 1.f : 0.5f), -12.f, 12.f);
+	}
+	const FRotator Target(TargetPitch, TargetYaw, 0.f);
+	if (!bCameraRotationInit)
+	{
+		CameraRotation = Target;
+		bCameraRotationInit = true;
+	}
+	else
+	{
+		CameraRotation = FMath::RInterpTo(CameraRotation, Target, F.Dt, CameraInterpSpeed);
+	}
+	SpringArm->SetWorldRotation(CameraRotation);
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Engine RPM (fake 6-speed box; dips on every upshift)
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateEngineRPM(const FFrame& F)
+{
+	static const float GearTop[6] = { 0.16f, 0.30f, 0.46f, 0.63f, 0.81f, 1.0f };
+	const float Ref = FMath::Max(TopSpeedCms * TopSpeedMultiplier * 1.08f, 1.f);
+	const float Frac = FMath::Clamp(FMath::Abs(F.FwdSpeed) / Ref, 0.f, 1.f);
+	int32 Gear = 0;
+	while (Gear < 5 && Frac > GearTop[Gear]) { ++Gear; }
+	const float Lo = Gear == 0 ? 0.f : GearTop[Gear - 1];
+	const float InGear = FMath::Clamp((Frac - Lo) / FMath::Max(GearTop[Gear] - Lo, 0.01f), 0.f, 1.f);
+	float Target = FMath::Lerp(Gear == 0 ? 0.18f : 0.34f, 0.97f, InGear);
+
+	const float Thr = (NitroTier != EApexNitroTier::Off) ? 1.f : ThrottleInput;
+	if (bWrecked)
+	{
+		Target = 0.15f;
+	}
+	else if (!bInputEnabled && Frac < 0.03f)
+	{
+		Target = 0.12f + 0.8f * ThrottleInput; // revving on the grid
+	}
+	else if (bIsAirborne || bDrifting)
+	{
+		Target = FMath::Lerp(Target, 1.f, Thr * (bIsAirborne ? 0.6f : 0.35f)); // wheelspin flare
+	}
+	else if (Thr < 0.05f)
+	{
+		Target = FMath::Max(0.12f, Target * 0.85f);
+	}
+	if (NitroTier != EApexNitroTier::Off)
+	{
+		Target = FMath::Min(Target + 0.05f, 1.f);
+	}
+	EngineRPM01 = FMath::FInterpTo(EngineRPM01, Target, F.Dt, 9.f);
+}
+
+// =====================================================================================================
+// Collisions: takedowns, wall hits, roof landings
+// =====================================================================================================
+
+bool AApexVehicle::WasRecentVictim(const AActor* Actor, float Now, float Window) const
+{
+	for (const FApexRecentVictim& V : RecentVictims)
+	{
+		if (V.Actor.Get() == Actor && Now - V.Time < Window)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AApexVehicle::AddRecentVictim(AActor* Actor, float Now)
+{
+	RecentVictims[RecentVictimCursor].Actor = Actor;
+	RecentVictims[RecentVictimCursor].Time = Now;
+	RecentVictimCursor = (RecentVictimCursor + 1) % UE_ARRAY_COUNT(RecentVictims);
+}
+
+void AApexVehicle::RegisterTakedown(AActor* Victim, bool bRival)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	FireScore(EApexScoreEvent::Takedown, 1.f);
+	AddNitro(ApexVeh::NitroTakedown);
+
+	TakedownCombo = (Now - LastTakedownTime < 4.f) ? TakedownCombo + 1 : 1;
+	LastTakedownTime = Now;
+	if (TakedownCombo >= 2)
+	{
+		FireScore(EApexScoreEvent::KnockdownCombo, (float)TakedownCombo);
+	}
+	if (bRival)
+	{
+		StartSlowMo(0.45f, 0.35f); // brief slow-mo on rival takedowns we cause (player only)
+	}
+	(void)Victim;
+}
+
+void AApexVehicle::OnBodyHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
+{
+	if (bPreviewMode || bWrecked || !OtherActor || OtherActor == this)
+	{
+		return;
+	}
+	if (AApexVehicle* OtherCar = Cast<AApexVehicle>(OtherActor))
+	{
+		if (FApexProximityEntry* E = FindProximity(OtherCar))
+		{
+			E->TouchedUntil = GetWorld()->GetTimeSeconds() + 1.0f;
+		}
+		HandleVehicleHit(OtherCar, Hit);
+		return;
+	}
+	if (OtherActor->IsA<AApexTrafficCar>())
+	{
+		if (FApexProximityEntry* E = FindProximity(OtherActor))
+		{
+			E->TouchedUntil = GetWorld()->GetTimeSeconds() + 1.0f;
+		}
+		HandleTrafficHit(OtherActor, Hit);
+		return;
+	}
+	HandleWorldHit(NormalImpulse, Hit);
+}
+
+void AApexVehicle::HandleVehicleHit(AApexVehicle* Other, const FHitResult& Hit)
+{
+	using namespace ApexVeh;
+	if (bGhosted || Other->bGhosted || Other->bWrecked || Other->bPreviewMode || !bInputEnabled)
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (WasRecentVictim(Other, Now, 1.0f))
+	{
+		return;
+	}
+	const FVector MyV = PreHitVelocity;
+	if (MyV.Size() < TakedownMinSpeed)
+	{
+		return;
+	}
+	const FVector D = (Other->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (D.IsNearlyZero())
+	{
+		return;
+	}
+	const FVector TheirV = Other->PreHitVelocity;
+	const float OurClosing = FVector::DotProduct(MyV, D);
+	const float TheirClosing = FVector::DotProduct(TheirV, -D);
+	if (OurClosing + TheirClosing < TakedownMinClosing)
+	{
+		return;
+	}
+	// Head-on (we hit their nose) never counts: side and rear hits only.
+	const FVector TheirFwd = Other->GetActorForwardVector().GetSafeNormal2D();
+	if (FVector::DotProduct(TheirFwd, -D) > 0.65f)
+	{
+		return;
+	}
+	// More momentum into the contact wins. Heavier cars bully lighter ones.
+	if (Mass * OurClosing <= Other->Mass * TheirClosing)
+	{
+		return;
+	}
+
+	AddRecentVictim(Other, Now);
+	Other->Wreck(this);
+	if (Other->IsWrecked())
+	{
+		// smash through: keep most of our speed instead of bouncing off
+		Body->SetPhysicsLinearVelocity(MyV * 0.92f);
+		Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.5f);
+		RegisterTakedown(Other, true);
+	}
+}
+
+void AApexVehicle::HandleTrafficHit(AActor* Traffic, const FHitResult& Hit)
+{
+	using namespace ApexVeh;
+	if (bGhosted || !bInputEnabled)
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (WasRecentVictim(Traffic, Now, 5.f))
+	{
+		return;
+	}
+	const FVector MyV = PreHitVelocity;
+	const float MySpeed = MyV.Size();
+	if (MySpeed < TakedownMinSpeed)
+	{
+		return; // slow bump: let physics handle it
+	}
+	const FVector D = (Traffic->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (D.IsNearlyZero())
+	{
+		return;
+	}
+	AApexTrafficCar* TrafficCar = Cast<AApexTrafficCar>(Traffic);
+	if (!TrafficCar || !TrafficCar->IsActiveTraffic())
+	{
+		return;
+	}
+	const FVector TheirV = Traffic->GetVelocity();
+	const float OurClosing = FVector::DotProduct(MyV, D);
+	const float TheirClosing = FVector::DotProduct(TheirV, -D);
+	const FVector TheirFwd = Traffic->GetActorForwardVector().GetSafeNormal2D();
+	const bool bHeadOn = FVector::DotProduct(TheirFwd, -D) > 0.65f && FVector::DotProduct(GetActorForwardVector(), D) > 0.65f;
+
+	if (bHeadOn && OurClosing + TheirClosing > WallWreckSpeed)
+	{
+		Wreck(Traffic); // driving the wrong way into traffic
+		return;
+	}
+	const float MinClosing = FMath::Max(TrafficCar->SmashClosingKmh * ApexConst::KmhToCms * 0.8f, 300.f);
+	if (OurClosing + TheirClosing < MinClosing || Mass * OurClosing <= AssumedTrafficMass * TheirClosing)
+	{
+		return;
+	}
+
+	AddRecentVictim(Traffic, Now);
+	// The traffic car may already have smashed itself from its own hit callback this frame; Wreck is idempotent
+	// on its side and we still credit the takedown here.
+	TrafficCar->Wreck(this);
+	Body->SetPhysicsLinearVelocity(MyV * 0.9f);
+	Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.5f);
+	RegisterTakedown(Traffic, false);
+}
+
+void AApexVehicle::HandleWorldHit(const FVector& NormalImpulse, const FHitResult& Hit)
+{
+	using namespace ApexVeh;
+	const float Now = GetWorld()->GetTimeSeconds();
+	FVector N = Hit.ImpactNormal;
+	const FVector Vp = PreHitVelocity;
+	if (FVector::DotProduct(Vp, N) > 0.f)
+	{
+		N = -N;
+	}
+	const FVector Up = GetActorUpVector();
+
+	// Roof landing: a big impact while upside down wrecks us.
+	const float ImpactDv = NormalImpulse.Size() / FMath::Max(Mass, 1.f);
+	if (FVector::DotProduct(Up, N) < -0.2f && N.Z > 0.5f && (ImpactDv > 350.f || -FVector::DotProduct(Vp, N) > 600.f))
+	{
+		Wreck(nullptr);
+		return;
+	}
+
+	if (FMath::Abs(N.Z) > 0.6f)
+	{
+		return; // floor / ramp contact
+	}
+
+	const float Into = -FVector::DotProduct(Vp, N);
+	if (Into < 150.f)
+	{
+		return;
+	}
+	const float Speed = Vp.Size();
+	const float CosA = SafeDiv(Into, Speed);
+
+	if (Into > WallWreckSpeed && CosA > WallWreckCos && !bGhosted)
+	{
+		Wreck(nullptr); // head-on into a wall
+		return;
+	}
+
+	// Glancing hit: slide along the wall keeping most of our speed (arcade walls are forgiving).
+	if (Now - LastWallDeflectTime > 0.12f)
+	{
+		LastWallDeflectTime = Now;
+		const FVector Tangent = Vp + N * Into;
+		const float Keep = FMath::Lerp(0.97f, 0.78f, FMath::Clamp(CosA, 0.f, 1.f));
+		const FVector NewV = Tangent * Keep + N * FMath::Min(Into * 0.15f, 250.f);
+		Body->SetPhysicsLinearVelocity(NewV);
+		Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.4f);
+		if (bDrifting && CosA > 0.4f)
+		{
+			EndDrift(true);
+		}
+	}
+}

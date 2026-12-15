@@ -1,0 +1,253 @@
+// NEON APEX — Slate menus built in C++ (system 5: UI).
+//
+//  SApexMenuRoot      : the front-end stack, Title -> Main -> Garage -> TrackSelect -> Settings.
+//  SApexPauseMenu     : in-race pause overlay (Resume / Restart / Quit).
+//  SApexResultsScreen : post-race standings, stats and credits (Restart / Garage).
+//
+// Every screen works with keyboard (arrows/WASD, Enter, Esc), gamepad (D-pad / left stick, A, B, Start)
+// and mouse (hover selects, click activates). The root widget keeps keyboard focus and routes input to
+// the active screen; buttons are non-focusable so a mouse click never steals focus from it.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Widgets/DeclarativeSyntaxSupport.h"
+#include "Input/Reply.h"
+#include "Input/NavigationReply.h"
+#include "ApexTypes.h"
+
+class UApexGameInstance;
+class SWidgetSwitcher;
+class STextBlock;
+class SVerticalBox;
+class SApexMenuScreen;
+
+enum class EApexMenuScreen : uint8
+{
+	Title,
+	Main,
+	Garage,
+	TrackSelect,
+	Settings,
+	Count
+};
+
+/** Abstract navigation intent produced from keys / gamepad / stick navigation. */
+enum class EApexNav : uint8
+{
+	None,
+	Up,
+	Down,
+	Left,
+	Right,
+	Confirm,
+	Back,
+	Start,
+};
+
+/** Fired when the garage wants the turntable to show a car (index into ApexCatalog::GetCars) in a paint. */
+DECLARE_DELEGATE_TwoParams(FOnApexGaragePreview, int32 /*CarIndex*/, const FLinearColor& /*Paint*/);
+DECLARE_DELEGATE_OneParam(FOnApexMenuScreenChanged, EApexMenuScreen /*NewScreen*/);
+
+namespace ApexMenu
+{
+	/** Key -> navigation intent (keyboard + gamepad buttons; the left stick arrives as OnNavigation). */
+	NEONAPEX_API EApexNav NavFromKey(const FKey& Key);
+	/** Slate navigation event (stick / unhandled arrows) -> intent. */
+	NEONAPEX_API EApexNav NavFromNavigationEvent(const FNavigationEvent& Event);
+}
+
+// -------------------------------------------------------------------------------------------------
+// Front-end root
+// -------------------------------------------------------------------------------------------------
+class NEONAPEX_API SApexMenuRoot : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SApexMenuRoot)
+		: _InitialScreen(EApexMenuScreen::Title)
+	{}
+		SLATE_ARGUMENT(TWeakObjectPtr<UApexGameInstance>, GameInstance)
+		/** Any UObject in the menu world (used for UI sounds and quitting). */
+		SLATE_ARGUMENT(TWeakObjectPtr<UObject>, WorldContext)
+		SLATE_ARGUMENT(EApexMenuScreen, InitialScreen)
+		SLATE_EVENT(FOnApexGaragePreview, OnGaragePreview)
+		SLATE_EVENT(FOnApexMenuScreenChanged, OnScreenChanged)
+		SLATE_EVENT(FSimpleDelegate, OnQuitGame)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	virtual ~SApexMenuRoot();
+
+	// SWidget
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FNavigationReply OnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent) override;
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+
+	// Navigation between screens
+	void GoTo(EApexMenuScreen Screen);
+	void GoBack();
+	EApexMenuScreen GetScreen() const { return Current; }
+	EApexMenuScreen GetPreviousScreen() const { return Previous; }
+
+	// Services for the screens
+	UApexGameInstance* GetGameInstance() const;
+	UObject* GetWorldContext() const { return WorldContext.Get(); }
+	double GetTime() const { return Time; }
+	/** 0..1 eased progress of the current screen's entrance animation. */
+	float GetTransition01() const;
+	void PreviewCar(int32 CarIndex, const FLinearColor& Paint);
+	/** Turntable back to the car + paint saved in the game instance. */
+	void PreviewSelectedCar();
+	void RequestQuit();
+	void PlayMoveSound() const;
+	void PlayConfirmSound() const;
+	void PlayBackSound() const;
+	void PlayErrorSound() const;
+
+private:
+	bool RouteNav(EApexNav Nav);
+	FText GetHintText() const;
+
+	TWeakObjectPtr<UApexGameInstance> GameInstance;
+	TWeakObjectPtr<UObject> WorldContext;
+	FOnApexGaragePreview OnGaragePreview;
+	FOnApexMenuScreenChanged OnScreenChanged;
+	FSimpleDelegate OnQuitGame;
+
+	TSharedPtr<SWidgetSwitcher> Switcher;
+	TArray<TSharedPtr<SApexMenuScreen>> Screens;
+	EApexMenuScreen Current = EApexMenuScreen::Title;
+	EApexMenuScreen Previous = EApexMenuScreen::Title;
+
+	double Time = 0.0;
+	float TransitionT = 1.f;
+	float FocusCheckTimer = 0.f;
+
+	int32 CachedCredits = -1;
+	FText CreditsText;
+};
+
+// -------------------------------------------------------------------------------------------------
+// Pause menu
+// -------------------------------------------------------------------------------------------------
+class NEONAPEX_API SApexPauseMenu : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SApexPauseMenu) {}
+		SLATE_ARGUMENT(TWeakObjectPtr<UObject>, WorldContext)
+		SLATE_EVENT(FSimpleDelegate, OnResume)
+		SLATE_EVENT(FSimpleDelegate, OnRestart)
+		SLATE_EVENT(FSimpleDelegate, OnQuit)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+	/** Selection back to RESUME and entrance animation restarted (call each time it is shown). */
+	void ResetForShow();
+
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FNavigationReply OnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent) override;
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+
+private:
+	bool HandleNav(EApexNav Nav);
+	void Activate(int32 Index);
+	void SetSelected(int32 Index);
+	TSharedRef<SWidget> MakeItem(int32 Index, const FText& Label, const FText& Sub);
+
+	TWeakObjectPtr<UObject> WorldContext;
+	FSimpleDelegate OnResume;
+	FSimpleDelegate OnRestart;
+	FSimpleDelegate OnQuit;
+	int32 Selected = 0;
+	double Time = 0.0;
+	float Appear = 0.f;
+	float FocusCheckTimer = 0.f;
+	float ItemOffset[3] = { 0.f, 0.f, 0.f };
+	TSharedPtr<SWidget> Panel;
+};
+
+// -------------------------------------------------------------------------------------------------
+// Results screen
+// -------------------------------------------------------------------------------------------------
+/** One line of the results table (built by the HUD from AApexRaceGameState::Standings). */
+struct FApexResultRow
+{
+	int32 Position = 0;
+	FText Name;
+	bool bPlayer = false;
+	bool bFinished = false;
+	float FinishTime = 0.f;
+	float BestLap = 0.f;
+	int32 Takedowns = 0;
+	int32 Score = 0;
+	FLinearColor Color = FLinearColor::White;
+};
+
+class NEONAPEX_API SApexResultsScreen : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SApexResultsScreen)
+		: _TotalCredits(0)
+	{}
+		SLATE_ARGUMENT(TWeakObjectPtr<UObject>, WorldContext)
+		SLATE_ARGUMENT(FText, TrackName)
+		SLATE_ARGUMENT(FApexRaceResult, Result)
+		SLATE_ARGUMENT(int32, TotalCredits)
+		SLATE_ARGUMENT(TArray<FApexResultRow>, Rows)
+		SLATE_EVENT(FSimpleDelegate, OnRestart)
+		SLATE_EVENT(FSimpleDelegate, OnGarage)
+	SLATE_END_ARGS()
+
+	void Construct(const FArguments& InArgs);
+
+	/** Rebuild the standings table (AI cars keep finishing while results are up). */
+	void SetRows(const TArray<FApexResultRow>& Rows);
+	/** Update the player's result (e.g. once the game mode has submitted it) and the bank balance. */
+	void SetResult(const FApexRaceResult& Result, int32 TotalCredits);
+
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FNavigationReply OnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent) override;
+	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
+
+private:
+	bool HandleNav(EApexNav Nav);
+	void Activate(int32 Index);
+	void SetSelected(int32 Index);
+	void RefreshResultTexts();
+	TSharedRef<SWidget> MakeButton(int32 Index, const FText& Label);
+	TSharedRef<SWidget> MakeStatLine(const FText& Label, TAttribute<FText> Value, const FLinearColor& Color);
+
+	TWeakObjectPtr<UObject> WorldContext;
+	FSimpleDelegate OnRestart;
+	FSimpleDelegate OnGarage;
+	FApexRaceResult Result;
+	int32 TotalCredits = 0;
+	FText TrackName;
+
+	TSharedPtr<SVerticalBox> RowsBox;
+	int32 Selected = 0;
+	double Time = 0.0;
+	float Appear = 0.f;
+	float FocusCheckTimer = 0.f;
+	float CountUpT = 0.f;
+	int32 ShownCredits = -1;
+
+	// Cached display texts (rebuilt on change only).
+	FText HeadlineText;
+	FText SubText;
+	FText ScoreText;
+	FText TakedownsText;
+	FText NearMissText;
+	FText StuntsText;
+	FText BestLapText;
+	FText TotalTimeText;
+	FText EarnedText;
+	FText BankText;
+	FLinearColor HeadlineColor = FLinearColor::White;
+};

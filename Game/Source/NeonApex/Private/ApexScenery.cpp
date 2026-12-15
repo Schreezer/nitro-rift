@@ -1,0 +1,2094 @@
+// NEON APEX — procedural scenery around a track (system 3: track & world).
+//
+// Coordinates: X east, Y south, Z up (cm). Everything here is built once per track load; nothing ticks.
+#include "ApexScenery.h"
+#include "ApexTrack.h"
+#include "ApexTrackLayouts.h"
+#include "ApexCatalog.h"
+#include "ApexTypes.h"
+#include "Async/ParallelFor.h"
+#include "Components/SceneComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Engine/CollisionProfile.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Math/RotationMatrix.h"
+#include "UObject/ConstructorHelpers.h"
+#include "HAL/PlatformTime.h"
+
+// Named (not anonymous) so a unity build that merges this file with others cannot clash.
+namespace ApexSceneryTuning
+{
+	constexpr float Shoulder = 300.f;          // flat ground beyond the wall before slopes start
+	constexpr float UnderRoad = -60.f;         // terrain sits this far under the road surface
+	constexpr float SearchRange = 11000.f;     // how far beyond a road's edge its slopes may reach
+	constexpr float LongTolerance = 220.f;     // a road point shapes ground only within this distance along it
+	constexpr float QuayWidth = 1000.f;        // land-side quay block (also hides the seabed ramp)
+	constexpr float TerrainMargin = 60000.f;   // terrain extends this far beyond the track
+	constexpr float RingWidth = 300000.f;      // first ground ring (3 km)
+	constexpr float HorizonWidth = 4000000.f;  // second ring, to the horizon (40 km)
+	constexpr int32 TileQuads = 48;            // terrain tile size in quads (one PMC each)
+	constexpr float OccupancyCell = 1000.f;
+	constexpr float CanyonWallHeight = 9000.f; // far canyon walls rise this much above the ground
+	constexpr int32 MaxPointLights = 12;
+	constexpr float FloorHeight = 350.f;
+	constexpr int32 MaxDistrictBuildings = 380;
+
+	enum EKind : uint8 { KindShape = 0, KindGap = 1, KindTunnel = 2, KindViaduct = 3 };
+
+	inline float Smooth01(float X)
+	{
+		X = FMath::Clamp(X, 0.f, 1.f);
+		return X * X * (3.f - 2.f * X);
+	}
+
+	inline FVector To3(const FVector2D& V, float Z = 0.f)
+	{
+		return FVector(V.X, V.Y, Z);
+	}
+
+	inline FVector2D To2(const FVector& V)
+	{
+		return FVector2D(V.X, V.Y);
+	}
+
+	inline FBox2D Expand(const FBox2D& B, float W)
+	{
+		return FBox2D(B.Min - FVector2D(W, W), B.Max + FVector2D(W, W));
+	}
+
+	/** True if D lies in [A, B] on a loop of length Lap (or a plain range when Lap <= 0). */
+	inline bool InLoopRange(float D, float A, float B, float Lap)
+	{
+		if (Lap <= 1.f)
+		{
+			return D >= A && D <= B;
+		}
+		float X = FMath::Fmod(D - A, Lap);
+		if (X < 0.f)
+		{
+			X += Lap;
+		}
+		return X <= (B - A);
+	}
+}
+
+// =================================================================================================== actor
+
+AApexScenery::AApexScenery()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	SetCanBeDamaged(false);
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	RootComponent = Root;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(ApexConst::CubeMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(ApexConst::CylinderMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(ApexConst::SphereMesh);
+	if (CubeFinder.Succeeded())
+	{
+		CubeMesh = CubeFinder.Object;
+	}
+	if (CylinderFinder.Succeeded())
+	{
+		CylinderMesh = CylinderFinder.Object;
+	}
+	if (SphereFinder.Succeeded())
+	{
+		SphereMesh = SphereFinder.Object;
+	}
+}
+
+void AApexScenery::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClearScenery();
+	Super::EndPlay(EndPlayReason);
+}
+
+template <typename FuncType>
+void AApexScenery::ForEachRoadPoint(const FVector2D& XY, float Radius, FuncType&& Fn) const
+{
+	if (GridNX <= 0 || GridNY <= 0 || CellStart.Num() == 0)
+	{
+		return;
+	}
+	const int32 X0 = FMath::Clamp(FMath::FloorToInt((float)(XY.X - Radius - GridOrigin.X) / GridCell), 0, GridNX - 1);
+	const int32 X1 = FMath::Clamp(FMath::FloorToInt((float)(XY.X + Radius - GridOrigin.X) / GridCell), 0, GridNX - 1);
+	const int32 Y0 = FMath::Clamp(FMath::FloorToInt((float)(XY.Y - Radius - GridOrigin.Y) / GridCell), 0, GridNY - 1);
+	const int32 Y1 = FMath::Clamp(FMath::FloorToInt((float)(XY.Y + Radius - GridOrigin.Y) / GridCell), 0, GridNY - 1);
+	const float R2 = Radius * Radius;
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			const int32 C = Y * GridNX + X;
+			for (int32 K = CellStart[C]; K < CellStart[C + 1]; ++K)
+			{
+				const FApexSceneryRoadPoint& P = RoadPoints[CellItems[K]];
+				const float D2 = (float)FVector2D::DistSquared(XY, P.P);
+				if (D2 <= R2)
+				{
+					Fn(P, D2);
+				}
+			}
+		}
+	}
+}
+
+void AApexScenery::ClearScenery()
+{
+	for (UActorComponent* C : Generated)
+	{
+		if (C)
+		{
+			C->DestroyComponent();
+		}
+	}
+	Generated.Reset();
+	Materials.Reset();
+	Pending.Reset();
+	ISMCache.Reset();
+	Occupied.Reset();
+	RoadPoints.Reset();
+	Ravines.Reset();
+	QuaySpots.Reset();
+	CellStart.Reset();
+	CellItems.Reset();
+	CoarseDist.Reset();
+	CoarseBase.Reset();
+	Heights.Reset();
+	GridNX = GridNY = CoarseNX = CoarseNY = TerrainNX = TerrainNY = 0;
+	GlowMats.Reset();
+	WindowMats.Reset();
+	BuildingMats.Reset();
+	RockMats.Reset();
+	ContainerMats.Reset();
+	GroundMat = WaterMat = DarkMat = ConcreteMat = CraneMat = CactusMat = BeaconMat = LampMat = nullptr;
+	NumPointLights = 0;
+	Layout = nullptr;
+}
+
+void AApexScenery::BuildForTrack(const AApexTrack* Track)
+{
+	ClearScenery();
+	if (!Track || !Track->IsBuilt() || !Track->GetLayout() || Track->GetNumRoads() == 0)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexScenery: track not built; no scenery."));
+		return;
+	}
+	const double StartTime = FPlatformTime::Seconds();
+	Layout = Track->GetLayout();
+	WallThickness = Track->GetWallThickness();
+	TunnelHeight = Track->GetTunnelHeight();
+
+	// Guarded fallbacks: constructor finders can fail in odd cook setups.
+	if (!CubeMesh)
+	{
+		CubeMesh = ApexAssets::LoadMesh(ApexConst::CubeMesh);
+	}
+	if (!CylinderMesh)
+	{
+		CylinderMesh = ApexAssets::LoadMesh(ApexConst::CylinderMesh);
+	}
+	if (!SphereMesh)
+	{
+		SphereMesh = ApexAssets::LoadMesh(ApexConst::SphereMesh);
+	}
+
+	Rng.Initialize((int32)(GetTypeHash(Layout->Id) & 0x7fffffff) ^ 0x2F6A);
+	CreateMaterials(Layout->Theme);
+	GatherRoadPoints(Track);
+	if (RoadPoints.Num() == 0)
+	{
+		return;
+	}
+	BuildRoadGrid();
+	BuildCoarseFields();
+	BuildTerrain();
+	BuildGroundRing();
+	BuildWater();
+
+	// Landmarks and roadside boards first so they reserve their ground before the fill props.
+	BuildBarrelRollLandmarks(Track);
+	BuildRoadsideGlyphs(Track);
+	if (Layout->Style == EApexSceneryStyle::Harbor)
+	{
+		BuildHarbor(Track);
+	}
+	else
+	{
+		BuildCanyon(Track);
+	}
+	BuildLightPoles(Track);
+	FlushInstances();
+
+	UE_LOG(LogApex, Log, TEXT("ApexScenery: '%s' in %.0f ms: terrain %dx%d @ %.0f cm, %d components, %d point lights."),
+		*Layout->Id.ToString(), (FPlatformTime::Seconds() - StartTime) * 1000.0, TerrainNX, TerrainNY, TerrainSpacing,
+		Generated.Num(), NumPointLights);
+}
+
+// =================================================================================================== materials
+
+UMaterialInstanceDynamic* AApexScenery::MakeGlowMat(const FLinearColor& Color, float Strength)
+{
+	UMaterialInstanceDynamic* M = ApexAssets::MakeGlow(this, Color, Strength);
+	if (M)
+	{
+		Materials.Add(M);
+	}
+	return M;
+}
+
+UMaterialInstanceDynamic* AApexScenery::MakePaintMat(const FLinearColor& Color, float Metallic, float Roughness)
+{
+	UMaterialInstanceDynamic* M = ApexAssets::MakePaint(this, Color, Metallic, Roughness);
+	if (M)
+	{
+		Materials.Add(M);
+	}
+	return M;
+}
+
+void AApexScenery::CreateMaterials(const FApexTrackTheme& T)
+{
+	const float S = T.GlowStrength;
+	GlowMats.Add(MakeGlowMat(T.GlowPrimary, S));
+	GlowMats.Add(MakeGlowMat(T.GlowSecondary, S * 0.9f));
+	GlowMats.Add(MakeGlowMat(T.GlowAccent, S * 1.1f));
+	GlowMats.Add(MakeGlowMat(FLinearColor(1.f, 0.72f, 0.42f), S * 0.8f));
+
+	// Window bands are deliberately dim next to the neon so the signs and the track read first.
+	const float WindowStrength = T.bNight ? S * 0.22f : S * 0.06f;
+	WindowMats.Add(MakeGlowMat(FLinearColor(1.f, 0.78f, 0.5f), WindowStrength));
+	WindowMats.Add(MakeGlowMat(FLinearColor(0.55f, 0.75f, 1.f), WindowStrength * 0.9f));
+
+	// Glassy dark towers: low roughness so the neon smears across them.
+	BuildingMats.Add(MakePaintMat(T.BuildingColor * 0.7f, 0.5f, 0.22f));
+	BuildingMats.Add(MakePaintMat(T.BuildingColor, 0.35f, 0.32f));
+	BuildingMats.Add(MakePaintMat(T.BuildingColor * 1.45f, 0.2f, 0.5f));
+
+	RockMats.Add(MakePaintMat(T.RockColor, 0.f, 0.92f));
+	RockMats.Add(MakePaintMat(T.RockColor * 0.72f, 0.f, 0.95f));
+	RockMats.Add(MakePaintMat(FLinearColor::LerpUsingHSV(T.RockColor, T.GroundColor, 0.5f) * 1.12f, 0.f, 0.9f));
+
+	const float Cm = T.bNight ? 0.75f : 1.f;
+	ContainerMats.Add(MakePaintMat(FLinearColor(0.36f, 0.04f, 0.03f) * Cm, 0.5f, 0.45f));
+	ContainerMats.Add(MakePaintMat(FLinearColor(0.03f, 0.12f, 0.32f) * Cm, 0.5f, 0.45f));
+	ContainerMats.Add(MakePaintMat(FLinearColor(0.05f, 0.2f, 0.08f) * Cm, 0.5f, 0.45f));
+	ContainerMats.Add(MakePaintMat(FLinearColor(0.45f, 0.3f, 0.03f) * Cm, 0.5f, 0.45f));
+	ContainerMats.Add(MakePaintMat(FLinearColor(0.2f, 0.2f, 0.22f) * Cm, 0.5f, 0.45f));
+
+	DarkMat = MakePaintMat(FLinearColor(0.015f, 0.015f, 0.02f), 0.7f, 0.4f);
+	ConcreteMat = MakePaintMat(FLinearColor::LerpUsingHSV(T.WallColor, T.GroundColor, 0.5f), 0.05f, 0.75f);
+	CraneMat = MakePaintMat(T.bNight ? FLinearColor(0.2f, 0.05f, 0.03f) : FLinearColor(0.32f, 0.09f, 0.03f), 0.6f, 0.4f);
+	CactusMat = MakePaintMat(FLinearColor(0.06f, 0.16f, 0.06f), 0.f, 0.85f);
+	BeaconMat = MakeGlowMat(FLinearColor(1.f, 0.04f, 0.02f), S * 1.6f);
+	LampMat = MakeGlowMat(FLinearColor(1.f, 0.88f, 0.7f), S * 1.5f);
+	WaterMat = MakePaintMat(T.WaterColor, 0.f, 0.03f);   // near-mirror: Lumen reflects the neon skyline
+
+	UMaterialInstanceDynamic* G = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(ApexConst::GroundMaterial), this);
+	if (G)
+	{
+		G->SetVectorParameterValue(ApexConst::ParamColor, T.GroundColor);
+		G->SetScalarParameterValue(ApexConst::ParamMetallic, 0.f);
+		G->SetScalarParameterValue(ApexConst::ParamRoughness, T.bNight ? 0.55f : 0.92f);
+		Materials.Add(G);
+		GroundMat = G;
+	}
+	else
+	{
+		GroundMat = ApexAssets::LoadMaterial(ApexConst::GroundMaterial);
+	}
+}
+
+// =================================================================================================== road data
+
+void AApexScenery::GatherRoadPoints(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+	RoadPoints.Reset();
+	Ravines.Reset();
+	FBox2D Bounds(ForceInit);
+	MaxEdge = 0.f;
+
+	for (int32 R = 0; R < Track->GetNumRoads(); ++R)
+	{
+		const FApexTrackRoad& Road = Track->GetRoad(R);
+		const int32 N = Road.Samples.Num();
+		if (N == 0)
+		{
+			continue;
+		}
+		// ~4 m between scenery points: plenty for 10 m terrain cells, half the work of the 2 m track table.
+		const int32 Stride = FMath::Max(1, FMath::RoundToInt(400.f / FMath::Max(Road.Spacing, 1.f)));
+		for (int32 I = 0; I < N; I += Stride)
+		{
+			const int32 Index = (I + Stride >= N && !Road.bClosed) ? N - 1 : I;   // keep the last sample of open roads
+			const FApexTrackSample& S = Road.Samples[Index];
+			FApexSceneryRoadPoint P;
+			P.P = FVector2D(S.Location.X, S.Location.Y);
+			const FVector2D R2(S.Right.X, S.Right.Y);
+			const float RLen = (float)R2.Size();
+			P.Right2D = RLen > KINDA_SMALL_NUMBER ? R2 / RLen : FVector2D(0.f, 1.f);
+			P.Fwd2D = FVector2D(S.Forward.X, S.Forward.Y).GetSafeNormal();
+			P.Z = (float)S.Location.Z;
+			P.HalfWidth = S.HalfWidth;
+			P.Edge = S.HalfWidth + WallThickness + Shoulder;
+			// Bank > 0 lowers the right edge: the banked Right vector points down, so Z per cm of lateral is Right.Z / |Right2D|.
+			P.BankSlope = RLen > KINDA_SMALL_NUMBER ? (float)S.Right.Z / RLen : 0.f;
+			P.RoofZ = P.Z + TunnelHeight + 150.f;
+			P.Curvature = S.Curvature;
+			P.Road = R;
+			P.Index = Index;
+			if (!S.bRoad)
+			{
+				P.Kind = KindGap;
+			}
+			else if (S.bTunnel)
+			{
+				P.Kind = KindTunnel;
+			}
+			else if (!Layout->bTerrainFollowsRoad)
+			{
+				// Harbor: only roads near grade shape the ground; climbing roads fade their embankment out over 4 m of height.
+				const float Above = P.Z - Layout->GroundZ;
+				P.FillTaper = FMath::Clamp((Layout->TerrainNearGradeBand - Above) / 400.f, 0.f, 1.f);
+				P.Kind = P.FillTaper > 0.f ? KindShape : KindViaduct;
+			}
+			RoadPoints.Add(P);
+			MaxEdge = FMath::Max(MaxEdge, P.Edge);
+			Bounds += P.P;
+			if (Index == N - 1)
+			{
+				break;
+			}
+		}
+	}
+	if (!Bounds.bIsValid || RoadPoints.Num() == 0)
+	{
+		RoadPoints.Reset();
+		return;
+	}
+
+	// Ravines under the big-jump gaps where the ground follows the road (the harbor jumps fly over water / viaduct).
+	for (const FApexTrackFeature& F : Track->GetFeatures())
+	{
+		if (F.Type != EApexTrackFeatureType::BigJump || F.Gap <= 0.f)
+		{
+			continue;
+		}
+		const FTransform Lip = Track->GetRoadTransform(F.Road, F.Distance);
+		const FTransform Land = Track->GetRoadTransform(F.Road, F.Distance + F.Gap);
+		const FTransform Mid = Track->GetRoadTransform(F.Road, F.Distance + F.Gap * 0.5f);
+		const float RoadZ = (float)FMath::Min(Lip.GetLocation().Z, Land.GetLocation().Z);
+		if (!Layout->bTerrainFollowsRoad && RoadZ - Layout->GroundZ > Layout->TerrainNearGradeBand)
+		{
+			continue;
+		}
+		const FApexTrackRoad& Road = Track->GetRoad(F.Road);
+		const int32 Idx = FMath::Clamp(FMath::RoundToInt(F.Distance / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
+		FApexSceneryRavine Rv;
+		Rv.Center = To2(Mid.GetLocation());
+		Rv.Fwd = To2(Mid.GetRotation().GetForwardVector()).GetSafeNormal();
+		Rv.HalfLength = F.Gap * 0.5f;
+		Rv.HalfLateral = 15000.f;
+		Rv.RoadZ = RoadZ;
+		Rv.FloorZ = RoadZ - 3200.f;
+		Rv.RoadHalfWidth = Road.Samples.IsValidIndex(Idx) ? Road.Samples[Idx].HalfWidth : 1200.f;
+		Ravines.Add(Rv);
+	}
+
+	// Terrain grid: ~10 m cells (coarser only for huge areas), bounds snapped to whole cells.
+	TerrainBounds = Expand(Bounds, MaxEdge + TerrainMargin);
+	const FVector2D Size = TerrainBounds.GetSize();
+	TerrainSpacing = FMath::Max(1000.f, (float)FMath::Sqrt(Size.X * Size.Y / 140000.0));
+	TerrainNX = FMath::CeilToInt((float)Size.X / TerrainSpacing) + 1;
+	TerrainNY = FMath::CeilToInt((float)Size.Y / TerrainSpacing) + 1;
+	TerrainOrigin = TerrainBounds.Min;
+	TerrainBounds.Max = TerrainOrigin + FVector2D((TerrainNX - 1) * TerrainSpacing, (TerrainNY - 1) * TerrainSpacing);
+}
+
+void AApexScenery::BuildRoadGrid()
+{
+	GridCell = 4000.f;
+	GridOrigin = TerrainBounds.Min;
+	const FVector2D Size = TerrainBounds.GetSize();
+	GridNX = FMath::Max(1, FMath::CeilToInt((float)Size.X / GridCell) + 1);
+	GridNY = FMath::Max(1, FMath::CeilToInt((float)Size.Y / GridCell) + 1);
+	const int32 NumCells = GridNX * GridNY;
+	CellStart.Init(0, NumCells + 1);
+	TArray<int32> CellOf;
+	CellOf.SetNumUninitialized(RoadPoints.Num());
+	for (int32 i = 0; i < RoadPoints.Num(); ++i)
+	{
+		const FVector2D& P = RoadPoints[i].P;
+		const int32 CX = FMath::Clamp(FMath::FloorToInt((float)(P.X - GridOrigin.X) / GridCell), 0, GridNX - 1);
+		const int32 CY = FMath::Clamp(FMath::FloorToInt((float)(P.Y - GridOrigin.Y) / GridCell), 0, GridNY - 1);
+		CellOf[i] = CY * GridNX + CX;
+		++CellStart[CellOf[i] + 1];
+	}
+	for (int32 C = 0; C < NumCells; ++C)
+	{
+		CellStart[C + 1] += CellStart[C];
+	}
+	CellItems.SetNumUninitialized(RoadPoints.Num());
+	TArray<int32> Cursor;
+	Cursor.SetNumUninitialized(NumCells);
+	for (int32 C = 0; C < NumCells; ++C)
+	{
+		Cursor[C] = CellStart[C];
+	}
+	for (int32 i = 0; i < RoadPoints.Num(); ++i)
+	{
+		CellItems[Cursor[CellOf[i]]++] = i;
+	}
+}
+
+void AApexScenery::BuildCoarseFields()
+{
+	CoarseCell = 5000.f;
+	CoarseOrigin = TerrainBounds.Min;
+	const FVector2D Size = TerrainBounds.GetSize();
+	CoarseNX = FMath::CeilToInt((float)Size.X / CoarseCell) + 1;
+	CoarseNY = FMath::CeilToInt((float)Size.Y / CoarseCell) + 1;
+	CoarseDist.SetNumUninitialized(CoarseNX * CoarseNY);
+	CoarseBase.SetNumUninitialized(CoarseNX * CoarseNY);
+
+	// Every ~20 m of road is plenty for a 50 m field.
+	TArray<int32> Sub;
+	for (int32 i = 0; i < RoadPoints.Num(); i += 5)
+	{
+		Sub.Add(i);
+	}
+	const float GroundZ = Layout->GroundZ;
+	const double L2 = 8000.0 * 8000.0;
+	ParallelFor(CoarseNY, [this, &Sub, GroundZ, L2](int32 Y)
+	{
+		for (int32 X = 0; X < CoarseNX; ++X)
+		{
+			const FVector2D XY = CoarseOrigin + FVector2D(X * CoarseCell, Y * CoarseCell);
+			float Best = TNumericLimits<float>::Max();
+			double WS = 0.0, WZ = 0.0;
+			for (int32 Idx : Sub)
+			{
+				const FApexSceneryRoadPoint& P = RoadPoints[Idx];
+				const double D2 = FVector2D::DistSquared(XY, P.P);
+				Best = FMath::Min(Best, (float)FMath::Sqrt(D2) - P.HalfWidth - WallThickness);
+				// Inverse-distance weights (softened by 80 m) give a smooth "road height" surface for the canyon.
+				const double W = 1.0 / FMath::Square(D2 + L2);
+				WS += W;
+				WZ += W * P.Z;
+			}
+			const int32 I = Y * CoarseNX + X;
+			CoarseDist[I] = FMath::Max(Best, 0.f);
+			CoarseBase[I] = WS > 0.0 ? (float)(WZ / WS) : GroundZ;
+		}
+	});
+}
+
+float AApexScenery::SampleCoarse(const TArray<float>& Field, const FVector2D& XY) const
+{
+	if (CoarseNX < 2 || CoarseNY < 2 || Field.Num() != CoarseNX * CoarseNY)
+	{
+		return 0.f;
+	}
+	const float FX = FMath::Clamp((float)((XY.X - CoarseOrigin.X) / CoarseCell), 0.f, (float)CoarseNX - 1.001f);
+	const float FY = FMath::Clamp((float)((XY.Y - CoarseOrigin.Y) / CoarseCell), 0.f, (float)CoarseNY - 1.001f);
+	const int32 X0 = FMath::FloorToInt(FX);
+	const int32 Y0 = FMath::FloorToInt(FY);
+	const float AX = FX - X0;
+	const float AY = FY - Y0;
+	const float A = FMath::Lerp(Field[Y0 * CoarseNX + X0], Field[Y0 * CoarseNX + X0 + 1], AX);
+	const float B = FMath::Lerp(Field[(Y0 + 1) * CoarseNX + X0], Field[(Y0 + 1) * CoarseNX + X0 + 1], AX);
+	return FMath::Lerp(A, B, AY);
+}
+
+float AApexScenery::CoarseDistAt(const FVector2D& XY) const
+{
+	// Outside the field the distance keeps growing with the distance outside it.
+	const float OutX = (float)FMath::Max(0.0, FMath::Max(TerrainBounds.Min.X - XY.X, XY.X - TerrainBounds.Max.X));
+	const float OutY = (float)FMath::Max(0.0, FMath::Max(TerrainBounds.Min.Y - XY.Y, XY.Y - TerrainBounds.Max.Y));
+	return SampleCoarse(CoarseDist, XY) + FMath::Sqrt(OutX * OutX + OutY * OutY);
+}
+
+float AApexScenery::CoarseBaseAt(const FVector2D& XY) const
+{
+	return SampleCoarse(CoarseBase, XY);
+}
+
+// =================================================================================================== water queries
+
+float AApexScenery::WaterWeight(const FVector2D& XY) const
+{
+	using namespace ApexSceneryTuning;
+	float Best = 0.f;
+	for (const FBox2D& R : Layout->WaterRects)
+	{
+		const float Dx = (float)FMath::Max(R.Min.X - XY.X, XY.X - R.Max.X);
+		const float Dy = (float)FMath::Max(R.Min.Y - XY.Y, XY.Y - R.Max.Y);
+		if (Dx <= 0.f && Dy <= 0.f)
+		{
+			return 1.f;
+		}
+		const float Out = FMath::Sqrt(FMath::Square(FMath::Max(Dx, 0.f)) + FMath::Square(FMath::Max(Dy, 0.f)));
+		Best = FMath::Max(Best, 1.f - Out / QuayWidth);   // the seabed ramp sits under the 10 m quay block
+	}
+	return FMath::Clamp(Best, 0.f, 1.f);
+}
+
+bool AApexScenery::InWater(const FVector2D& XY, float Margin) const
+{
+	for (const FBox2D& R : Layout->WaterRects)
+	{
+		if (XY.X >= R.Min.X - Margin && XY.X <= R.Max.X + Margin && XY.Y >= R.Min.Y - Margin && XY.Y <= R.Max.Y + Margin)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+float AApexScenery::WaterEdgeDistance(const FVector2D& XY) const
+{
+	float Best = TNumericLimits<float>::Max();
+	for (const FBox2D& R : Layout->WaterRects)
+	{
+		const float Dx = (float)FMath::Max(0.0, FMath::Max(R.Min.X - XY.X, XY.X - R.Max.X));
+		const float Dy = (float)FMath::Max(0.0, FMath::Max(R.Min.Y - XY.Y, XY.Y - R.Max.Y));
+		Best = FMath::Min(Best, FMath::Sqrt(Dx * Dx + Dy * Dy));
+	}
+	return Best;
+}
+
+// =================================================================================================== terrain
+
+float AApexScenery::NaturalHeight(const FVector2D& XY) const
+{
+	using namespace ApexSceneryTuning;
+	const float G = Layout->GroundZ;
+	const float Noise = Layout->TerrainNoiseAmplitude *
+		(0.65f * FMath::PerlinNoise2D(XY / 30000.0) + 0.35f * FMath::PerlinNoise2D(XY / 8000.0 + FVector2D(17.3, 4.1)));
+	// Noise fades out over the last 150 m so the far ring meets the terrain edge cleanly.
+	const float EdgeDist = (float)FMath::Min(FMath::Min(XY.X - TerrainBounds.Min.X, TerrainBounds.Max.X - XY.X),
+		FMath::Min(XY.Y - TerrainBounds.Min.Y, TerrainBounds.Max.Y - XY.Y));
+	const float Fade = Smooth01(EdgeDist / 15000.f);
+
+	if (Layout->bTerrainFollowsRoad)
+	{
+		// Canyon: the ground follows a smoothed road height near the track and climbs into canyon walls 250-700 m out.
+		const float Dist = CoarseDistAt(XY);
+		const float Base = CoarseBaseAt(XY);
+		const float Wall = G + CanyonWallHeight + 2500.f * FMath::PerlinNoise2D(XY / 60000.0 + FVector2D(3.7, 9.2));
+		const float T = Smooth01((Dist - 25000.f) / 45000.f);
+		const float Calm = 0.35f + 0.65f * Smooth01((Dist - 2000.f) / 15000.f);   // calmer next to the road
+		return FMath::Lerp(Base, FMath::Max(Base, Wall), T) + Noise * Calm * Fade;
+	}
+
+	float H = G + Noise * Fade;
+	if (Layout->WaterRects.Num() > 0)
+	{
+		const float W = WaterWeight(XY);
+		if (W > 0.f)
+		{
+			H = FMath::Lerp(H, Layout->SeabedZ, W);
+		}
+	}
+	return H;
+}
+
+float AApexScenery::TerrainHeight(const FVector2D& XY) const
+{
+	using namespace ApexSceneryTuning;
+	// Roads shape the natural ground in a fixed order so crossings and jumps always come out right:
+	//   1. fills: embankment cones (slope FillSlope) raise the ground to each road;
+	//   2. ravines: carve the jump gaps (canyon);
+	//   3. support: directly under a terrain-shaping road the ground is exactly road - 60 cm;
+	//   4. cuts: cut cones (slope CutSlope) lower the ground to each road - applied last, so a LOWER road is never
+	//      buried by an upper road's embankment: where roads cross, the upper one spans the cut as a bridge;
+	//   5. tunnel roofs: the ground is lifted over tunnels.
+	// Distances are measured "capsule style" (lateral beyond the edge + along beyond the sample), so a road end such
+	// as a jump lip only shapes the ground across itself, not 15 m out into the gap.
+	const bool bCanyon = Layout->bTerrainFollowsRoad;
+	const float FillSlope = bCanyon ? 0.6f : 0.5f;
+	const float CutSlope = bCanyon ? 1.2f : 2.0f;
+	const float Natural = NaturalHeight(XY);
+	constexpr float Big = 1.0e9f;
+	float Fill = -Big;
+	float Cut = Big;
+	float Support = -Big;
+	float Roof = -Big;
+
+	ForEachRoadPoint(XY, MaxEdge + SearchRange, [&](const FApexSceneryRoadPoint& P, float /*D2*/)
+	{
+		const FVector2D Off = XY - P.P;
+		const float Lat = (float)FVector2D::DotProduct(Off, P.Right2D);
+		const float Long = FMath::Abs((float)FVector2D::DotProduct(Off, P.Fwd2D));
+		const float LongOut = FMath::Max(0.f, Long - LongTolerance);
+		const float Out = FMath::Max(0.f, FMath::Abs(Lat) - P.Edge) + LongOut;
+		if (P.Kind == KindTunnel)
+		{
+			if (FMath::Abs(Lat) < P.Edge + 300.f && LongOut <= 0.f)
+			{
+				Roof = FMath::Max(Roof, P.RoofZ);
+			}
+			return;
+		}
+		if (P.Kind == KindGap)
+		{
+			return;
+		}
+		const float ZT = P.Z + FMath::Clamp(Lat, -P.HalfWidth, P.HalfWidth) * P.BankSlope + UnderRoad;
+		Cut = FMath::Min(Cut, ZT + Out * CutSlope);
+		if (P.Kind == KindShape)
+		{
+			const float F = ZT - Out * FillSlope;
+			if (F > Natural)
+			{
+				Fill = FMath::Max(Fill, Natural + P.FillTaper * (F - Natural));
+			}
+			if (Out <= 0.f && P.FillTaper >= 0.999f)
+			{
+				Support = FMath::Max(Support, ZT);
+			}
+		}
+	});
+
+	float H = FMath::Max(Natural, Fill);
+	for (const FApexSceneryRavine& R : Ravines)
+	{
+		const FVector2D Off = XY - R.Center;
+		const FVector2D Rt(-R.Fwd.Y, R.Fwd.X);
+		const float Long = FMath::Abs((float)FVector2D::DotProduct(Off, R.Fwd));
+		const float Lat = FMath::Abs((float)FVector2D::DotProduct(Off, Rt));
+		// Steep walls (2.5:1) right at the lip and the landing; the ravine fades out 150 m to each side.
+		const float Wall = FMath::Max(0.f, Long - R.HalfLength) * 2.5f + FMath::Max(0.f, Lat - R.HalfLateral) * 0.5f;
+		H = FMath::Min(H, R.FloorZ + Wall);
+	}
+	H = FMath::Max(H, Support);
+	H = FMath::Min(H, Cut);
+	H = FMath::Max(H, Roof);
+	return H;
+}
+
+float AApexScenery::GetGroundHeight(const FVector2D& XY) const
+{
+	if (TerrainNX < 2 || TerrainNY < 2 || Heights.Num() != TerrainNX * TerrainNY)
+	{
+		return Layout ? Layout->GroundZ : 0.f;
+	}
+	const float FX = FMath::Clamp((float)((XY.X - TerrainOrigin.X) / TerrainSpacing), 0.f, (float)TerrainNX - 1.001f);
+	const float FY = FMath::Clamp((float)((XY.Y - TerrainOrigin.Y) / TerrainSpacing), 0.f, (float)TerrainNY - 1.001f);
+	const int32 X0 = FMath::FloorToInt(FX);
+	const int32 Y0 = FMath::FloorToInt(FY);
+	const float AX = FX - X0;
+	const float AY = FY - Y0;
+	const float A = FMath::Lerp(Heights[Y0 * TerrainNX + X0], Heights[Y0 * TerrainNX + X0 + 1], AX);
+	const float B = FMath::Lerp(Heights[(Y0 + 1) * TerrainNX + X0], Heights[(Y0 + 1) * TerrainNX + X0 + 1], AX);
+	return FMath::Lerp(A, B, AY);
+}
+
+void AApexScenery::BuildTerrain()
+{
+	using namespace ApexSceneryTuning;
+	if (TerrainNX < 2 || TerrainNY < 2)
+	{
+		return;
+	}
+	Heights.SetNumUninitialized(TerrainNX * TerrainNY);
+	ParallelFor(TerrainNY, [this](int32 Y)
+	{
+		for (int32 X = 0; X < TerrainNX; ++X)
+		{
+			const FVector2D XY = TerrainOrigin + FVector2D(X * TerrainSpacing, Y * TerrainSpacing);
+			Heights[Y * TerrainNX + X] = TerrainHeight(XY);
+		}
+	});
+
+	const bool bCanyon = Layout->bTerrainFollowsRoad;
+	const bool bHasWater = Layout->WaterRects.Num() > 0;
+	FApexMeshBuilder B;
+	for (int32 TY = 0; TY < TerrainNY - 1; TY += TileQuads)
+	{
+		for (int32 TX = 0; TX < TerrainNX - 1; TX += TileQuads)
+		{
+			const int32 X1 = FMath::Min(TX + TileQuads, TerrainNX - 1);
+			const int32 Y1 = FMath::Min(TY + TileQuads, TerrainNY - 1);
+			const int32 W = X1 - TX + 1;
+			B.Reset();
+			for (int32 Y = TY; Y <= Y1; ++Y)
+			{
+				for (int32 X = TX; X <= X1; ++X)
+				{
+					const int32 XL = FMath::Max(X - 1, 0), XR = FMath::Min(X + 1, TerrainNX - 1);
+					const int32 YD = FMath::Max(Y - 1, 0), YU = FMath::Min(Y + 1, TerrainNY - 1);
+					const float H = Heights[Y * TerrainNX + X];
+					const float DX = (Heights[Y * TerrainNX + XR] - Heights[Y * TerrainNX + XL]) / (TerrainSpacing * (float)(XR - XL));
+					const float DY = (Heights[YU * TerrainNX + X] - Heights[YD * TerrainNX + X]) / (TerrainSpacing * (float)(YU - YD));
+					const FVector N = FVector(-DX, -DY, 1.f).GetSafeNormal();
+					const FVector P(TerrainOrigin.X + X * TerrainSpacing, TerrainOrigin.Y + Y * TerrainSpacing, H);
+					// Vertex colour for materials that use it: canyon strata, darker seabed.
+					float Tint = bCanyon ? 0.82f + 0.18f * FMath::Sin(H / 650.f) : 1.f;
+					if (bHasWater && H < Layout->WaterZ)
+					{
+						Tint *= 0.5f;
+					}
+					B.AddVertex(P, N, FVector2D(P.X / 1000.0, P.Y / 1000.0), FLinearColor(Tint, Tint, Tint, 1.f), FVector(1.f, 0.f, DX).GetSafeNormal());
+				}
+			}
+			for (int32 Y = 0; Y < Y1 - TY; ++Y)
+			{
+				for (int32 X = 0; X < W - 1; ++X)
+				{
+					const int32 V00 = Y * W + X;
+					B.AddQuad(V00, V00 + 1, V00 + 1 + W, V00 + W, FVector::UpVector);
+				}
+			}
+			if (UProceduralMeshComponent* M = NewMesh(TEXT("Terrain"), true))
+			{
+				B.Commit(M, 0, true, GroundMat);
+			}
+		}
+	}
+}
+
+void AApexScenery::BuildGroundRing()
+{
+	using namespace ApexSceneryTuning;
+	if (TerrainNX < 2 || TerrainNY < 2)
+	{
+		return;
+	}
+	const bool bCanyon = Layout->bTerrainFollowsRoad;
+	const float G = Layout->GroundZ;
+	const float Z1 = bCanyon ? G + CanyonWallHeight + 4000.f : G - 50.f;
+	const float Z2 = bCanyon ? G + 25000.f : G - 50.f;
+	const FLinearColor C = FLinearColor::White;
+	auto V = [this](int32 X, int32 Y) -> FVector
+	{
+		return FVector(TerrainOrigin.X + X * TerrainSpacing, TerrainOrigin.Y + Y * TerrainSpacing, Heights[Y * TerrainNX + X]);
+	};
+	auto Out = [](const FVector& P, const FVector2D& N, float W, float Z) -> FVector
+	{
+		return FVector(P.X + N.X * W, P.Y + N.Y * W, Z);
+	};
+
+	FApexMeshBuilder B;
+	const FVector Up = FVector::UpVector;
+	const FVector2D NS(0.f, -1.f), NE(1.f, 0.f), NN(0.f, 1.f), NW(-1.f, 0.f);
+	// Strips that start exactly on the terrain border vertices (no cracks).
+	for (int32 X = 0; X < TerrainNX - 1; ++X)
+	{
+		const FVector A = V(X, 0), Bv = V(X + 1, 0);
+		B.AddFlatQuad(A, Bv, Out(Bv, NS, RingWidth, Z1), Out(A, NS, RingWidth, Z1), Up, C, 0.0005f);
+		const FVector A2 = V(X, TerrainNY - 1), B2 = V(X + 1, TerrainNY - 1);
+		B.AddFlatQuad(A2, B2, Out(B2, NN, RingWidth, Z1), Out(A2, NN, RingWidth, Z1), Up, C, 0.0005f);
+	}
+	for (int32 Y = 0; Y < TerrainNY - 1; ++Y)
+	{
+		const FVector A = V(TerrainNX - 1, Y), Bv = V(TerrainNX - 1, Y + 1);
+		B.AddFlatQuad(A, Bv, Out(Bv, NE, RingWidth, Z1), Out(A, NE, RingWidth, Z1), Up, C, 0.0005f);
+		const FVector A2 = V(0, Y), B2 = V(0, Y + 1);
+		B.AddFlatQuad(A2, B2, Out(B2, NW, RingWidth, Z1), Out(A2, NW, RingWidth, Z1), Up, C, 0.0005f);
+	}
+	// Corner patches.
+	struct FCorner { int32 X; int32 Y; FVector2D A; FVector2D B; };
+	const FCorner Corners[4] = {
+		{ 0, 0, NS, NW }, { TerrainNX - 1, 0, NS, NE }, { TerrainNX - 1, TerrainNY - 1, NN, NE }, { 0, TerrainNY - 1, NN, NW } };
+	for (const FCorner& K : Corners)
+	{
+		const FVector P = V(K.X, K.Y);
+		B.AddFlatQuad(P, Out(P, K.A, RingWidth, Z1), Out(P, K.A + K.B, RingWidth, Z1), Out(P, K.B, RingWidth, Z1), Up, C, 0.0005f);
+	}
+	// Second ring to the horizon: trapezoids between the two expanded rectangles.
+	const FBox2D R1 = Expand(TerrainBounds, RingWidth);
+	const FBox2D R2 = Expand(TerrainBounds, HorizonWidth);
+	B.AddFlatQuad(FVector(R1.Min.X, R1.Min.Y, Z1), FVector(R1.Max.X, R1.Min.Y, Z1), FVector(R2.Max.X, R2.Min.Y, Z2), FVector(R2.Min.X, R2.Min.Y, Z2), Up, C, 0.00005f);
+	B.AddFlatQuad(FVector(R1.Max.X, R1.Min.Y, Z1), FVector(R1.Max.X, R1.Max.Y, Z1), FVector(R2.Max.X, R2.Max.Y, Z2), FVector(R2.Max.X, R2.Min.Y, Z2), Up, C, 0.00005f);
+	B.AddFlatQuad(FVector(R1.Max.X, R1.Max.Y, Z1), FVector(R1.Min.X, R1.Max.Y, Z1), FVector(R2.Min.X, R2.Max.Y, Z2), FVector(R2.Max.X, R2.Max.Y, Z2), Up, C, 0.00005f);
+	B.AddFlatQuad(FVector(R1.Min.X, R1.Max.Y, Z1), FVector(R1.Min.X, R1.Min.Y, Z1), FVector(R2.Min.X, R2.Min.Y, Z2), FVector(R2.Min.X, R2.Max.Y, Z2), Up, C, 0.00005f);
+
+	if (UProceduralMeshComponent* M = NewMesh(TEXT("GroundRing"), false))
+	{
+		M->SetCastShadow(false);
+		B.Commit(M, 0, false, GroundMat);
+	}
+}
+
+void AApexScenery::BuildWater()
+{
+	using namespace ApexSceneryTuning;
+	if (Layout->WaterRects.Num() == 0 || Layout->WaterZ <= Layout->SeabedZ + 1.f)
+	{
+		return;
+	}
+	const FBox2D Outer = Expand(TerrainBounds, RingWidth);
+	FApexMeshBuilder B;
+	for (const FBox2D& R0 : Layout->WaterRects)
+	{
+		// Water that reaches the terrain edge carries on over the ground ring.
+		FBox2D R = R0;
+		if (R.Min.X <= TerrainBounds.Min.X + 1.0) { R.Min.X = Outer.Min.X; }
+		if (R.Max.X >= TerrainBounds.Max.X - 1.0) { R.Max.X = Outer.Max.X; }
+		if (R.Min.Y <= TerrainBounds.Min.Y + 1.0) { R.Min.Y = Outer.Min.Y; }
+		if (R.Max.Y >= TerrainBounds.Max.Y - 1.0) { R.Max.Y = Outer.Max.Y; }
+		R.Min.X = FMath::Max(R.Min.X, Outer.Min.X);
+		R.Min.Y = FMath::Max(R.Min.Y, Outer.Min.Y);
+		R.Max.X = FMath::Min(R.Max.X, Outer.Max.X);
+		R.Max.Y = FMath::Min(R.Max.Y, Outer.Max.Y);
+		if (R.Min.X >= R.Max.X || R.Min.Y >= R.Max.Y)
+		{
+			continue;
+		}
+		const float Z = Layout->WaterZ;
+		B.AddFlatQuad(FVector(R.Min.X, R.Min.Y, Z), FVector(R.Max.X, R.Min.Y, Z), FVector(R.Max.X, R.Max.Y, Z), FVector(R.Min.X, R.Max.Y, Z),
+			FVector::UpVector, FLinearColor::White, 0.0002f);
+	}
+	if (!B.IsEmpty())
+	{
+		if (UProceduralMeshComponent* M = NewMesh(TEXT("Water"), false))
+		{
+			M->SetCastShadow(false);
+			B.Commit(M, 0, false, WaterMat);
+		}
+	}
+
+	// Quay walls: 10 m concrete blocks on the land side of every water edge (they hide the seabed ramp), with a
+	// neon strip along the edge. Skipped where a road crosses or where the other side is water too.
+	const float TopZ = Layout->GroundZ + 40.f;
+	const float BotZ = Layout->SeabedZ - 100.f;
+	const FVector Up = FVector::UpVector;
+	for (const FBox2D& R : Layout->WaterRects)
+	{
+		const FVector2D Corner[4] = { FVector2D(R.Min.X, R.Min.Y), FVector2D(R.Max.X, R.Min.Y), FVector2D(R.Max.X, R.Max.Y), FVector2D(R.Min.X, R.Max.Y) };
+		const FVector2D Normal[4] = { FVector2D(0.f, -1.f), FVector2D(1.f, 0.f), FVector2D(0.f, 1.f), FVector2D(-1.f, 0.f) };
+		for (int32 E = 0; E < 4; ++E)
+		{
+			const FVector2D A = Corner[E];
+			const FVector2D Bc = Corner[(E + 1) % 4];
+			const float Len = (float)FVector2D::Distance(A, Bc);
+			if (Len < 100.f)
+			{
+				continue;
+			}
+			const FVector2D Along = (Bc - A) / Len;
+			const int32 Count = FMath::Max(1, FMath::CeilToInt(Len / 2000.f));
+			const float SegLen = Len / (float)Count;
+			for (int32 S = 0; S < Count; ++S)
+			{
+				const FVector2D M = A + Along * (SegLen * (S + 0.5f));
+				const FVector2D Land = M + Normal[E] * (QuayWidth * 0.5f);
+				if (!TerrainBounds.IsInside(Land) || InWater(Land, -10.f) || RoadClearance(Land, 3000.f) < 600.f)
+				{
+					continue;
+				}
+				AddBox(ConcreteMat, To3(Land, (TopZ + BotZ) * 0.5f), To3(Along), Up, FVector(SegLen + 2.f, QuayWidth, TopZ - BotZ), true);
+				if (GlowMats.Num() > 0)
+				{
+					AddBox(GlowMats[0], To3(M + Normal[E] * 25.f, TopZ + 6.f), To3(Along), Up, FVector(SegLen, 30.f, 14.f), false, false);
+				}
+				FApexSceneryQuaySpot Q;
+				Q.P = M;
+				Q.LandNormal = Normal[E];
+				Q.Along = Along;
+				QuaySpots.Add(Q);
+			}
+		}
+	}
+}
+
+// =================================================================================================== placement queries
+
+float AApexScenery::RoadClearance(const FVector2D& XY, float SearchRadius, int32* OutNearest) const
+{
+	float Best = SearchRadius;
+	int32 BestIdx = INDEX_NONE;
+	const FApexSceneryRoadPoint* Base = RoadPoints.GetData();
+	ForEachRoadPoint(XY, SearchRadius + MaxEdge, [&](const FApexSceneryRoadPoint& P, float D2)
+	{
+		const float C = FMath::Sqrt(D2) - P.HalfWidth - WallThickness;
+		if (C < Best)
+		{
+			Best = C;
+			BestIdx = (int32)(&P - Base);
+		}
+	});
+	if (OutNearest)
+	{
+		*OutNearest = BestIdx;
+	}
+	return Best;
+}
+
+bool AApexScenery::FootprintClear(const FVector2D& C, const FVector2D& AxisX, float HalfX, float HalfY, float Margin) const
+{
+	const FVector2D AX = AxisX.GetSafeNormal();
+	const FVector2D AY(-AX.Y, AX.X);
+	// Centre, corners and edge midpoints: a road (>= 12 m wide) cannot slip between them unnoticed.
+	for (int32 I = -1; I <= 1; ++I)
+	{
+		for (int32 J = -1; J <= 1; ++J)
+		{
+			const FVector2D P = C + AX * (HalfX * I) + AY * (HalfY * J);
+			if (RoadClearance(P, Margin + 2000.f) < Margin)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+bool AApexScenery::NearTrackFeature(const AApexTrack* Track, int32 Road, float Distance, float Margin) const
+{
+	using namespace ApexSceneryTuning;
+	const FApexTrackRoad& R = Track->GetRoad(Road);
+	const float Lap = R.bClosed ? R.Length : 0.f;
+	for (const FApexTrackFeature& F : Track->GetFeatures())
+	{
+		if (F.Road != Road)
+		{
+			continue;
+		}
+		float A = 0.f, B = 0.f;
+		switch (F.Type)
+		{
+		case EApexTrackFeatureType::Kicker:
+		case EApexTrackFeatureType::BarrelRoll:
+			A = F.Distance - F.Length;
+			B = F.Distance + 4000.f + F.ObstacleLength;
+			break;
+		case EApexTrackFeatureType::BigJump:
+			A = F.Distance - F.Length;
+			B = F.Distance + F.Gap + F.LandingLength;
+			break;
+		case EApexTrackFeatureType::Landing:
+			A = F.Distance - F.Length;
+			B = F.Distance + F.Length;
+			break;
+		case EApexTrackFeatureType::Obstacle:
+			A = F.Distance - F.ObstacleLength * 0.5f - F.Length;
+			B = F.Distance + F.ObstacleLength * 0.5f + F.Length;
+			break;
+		default:
+			continue;
+		}
+		if (InLoopRange(Distance, A - Margin, B + Margin, Lap))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool AApexScenery::TryOccupy(const FVector2D& Center, float Radius)
+{
+	using namespace ApexSceneryTuning;
+	const int32 X0 = FMath::FloorToInt((float)(Center.X - Radius) / OccupancyCell);
+	const int32 X1 = FMath::FloorToInt((float)(Center.X + Radius) / OccupancyCell);
+	const int32 Y0 = FMath::FloorToInt((float)(Center.Y - Radius) / OccupancyCell);
+	const int32 Y1 = FMath::FloorToInt((float)(Center.Y + Radius) / OccupancyCell);
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			if (Occupied.Contains(FIntPoint(X, Y)))
+			{
+				return false;
+			}
+		}
+	}
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		for (int32 X = X0; X <= X1; ++X)
+		{
+			Occupied.Add(FIntPoint(X, Y));
+		}
+	}
+	return true;
+}
+
+bool AApexScenery::IsOccupied(const FVector2D& Center) const
+{
+	using namespace ApexSceneryTuning;
+	return Occupied.Contains(FIntPoint(FMath::FloorToInt((float)Center.X / OccupancyCell), FMath::FloorToInt((float)Center.Y / OccupancyCell)));
+}
+
+// =================================================================================================== instancing
+
+UProceduralMeshComponent* AApexScenery::NewMesh(const TCHAR* BaseName, bool bCollision)
+{
+	UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this, MakeUniqueObjectName(this, UProceduralMeshComponent::StaticClass(), FName(BaseName)));
+	if (!M)
+	{
+		return nullptr;
+	}
+	M->bUseAsyncCooking = false;              // the ground must be solid before cars spawn
+	M->bUseComplexAsSimpleCollision = true;
+	M->SetMobility(EComponentMobility::Static);
+	M->SetupAttachment(Root);
+	M->SetCanEverAffectNavigation(false);
+	if (bCollision)
+	{
+		M->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		M->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);   // the chase camera never snags on embankments
+	}
+	else
+	{
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	M->SetGenerateOverlapEvents(false);
+	M->RegisterComponent();
+	AddInstanceComponent(M);
+	Generated.Add(M);
+	return M;
+}
+
+UInstancedStaticMeshComponent* AApexScenery::GetISM(UStaticMesh* Mesh, UMaterialInterface* Material, bool bCollision, bool bShadow, float CullDistance)
+{
+	const FString Key = FString::Printf(TEXT("%p|%p|%d|%d|%d"), Mesh, Material, bCollision ? 1 : 0, bShadow ? 1 : 0, FMath::RoundToInt(CullDistance));
+	if (UInstancedStaticMeshComponent** Found = ISMCache.Find(Key))
+	{
+		return *Found;
+	}
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(TEXT("SceneryISM"))));
+	if (!C)
+	{
+		return nullptr;
+	}
+	C->SetStaticMesh(Mesh);
+	if (Material)
+	{
+		C->SetMaterial(0, Material);
+	}
+	C->SetMobility(EComponentMobility::Static);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(bShadow);
+	if (bCollision)
+	{
+		C->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	}
+	else
+	{
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	C->SetGenerateOverlapEvents(false);
+	if (CullDistance > 0.f)
+	{
+		C->SetCullDistances(0, FMath::RoundToInt(CullDistance));   // UE-API-CHECK: UInstancedStaticMeshComponent::SetCullDistances(int32, int32)
+	}
+	C->SetupAttachment(Root);
+	C->RegisterComponent();
+	AddInstanceComponent(C);
+	Generated.Add(C);
+	ISMCache.Add(Key, C);
+	return C;
+}
+
+void AApexScenery::AddMesh(UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Xform, bool bCollision, bool bShadow, float CullDistance)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	if (UInstancedStaticMeshComponent* C = GetISM(Mesh, Material, bCollision, bShadow, CullDistance))
+	{
+		Pending.FindOrAdd(C).Add(Xform);
+	}
+}
+
+void AApexScenery::AddBox(UMaterialInterface* Material, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision, bool bShadow, float CullDistance)
+{
+	// BasicShapes cube: 100 cm, centred.
+	const FTransform X(FRotationMatrix::MakeFromXZ(AxisX, AxisZ).ToQuat(), Center, SizeCm / 100.f);
+	AddMesh(CubeMesh, Material, X, bCollision, bShadow, CullDistance);
+}
+
+void AApexScenery::AddBeam(UMaterialInterface* Material, const FVector& A, const FVector& B, float Thickness, bool bCollision, bool bShadow)
+{
+	const FVector D = B - A;
+	const float Len = (float)D.Size();
+	if (Len < 1.f)
+	{
+		return;
+	}
+	const FVector X = D / Len;
+	const FVector Z = FMath::Abs(X.Z) > 0.95f ? FVector::RightVector : FVector::UpVector;
+	AddBox(Material, (A + B) * 0.5f, X, Z, FVector(Len, Thickness, Thickness), bCollision, bShadow);
+}
+
+void AApexScenery::AddCylinder(UMaterialInterface* Material, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision, bool bShadow, float CullDistance)
+{
+	// BasicShapes cylinder: 100 cm diameter, 100 cm tall along Z, centred.
+	const FTransform X(FRotationMatrix::MakeFromZ(Axis).ToQuat(), Center, FVector(Diameter / 100.f, Diameter / 100.f, Length / 100.f));
+	AddMesh(CylinderMesh, Material, X, bCollision, bShadow, CullDistance);
+}
+
+void AApexScenery::FlushInstances()
+{
+	for (TPair<UInstancedStaticMeshComponent*, TArray<FTransform>>& It : Pending)
+	{
+		if (It.Key && It.Value.Num() > 0)
+		{
+			// UE-API-CHECK: AddInstances(Transforms, bShouldReturnIndices, bWorldSpace[, bUpdateNavigation]) in 5.8.
+			It.Key->AddInstances(It.Value, false, true);
+		}
+	}
+	Pending.Reset();
+}
+
+// =================================================================================================== props
+
+void AApexScenery::AddGlyph(const FVector& Center, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking)
+{
+	// Abstract neon marks built from glowing strokes. Deliberately no letters, numbers or logos.
+	if (GlowMats.Num() == 0)
+	{
+		return;
+	}
+	const FVector N = Normal.GetSafeNormal();
+	FVector U = FVector::CrossProduct(FVector::UpVector, N);
+	if (!U.Normalize())
+	{
+		U = FVector::RightVector;
+	}
+	const FVector V = FVector::CrossProduct(N, U).GetSafeNormal();
+	UMaterialInterface* Mat = GlowMats[FMath::Abs(ColorIndex) % FMath::Min(3, GlowMats.Num())];
+	const float T = FMath::Max(Size * 0.06f, 18.f);
+	const float Depth = 24.f;
+	const FVector Face = Center + N * (Depth * 0.5f + 2.f);
+	auto Stroke = [&](float AX, float AY, float BX, float BY)
+	{
+		const FVector PA = Face + (U * AX + V * AY) * Size;
+		const FVector PB = Face + (U * BX + V * BY) * Size;
+		const FVector D = PB - PA;
+		const float Len = (float)D.Size();
+		if (Len < 1.f)
+		{
+			return;
+		}
+		AddBox(Mat, (PA + PB) * 0.5f, D / Len, N, FVector(Len + T, T, Depth), false, false);
+	};
+	auto Poly = [&](const FVector2D* Pts, int32 Num, bool bClosed)
+	{
+		for (int32 i = 0; i + 1 < Num; ++i)
+		{
+			Stroke((float)Pts[i].X, (float)Pts[i].Y, (float)Pts[i + 1].X, (float)Pts[i + 1].Y);
+		}
+		if (bClosed && Num > 2)
+		{
+			Stroke((float)Pts[Num - 1].X, (float)Pts[Num - 1].Y, (float)Pts[0].X, (float)Pts[0].Y);
+		}
+	};
+
+	switch (Type & 7)
+	{
+	case 0: // ring
+	{
+		FVector2D Pts[8];
+		for (int32 K = 0; K < 8; ++K)
+		{
+			const float A = (K + 0.5f) * UE_PI / 4.f;
+			Pts[K] = FVector2D(FMath::Cos(A) * 0.42f, FMath::Sin(A) * 0.42f);
+		}
+		Poly(Pts, 8, true);
+		break;
+	}
+	case 1: // triangle with a bar
+	{
+		const FVector2D Pts[3] = { FVector2D(0.f, 0.42f), FVector2D(0.4f, -0.3f), FVector2D(-0.4f, -0.3f) };
+		Poly(Pts, 3, true);
+		Stroke(-0.16f, -0.05f, 0.16f, -0.05f);
+		break;
+	}
+	case 2: // double chevron
+		for (int32 K = 0; K < 2; ++K)
+		{
+			const float O = K == 0 ? -0.18f : 0.18f;
+			Stroke(O - 0.15f, 0.3f, O + 0.15f, 0.f);
+			Stroke(O + 0.15f, 0.f, O - 0.15f, -0.3f);
+		}
+		break;
+	case 3: // diamond with a core
+	{
+		const FVector2D Pts[4] = { FVector2D(0.f, 0.45f), FVector2D(0.45f, 0.f), FVector2D(0.f, -0.45f), FVector2D(-0.45f, 0.f) };
+		Poly(Pts, 4, true);
+		Stroke(-0.06f, 0.f, 0.06f, 0.f);
+		break;
+	}
+	case 4: // square around a diamond
+	{
+		const FVector2D Outer[4] = { FVector2D(-0.42f, -0.42f), FVector2D(0.42f, -0.42f), FVector2D(0.42f, 0.42f), FVector2D(-0.42f, 0.42f) };
+		const FVector2D Inner[4] = { FVector2D(0.f, 0.24f), FVector2D(0.24f, 0.f), FVector2D(0.f, -0.24f), FVector2D(-0.24f, 0.f) };
+		Poly(Outer, 4, true);
+		Poly(Inner, 4, true);
+		break;
+	}
+	case 5: // bolt
+	{
+		const FVector2D Pts[4] = { FVector2D(0.15f, 0.45f), FVector2D(-0.2f, 0.02f), FVector2D(0.2f, -0.02f), FVector2D(-0.15f, -0.45f) };
+		Poly(Pts, 4, false);
+		break;
+	}
+	case 6: // three bars
+		Stroke(-0.25f, -0.42f, -0.25f, 0.08f);
+		Stroke(0.f, -0.42f, 0.f, 0.43f);
+		Stroke(0.25f, -0.42f, 0.25f, -0.07f);
+		break;
+	default: // two waves
+		for (int32 Row = 0; Row < 2; ++Row)
+		{
+			FVector2D Pts[7];
+			for (int32 K = 0; K < 7; ++K)
+			{
+				const float X = -0.45f + 0.15f * K;
+				Pts[K] = FVector2D(X, 0.12f * FMath::Sin(X * 2.f * UE_PI) + (Row == 0 ? 0.15f : -0.15f));
+			}
+			Poly(Pts, 7, false);
+		}
+		break;
+	}
+
+	if (bBacking && DarkMat)
+	{
+		AddBox(DarkMat, Center - N * 15.f, U, N, FVector(Size * 1.15f, Size * 1.15f, 30.f), false, true);
+	}
+}
+
+void AApexScenery::AddBuilding(const FVector2D& C, float YawDeg, float SX, float SY, float H, bool bFrontRow, const FVector2D& Facing, bool bFar)
+{
+	using namespace ApexSceneryTuning;
+	if (BuildingMats.Num() == 0 || WindowMats.Num() < 2 || GlowMats.Num() < 3)
+	{
+		return;
+	}
+	const float Yaw = FMath::DegreesToRadians(YawDeg);
+	const FVector2D AX(FMath::Cos(Yaw), FMath::Sin(Yaw));
+	const FVector2D AY(-AX.Y, AX.X);
+	const FVector XAxis = To3(AX);
+	const FVector Up = FVector::UpVector;
+
+	float GZ;
+	if (bFar)
+	{
+		GZ = Layout->GroundZ - 300.f;
+	}
+	else
+	{
+		// Stand on the lowest corner so no corner floats on a slope.
+		GZ = GetGroundHeight(C);
+		for (int32 I = -1; I <= 1; I += 2)
+		{
+			for (int32 J = -1; J <= 1; J += 2)
+			{
+				GZ = FMath::Min(GZ, GetGroundHeight(C + AX * (SX * 0.5f * I) + AY * (SY * 0.5f * J)));
+			}
+		}
+		GZ -= 150.f;
+	}
+
+	UMaterialInterface* Body = BuildingMats[Rng.RandRange(0, BuildingMats.Num() - 1)];
+	const bool bShadow = !bFar;
+	const bool bTiered = H > 9000.f && Rng.FRand() < 0.6f;
+	const int32 Style = Rng.RandRange(0, 9);   // 0-4 warm windows, 5-7 cool windows, 8-9 neon bands
+	const int32 Accent = Rng.RandRange(0, 2);
+	UMaterialInterface* BandMat = Style <= 4 ? WindowMats[0] : (Style <= 7 ? WindowMats[1] : GlowMats[Accent]);
+	const int32 Every = bFar ? 4 : (Style >= 8 ? 6 : Rng.RandRange(2, 3));
+	const float BandH = Style >= 8 ? 45.f : 110.f;
+	const int32 MaxBands = bFar ? 8 : 14;
+	const bool bCorners = !bFar && (Style >= 8 || Rng.FRand() < 0.15f);
+
+	float Z0 = GZ;
+	float TierSX = SX, TierSY = SY;
+	float LastSX = SX, LastSY = SY;
+	const int32 Tiers = bTiered ? 2 : 1;
+	for (int32 T = 0; T < Tiers; ++T)
+	{
+		const float TierH = (T == 0 ? (bTiered ? H * 0.58f : H) + 150.f : H * 0.42f);
+		AddBox(Body, FVector(C.X, C.Y, Z0 + TierH * 0.5f), XAxis, Up, FVector(TierSX, TierSY, TierH), bFrontRow && T == 0 && !bFar, bShadow);
+
+		// Window bands wrap the tier (a box 8 cm proud of each face), spread evenly up the facade.
+		const int32 Floors = FMath::FloorToInt((TierH - 500.f) / FloorHeight);
+		const int32 NumBands = FMath::Min(Floors / Every, MaxBands);
+		if (NumBands > 0)
+		{
+			const float Pitch = (TierH - 500.f) / (float)NumBands;
+			for (int32 B = 0; B < NumBands; ++B)
+			{
+				const float Z = Z0 + 400.f + Pitch * (B + 0.5f);
+				AddBox(BandMat, FVector(C.X, C.Y, Z), XAxis, Up, FVector(TierSX + 16.f, TierSY + 16.f, BandH), false, false);
+			}
+		}
+		if (bCorners)
+		{
+			for (int32 I = -1; I <= 1; I += 2)
+			{
+				for (int32 J = -1; J <= 1; J += 2)
+				{
+					const FVector2D P = C + AX * (I * (TierSX * 0.5f + 4.f)) + AY * (J * (TierSY * 0.5f + 4.f));
+					AddBox(GlowMats[Accent], To3(P, Z0 + TierH * 0.5f), XAxis, Up, FVector(26.f, 26.f, TierH), false, false);
+				}
+			}
+		}
+		Z0 += TierH;
+		LastSX = TierSX;
+		LastSY = TierSY;
+		TierSX *= Rng.FRandRange(0.6f, 0.8f);
+		TierSY *= Rng.FRandRange(0.6f, 0.8f);
+	}
+
+	const float TopZ = Z0;
+	if (!bFar && Rng.FRand() < 0.35f)
+	{
+		AddBox(GlowMats[(Accent + 1) % 3], FVector(C.X, C.Y, TopZ - 60.f), XAxis, Up, FVector(LastSX + 30.f, LastSY + 30.f, 40.f), false, false);
+	}
+	if (H > 15000.f && !bFar && Rng.FRand() < 0.5f)
+	{
+		AddCylinder(DarkMat, FVector(C.X, C.Y, TopZ + 1200.f), Up, 60.f, 2400.f, false, true);
+		AddMesh(SphereMesh, BeaconMat, FTransform(FQuat::Identity, FVector(C.X, C.Y, TopZ + 2450.f), FVector(1.2f)), false, false);
+	}
+	else if (H > 7000.f)
+	{
+		AddMesh(SphereMesh, BeaconMat, FTransform(FQuat::Identity, FVector(C.X, C.Y, TopZ + 120.f), FVector(1.6f)), false, false);
+	}
+	else if (!bFar)
+	{
+		AddBox(DarkMat, To3(C + AX * (LastSX * 0.15f), TopZ + 150.f), XAxis, Up, FVector(LastSX * 0.3f, LastSY * 0.3f, 300.f), false, true);
+	}
+
+	// A neon glyph on the facade that faces the road.
+	if (bFrontRow && !Facing.IsNearlyZero() && Rng.FRand() < 0.6f)
+	{
+		const float DX = (float)FVector2D::DotProduct(Facing, AX);
+		const float DY = (float)FVector2D::DotProduct(Facing, AY);
+		FVector2D N2;
+		float HalfN, FaceW;
+		if (FMath::Abs(DX) >= FMath::Abs(DY))
+		{
+			N2 = AX * FMath::Sign(DX);
+			HalfN = SX * 0.5f;
+			FaceW = SY;
+		}
+		else
+		{
+			N2 = AY * FMath::Sign(DY);
+			HalfN = SY * 0.5f;
+			FaceW = SX;
+		}
+		const float FirstTierH = bTiered ? H * 0.58f : H;
+		const float Size = FMath::Min3(FaceW * 0.7f, 1500.f, FirstTierH * 0.45f);
+		if (Size > 400.f)
+		{
+			const float Lo = 900.f + Size * 0.5f;
+			const float Hi = FMath::Max(Lo, FirstTierH - Size * 0.6f);
+			const float Zc = GZ + FMath::Clamp(FirstTierH * 0.55f, Lo, Hi);
+			AddGlyph(To3(C + N2 * (HalfN + 40.f), Zc), To3(N2), Size, Rng.RandRange(0, 7), Rng.RandRange(0, 2), true);
+		}
+	}
+}
+
+void AApexScenery::AddCrane(const FVector& Base, const FVector& Along, const FVector& BoomDir, float Span, float Height)
+{
+	// Ship-to-shore crane: a portal on four legs straddling the quay edge, a boom reaching out over the water,
+	// an A-frame with stays, red aircraft beacons and a neon strip under the boom.
+	const FVector Up = FVector::UpVector;
+	const float HalfW = 700.f;
+	const float TopZ = (float)Base.Z + Height;
+	for (int32 A = -1; A <= 1; A += 2)
+	{
+		for (int32 B = -1; B <= 1; B += 2)
+		{
+			const FVector P = Base + Along * (A * HalfW) + BoomDir * (B * Span * 0.5f);
+			const float GZ = GetGroundHeight(FVector2D(P.X, P.Y)) - 100.f;
+			AddBox(CraneMat, FVector(P.X, P.Y, (GZ + TopZ) * 0.5f), Along, Up, FVector(150.f, 150.f, TopZ - GZ), true);
+		}
+		// Portal beams along the boom direction, plus a mid-height brace.
+		const FVector S0 = Base + Along * (A * HalfW) - BoomDir * (Span * 0.5f);
+		const FVector S1 = Base + Along * (A * HalfW) + BoomDir * (Span * 0.5f);
+		AddBeam(CraneMat, FVector(S0.X, S0.Y, TopZ), FVector(S1.X, S1.Y, TopZ), 200.f);
+		AddBeam(CraneMat, FVector(S0.X, S0.Y, TopZ * 0.5f + Base.Z * 0.5f), FVector(S1.X, S1.Y, TopZ * 0.5f + Base.Z * 0.5f), 110.f);
+	}
+	for (int32 B = -1; B <= 1; B += 2)
+	{
+		const FVector M = Base + BoomDir * (B * Span * 0.5f);
+		AddBeam(CraneMat, FVector(M.X, M.Y, TopZ) - Along * HalfW, FVector(M.X, M.Y, TopZ) + Along * HalfW, 160.f);
+	}
+	// Boom.
+	const float BoomZ = TopZ + 350.f;
+	const FVector Back = FVector(Base.X, Base.Y, BoomZ) - BoomDir * 2400.f;
+	const FVector Tip = FVector(Base.X, Base.Y, BoomZ) + BoomDir * (Span * 0.5f + 4800.f);
+	AddBeam(CraneMat, Back, Tip, 260.f);
+	if (GlowMats.Num() > 0)
+	{
+		AddBox(GlowMats[0], (Back + Tip) * 0.5f - Up * 140.f, BoomDir, Up, FVector((float)FVector::Dist(Back, Tip) * 0.9f, 60.f, 14.f), false, false);
+	}
+	// Counterweight house at the back.
+	AddBox(CraneMat, Back + BoomDir * 300.f + Up * 250.f, BoomDir, Up, FVector(700.f, 900.f, 450.f));
+	// A-frame and stays.
+	const FVector Apex = FVector(Base.X, Base.Y, TopZ + 1900.f);
+	for (int32 A = -1; A <= 1; A += 2)
+	{
+		AddBeam(CraneMat, FVector(Base.X, Base.Y, TopZ) + Along * (A * HalfW), Apex, 120.f);
+	}
+	AddBeam(GlowMats.Num() > 3 ? GlowMats[3].Get() : DarkMat.Get(), Apex, Tip, 18.f, false, false);
+	AddBeam(GlowMats.Num() > 3 ? GlowMats[3].Get() : DarkMat.Get(), Apex, Back, 18.f, false, false);
+	AddMesh(SphereMesh, BeaconMat, FTransform(FQuat::Identity, Apex + Up * 80.f, FVector(1.4f)), false, false);
+	AddMesh(SphereMesh, BeaconMat, FTransform(FQuat::Identity, Tip + Up * 160.f, FVector(1.2f)), false, false);
+}
+
+void AApexScenery::AddContainerYard(const FVector2D& C, const FVector2D& AlongIn, int32 Rows, int32 Cols)
+{
+	using namespace ApexSceneryTuning;
+	if (ContainerMats.Num() == 0)
+	{
+		return;
+	}
+	const FVector2D Along = AlongIn.GetSafeNormal();
+	const FVector2D Across(-Along.Y, Along.X);
+	const FVector Up = FVector::UpVector;
+	const float L = 1220.f, W = 244.f, Hc = 259.f;   // 40 ft boxes
+	const float PitchX = 1350.f, PitchY = 290.f;
+	for (int32 R = 0; R < Rows; ++R)
+	{
+		for (int32 Cc = 0; Cc < Cols; ++Cc)
+		{
+			const float OX = (Cc - (Cols - 1) * 0.5f) * PitchX;
+			float OY = (R - (Rows - 1) * 0.5f) * PitchY;
+			if (Rows >= 2)
+			{
+				OY += (R * 2 >= Rows) ? 300.f : -300.f;   // straddle-carrier aisle
+			}
+			const FVector2D P = C + Along * OX + Across * OY;
+			const float GZ = GetGroundHeight(P);
+			const int32 Levels = Rng.RandRange(1, 4);
+			for (int32 Lv = 0; Lv < Levels; ++Lv)
+			{
+				const FVector2D J = P + Along * Rng.FRandRange(-40.f, 40.f);
+				AddBox(ContainerMats[Rng.RandRange(0, ContainerMats.Num() - 1)], To3(J, GZ + Hc * 0.5f + Lv * Hc - 10.f), To3(Along), Up,
+					FVector(L, W, Hc - 4.f), false, true, 90000.f);
+			}
+		}
+	}
+	// Flood mast at one corner of the yard.
+	const FVector2D M2 = C + Along * (Cols * PitchX * 0.5f + 400.f) + Across * (Rows * PitchY * 0.5f + 400.f);
+	if (RoadClearance(M2, 2000.f) > 500.f)
+	{
+		const float GZ = GetGroundHeight(M2);
+		AddCylinder(DarkMat, To3(M2, GZ + 1300.f), Up, 50.f, 2600.f, false, true);
+		AddBox(LampMat, To3(M2, GZ + 2600.f), To3(Along), Up, FVector(320.f, 90.f, 60.f), false, false);
+	}
+}
+
+void AApexScenery::AddMesa(const FVector2D& C, float Radius, float Height, bool bButte, bool bFar, bool bCollision)
+{
+	using namespace ApexSceneryTuning;
+	if (RockMats.Num() < 3)
+	{
+		return;
+	}
+	const FVector Up = FVector::UpVector;
+	const float GZ = bFar ? Layout->GroundZ - 2000.f : GetGroundHeight(C) - 800.f;
+	const float H = Height + (bFar ? 2000.f : 800.f);
+	const float Yaw = Rng.FRandRange(0.f, 2.f * UE_PI);
+	const FVector2D AX(FMath::Cos(Yaw), FMath::Sin(Yaw));
+	const int32 Seed = Rng.RandRange(0, 2);
+	const int32 Tiers = bButte ? 2 : Rng.RandRange(1, 3);
+	float Z = GZ;
+	float SX = Radius * 2.f * Rng.FRandRange(0.8f, 1.2f);
+	float SY = Radius * 2.f * Rng.FRandRange(0.6f, 1.f);
+	FVector2D Ctr = C;
+	const bool bShadow = !bFar;
+	for (int32 T = 0; T < Tiers; ++T)
+	{
+		const float TierH = Tiers == 1 ? H : (T == 0 ? H * 0.55f : H * 0.45f / (float)(Tiers - 1));
+		UMaterialInterface* Mat = RockMats[(T + Seed) % 3];
+		UMaterialInterface* Band = RockMats[(T + Seed + 1) % 3];
+		if (bButte)
+		{
+			AddCylinder(Mat, To3(Ctr, Z + TierH * 0.5f), Up, FMath::Min(SX, SY), TierH, bCollision && T == 0, bShadow);
+			AddCylinder(Band, To3(Ctr, Z + TierH * Rng.FRandRange(0.3f, 0.8f)), Up, FMath::Min(SX, SY) * 1.02f, TierH * 0.06f, false, bShadow);
+		}
+		else
+		{
+			AddBox(Mat, To3(Ctr, Z + TierH * 0.5f), To3(AX), Up, FVector(SX, SY, TierH), bCollision && T == 0, bShadow);
+			AddBox(Band, To3(Ctr, Z + TierH * Rng.FRandRange(0.3f, 0.8f)), To3(AX), Up, FVector(SX * 1.02f, SY * 1.02f, TierH * 0.06f), false, bShadow);
+		}
+		Z += TierH;
+		if (T + 1 < Tiers)
+		{
+			SX *= Rng.FRandRange(0.65f, 0.85f);
+			SY *= Rng.FRandRange(0.65f, 0.85f);
+			Ctr += FVector2D(Rng.FRandRange(-0.08f, 0.08f) * SX, Rng.FRandRange(-0.08f, 0.08f) * SY);
+		}
+	}
+	// Caprock: a slightly wider, darker slab on top (what makes a mesa read as a mesa).
+	const float Cap = FMath::Max(250.f, H * 0.035f);
+	if (bButte)
+	{
+		AddCylinder(RockMats[1], To3(Ctr, Z + Cap * 0.5f - 50.f), Up, FMath::Min(SX, SY) * 1.08f, Cap, false, bShadow);
+	}
+	else
+	{
+		AddBox(RockMats[1], To3(Ctr, Z + Cap * 0.5f - 50.f), To3(AX), Up, FVector(SX * 1.06f, SY * 1.06f, Cap), false, bShadow);
+	}
+}
+
+// =================================================================================================== themes
+
+void AApexScenery::BuildBarrelRollLandmarks(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+	const FVector Up = FVector::UpVector;
+	const bool bHarbor = Layout->Style == EApexSceneryStyle::Harbor;
+	for (const FApexTrackFeature& F : Track->GetFeatures())
+	{
+		if (F.Type != EApexTrackFeatureType::BarrelRoll)
+		{
+			continue;
+		}
+		const FApexTrackRoad& Road = Track->GetRoad(F.Road);
+		const float D = F.Distance - F.Length * 0.5f;
+		const FTransform X = Track->GetRoadTransform(F.Road, D);
+		const FVector L = X.GetLocation();
+		const FVector Fw = X.GetRotation().GetForwardVector().GetSafeNormal2D();
+		const FVector Rt = FVector::CrossProduct(Up, Fw).GetSafeNormal();
+		const int32 Idx = FMath::Clamp(FMath::RoundToInt(D / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
+		const float Hw = Road.Samples.IsValidIndex(Idx) ? Road.Samples[Idx].HalfWidth : 1200.f;
+		const float LegLat = Hw + WallThickness + 700.f;
+		bool bClear = true;
+		for (int32 A = -1; A <= 1; A += 2)
+		{
+			for (int32 B = -1; B <= 1; B += 2)
+			{
+				bClear &= RoadClearance(To2(L + Rt * (A * LegLat) + Fw * (B * 500.f)), 3000.f) >= 400.f;
+			}
+		}
+		if (!bClear)
+		{
+			continue;
+		}
+		TryOccupy(To2(L), LegLat + 600.f);
+		// 27 m clear above the road: the barrel-roll flight peaks well under 10 m.
+		const float BeamZ = (float)L.Z + 2700.f;
+
+		if (bHarbor)
+		{
+			// Crane gantry straddling the ramp, with a neon ring hung over the flight path.
+			for (int32 A = -1; A <= 1; A += 2)
+			{
+				for (int32 B = -1; B <= 1; B += 2)
+				{
+					const FVector P = L + Rt * (A * LegLat) + Fw * (B * 500.f);
+					const float GZ = GetGroundHeight(To2(P)) - 100.f;
+					AddBox(CraneMat, FVector(P.X, P.Y, (GZ + BeamZ) * 0.5f), Fw, Up, FVector(160.f, 160.f, BeamZ - GZ), true);
+					for (int32 K = 1; K <= 3; ++K)
+					{
+						AddBox(GlowMats[2], FVector(P.X, P.Y, L.Z + 500.f * K), Fw, Up, FVector(172.f, 172.f, 40.f), false, false);
+					}
+				}
+				const FVector S0 = L + Rt * (A * LegLat) - Fw * 500.f;
+				const FVector S1 = L + Rt * (A * LegLat) + Fw * 500.f;
+				AddBeam(CraneMat, FVector(S0.X, S0.Y, BeamZ), FVector(S1.X, S1.Y, BeamZ), 180.f);
+				AddMesh(SphereMesh, BeaconMat, FTransform(FQuat::Identity, FVector(S1.X, S1.Y, BeamZ + 180.f), FVector(1.2f)), false, false);
+			}
+			for (int32 B = -1; B <= 1; B += 2)
+			{
+				const FVector M = L + Fw * (B * 500.f);
+				AddBeam(CraneMat, FVector(M.X, M.Y, BeamZ) - Rt * LegLat, FVector(M.X, M.Y, BeamZ) + Rt * LegLat, 220.f);
+				AddBox(GlowMats[1], FVector(M.X, M.Y, BeamZ - 125.f), Rt, Up, FVector(2.f * LegLat, 50.f, 14.f), false, false);
+			}
+			AddBox(CraneMat, FVector(L.X, L.Y, BeamZ + 260.f), Fw, Up, FVector(900.f, 700.f, 300.f));
+			const FVector RingC(L.X, L.Y, L.Z + 1950.f);
+			AddGlyph(RingC, -Fw, 1000.f, 0, 0, false);
+			for (int32 A = -1; A <= 1; A += 2)
+			{
+				AddBeam(DarkMat, RingC + Rt * (A * 300.f) + Up * 400.f, FVector(L.X, L.Y, BeamZ - 110.f) + Rt * (A * 300.f), 12.f, false, false);
+			}
+		}
+		else
+		{
+			// Canyon: a natural rock arch over the ramp, with a neon glyph on the lintel.
+			for (int32 A = -1; A <= 1; A += 2)
+			{
+				const FVector P = L + Rt * (A * (LegLat + 300.f));
+				const float GZ = GetGroundHeight(To2(P)) - 300.f;
+				const FVector Fj = Fw.RotateAngleAxis(Rng.FRandRange(-10.f, 10.f), Up);
+				AddBox(RockMats[0], FVector(P.X, P.Y, (GZ + BeamZ + 300.f) * 0.5f), Fj, Up, FVector(900.f, 750.f, BeamZ + 300.f - GZ), true);
+				AddBox(RockMats[1], FVector(P.X, P.Y, GZ + (BeamZ - GZ) * 0.35f) + Rt * (A * 250.f), Fj.RotateAngleAxis(25.f, Up), Up,
+					FVector(800.f, 900.f, (BeamZ - GZ) * 0.7f), false);
+			}
+			const float Span = 2.f * (LegLat + 300.f) + 900.f;
+			AddBox(RockMats[2], FVector(L.X, L.Y, BeamZ + 350.f), Rt, Up, FVector(Span, 900.f, 700.f), true);
+			AddBox(RockMats[0], FVector(L.X, L.Y, BeamZ + 800.f), Rt.RotateAngleAxis(4.f, Up), Up, FVector(Span * 0.8f, 800.f, 500.f), false);
+			AddGlyph(FVector(L.X, L.Y, BeamZ + 350.f) - Fw * 460.f, -Fw, 550.f, Rng.RandRange(0, 7), 2, false);
+		}
+	}
+}
+
+void AApexScenery::BuildHarbor(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+
+	// 1. Quay cranes every ~140 m along the water edges, booms out over the water.
+	int32 Since = 99;
+	for (const FApexSceneryQuaySpot& Q : QuaySpots)
+	{
+		if (++Since < 7)
+		{
+			continue;
+		}
+		const float Span = 1600.f;
+		const FVector2D Base2 = Q.P + Q.LandNormal * (Span * 0.5f + 300.f);
+		const FVector2D Mid2 = Q.P - Q.LandNormal * 2600.f;
+		const FVector2D Tip2 = Q.P - Q.LandNormal * 5200.f;
+		const FVector2D Back2 = Q.P + Q.LandNormal * (Span + 2700.f);
+		if (RoadClearance(Base2, 4000.f) < 2500.f || RoadClearance(Mid2, 3000.f) < 2000.f || RoadClearance(Tip2, 3000.f) < 2000.f ||
+			RoadClearance(Back2, 3000.f) < 1500.f)
+		{
+			continue;
+		}
+		if (!TryOccupy(Base2, 1500.f))
+		{
+			continue;
+		}
+		Since = 0;
+		AddCrane(To3(Base2, Layout->GroundZ), To3(Q.Along), To3(-Q.LandNormal), Span, Rng.FRandRange(3600.f, 4600.f));
+	}
+
+	// 2. Front row: buildings lining every road, set back 16-30 m from the wall, facing it.
+	for (int32 R = 0; R < Track->GetNumRoads(); ++R)
+	{
+		const FApexTrackRoad& Road = Track->GetRoad(R);
+		if (Road.Samples.Num() < 2)
+		{
+			continue;
+		}
+		float D = Rng.FRandRange(0.f, 3000.f);
+		while (D < Road.Length)
+		{
+			const int32 I = FMath::Clamp(FMath::RoundToInt(D / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
+			const FApexTrackSample& S = Road.Samples[I];
+			D += Rng.FRandRange(4200.f, 7000.f);
+			if (S.bTunnel)
+			{
+				continue;
+			}
+			const FVector2D P2(S.Location.X, S.Location.Y);
+			const FVector2D R2 = FVector2D(S.Right.X, S.Right.Y).GetSafeNormal();
+			const FVector2D F2 = FVector2D(S.Forward.X, S.Forward.Y).GetSafeNormal();
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2((float)F2.Y, (float)F2.X));
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				const float SX = Rng.FRandRange(2200.f, 4200.f);   // along the road
+				const float SY = Rng.FRandRange(1800.f, 3200.f);   // depth
+				const float Offset = S.HalfWidth + WallThickness + Rng.FRandRange(1600.f, 3000.f) + SY * 0.5f;
+				const FVector2D C = P2 + R2 * (Side * Offset);
+				const float HalfDiag = 0.5f * FMath::Sqrt(SX * SX + SY * SY);
+				if (InWater(C, HalfDiag + QuayWidth) || !TerrainBounds.IsInside(C))
+				{
+					continue;
+				}
+				if (!FootprintClear(C, F2, SX * 0.5f, SY * 0.5f, 1200.f))
+				{
+					continue;
+				}
+				if (!TryOccupy(C, HalfDiag + 300.f))
+				{
+					continue;
+				}
+				const float Height = Rng.FRand() < 0.15f ? Rng.FRandRange(9000.f, 14000.f) : Rng.FRandRange(1800.f, 6500.f);
+				AddBuilding(C, Yaw, SX, SY, Height, true, -R2 * (float)Side, false);
+			}
+		}
+	}
+
+	// 3. Districts: towers inland, container yards near the quays. Candidates are shuffled so the cap spreads evenly.
+	TArray<FVector2D> Candidates;
+	const float Step = 5600.f;
+	for (float Y = (float)TerrainBounds.Min.Y + 4000.f; Y < TerrainBounds.Max.Y - 4000.f; Y += Step)
+	{
+		for (float X = (float)TerrainBounds.Min.X + 4000.f; X < TerrainBounds.Max.X - 4000.f; X += Step)
+		{
+			Candidates.Add(FVector2D(X + Rng.FRandRange(-1500.f, 1500.f), Y + Rng.FRandRange(-1500.f, 1500.f)));
+		}
+	}
+	for (int32 i = Candidates.Num() - 1; i > 0; --i)
+	{
+		Candidates.Swap(i, Rng.RandRange(0, i));
+	}
+	int32 Placed = 0;
+	for (const FVector2D& C : Candidates)
+	{
+		if (Placed >= MaxDistrictBuildings)
+		{
+			break;
+		}
+		if (InWater(C, 2500.f) || IsOccupied(C))
+		{
+			continue;
+		}
+		const float Dist = CoarseDistAt(C);
+		if (Dist < 1500.f || Dist > 45000.f)
+		{
+			continue;
+		}
+		int32 Nearest = INDEX_NONE;
+		const float Clear = RoadClearance(C, 12000.f, &Nearest);
+		const FVector2D Along = (Nearest != INDEX_NONE && Clear < 12000.f) ? RoadPoints[Nearest].Fwd2D : FVector2D(1.f, 0.f);
+		const float Quay = WaterEdgeDistance(C);
+		if (Quay < 14000.f && Rng.FRand() < 0.7f)
+		{
+			const int32 Rows = Rng.RandRange(2, 4);
+			const int32 Cols = Rng.RandRange(3, 5);
+			const float HX = Cols * 1350.f * 0.5f + 400.f;
+			const float HY = Rows * 290.f * 0.5f + 700.f;
+			if (!FootprintClear(C, Along, HX, HY, 1200.f) || InWater(C, FMath::Max(HX, HY)) || !TryOccupy(C, FMath::Sqrt(HX * HX + HY * HY)))
+			{
+				continue;
+			}
+			AddContainerYard(C, Along, Rows, Cols);
+			continue;
+		}
+		const bool bTower = Dist > 9000.f && Rng.FRand() < 0.45f;
+		const float SX = bTower ? Rng.FRandRange(2600.f, 4400.f) : Rng.FRandRange(2400.f, 4800.f);
+		const float SY = bTower ? Rng.FRandRange(2600.f, 4400.f) : Rng.FRandRange(2000.f, 3600.f);
+		const float H = bTower ? Rng.FRandRange(8000.f, 22000.f) : Rng.FRandRange(1500.f, 6000.f);
+		const float HalfDiag = 0.5f * FMath::Sqrt(SX * SX + SY * SY);
+		if (InWater(C, HalfDiag + QuayWidth) || !FootprintClear(C, Along, SX * 0.5f, SY * 0.5f, 1200.f) || !TryOccupy(C, HalfDiag + 300.f))
+		{
+			continue;
+		}
+		const FVector2D Facing = Nearest != INDEX_NONE ? (RoadPoints[Nearest].P - C).GetSafeNormal() : FVector2D::ZeroVector;
+		AddBuilding(C, FMath::RadiansToDegrees(FMath::Atan2((float)Along.Y, (float)Along.X)), SX, SY, H, false, Facing, false);
+		++Placed;
+	}
+
+	// 4. Far skyline: silhouettes with dim window bands beyond the terrain (no collision, no shadows).
+	const FVector2D Center = TerrainBounds.GetCenter();
+	const float Rh = 0.5f * (float)TerrainBounds.GetSize().Size();
+	for (int32 i = 0; i < 140; ++i)
+	{
+		const float Ang = Rng.FRandRange(0.f, 2.f * UE_PI);
+		const float Rad = Rh + Rng.FRandRange(-0.1f * Rh, 220000.f);
+		const FVector2D P = Center + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Rad;
+		if ((TerrainBounds.IsInside(P) && CoarseDistAt(P) < 40000.f) || InWater(P, 3000.f))
+		{
+			continue;
+		}
+		const float SX = Rng.FRandRange(3000.f, 9000.f);
+		const float SY = Rng.FRandRange(3000.f, 9000.f);
+		const float H = Rng.FRandRange(9000.f, 34000.f);
+		AddBuilding(P, Rng.FRandRange(0.f, 90.f), SX, SY, H, false, FVector2D::ZeroVector, true);
+	}
+}
+
+void AApexScenery::BuildCanyon(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+	const FVector Up = FVector::UpVector;
+	if (RockMats.Num() < 3)
+	{
+		return;
+	}
+
+	// 1. Cliff blocks on the outer side of each shortcut: the ledge road runs along a cliff face.
+	for (int32 R = 1; R < Track->GetNumRoads(); ++R)
+	{
+		const FApexTrackRoad& Road = Track->GetRoad(R);
+		if (Road.Samples.Num() < 2)
+		{
+			continue;
+		}
+		const float Side = Road.Side >= 0.f ? 1.f : -1.f;
+		for (float D = Road.Length * 0.12f; D < Road.Length * 0.88f; D += Rng.FRandRange(3000.f, 4500.f))
+		{
+			const int32 I = FMath::Clamp(FMath::RoundToInt(D / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
+			const FApexTrackSample& S = Road.Samples[I];
+			const FVector2D P2(S.Location.X, S.Location.Y);
+			const FVector2D R2 = FVector2D(S.Right.X, S.Right.Y).GetSafeNormal();
+			const FVector2D F2 = FVector2D(S.Forward.X, S.Forward.Y).GetSafeNormal();
+			const float Depth = Rng.FRandRange(3000.f, 5500.f);
+			const float Len = Rng.FRandRange(3500.f, 5500.f);
+			const FVector2D C = P2 + R2 * (Side * (S.HalfWidth + WallThickness + Rng.FRandRange(500.f, 1200.f) + Depth * 0.5f));
+			const float YawJ = FMath::DegreesToRadians(Rng.FRandRange(-8.f, 8.f));
+			const FVector2D Fj(F2.X * FMath::Cos(YawJ) - F2.Y * FMath::Sin(YawJ), F2.X * FMath::Sin(YawJ) + F2.Y * FMath::Cos(YawJ));
+			if (!FootprintClear(C, Fj, Len * 0.5f, Depth * 0.5f, 300.f))
+			{
+				continue;
+			}
+			TryOccupy(C, 0.5f * FMath::Sqrt(Len * Len + Depth * Depth));   // overlapping cliff blocks are fine
+			const float Top = (float)S.Location.Z + Rng.FRandRange(2500.f, 7000.f);
+			const float GZ = GetGroundHeight(C) - 600.f;
+			const float Hh = Top - GZ;
+			const int32 M = Rng.RandRange(0, 2);
+			AddBox(RockMats[M], To3(C, GZ + Hh * 0.5f), To3(Fj), Up, FVector(Len, Depth, Hh), true);
+			for (int32 K = 0; K < 2; ++K)
+			{
+				AddBox(RockMats[(M + 1 + K) % 3], To3(C, GZ + Hh * Rng.FRandRange(0.35f, 0.85f)), To3(Fj), Up, FVector(Len + 60.f, Depth + 60.f, Rng.FRandRange(150.f, 400.f)));
+			}
+			AddBox(RockMats[1], To3(C, Top + 100.f), To3(Fj), Up, FVector(Len * 1.04f, Depth * 1.04f, 250.f));
+		}
+	}
+
+	// 2. Hoodoo pillars framing each jump ravine.
+	for (const FApexSceneryRavine& Rv : Ravines)
+	{
+		const FVector2D Rt(-Rv.Fwd.Y, Rv.Fwd.X);
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			for (int32 End = -1; End <= 1; End += 2)
+			{
+				const FVector2D P = Rv.Center + Rt * (Side * (Rv.RoadHalfWidth + WallThickness + Rng.FRandRange(2200.f, 3200.f))) + Rv.Fwd * (End * Rv.HalfLength * 0.5f);
+				if (RoadClearance(P, 4000.f) < 1500.f)
+				{
+					continue;
+				}
+				TryOccupy(P, 800.f);
+				const float Base = GetGroundHeight(P) - 300.f;
+				const float Top = Rv.RoadZ + Rng.FRandRange(1500.f, 3500.f);
+				const float H = Top - Base;
+				const float Fr[3] = { 0.45f, 0.4f, 0.15f };
+				const float Dia[3] = { 900.f, 680.f, 1050.f };
+				float Z = Base;
+				for (int32 K = 0; K < 3; ++K)
+				{
+					AddCylinder(RockMats[K % 3], To3(P, Z + H * Fr[K] * 0.5f), Up, Dia[K] * Rng.FRandRange(0.85f, 1.15f), H * Fr[K], K == 0, true);
+					Z += H * Fr[K];
+				}
+			}
+		}
+	}
+
+	// 3. Mesas and buttes between the road and the canyon walls.
+	int32 Placed = 0;
+	for (int32 A = 0; A < 900 && Placed < 50; ++A)
+	{
+		const FVector2D P(Rng.FRandRange((float)TerrainBounds.Min.X + 5000.f, (float)TerrainBounds.Max.X - 5000.f),
+			Rng.FRandRange((float)TerrainBounds.Min.Y + 5000.f, (float)TerrainBounds.Max.Y - 5000.f));
+		const float Dist = CoarseDistAt(P);
+		if (Dist < 9000.f || Dist > 80000.f)
+		{
+			continue;
+		}
+		const float Rad = Rng.FRandRange(2500.f, 8000.f) * (0.6f + Dist / 80000.f);
+		if (Dist < Rad + 6000.f || RoadClearance(P, Rad + 7000.f) < Rad + 5000.f || !TryOccupy(P, Rad + 1500.f))
+		{
+			continue;
+		}
+		AddMesa(P, Rad, Rng.FRandRange(3000.f, 9000.f) + Dist * 0.12f, Rng.FRand() < 0.35f, false, Dist < 30000.f);
+		++Placed;
+	}
+	// Far mesas on the horizon ring (no collision, no shadows).
+	const FVector2D Center = TerrainBounds.GetCenter();
+	const float Rh = 0.5f * (float)TerrainBounds.GetSize().Size();
+	for (int32 i = 0; i < 45; ++i)
+	{
+		const float Ang = Rng.FRandRange(0.f, 2.f * UE_PI);
+		const FVector2D P = Center + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * (Rh + Rng.FRandRange(5000.f, 250000.f));
+		if (TerrainBounds.IsInside(P) && CoarseDistAt(P) < 60000.f)
+		{
+			continue;
+		}
+		AddMesa(P, Rng.FRandRange(8000.f, 30000.f), Rng.FRandRange(16000.f, 42000.f), Rng.FRand() < 0.3f, true, false);
+	}
+
+	// 4. Rocks, denser near the road (but never on it).
+	Placed = 0;
+	for (int32 A = 0; A < 4000 && Placed < 650; ++A)
+	{
+		const FVector2D P(Rng.FRandRange((float)TerrainBounds.Min.X, (float)TerrainBounds.Max.X), Rng.FRandRange((float)TerrainBounds.Min.Y, (float)TerrainBounds.Max.Y));
+		const float Dist = CoarseDistAt(P);
+		if (Dist < 1000.f || Dist > 45000.f || Rng.FRand() > FMath::Exp(-Dist / 14000.f))
+		{
+			continue;
+		}
+		const float Size = Rng.FRandRange(80.f, 650.f);
+		if (IsOccupied(P) || RoadClearance(P, Size + 2500.f) < Size + 500.f)
+		{
+			continue;
+		}
+		const float GZ = GetGroundHeight(P);
+		const FVector Scale(Size / 100.f, Size * Rng.FRandRange(0.6f, 1.2f) / 100.f, Size * Rng.FRandRange(0.35f, 0.8f) / 100.f);
+		const FRotator Rot(Rng.FRandRange(-12.f, 12.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-12.f, 12.f));
+		UStaticMesh* Mesh = Rng.FRand() < 0.7f ? SphereMesh.Get() : CubeMesh.Get();
+		AddMesh(Mesh, RockMats[Rng.RandRange(0, 2)], FTransform(Rot, FVector(P.X, P.Y, GZ + Scale.Z * 20.f), Scale), false, true, 60000.f);
+		++Placed;
+	}
+
+	// 5. Saguaro-style cacti.
+	Placed = 0;
+	for (int32 A = 0; A < 3000 && Placed < 240; ++A)
+	{
+		const FVector2D P(Rng.FRandRange((float)TerrainBounds.Min.X, (float)TerrainBounds.Max.X), Rng.FRandRange((float)TerrainBounds.Min.Y, (float)TerrainBounds.Max.Y));
+		const float Dist = CoarseDistAt(P);
+		if (Dist < 1200.f || Dist > 30000.f || Rng.FRand() > FMath::Exp(-Dist / 12000.f))
+		{
+			continue;
+		}
+		if (IsOccupied(P) || RoadClearance(P, 3000.f) < 700.f)
+		{
+			continue;
+		}
+		const float GZ = GetGroundHeight(P);
+		const float H = Rng.FRandRange(350.f, 850.f);
+		const float Dm = Rng.FRandRange(55.f, 85.f);
+		AddCylinder(CactusMat, FVector(P.X, P.Y, GZ + H * 0.5f - 30.f), Up, Dm, H, false, true, 45000.f);
+		AddMesh(SphereMesh, CactusMat, FTransform(FQuat::Identity, FVector(P.X, P.Y, GZ + H - 30.f), FVector(Dm / 100.f)), false, true, 45000.f);
+		const int32 Arms = Rng.RandRange(0, 2);
+		for (int32 K = 0; K < Arms; ++K)
+		{
+			const float Yaw = Rng.FRandRange(0.f, 2.f * UE_PI);
+			const FVector Dir(FMath::Cos(Yaw), FMath::Sin(Yaw), 0.f);
+			const FVector Joint(P.X, P.Y, GZ + H * Rng.FRandRange(0.35f, 0.65f));
+			const float Reach = 90.f + Dm * 0.5f;
+			const float Rise = Rng.FRandRange(120.f, 280.f);
+			AddCylinder(CactusMat, Joint + Dir * (Reach * 0.5f), Dir, Dm * 0.7f, Reach, false, true, 45000.f);
+			AddCylinder(CactusMat, Joint + Dir * Reach + Up * (Rise * 0.5f), Up, Dm * 0.7f, Rise, false, true, 45000.f);
+			AddMesh(SphereMesh, CactusMat, FTransform(FQuat::Identity, Joint + Dir * Reach + Up * Rise, FVector(Dm * 0.7f / 100.f)), false, true, 45000.f);
+		}
+		++Placed;
+	}
+}
+
+// =================================================================================================== both themes
+
+void AApexScenery::BuildLightPoles(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+	const bool bNight = Layout->Theme.bNight;
+	const float Spacing = bNight ? 5000.f : 8000.f;
+	const float Lap = Track->GetLapLength();
+	const FVector Up = FVector::UpVector;
+	int32 Count = 0;
+	for (int32 R = 0; R < Track->GetNumRoads(); ++R)
+	{
+		const FApexTrackRoad& Road = Track->GetRoad(R);
+		if (Road.Samples.Num() < 2)
+		{
+			continue;
+		}
+		for (float D = Spacing * 0.5f; D < Road.Length - 100.f; D += Spacing)
+		{
+			const int32 I = FMath::Clamp(FMath::RoundToInt(D / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
+			const FApexTrackSample& S = Road.Samples[I];
+			if (!S.bRoad || S.bTunnel)
+			{
+				continue;
+			}
+			if (R == 0 && FMath::Min(D, Lap - D) < 4500.f)
+			{
+				continue;   // start gantry
+			}
+			if (NearTrackFeature(Track, R, S.Distance, 2500.f))
+			{
+				continue;
+			}
+			// Inside of corners (the track's chevron boards sit on the outside wall); alternate on straights.
+			float Side = FMath::Abs(S.Curvature) > 1.f / 40000.f ? (S.Curvature > 0.f ? 1.f : -1.f) : ((Count & 1) ? 1.f : -1.f);
+			++Count;
+			bool bWall = Side > 0.f ? S.bWallR : S.bWallL;
+			if (!bWall)
+			{
+				Side = -Side;
+				bWall = Side > 0.f ? S.bWallR : S.bWallL;
+			}
+			if (!bWall)
+			{
+				continue;
+			}
+			const float WallH = Side > 0.f ? S.WallHeightR : S.WallHeightL;
+			const FVector Top = S.Location + S.Right * (Side * (S.HalfWidth + WallThickness * 0.5f)) + S.Up * WallH;
+			const FVector In = -FVector(S.Right.X, S.Right.Y, 0.f).GetSafeNormal() * Side;
+			const float PoleH = 950.f;
+			AddCylinder(DarkMat, Top + Up * (PoleH * 0.5f), Up, 26.f, PoleH, false, true);
+			const FVector ArmStart = Top + Up * (PoleH - 20.f);
+			const FVector ArmEnd = ArmStart + In * 280.f + Up * 25.f;
+			AddBeam(DarkMat, ArmStart, ArmEnd, 16.f, false, false);
+			const FVector Head = ArmEnd - Up * 12.f;
+			AddBox(LampMat, Head, In, Up, FVector(150.f, 50.f, 14.f), false, false);
+			AddBox(GlowMats[Count % 2], Top + Up * 300.f, In, Up, FVector(34.f, 34.f, 25.f), false, false);
+
+			// Real lights only around the start line (the grid); the rest of the lap is emissive.
+			if (R == 0 && NumPointLights < MaxPointLights && FMath::Min(D, Lap - D) < 25000.f)
+			{
+				UPointLightComponent* PL = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), FName(TEXT("PoleLight"))));
+				if (PL)
+				{
+					PL->SetupAttachment(Root);
+					PL->SetMobility(EComponentMobility::Movable);
+					PL->IntensityUnits = ELightUnits::Candelas;   // UE-API-CHECK: ULocalLightComponent::IntensityUnits
+					PL->Intensity = bNight ? 1600.f : 600.f;
+					PL->AttenuationRadius = 2800.f;
+					PL->SourceRadius = 40.f;
+					PL->SetLightColor(FLinearColor(1.f, 0.85f, 0.68f));
+					PL->SetCastShadows(false);
+					PL->SetWorldLocation(Head - Up * 40.f);
+					PL->RegisterComponent();
+					AddInstanceComponent(PL);
+					Generated.Add(PL);
+					++NumPointLights;
+				}
+			}
+		}
+	}
+}
+
+void AApexScenery::BuildRoadsideGlyphs(const AApexTrack* Track)
+{
+	using namespace ApexSceneryTuning;
+	const FApexTrackRoad& Main = Track->GetRoad(0);
+	if (Main.Samples.Num() < 2)
+	{
+		return;
+	}
+	const bool bHarbor = Layout->Style == EApexSceneryStyle::Harbor;
+	const float Spacing = bHarbor ? 26000.f : 19000.f;
+	const FVector Up = FVector::UpVector;
+	int32 Count = 0;
+	for (float D = 9000.f; D < Main.Length - 9000.f; D += Spacing * Rng.FRandRange(0.8f, 1.2f))
+	{
+		const int32 I = FMath::Clamp(FMath::RoundToInt(D / FMath::Max(Main.Spacing, 1.f)), 0, Main.Samples.Num() - 1);
+		const FApexTrackSample& S = Main.Samples[I];
+		if (!S.bRoad || S.bTunnel || NearTrackFeature(Track, 0, S.Distance, 4000.f))
+		{
+			continue;
+		}
+		// Outside of corners, where the eye goes; alternate on straights.
+		const float Side = FMath::Abs(S.Curvature) > 1.f / 50000.f ? (S.Curvature > 0.f ? -1.f : 1.f) : ((Count++ & 1) ? 1.f : -1.f);
+		const FVector2D P2(S.Location.X, S.Location.Y);
+		const FVector2D R2 = FVector2D(S.Right.X, S.Right.Y).GetSafeNormal();
+		const FVector2D F2 = FVector2D(S.Forward.X, S.Forward.Y).GetSafeNormal();
+		const float Size = Rng.FRandRange(600.f, 1000.f);
+		const FVector2D C = P2 + R2 * (Side * (S.HalfWidth + WallThickness + 900.f + Size * 0.5f));
+		if (InWater(C, 500.f) || !TerrainBounds.IsInside(C))
+		{
+			continue;
+		}
+		const float GZ = GetGroundHeight(C);
+		if ((float)S.Location.Z - GZ > 1200.f)
+		{
+			continue;   // road on a viaduct here: a board on 15 m stilts would look silly
+		}
+		if (RoadClearance(C, Size + 3000.f) < Size * 0.55f + 500.f || !TryOccupy(C, Size * 0.6f))
+		{
+			continue;
+		}
+		// Face oncoming traffic, toed 20 degrees toward the road.
+		const FVector2D N2 = (-F2 * 0.94f + (-R2 * Side) * 0.34f).GetSafeNormal();
+		const FVector N = To3(N2);
+		const FVector U = FVector::CrossProduct(Up, N).GetSafeNormal();
+		const float CenterZ = FMath::Max(GZ, (float)S.Location.Z) + 350.f + Size * 0.5f;
+		for (int32 K = -1; K <= 1; K += 2)
+		{
+			const FVector Post = To3(C, (GZ + CenterZ) * 0.5f) + U * (K * Size * 0.35f);
+			AddCylinder(DarkMat, Post, Up, 30.f, CenterZ - GZ + 100.f, false, true);
+		}
+		AddGlyph(To3(C, CenterZ), N, Size, Rng.RandRange(0, 7), Rng.RandRange(0, 2), true);
+	}
+}

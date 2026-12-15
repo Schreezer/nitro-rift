@@ -1,0 +1,83 @@
+// NEON APEX — lighting, sky, fog and post for a track (system 3: track & world).
+//
+// Spawned by the race game mode after the track is built (or placed in a map). Owns:
+//  - a directional light (moon for neon_harbor, low sunset sun for solar_canyon) used as the atmosphere sun,
+//  - a SkyAtmosphere, a real-time-capture SkyLight, a volumetric ExponentialHeightFog,
+//  - a VolumetricCloud layer when the theme asks for it (canyon),
+//  - an unbound APostProcessVolume: exposure locked (manual, EV100 from the theme), bloom, lens flares,
+//    no film grain, light vignette, white balance / saturation, Lumen GI + reflections.
+// Any of the first four that the map already provides (an ADirectionalLight, ASkyAtmosphere, ASkyLight or
+// AExponentialHeightFog actor) is left to the map: ours is switched off so nothing is lit twice.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ApexTrackLayouts.h"
+#include "ApexEnvironment.generated.h"
+
+class USceneComponent;
+class UDirectionalLightComponent;
+class USkyAtmosphereComponent;
+class USkyLightComponent;
+class UExponentialHeightFogComponent;
+class UVolumetricCloudComponent;
+class APostProcessVolume;
+
+UCLASS()
+class NEONAPEX_API AApexEnvironment : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AApexEnvironment();
+
+	/** Re-light the world for a track theme. Safe to call at any time after spawn (the track calls it after a build). */
+	void ApplyTheme(const FApexTrackTheme& Theme);
+
+	/** Theme currently applied. */
+	const FApexTrackTheme& GetAppliedTheme() const { return Applied; }
+
+	/** First environment in the world, or null. */
+	static AApexEnvironment* Find(const UObject* WorldContext);
+
+	/** When true, lights / sky / fog the map already has win over ours. */
+	UPROPERTY(EditAnywhere, Category = "Apex|Environment")
+	bool bRespectMapLighting = true;
+
+	/** Track whose theme to use if no AApexTrack is built yet. */
+	UPROPERTY(EditAnywhere, Category = "Apex|Environment")
+	FName FallbackTrackId = FName(TEXT("neon_harbor"));
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<UDirectionalLightComponent> Sun;
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<USkyAtmosphereComponent> SkyAtmosphere;
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<USkyLightComponent> SkyLight;
+	UPROPERTY(VisibleAnywhere, Category = "Apex|Environment") TObjectPtr<UExponentialHeightFogComponent> HeightFog;
+
+	/** Created only when a theme wants clouds. */
+	UPROPERTY(Transient) TObjectPtr<UVolumetricCloudComponent> Clouds;
+
+	/** Spawned on first ApplyTheme. */
+	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> PostVolume;
+
+private:
+	void DisableComponentsTheMapProvides();
+	void EnsurePostVolume();
+	void ApplyLight(const FApexTrackTheme& T);
+	void ApplySky(const FApexTrackTheme& T);
+	void ApplyFog(const FApexTrackTheme& T);
+	void ApplyClouds(const FApexTrackTheme& T);
+	void ApplyPost(const FApexTrackTheme& T);
+
+	FApexTrackTheme Applied;
+	bool bHasTheme = false;
+	bool bBeganPlay = false;
+	bool bMapHasSun = false;
+	bool bMapHasAtmosphere = false;
+	bool bMapHasSkyLight = false;
+	bool bMapHasFog = false;
+};

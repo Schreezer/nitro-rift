@@ -1,0 +1,1366 @@
+#include "ApexRaceGameMode.h"
+#include "ApexRaceGameState.h"
+#include "ApexAIDriverComponent.h"
+#include "ApexTrafficManager.h"
+#include "ApexVehicle.h"
+#include "ApexTrack.h"
+#include "ApexEnvironment.h"
+#include "ApexPlayerController.h"
+#include "ApexHUD.h"
+#include "ApexSfx.h"
+#include "ApexGameInstance.h"
+#include "ApexCatalog.h"
+
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SplineComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
+
+#define LOCTEXT_NAMESPACE "ApexRaceGameMode"
+
+namespace
+{
+	constexpr float OrbitBlendSeconds = 1.4f;   // orbit cam -> chase cam blend at countdown start
+	constexpr float OvertakeHoldSeconds = 0.35f; // a position change must hold this long to count
+	constexpr float WrongWayDelay = 1.2f;
+	constexpr float ShortcutConfirmSeconds = 1.0f;
+
+	template <typename T>
+	void ShuffleArray(TArray<T>& A)
+	{
+		for (int32 i = A.Num() - 1; i > 0; --i)
+		{
+			A.Swap(i, FMath::RandRange(0, i));
+		}
+	}
+}
+
+AApexRaceGameMode::AApexRaceGameMode()
+{
+	DefaultPawnClass = nullptr;
+	PlayerControllerClass = AApexPlayerController::StaticClass();
+	HUDClass = AApexHUD::StaticClass();
+	GameStateClass = AApexRaceGameState::StaticClass();
+
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
+	PrimaryActorTick.TickGroup = TG_PostPhysics; // read settled vehicle positions
+}
+
+AApexRaceGameMode* AApexRaceGameMode::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	return World ? World->GetAuthGameMode<AApexRaceGameMode>() : nullptr;
+}
+
+AApexRaceGameState* AApexRaceGameMode::GetRaceGameState() const
+{
+	return GetGameState<AApexRaceGameState>();
+}
+
+// =============================================================================================
+// Setup
+// =============================================================================================
+
+void AApexRaceGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	SetupRace();
+}
+
+void AApexRaceGameMode::SetupRace()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	UApexGameInstance* GI = UApexGameInstance::Get(this);
+	TrackId = GI ? GI->GetSelectedTrack() : ApexCatalog::GetTracks()[0].Id;
+	TotalLaps = FMath::Max(1, GI ? GI->GetLapCount() : ApexCatalog::GetTrack(TrackId).DefaultLaps);
+	NumOpponents = FMath::Clamp(GI ? GI->NumOpponents : 7, 0, 7);
+	bTrafficEnabled = GI ? GI->bTrafficEnabled : true;
+
+	// --- Track first: everything else is placed on it.
+	Track = AApexTrack::Get(this);
+	if (!Track)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Track = World->SpawnActor<AApexTrack>(AApexTrack::StaticClass(), FTransform::Identity, P);
+	}
+	if (!Track)
+	{
+		UE_LOG(LogApex, Error, TEXT("RaceGameMode: could not spawn AApexTrack; race cannot start."));
+		return;
+	}
+	Track->BuildTrack(TrackId);
+	LapLength = FMath::Max(Track->GetLapLength(), 1000.f);
+
+	// --- Environment (sky, lights, fog, post) if the map has none.
+	bool bHasEnvironment = false;
+	for (TActorIterator<AApexEnvironment> It(World); It; ++It)
+	{
+		bHasEnvironment = true;
+		break;
+	}
+	if (!bHasEnvironment)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		World->SpawnActor<AApexEnvironment>(AApexEnvironment::StaticClass(), FTransform::Identity, P);
+	}
+
+	BuildCheckpoints();
+	SpawnRacers();
+	InitRacerTracking();
+	SpawnOrbitCamera();
+	PossessPlayerCar(World->GetFirstPlayerController());
+
+	if (bTrafficEnabled)
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		TrafficManager = World->SpawnActor<AApexTrafficManager>(AApexTrafficManager::StaticClass(), FTransform::Identity, P);
+	}
+
+	if (AApexRaceGameState* GS = GetRaceGameState())
+	{
+		GS->TotalLaps = TotalLaps;
+		GS->LapLength = LapLength;
+		GS->RaceTime = 0.f;
+		GS->Standings.SetNum(Racers.Num());
+	}
+
+	EnterPhase(EApexRacePhase::PreRace);
+	UpdatePositions();
+}
+
+void AApexRaceGameMode::BuildCheckpoints()
+{
+	// Where is the start/finish line? The contract places the grid behind the line, and the line at
+	// spline distance 0. If the grid is instead just after distance 0, assume the line sits right in
+	// front of pole position so lap counting stays consistent with what the player sees.
+	StartLineDistance = 0.f;
+	{
+		const float PoleDist = Track->GetDistanceAlongTrack(Track->GetGridTransform(0).GetLocation());
+		if (PoleDist > 0.f && PoleDist < LapLength * 0.1f)
+		{
+			StartLineDistance = PoleDist + 1200.f;
+		}
+	}
+
+	Checkpoints.Reset();
+	Checkpoints.Add(0.f); // start/finish line
+
+	TArray<float> Raw;
+	const int32 NumTrackCP = Track->GetNumCheckpoints();
+	Raw.Reserve(NumTrackCP);
+	for (int32 i = 0; i < NumTrackCP; ++i)
+	{
+		Raw.Add(ToRaceDist(Track->GetCheckpointDistance(i)));
+	}
+	Raw.Sort();
+	const float MinGap = LapLength * 0.01f;
+	for (const float D : Raw)
+	{
+		if (D > MinGap && D < LapLength - MinGap && D - Checkpoints.Last() > MinGap)
+		{
+			Checkpoints.Add(D);
+		}
+	}
+
+	// Too few gates from the track (or none): use our own evenly spaced sequence.
+	if (Checkpoints.Num() < 8)
+	{
+		Checkpoints.Reset();
+		constexpr int32 NumGenerated = 24;
+		for (int32 i = 0; i < NumGenerated; ++i)
+		{
+			Checkpoints.Add(LapLength * (float)i / (float)NumGenerated);
+		}
+	}
+}
+
+AApexVehicle* AApexRaceGameMode::SpawnRacer(int32 GridSlot, const FApexCarSpec& Spec, const FLinearColor& Paint, const FText& Name, bool bIsPlayer)
+{
+	UWorld* World = GetWorld();
+	FTransform T = Track->GetGridTransform(GridSlot);
+	// Small drop onto the suspension so no wheel starts inside the road.
+	T.AddToTranslation(T.GetRotation().GetUpVector() * 50.f);
+
+	AApexVehicle* V = World->SpawnActorDeferred<AApexVehicle>(AApexVehicle::StaticClass(), T, nullptr, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!V)
+	{
+		return nullptr;
+	}
+	V->AutoPossessAI = EAutoPossessAI::Disabled;          // AI cars are driven by UApexAIDriverComponent, no controller
+	V->AutoPossessPlayer = EAutoReceiveInput::Disabled;    // we possess the player car explicitly
+	V->RacerName = Name;
+	V->FinishSpawning(T);
+
+	V->SetupFromSpec(Spec, Paint, bIsPlayer);
+	V->SetInputEnabled(false);
+	V->RacerName = Name; // in case SetupFromSpec reset it
+
+	Vehicles.Add(V);
+	return V;
+}
+
+void AApexRaceGameMode::SpawnRacers()
+{
+	UApexGameInstance* GI = UApexGameInstance::Get(this);
+	const TArray<FApexCarSpec>& Cars = ApexCatalog::GetCars();
+	const int32 PlayerCarIndex = GI ? GI->GetSelectedCarIndex() : 0;
+	const FApexCarSpec& PlayerSpec = ApexCatalog::GetCar(PlayerCarIndex);
+	const FLinearColor PlayerPaint = GI ? GI->GetSelectedPaint() : PlayerSpec.DefaultPaint;
+
+	// Opponent pool: cars near the player's class (widen until there is some variety).
+	TArray<int32> Pool;
+	const int32 PlayerClass = (int32)PlayerSpec.Class;
+	for (int32 Spread = 1; Spread <= 4; ++Spread)
+	{
+		Pool.Reset();
+		for (int32 i = 0; i < Cars.Num(); ++i)
+		{
+			if (i != PlayerCarIndex && FMath::Abs((int32)Cars[i].Class - PlayerClass) <= Spread)
+			{
+				Pool.Add(i);
+			}
+		}
+		if (Pool.Num() >= 3)
+		{
+			break;
+		}
+	}
+	if (Pool.Num() == 0)
+	{
+		Pool.Add(PlayerCarIndex);
+	}
+	ShuffleArray(Pool);
+
+	TArray<FText> Names = ApexCatalog::GetRivalNames();
+	ShuffleArray(Names);
+	const TArray<FLinearColor>& Swatches = ApexCatalog::GetPaintSwatches();
+
+	Vehicles.Reset();
+	for (int32 Slot = 0; Slot < NumOpponents; ++Slot)
+	{
+		const FApexCarSpec& Spec = ApexCatalog::GetCar(Pool[Slot % Pool.Num()]);
+		FLinearColor Paint = Spec.DefaultPaint;
+		if (Swatches.Num() > 0 && FMath::FRand() < 0.55f)
+		{
+			Paint = Swatches[FMath::RandRange(0, Swatches.Num() - 1)];
+		}
+		const FText Name = Names.Num() > 0 ? Names[Slot % Names.Num()] : FText::Format(LOCTEXT("RivalN", "RIVAL {0}"), Slot + 1);
+
+		AApexVehicle* V = SpawnRacer(Slot, Spec, Paint, Name, false);
+		if (!V)
+		{
+			continue;
+		}
+
+		// Pole sitter is the toughest; the back of the grid is gentler (the player starts last).
+		const float GridAlpha = NumOpponents > 1 ? (float)Slot / (float)(NumOpponents - 1) : 0.f;
+		const float Skill = FMath::Clamp(FMath::Lerp(1.05f, 0.86f, GridAlpha) + FMath::FRandRange(-0.03f, 0.03f), 0.85f, 1.05f);
+		const float Aggression = FMath::FRandRange(0.25f, 0.95f);
+		const float Offset = FMath::FRandRange(-350.f, 350.f);
+
+		UApexAIDriverComponent* AI = NewObject<UApexAIDriverComponent>(V, UApexAIDriverComponent::StaticClass(), TEXT("AIDriver"));
+		AI->SetPersonality(Skill, Aggression, Offset);
+		// Faster-class rivals are reined in to just above the player's top speed so every class stays a race.
+		const float SkillNorm = (Skill - 0.85f) / 0.2f;
+		AI->SetSpeedCapKmh(PlayerSpec.TopSpeedKmh * FMath::Lerp(0.98f, 1.06f, SkillNorm));
+		V->AddInstanceComponent(AI);
+		AI->RegisterComponent();
+	}
+
+	PlayerCar = SpawnRacer(NumOpponents, PlayerSpec, PlayerPaint, LOCTEXT("PlayerName", "YOU"), true);
+	if (PlayerCar)
+	{
+		PlayerCar->OnScoreEvent.AddDynamic(this, &AApexRaceGameMode::HandlePlayerScoreEvent);
+	}
+}
+
+void AApexRaceGameMode::InitRacerTracking()
+{
+	const int32 N = Checkpoints.Num();
+	Racers.Reset();
+	Racers.SetNum(Vehicles.Num());
+	PositionOrder.SetNum(Vehicles.Num());
+
+	for (int32 i = 0; i < Vehicles.Num(); ++i)
+	{
+		AApexVehicle* V = Vehicles[i];
+		FApexRacerTrackState& R = Racers[i];
+		PositionOrder[i] = i;
+		if (!V)
+		{
+			continue;
+		}
+		R.Standing.Vehicle = V;
+		R.Standing.DisplayName = V->RacerName;
+		R.Standing.bIsPlayer = (V == PlayerCar);
+		R.Standing.Position = i + 1;
+
+		R.SplineDist = Track->GetDistanceAlongTrack(V->GetActorLocation());
+		const float D = ToRaceDist(R.SplineDist);
+		R.LastRaceDist = D;
+		// Behind the line (normal grid) -> lap 1 starts when crossing it. Ahead of it -> already started.
+		R.bStarted = D < LapLength * 0.5f;
+		R.LastCP = 0;
+		for (int32 c = N - 1; c >= 0; --c)
+		{
+			if (Checkpoints[c] <= D)
+			{
+				R.LastCP = c;
+				break;
+			}
+		}
+		R.Standing.NextCheckpoint = (R.LastCP + 1) % N;
+	}
+}
+
+void AApexRaceGameMode::SpawnOrbitCamera()
+{
+	if (Vehicles.Num() == 0)
+	{
+		return;
+	}
+	FVector Sum = FVector::ZeroVector;
+	int32 Count = 0;
+	for (AApexVehicle* V : Vehicles)
+	{
+		if (V)
+		{
+			Sum += V->GetActorLocation();
+			++Count;
+		}
+	}
+	GridCenter = Count > 0 ? Sum / Count : FVector::ZeroVector;
+	GridRadius = 2200.f;
+	for (AApexVehicle* V : Vehicles)
+	{
+		if (V)
+		{
+			GridRadius = FMath::Max(GridRadius, FVector::Dist2D(V->GetActorLocation(), GridCenter) + 1500.f);
+		}
+	}
+
+	const FTransform Pole = Track->GetGridTransform(0);
+	GridForward = Pole.GetRotation().GetForwardVector().GetSafeNormal2D();
+	if (GridForward.IsNearlyZero())
+	{
+		GridForward = FVector::ForwardVector;
+	}
+	GridRight = FVector::CrossProduct(FVector::UpVector, GridForward).GetSafeNormal();
+
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	OrbitCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform(GridCenter), P);
+	if (OrbitCamera && OrbitCamera->GetCameraComponent())
+	{
+		OrbitCamera->GetCameraComponent()->SetFieldOfView(62.f);
+		OrbitCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+	}
+	UpdateOrbitCamera(0.f);
+}
+
+void AApexRaceGameMode::PossessPlayerCar(APlayerController* PC)
+{
+	if (!PC || !PlayerCar)
+	{
+		return;
+	}
+	if (PlayerCar->GetController() != PC)
+	{
+		PC->Possess(PlayerCar);
+	}
+	// Possession auto-targets the pawn; during the flyby we look through the orbit camera instead.
+	if (Phase == EApexRacePhase::PreRace && OrbitCamera)
+	{
+		PC->SetViewTarget(OrbitCamera);
+	}
+}
+
+void AApexRaceGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
+{
+	// Deliberately no Super: the default would try to spawn a DefaultPawn (we have none) and fall back
+	// to spectating. If the grid already exists, hand the player their car; otherwise BeginPlay does it.
+	if (PlayerCar)
+	{
+		PossessPlayerCar(NewPlayer);
+	}
+}
+
+void AApexRaceGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	Super::EndPlay(EndPlayReason);
+}
+
+// =============================================================================================
+// Flow
+// =============================================================================================
+
+int32 AApexRaceGameMode::GetCountdownNumber() const
+{
+	if (Phase == EApexRacePhase::Countdown)
+	{
+		const float Step = FMath::Max(CountdownDuration / 3.f, 0.01f);
+		return FMath::Clamp(3 - FMath::FloorToInt(PhaseTime / Step), 1, 3);
+	}
+	if (Phase == EApexRacePhase::Racing && RaceTime < 1.f)
+	{
+		return 0;
+	}
+	return -1;
+}
+
+void AApexRaceGameMode::EnterPhase(EApexRacePhase NewPhase)
+{
+	Phase = NewPhase;
+	PhaseTime = 0.f;
+	APlayerController* PC = GetPlayerController();
+
+	switch (NewPhase)
+	{
+	case EApexRacePhase::PreRace:
+		if (PC && OrbitCamera)
+		{
+			PC->SetViewTarget(OrbitCamera);
+		}
+		ApexSfx::Play(this, EApexSfx::Whoosh, GridCenter, 0.6f);
+		break;
+
+	case EApexRacePhase::Countdown:
+		if (PC && PlayerCar)
+		{
+			// UE-API-CHECK: SetViewTargetWithBlend(AActor*, float BlendTime, EViewTargetBlendFunction, float BlendExp, bool bLockOutgoing)
+			PC->SetViewTargetWithBlend(PlayerCar, OrbitBlendSeconds, EViewTargetBlendFunction::VTBlend_EaseInOut, 2.f, false);
+		}
+		LastCountdownNumber = 3;
+		ApexSfx::Play(this, EApexSfx::CountBeep);
+		ThrottlePressTime = -1.f;
+		bThrottleWasHeld = false;
+		bPerfectStartResolved = false;
+		bThrottleHeldTooEarly = false;
+		break;
+
+	case EApexRacePhase::Racing:
+		break;
+
+	case EApexRacePhase::Finished:
+		ResultsTimer = 0.f;
+		break;
+	}
+
+	if (AApexRaceGameState* GS = GetRaceGameState())
+	{
+		GS->Phase = Phase;
+	}
+	OnPhaseChanged.Broadcast(Phase);
+}
+
+void AApexRaceGameMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Track || Racers.Num() == 0)
+	{
+		return;
+	}
+
+	PhaseTime += DeltaSeconds;
+
+	switch (Phase)
+	{
+	case EApexRacePhase::PreRace:
+		if (!bViewTargetAsserted)
+		{
+			// The player controller may have re-targeted its pawn while possessing; take the view back once.
+			bViewTargetAsserted = true;
+			if (APlayerController* PC = GetPlayerController())
+			{
+				if (OrbitCamera && PC->GetViewTarget() != OrbitCamera)
+				{
+					PC->SetViewTarget(OrbitCamera);
+				}
+			}
+		}
+		UpdateOrbitCamera(DeltaSeconds);
+		UpdateProgress(DeltaSeconds);
+		if (PhaseTime >= PreRaceDuration)
+		{
+			EnterPhase(EApexRacePhase::Countdown);
+		}
+		break;
+
+	case EApexRacePhase::Countdown:
+		UpdateOrbitCamera(DeltaSeconds);
+		UpdateCountdown(DeltaSeconds);
+		UpdateProgress(DeltaSeconds);
+		break;
+
+	case EApexRacePhase::Racing:
+		RaceTime += DeltaSeconds;
+		UpdatePerfectStart(DeltaSeconds);
+		UpdateProgress(DeltaSeconds);
+		break;
+
+	case EApexRacePhase::Finished:
+	{
+		RaceTime += DeltaSeconds;
+		UpdateProgress(DeltaSeconds);
+		// Results timer runs on (roughly) real time so a takedown slow-mo does not stretch it.
+		const float Dilation = FMath::Max(UGameplayStatics::GetGlobalTimeDilation(this), 0.1f);
+		ResultsTimer += DeltaSeconds / Dilation;
+		if (!bResultsShown && ResultsTimer >= ResultsDelay)
+		{
+			ShowResults();
+		}
+		break;
+	}
+	}
+
+	if (AApexRaceGameState* GS = GetRaceGameState())
+	{
+		GS->RaceTime = RaceTime;
+		GS->Phase = Phase;
+	}
+}
+
+void AApexRaceGameMode::UpdateOrbitCamera(float DeltaSeconds)
+{
+	if (!OrbitCamera)
+	{
+		return;
+	}
+	const float Total = PreRaceDuration + OrbitBlendSeconds;
+	const float T = (Phase == EApexRacePhase::PreRace) ? PhaseTime : PreRaceDuration + PhaseTime;
+	if (Phase != EApexRacePhase::PreRace && Phase != EApexRacePhase::Countdown)
+	{
+		return;
+	}
+	if (Phase == EApexRacePhase::Countdown && PhaseTime > OrbitBlendSeconds + 0.1f)
+	{
+		return; // fully blended to the chase cam
+	}
+
+	const float A = FMath::Clamp(T / FMath::Max(Total, 0.01f), 0.f, 1.f);
+	const float Ease = A * A * (3.f - 2.f * A);
+	// Start in front of the pack looking back at it, sweep round the side and settle behind the player.
+	const float Theta = FMath::DegreesToRadians(FMath::Lerp(30.f, 172.f, Ease));
+	const float Radius = FMath::Lerp(GridRadius, GridRadius * 0.7f, Ease);
+	const float Height = FMath::Lerp(950.f, 360.f, Ease);
+
+	const FVector Dir = GridForward * FMath::Cos(Theta) + GridRight * FMath::Sin(Theta);
+	const FVector Pos = GridCenter + Dir * Radius + FVector::UpVector * Height;
+	const FVector LookAt = GridCenter + GridForward * FMath::Lerp(500.f, -600.f, Ease) + FVector::UpVector * 80.f;
+	OrbitCamera->SetActorLocationAndRotation(Pos, (LookAt - Pos).Rotation());
+}
+
+void AApexRaceGameMode::UpdateCountdown(float DeltaSeconds)
+{
+	const int32 Num = GetCountdownNumber();
+	if (Num != LastCountdownNumber && Num > 0)
+	{
+		ApexSfx::Play(this, EApexSfx::CountBeep);
+	}
+	LastCountdownNumber = Num;
+
+	// Track the throttle press for the perfect start.
+	const bool bHeld = IsPlayerThrottleHeld();
+	if (bHeld && !bThrottleWasHeld)
+	{
+		ThrottlePressTime = PhaseTime;
+	}
+	else if (!bHeld)
+	{
+		ThrottlePressTime = -1.f;
+	}
+	bThrottleWasHeld = bHeld;
+
+	if (PhaseTime >= CountdownDuration)
+	{
+		StartRacing();
+	}
+}
+
+void AApexRaceGameMode::StartRacing()
+{
+	// Resolve the "pressed slightly before GO" half of the perfect start window.
+	const bool bHeld = IsPlayerThrottleHeld();
+	if (bHeld && ThrottlePressTime >= 0.f && ThrottlePressTime >= CountdownDuration - PerfectStartWindow)
+	{
+		bPerfectStartResolved = true;
+		GrantPerfectStart();
+	}
+	else if (bHeld)
+	{
+		// Held through the countdown: an ordinary launch.
+		bThrottleHeldTooEarly = true;
+		bPerfectStartResolved = true;
+	}
+	bThrottleWasHeld = bHeld;
+
+	RaceTime = 0.f;
+	EnterPhase(EApexRacePhase::Racing);
+	ApexSfx::Play(this, EApexSfx::CountGo);
+
+	for (FApexRacerTrackState& R : Racers)
+	{
+		R.Standing.CurrentLapStart = 0.f;
+	}
+	for (AApexVehicle* V : Vehicles)
+	{
+		if (!V)
+		{
+			continue;
+		}
+		V->SetInputEnabled(true);
+		if (V != PlayerCar)
+		{
+			// Good rivals nail the launch sometimes too.
+			const UApexAIDriverComponent* AI = V->FindComponentByClass<UApexAIDriverComponent>();
+			const float SkillNorm = AI ? FMath::Clamp((AI->Skill - 0.85f) / 0.2f, 0.f, 1.f) : 0.5f;
+			if (FMath::FRand() < FMath::Lerp(0.1f, 0.6f, SkillNorm))
+			{
+				V->ApplyBoostPad(FMath::FRandRange(40.f, 60.f), 1.2f);
+			}
+		}
+	}
+
+	if (OrbitCamera)
+	{
+		OrbitCamera->Destroy();
+		OrbitCamera = nullptr;
+	}
+}
+
+void AApexRaceGameMode::UpdatePerfectStart(float DeltaSeconds)
+{
+	if (bPerfectStartResolved)
+	{
+		return;
+	}
+	const bool bHeld = IsPlayerThrottleHeld();
+	if (bHeld && !bThrottleWasHeld && RaceTime <= PerfectStartWindow)
+	{
+		bPerfectStartResolved = true;
+		GrantPerfectStart();
+	}
+	else if (RaceTime > PerfectStartWindow)
+	{
+		bPerfectStartResolved = true;
+	}
+	bThrottleWasHeld = bHeld;
+}
+
+bool AApexRaceGameMode::IsPlayerThrottleHeld() const
+{
+	if (const APlayerController* PC = GetPlayerController())
+	{
+		// UE-API-CHECK: IsInputKeyDown/GetInputAnalogKeyState still reflect raw key state with Enhanced Input (UEnhancedPlayerInput : UPlayerInput).
+		if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up) ||
+			PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis) > 0.35f)
+		{
+			return true;
+		}
+	}
+	// CONTRACT-REQUEST: AApexVehicle::GetThrottle() should report the raw throttle input even while SetInputEnabled(false),
+	// so a rebinding in AApexPlayerController still counts for the perfect start.
+	return PlayerCar && PlayerCar->GetThrottle() > 0.5f;
+}
+
+void AApexRaceGameMode::GrantPerfectStart()
+{
+	if (!PlayerCar)
+	{
+		return;
+	}
+	PlayerCar->ApplyBoostPad(70.f, 1.5f);
+	PlayerCar->AddNitro(0.25f);
+	ApexSfx::Play(this, EApexSfx::PerfectNitro);
+	if (AApexHUD* HUD = GetApexHUD())
+	{
+		HUD->PushPopup(LOCTEXT("PerfectStart", "PERFECT START!"), FLinearColor(0.f, 0.95f, 1.f), 1.3f);
+	}
+}
+
+void AApexRaceGameMode::OnPlayerFinished()
+{
+	EnterPhase(EApexRacePhase::Finished);
+	ApexSfx::Play(this, EApexSfx::Finish);
+	BuildAndSubmitResult();
+
+	// Victory lap: an autopilot takes the wheel while the rest of the pack comes home. It ticks after the
+	// player controller, so its inputs win each frame, and the player keeps the chase cam and HUD.
+	if (PlayerCar && !PlayerCar->FindComponentByClass<UApexAIDriverComponent>())
+	{
+		UApexAIDriverComponent* AI = NewObject<UApexAIDriverComponent>(PlayerCar, UApexAIDriverComponent::StaticClass(), TEXT("FinishAutopilot"));
+		AI->SetAutopilot(true);
+		AI->SetPersonality(0.95f, 0.f, 0.f);
+		if (APlayerController* PC = GetPlayerController())
+		{
+			AI->AddTickPrerequisiteActor(PC);
+		}
+		PlayerCar->AddInstanceComponent(AI);
+		// UE-API-CHECK: RegisterComponent on an actor that has begun play also calls the component's BeginPlay.
+		AI->RegisterComponent();
+	}
+}
+
+void AApexRaceGameMode::BuildAndSubmitResult()
+{
+	if (bResultSubmitted)
+	{
+		return;
+	}
+	const FApexRacerTrackState* P = PlayerRacer();
+	if (!P)
+	{
+		return;
+	}
+
+	FApexRaceResult Res;
+	Res.bValid = true;
+	Res.TrackId = TrackId;
+	// Finished racers rank by finish order, all of them ahead of anyone still racing.
+	Res.Position = FMath::Max(1, P->FinishOrder);
+	Res.NumRacers = Racers.Num();
+	Res.TotalTime = P->Standing.FinishTime;
+	Res.BestLap = P->Standing.BestLap;
+	Res.Takedowns = PlayerTakedowns;
+	Res.NearMisses = PlayerNearMisses;
+	Res.Stunts = PlayerStunts;
+	Res.Score = PlayerScore;
+
+	int32 PositionBonus = 600;
+	switch (Res.Position)
+	{
+	case 1: PositionBonus = 3000; break;
+	case 2: PositionBonus = 2000; break;
+	case 3: PositionBonus = 1500; break;
+	default: break;
+	}
+	Res.CreditsEarned = PositionBonus + PlayerScore / 10;
+
+	PendingResult = Res;
+	bResultSubmitted = true;
+	if (UApexGameInstance* GI = UApexGameInstance::Get(this))
+	{
+		GI->SubmitRaceResult(Res);
+	}
+}
+
+void AApexRaceGameMode::ShowResults()
+{
+	bResultsShown = true;
+	if (AApexHUD* HUD = GetApexHUD())
+	{
+		HUD->ShowResults();
+	}
+}
+
+void AApexRaceGameMode::RestartRace()
+{
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	UGameplayStatics::SetGamePaused(this, false);
+	if (UApexGameInstance* GI = UApexGameInstance::Get(this))
+	{
+		GI->StartRace(); // reopens /Game/Maps/Race with the same selection
+		return;
+	}
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
+}
+
+void AApexRaceGameMode::QuitToMenu()
+{
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	UGameplayStatics::SetGamePaused(this, false);
+	if (UApexGameInstance* GI = UApexGameInstance::Get(this))
+	{
+		GI->ReturnToMenu();
+		return;
+	}
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/MainMenu")));
+}
+
+// =============================================================================================
+// Progress tracking
+// =============================================================================================
+
+float AApexRaceGameMode::Wrap(float D) const
+{
+	float R = FMath::Fmod(D, LapLength);
+	if (R < 0.f)
+	{
+		R += LapLength;
+	}
+	return R >= LapLength ? 0.f : R;
+}
+
+float AApexRaceGameMode::SignedWrap(float D) const
+{
+	const float R = Wrap(D);
+	return R > LapLength * 0.5f ? R - LapLength : R;
+}
+
+float AApexRaceGameMode::ToRaceDist(float SplineDist) const
+{
+	return Wrap(SplineDist - StartLineDistance);
+}
+
+float AApexRaceGameMode::CheckpointOffset(int32 FromIndex, int32 ToIndex) const
+{
+	if (FromIndex == ToIndex)
+	{
+		return 0.f;
+	}
+	const float Off = Wrap(Checkpoints[ToIndex] - Checkpoints[FromIndex]);
+	return Off <= 0.f ? LapLength : Off;
+}
+
+FApexRacerTrackState* AApexRaceGameMode::FindRacer(const AApexVehicle* Vehicle)
+{
+	if (!Vehicle)
+	{
+		return nullptr;
+	}
+	for (int32 i = 0; i < Vehicles.Num(); ++i)
+	{
+		if (Vehicles[i] == Vehicle && Racers.IsValidIndex(i))
+		{
+			return &Racers[i];
+		}
+	}
+	return nullptr;
+}
+
+const FApexRacerTrackState* AApexRaceGameMode::FindRacer(const AApexVehicle* Vehicle) const
+{
+	return const_cast<AApexRaceGameMode*>(this)->FindRacer(Vehicle);
+}
+
+FApexRacerTrackState* AApexRaceGameMode::PlayerRacer()
+{
+	return FindRacer(PlayerCar);
+}
+
+float AApexRaceGameMode::GetRacerProgress(const AApexVehicle* Vehicle) const
+{
+	const FApexRacerTrackState* R = FindRacer(Vehicle);
+	return R ? R->Standing.TotalProgress : 0.f;
+}
+
+float AApexRaceGameMode::GetProgressGapToPlayer(const AApexVehicle* Vehicle) const
+{
+	const FApexRacerTrackState* R = FindRacer(Vehicle);
+	const FApexRacerTrackState* P = FindRacer(PlayerCar);
+	if (!R || !P || R == P)
+	{
+		return 0.f;
+	}
+	return R->Standing.TotalProgress - P->Standing.TotalProgress;
+}
+
+int32 AApexRaceGameMode::GetRacerPosition(const AApexVehicle* Vehicle) const
+{
+	const FApexRacerTrackState* R = FindRacer(Vehicle);
+	return R ? R->Standing.Position : 0;
+}
+
+void AApexRaceGameMode::UpdateProgress(float DeltaSeconds)
+{
+	const bool bRacing = (Phase == EApexRacePhase::Racing || Phase == EApexRacePhase::Finished);
+	for (FApexRacerTrackState& R : Racers)
+	{
+		UpdateRacer(R, bRacing ? DeltaSeconds : 0.f);
+	}
+	UpdatePositions();
+
+	if (Phase == EApexRacePhase::Racing)
+	{
+		UpdateOvertakes(DeltaSeconds);
+		UpdatePlayerShortcut(DeltaSeconds);
+		UpdateWrongWay(DeltaSeconds);
+	}
+	else
+	{
+		bPlayerWrongWay = false;
+	}
+}
+
+void AApexRaceGameMode::UpdateRacer(FApexRacerTrackState& R, float DeltaSeconds)
+{
+	AApexVehicle* V = R.Standing.Vehicle.Get();
+	const int32 N = Checkpoints.Num();
+	if (!V || N == 0)
+	{
+		return;
+	}
+
+	const FVector Loc = V->GetActorLocation();
+	R.SplineDist = Track->GetDistanceAlongTrack(Loc);
+	const float D = ToRaceDist(R.SplineDist);
+
+	if (R.Standing.bFinished)
+	{
+		R.LastRaceDist = D;
+		R.Standing.LapDistance = 0.f;
+		R.Standing.TotalProgress = TotalLaps * LapLength;
+		return;
+	}
+
+	// Before GO nobody can pass anything; just keep the reference fresh.
+	if (DeltaSeconds <= 0.f)
+	{
+		R.LastRaceDist = D;
+	}
+	else
+	{
+		// 1) Crossing detection: only forward moves of physically plausible size count. Bigger jumps
+		//    (respawn teleports, projection flips) resync silently and are handled by the skip window.
+		const float Delta = SignedWrap(D - R.LastRaceDist);
+		const float SpeedCms = V->GetVelocity().Size();
+		const float MaxStep = FMath::Max(4000.f, SpeedCms * DeltaSeconds * 3.f + 1500.f);
+		if (Delta > 0.f && Delta <= MaxStep)
+		{
+			ProcessForwardMove(R, R.LastRaceDist, Delta);
+		}
+		R.LastRaceDist = D;
+		if (R.Standing.bFinished)
+		{
+			R.Standing.LapDistance = 0.f;
+			R.Standing.TotalProgress = TotalLaps * LapLength;
+			return;
+		}
+
+		// 2) Missed-checkpoint resync: the racer is driving forward, on track (shortcuts count as track),
+		//    but beyond the skip window — e.g. a shortcut whose projection jumped several gates at once.
+		//    After a second of that, accept the route and pass every gate behind it.
+		const int32 WindowEnd = (R.LastCP + 1 + MaxCheckpointSkip) % N;
+		const float WindowOff = CheckpointOffset(R.LastCP, WindowEnd);
+		const float AheadOff = Wrap(D - Checkpoints[R.LastCP]);
+		if (AheadOff < LapLength * 0.5f && AheadOff > WindowOff + 500.f && AheadOff < WindowOff + LapLength * 0.2f)
+		{
+			const FVector TrackFwd = Track->GetTransformAtDistance(R.SplineDist).GetRotation().GetForwardVector();
+			const bool bMovingForward = FVector::DotProduct(V->GetVelocity(), TrackFwd) > 800.f;
+			if (bMovingForward && !V->IsWrecked() && !Track->IsOffTrack(Loc))
+			{
+				R.MissedTimer += DeltaSeconds;
+			}
+			else
+			{
+				R.MissedTimer = FMath::Max(0.f, R.MissedTimer - DeltaSeconds);
+			}
+			if (R.MissedTimer > 1.f)
+			{
+				R.MissedTimer = 0.f;
+				for (int32 Guard = 0; Guard < N && !R.Standing.bFinished; ++Guard)
+				{
+					const int32 NextIdx = (R.LastCP + 1) % N;
+					if (SignedWrap(Checkpoints[NextIdx] - D) >= 0.f)
+					{
+						break; // next gate is ahead of us again
+					}
+					PassCheckpoint(R, NextIdx);
+				}
+				if (R.Standing.bFinished)
+				{
+					R.Standing.LapDistance = 0.f;
+					R.Standing.TotalProgress = TotalLaps * LapLength;
+					return;
+				}
+			}
+		}
+		else
+		{
+			R.MissedTimer = 0.f;
+		}
+	}
+
+	// 3) Continuous progress for positions, anchored to the last passed gate so reversing over the
+	//    line or projection glitches can never inflate it.
+	const int32 WindowEnd = (R.LastCP + 1 + MaxCheckpointSkip) % N;
+	const float WindowOff = CheckpointOffset(R.LastCP, WindowEnd);
+	float Off = Wrap(D - Checkpoints[R.LastCP]);
+	if (Off > LapLength * 0.5f)
+	{
+		Off -= LapLength;
+	}
+	Off = FMath::Clamp(Off, -LapLength * 0.25f, WindowOff + 2000.f);
+	const float Base = Checkpoints[R.LastCP] - (R.bStarted ? 0.f : LapLength);
+	R.Standing.LapDistance = Base + Off;
+	R.Standing.TotalProgress = R.Standing.Lap * LapLength + R.Standing.LapDistance;
+	R.Standing.NextCheckpoint = (R.LastCP + 1) % N;
+}
+
+void AApexRaceGameMode::ProcessForwardMove(FApexRacerTrackState& R, float From, float Delta)
+{
+	const int32 N = Checkpoints.Num();
+	const int32 MaxSkip = FMath::Clamp(MaxCheckpointSkip, 0, FMath::Max(0, N - 2));
+	for (int32 Guard = 0; Guard < N; ++Guard)
+	{
+		// Farthest gate in the window [next, next + MaxSkip] that the segment From -> From + Delta crosses.
+		int32 Best = -1;
+		for (int32 K = MaxSkip; K >= 0; --K)
+		{
+			const int32 Idx = (R.LastCP + 1 + K) % N;
+			const float Off = Wrap(Checkpoints[Idx] - From);
+			if (Off < Delta)
+			{
+				Best = K;
+				break;
+			}
+		}
+		if (Best < 0)
+		{
+			return;
+		}
+		// Passing gate next+K implies the (at most MaxSkip) gates before it: a shortcut may bypass them.
+		for (int32 K = 0; K <= Best; ++K)
+		{
+			PassCheckpoint(R, (R.LastCP + 1) % N);
+			if (R.Standing.bFinished)
+			{
+				return;
+			}
+		}
+	}
+}
+
+void AApexRaceGameMode::PassCheckpoint(FApexRacerTrackState& R, int32 Index)
+{
+	R.LastCP = Index;
+	if (Index == 0)
+	{
+		PassStartLine(R);
+	}
+}
+
+void AApexRaceGameMode::PassStartLine(FApexRacerTrackState& R)
+{
+	if (!R.bStarted)
+	{
+		// First crossing from the grid: lap 1 has begun (timed from GO).
+		R.bStarted = true;
+		return;
+	}
+
+	FApexRacerStanding& S = R.Standing;
+	const float LapTime = RaceTime - S.CurrentLapStart;
+	S.Lap++;
+	if (LapTime > 1.f && (S.BestLap <= 0.f || LapTime < S.BestLap))
+	{
+		S.BestLap = LapTime;
+	}
+	S.CurrentLapStart = RaceTime;
+
+	if (S.bIsPlayer)
+	{
+		OnPlayerLapCompleted.Broadcast(S.Lap, LapTime);
+		LastShortcutAwardLap = -1; // shortcuts can pay out again on the new lap
+	}
+
+	if (S.Lap >= TotalLaps)
+	{
+		S.bFinished = true;
+		S.FinishTime = RaceTime;
+		R.FinishOrder = ++FinishCounter;
+		if (S.bIsPlayer && Phase == EApexRacePhase::Racing)
+		{
+			OnPlayerFinished();
+		}
+	}
+}
+
+void AApexRaceGameMode::UpdatePositions()
+{
+	const int32 Num = Racers.Num();
+	if (PositionOrder.Num() != Num)
+	{
+		PositionOrder.SetNum(Num);
+	}
+	for (int32 i = 0; i < Num; ++i)
+	{
+		PositionOrder[i] = i;
+	}
+
+	// Player tallies live on the game mode; mirror them into the standing.
+	if (FApexRacerTrackState* P = PlayerRacer())
+	{
+		P->Standing.Score = PlayerScore;
+		P->Standing.Takedowns = PlayerTakedowns;
+	}
+
+	const TArray<FApexRacerTrackState>& R = Racers;
+	PositionOrder.Sort([&R](int32 A, int32 B)
+	{
+		const FApexRacerStanding& SA = R[A].Standing;
+		const FApexRacerStanding& SB = R[B].Standing;
+		if (SA.bFinished != SB.bFinished)
+		{
+			return SA.bFinished;
+		}
+		if (SA.bFinished)
+		{
+			return R[A].FinishOrder < R[B].FinishOrder;
+		}
+		if (!FMath::IsNearlyEqual(SA.TotalProgress, SB.TotalProgress, 1.f))
+		{
+			return SA.TotalProgress > SB.TotalProgress;
+		}
+		return A < B;
+	});
+
+	AApexRaceGameState* GS = GetRaceGameState();
+	if (GS && GS->Standings.Num() != Num)
+	{
+		GS->Standings.SetNum(Num);
+	}
+	for (int32 p = 0; p < Num; ++p)
+	{
+		FApexRacerTrackState& Racer = Racers[PositionOrder[p]];
+		Racer.Standing.Position = p + 1;
+		if (GS)
+		{
+			GS->Standings[p] = Racer.Standing;
+		}
+	}
+}
+
+void AApexRaceGameMode::UpdateOvertakes(float DeltaSeconds)
+{
+	const FApexRacerTrackState* P = PlayerRacer();
+	if (!P || P->Standing.bFinished)
+	{
+		return;
+	}
+	const int32 Pos = P->Standing.Position;
+	if (OvertakeRefPosition == 0)
+	{
+		OvertakeRefPosition = Pos;
+		PendingPosition = Pos;
+		return;
+	}
+	if (Pos == OvertakeRefPosition)
+	{
+		PendingPosition = Pos;
+		PendingPositionTimer = 0.f;
+		return;
+	}
+	if (Pos != PendingPosition)
+	{
+		PendingPosition = Pos;
+		PendingPositionTimer = 0.f;
+	}
+	PendingPositionTimer += DeltaSeconds;
+	if (PendingPositionTimer >= OvertakeHoldSeconds)
+	{
+		for (int32 Gained = OvertakeRefPosition - Pos; Gained > 0; --Gained)
+		{
+			AwardPlayerRaceEvent(EApexScoreEvent::Overtake, (float)PointsFor(EApexScoreEvent::Overtake, 0.f));
+		}
+		OvertakeRefPosition = Pos;
+		PendingPositionTimer = 0.f;
+	}
+}
+
+void AApexRaceGameMode::UpdatePlayerShortcut(float DeltaSeconds)
+{
+	const FApexRacerTrackState* P = PlayerRacer();
+	if (!P || !PlayerCar || P->Standing.bFinished)
+	{
+		return;
+	}
+	const float SplineDist = P->SplineDist;
+	int32 AheadIdx = INDEX_NONE;
+	const bool bAhead = Track->GetShortcutAhead(SplineDist, 5000.f, AheadIdx) && AheadIdx >= 0;
+
+	if (PendingShortcut == INDEX_NONE)
+	{
+		if (bAhead)
+		{
+			PendingShortcut = AheadIdx;
+			PendingShortcutExpire = 0.f;
+			ShortcutOnTime = 0.f;
+		}
+		return;
+	}
+
+	USplineComponent* Spline = Track->GetShortcutSpline(PendingShortcut);
+	if (!Spline)
+	{
+		PendingShortcut = INDEX_NONE;
+		return;
+	}
+
+	const FVector Loc = PlayerCar->GetActorLocation();
+	const FVector Closest = Spline->FindLocationClosestToWorldLocation(Loc, ESplineCoordinateSpace::World);
+	const float HalfWidth = Track->GetWidthAtDistance(SplineDist) * 0.5f;
+	const bool bOnShortcut = FVector::DistSquared(Closest, Loc) < FMath::Square(900.f)
+		&& FMath::Abs(Track->GetLateralOffset(Loc)) > HalfWidth + 150.f;
+
+	if (bOnShortcut)
+	{
+		PendingShortcutExpire = 0.f;
+		ShortcutOnTime += DeltaSeconds;
+		const bool bAlreadyPaid = (LastShortcutAwardLap == P->Standing.Lap && LastShortcutAwardIndex == PendingShortcut);
+		if (ShortcutOnTime >= ShortcutConfirmSeconds && !bAlreadyPaid)
+		{
+			AwardPlayerRaceEvent(EApexScoreEvent::Shortcut, (float)PointsFor(EApexScoreEvent::Shortcut, 0.f));
+			LastShortcutAwardLap = P->Standing.Lap;
+			LastShortcutAwardIndex = PendingShortcut;
+			PendingShortcut = INDEX_NONE;
+		}
+	}
+	else if (!(bAhead && AheadIdx == PendingShortcut))
+	{
+		// Branch is behind us and we are not on it: took the main road.
+		PendingShortcutExpire += DeltaSeconds;
+		if (PendingShortcutExpire > 2.f)
+		{
+			PendingShortcut = INDEX_NONE;
+		}
+	}
+}
+
+void AApexRaceGameMode::UpdateWrongWay(float DeltaSeconds)
+{
+	const FApexRacerTrackState* P = PlayerRacer();
+	if (!P || !PlayerCar || PlayerCar->IsWrecked() || PlayerCar->IsAirborne())
+	{
+		WrongWayTimer = 0.f;
+		bPlayerWrongWay = false;
+		return;
+	}
+	const FVector TrackFwd = Track->GetTransformAtDistance(P->SplineDist).GetRotation().GetForwardVector();
+	const float Along = FVector::DotProduct(PlayerCar->GetVelocity(), TrackFwd);
+	const float Facing = FVector::DotProduct(PlayerCar->GetActorForwardVector(), TrackFwd);
+	const bool bWrong = Along < -500.f || (Facing < -0.6f && PlayerCar->GetForwardSpeedKmh() > 5.f);
+	WrongWayTimer = bWrong ? WrongWayTimer + DeltaSeconds : 0.f;
+	bPlayerWrongWay = WrongWayTimer > WrongWayDelay;
+}
+
+// =============================================================================================
+// Score
+// =============================================================================================
+
+int32 AApexRaceGameMode::PointsFor(EApexScoreEvent Event, float Value)
+{
+	switch (Event)
+	{
+	case EApexScoreEvent::NearMiss:       return 150;
+	case EApexScoreEvent::Takedown:       return 500;
+	case EApexScoreEvent::BarrelRoll:     return 400;
+	case EApexScoreEvent::FlatSpin:       return 300;
+	case EApexScoreEvent::BigAir:         return FMath::RoundToInt(100.f * FMath::Max(0.f, Value));
+	case EApexScoreEvent::Drift:          return FMath::RoundToInt(FMath::Max(0.f, Value));
+	case EApexScoreEvent::PerfectNitro:   return 100;
+	case EApexScoreEvent::Shockwave:      return 250;
+	case EApexScoreEvent::Overtake:       return 50;
+	case EApexScoreEvent::Shortcut:       return 200;
+	case EApexScoreEvent::KnockdownCombo: return 250 * FMath::Max(0, FMath::RoundToInt(Value) - 1);
+	default:                              return 0;
+	}
+}
+
+void AApexRaceGameMode::HandlePlayerScoreEvent(EApexScoreEvent Event, float Value)
+{
+	// Only racing counts: nothing can happen before GO, and the post-finish autopilot lap is free.
+	if (Phase != EApexRacePhase::Racing)
+	{
+		return;
+	}
+	PlayerScore += PointsFor(Event, Value);
+
+	switch (Event)
+	{
+	case EApexScoreEvent::NearMiss:
+		++PlayerNearMisses;
+		break;
+	case EApexScoreEvent::BarrelRoll:
+	case EApexScoreEvent::FlatSpin:
+	case EApexScoreEvent::BigAir:
+		++PlayerStunts;
+		break;
+	case EApexScoreEvent::Takedown:
+	{
+		++PlayerTakedowns;
+		TakedownCombo = (RaceTime - LastTakedownTime <= TakedownComboWindow) ? TakedownCombo + 1 : 1;
+		LastTakedownTime = RaceTime;
+		if (TakedownCombo >= 2)
+		{
+			AwardPlayerRaceEvent(EApexScoreEvent::KnockdownCombo, (float)TakedownCombo);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void AApexRaceGameMode::AwardPlayerRaceEvent(EApexScoreEvent Event, float Value)
+{
+	if (Phase != EApexRacePhase::Racing)
+	{
+		return;
+	}
+	PlayerScore += PointsFor(Event, Value);
+
+	const FVector Loc = PlayerCar ? PlayerCar->GetActorLocation() : FVector::ZeroVector;
+	switch (Event)
+	{
+	case EApexScoreEvent::Overtake:       ApexSfx::Play(this, EApexSfx::Whoosh, Loc, 0.7f); break;
+	case EApexScoreEvent::Shortcut:       ApexSfx::Play(this, EApexSfx::UIConfirm, Loc, 0.8f); break;
+	case EApexScoreEvent::KnockdownCombo: ApexSfx::Play(this, EApexSfx::Takedown, Loc, 1.f); break;
+	default: break;
+	}
+	OnPlayerRaceEvent.Broadcast(Event, Value);
+}
+
+void AApexRaceGameMode::NotifyRacerScoreEvent(AApexVehicle* Vehicle, EApexScoreEvent Event, float Value)
+{
+	if (!HasRaceStarted() || Vehicle == PlayerCar)
+	{
+		return; // the player's car is scored by HandlePlayerScoreEvent
+	}
+	FApexRacerTrackState* R = FindRacer(Vehicle);
+	if (!R || R->Standing.bFinished)
+	{
+		return;
+	}
+	R->Standing.Score += PointsFor(Event, Value);
+	if (Event == EApexScoreEvent::Takedown)
+	{
+		R->Standing.Takedowns++;
+	}
+}
+
+APlayerController* AApexRaceGameMode::GetPlayerController() const
+{
+	if (PlayerCar)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(PlayerCar->GetController()))
+		{
+			return PC;
+		}
+	}
+	const UWorld* World = GetWorld();
+	return World ? World->GetFirstPlayerController() : nullptr;
+}
+
+AApexHUD* AApexRaceGameMode::GetApexHUD() const
+{
+	const APlayerController* PC = GetPlayerController();
+	return PC ? Cast<AApexHUD>(PC->GetHUD()) : nullptr;
+}
+
+#undef LOCTEXT_NAMESPACE

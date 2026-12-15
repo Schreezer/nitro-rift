@@ -1,0 +1,2539 @@
+#include "ApexTrack.h"
+#include "ApexTrackPieces.h"
+#include "ApexScenery.h"
+#include "ApexEnvironment.h"
+#include "ApexCatalog.h"
+#include "ApexTypes.h"
+#include "Components/SceneComponent.h"
+#include "Components/SplineComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Engine/CollisionProfile.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Math/RotationMatrix.h"
+#include "UObject/ConstructorHelpers.h"
+#include "HAL/PlatformTime.h"
+
+TWeakObjectPtr<AApexTrack> AApexTrack::CachedTrack;
+
+namespace ApexTrackTuning
+{
+	constexpr float SampleSpacing = 200.f;        // cm between precomputed samples
+	constexpr int32 SamplesPerChunk = 100;        // road / wall mesh chunk size (keeps collision cooking small)
+	constexpr float WallHeight = 110.f;
+	constexpr float CatchFenceHeight = 350.f;     // around big-jump landings
+	constexpr float RampFenceHeight = 260.f;      // after kickers / barrel rolls
+	constexpr int32 NumCheckpoints = 24;
+
+	// Big jump takeoff. See the ballistics note in BuildFeatures().
+	constexpr float JumpLipHeight = 300.f;
+	constexpr float JumpExitPitchDeg = 10.f;
+	constexpr float JumpDefaultGap = 6000.f;
+	constexpr float JumpLandingHeight = 180.f;
+	constexpr float JumpLandingLength = 4200.f;
+
+	// Kickers: gentle 7 deg on the main road (optional lane air), 15 deg on shortcuts (clear the obstacle).
+	constexpr float KickerHeight = 100.f, KickerLength = 1600.f, KickerWidth = 700.f;
+	constexpr float ShortcutKickerHeight = 200.f, ShortcutKickerLength = 1500.f;
+	constexpr float ObstacleGapAfterLip = 1000.f;
+
+	// Barrel roll: twisted ramp, 3 m at the centre of the lip, 25 deg cross-slope at the lip.
+	constexpr float BarrelHeight = 300.f, BarrelLength = 3200.f, BarrelWidth = 900.f, BarrelTwistDeg = 25.f;
+
+	// Recommended-speed model.
+	constexpr float Gravity = 980.f;
+	constexpr float LateralGrip = 1.85f * 980.f;  // arcade grip, cm/s^2
+	constexpr float BrakeDecel = 1.15f * 980.f;
+	constexpr float MinKmh = 85.f, MaxKmh = 420.f;
+}
+
+using namespace ApexTrackTuning;
+
+// =================================================================================================== mesh builder
+
+void FApexMeshBuilder::Reset()
+{
+	Vertices.Reset();
+	Triangles.Reset();
+	Normals.Reset();
+	UVs.Reset();
+	Colors.Reset();
+	Tangents.Reset();
+}
+
+int32 FApexMeshBuilder::AddVertex(const FVector& P, const FVector& N, const FVector2D& UV, const FLinearColor& Color, const FVector& TangentX)
+{
+	Vertices.Add(P);
+	Normals.Add(N);
+	UVs.Add(UV);
+	Colors.Add(Color);
+	Tangents.Add(FProcMeshTangent(TangentX, false));
+	return Vertices.Num() - 1;
+}
+
+void FApexMeshBuilder::AddTriangle(int32 A, int32 B, int32 C, const FVector& Facing)
+{
+	// Unreal's front faces are wound so that (B-A) x (C-A) points AWAY from the viewer (see DrawBox in
+	// PrimitiveDrawingUtils.cpp and UKismetProceduralMeshLibrary::GenerateBoxMesh). Fix up the order so the
+	// front face always looks along Facing, whatever order the caller listed the corners in.
+	// UE-API-CHECK: if every procedural surface renders inside-out in 5.8, flip this comparison.
+	const FVector Cross = FVector::CrossProduct(Vertices[B] - Vertices[A], Vertices[C] - Vertices[A]);
+	if (FVector::DotProduct(Cross, Facing) > 0.0)
+	{
+		Triangles.Add(A); Triangles.Add(C); Triangles.Add(B);
+	}
+	else
+	{
+		Triangles.Add(A); Triangles.Add(B); Triangles.Add(C);
+	}
+}
+
+void FApexMeshBuilder::AddQuad(int32 A, int32 B, int32 C, int32 D, const FVector& Facing)
+{
+	AddTriangle(A, B, C, Facing);
+	AddTriangle(A, C, D, Facing);
+}
+
+void FApexMeshBuilder::AddFlatQuad(const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Facing, const FLinearColor& Color, float UVScale)
+{
+	const FVector N = Facing.GetSafeNormal();
+	const FVector T = (B - A).GetSafeNormal();
+	const float LenU = (float)FVector::Dist(A, B) * UVScale;
+	const float LenV = (float)FVector::Dist(A, D) * UVScale;
+	const int32 IA = AddVertex(A, N, FVector2D(0.f, 0.f), Color, T);
+	const int32 IB = AddVertex(B, N, FVector2D(LenU, 0.f), Color, T);
+	const int32 IC = AddVertex(C, N, FVector2D(LenU, LenV), Color, T);
+	const int32 ID = AddVertex(D, N, FVector2D(0.f, LenV), Color, T);
+	AddQuad(IA, IB, IC, ID, N);
+}
+
+void FApexMeshBuilder::Commit(UProceduralMeshComponent* Mesh, int32 SectionIndex, bool bCollision, UMaterialInterface* Material) const
+{
+	if (!Mesh || IsEmpty())
+	{
+		return;
+	}
+	// UE-API-CHECK: CreateMeshSection_LinearColor(Section, Verts, Tris, Normals, UV0, Colors, Tangents, bCreateCollision[, bSRGBConversion]).
+	Mesh->CreateMeshSection_LinearColor(SectionIndex, Vertices, Triangles, Normals, UVs, Colors, Tangents, bCollision);
+	if (Material)
+	{
+		Mesh->SetMaterial(SectionIndex, Material);
+	}
+}
+
+// =================================================================================================== actor
+
+AApexTrack::AApexTrack()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	SetCanBeDamaged(false);
+
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	RootComponent = Root;
+
+	MainSpline = CreateDefaultSubobject<USplineComponent>(TEXT("MainSpline"));
+	MainSpline->SetupAttachment(Root);
+	MainSpline->SetClosedLoop(true);
+	MainSpline->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(ApexConst::CubeMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(ApexConst::CylinderMesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(ApexConst::SphereMesh);
+	CubeMesh = CubeFinder.Succeeded() ? CubeFinder.Object : nullptr;
+	CylinderMesh = CylinderFinder.Succeeded() ? CylinderFinder.Object : nullptr;
+	SphereMesh = SphereFinder.Succeeded() ? SphereFinder.Object : nullptr;
+}
+
+AApexTrack* AApexTrack::Get(const UObject* WorldContext)
+{
+	if (!WorldContext || !GEngine)
+	{
+		return nullptr;
+	}
+	UWorld* World = GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull);
+	if (!World)
+	{
+		return nullptr;
+	}
+	if (AApexTrack* Cached = CachedTrack.Get())
+	{
+		if (Cached->GetWorld() == World && !Cached->IsActorBeingDestroyed())
+		{
+			return Cached;
+		}
+	}
+	for (TActorIterator<AApexTrack> It(World); It; ++It)
+	{
+		if (!It->IsActorBeingDestroyed())
+		{
+			CachedTrack = *It;
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+void AApexTrack::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!CachedTrack.IsValid())
+	{
+		CachedTrack = this;
+	}
+	if (bBuildOnBeginPlay && !bBuilt)
+	{
+		BuildTrack(DefaultTrackId);
+	}
+}
+
+void AApexTrack::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (CachedTrack.Get() == this)
+	{
+		CachedTrack.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+FName AApexTrack::GetTrackId() const
+{
+	return Layout ? Layout->Id : DefaultTrackId;
+}
+
+float AApexTrack::SmoothStep01(float X)
+{
+	X = FMath::Clamp(X, 0.f, 1.f);
+	return X * X * (3.f - 2.f * X);
+}
+
+// =================================================================================================== build
+
+void AApexTrack::BuildTrack(FName TrackId)
+{
+	const FApexTrackLayout* Found = ApexTrackLayouts::Find(TrackId);
+	if (!Found)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexTrack: unknown track '%s', using '%s'."), *TrackId.ToString(), *ApexTrackLayouts::GetAll()[0].Id.ToString());
+	}
+	const FApexTrackLayout& L = Found ? *Found : ApexTrackLayouts::GetAll()[0];
+	if (bBuilt && Layout == &L)
+	{
+		return; // idempotent
+	}
+
+	const double StartTime = FPlatformTime::Seconds();
+	ClearBuilt();
+	Layout = &L;
+	BuiltTrackId = L.Id;
+	if (L.Points.Num() < 4)
+	{
+		UE_LOG(LogApex, Error, TEXT("ApexTrack: layout '%s' has too few points."), *L.Id.ToString());
+		Layout = nullptr;
+		return;
+	}
+
+	CreateMaterials();
+	BuildMainRoad();
+	BuildShortcutRoads();
+	BuildFeatures();
+	ApplyFeatureZonesToSamples();
+	for (FApexTrackRoad& Road : Roads)
+	{
+		ComputeDriveData(Road);
+	}
+
+	// Cached tables.
+	const float Lap = Roads[0].Length;
+	MinZ = TNumericLimits<float>::Max();
+	float MinHalfWidth = TNumericLimits<float>::Max();
+	for (const FApexTrackRoad& Road : Roads)
+	{
+		for (const FApexTrackSample& S : Road.Samples)
+		{
+			MinZ = FMath::Min(MinZ, (float)S.Location.Z);
+		}
+	}
+	for (const FApexTrackSample& S : Roads[0].Samples)
+	{
+		if (S.bRoad)
+		{
+			MinHalfWidth = FMath::Min(MinHalfWidth, S.HalfWidth);
+		}
+	}
+	const float Lane = (MinHalfWidth * 2.f / 4.f) * 0.92f;
+	TrafficLanes = { -1.5f * Lane, -0.5f * Lane, 0.5f * Lane, 1.5f * Lane };
+	CheckpointDistances.SetNum(NumCheckpoints);
+	for (int32 i = 0; i < NumCheckpoints; ++i)
+	{
+		CheckpointDistances[i] = Lap * (float)i / (float)NumCheckpoints;
+	}
+
+	for (int32 r = 0; r < Roads.Num(); ++r)
+	{
+		BuildRoadMeshes(r);
+	}
+	BuildTunnels();
+	BuildRamps();
+	BuildStartGantry();
+	BuildCornerSigns();
+	BuildPillars();
+	SpawnPieces();
+
+	bBuilt = true;
+	ValidateLayout();
+	SpawnScenery();
+	NotifyEnvironment();
+
+	UE_LOG(LogApex, Log, TEXT("ApexTrack: built '%s' in %.0f ms (%d components, %d actors)."), *L.Id.ToString(),
+		(FPlatformTime::Seconds() - StartTime) * 1000.0, GeneratedComponents.Num(), SpawnedActors.Num());
+}
+
+void AApexTrack::ClearBuilt()
+{
+	for (UActorComponent* C : GeneratedComponents)
+	{
+		if (C)
+		{
+			C->DestroyComponent();
+		}
+	}
+	GeneratedComponents.Reset();
+	for (AActor* A : SpawnedActors)
+	{
+		if (IsValid(A))
+		{
+			A->Destroy();
+		}
+	}
+	SpawnedActors.Reset();
+	Scenery = nullptr;
+	for (USplineComponent* S : Shortcuts)
+	{
+		if (S)
+		{
+			S->DestroyComponent();
+		}
+	}
+	Shortcuts.Reset();
+	Roads.Reset();
+	Features.Reset();
+	NoRespawnZones.Reset();
+	JumpZones.Reset();
+	GapZones.Reset();
+	TunnelZones.Reset();
+	CheckpointDistances.Reset();
+	TrafficLanes.Reset();
+	ContainerMIDs.Reset();
+	if (MainSpline)
+	{
+		MainSpline->ClearSplinePoints(true);
+	}
+	bBuilt = false;
+	Layout = nullptr;
+}
+
+void AApexTrack::CreateMaterials()
+{
+	const FApexTrackTheme& T = Layout->Theme;
+	auto MakeSurface = [this](const TCHAR* Path, const FLinearColor& Color, float Metallic, float Roughness) -> UMaterialInstanceDynamic*
+	{
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(Path), this);
+		if (MID)
+		{
+			MID->SetVectorParameterValue(ApexConst::ParamColor, Color);
+			MID->SetScalarParameterValue(ApexConst::ParamMetallic, Metallic);
+			MID->SetScalarParameterValue(ApexConst::ParamRoughness, Roughness);
+		}
+		return MID;
+	};
+
+	// Slightly low roughness so the neon smears across the asphalt like a wet street.
+	RoadMID = MakeSurface(ApexConst::RoadMaterial, T.RoadColor, 0.f, T.bNight ? 0.28f : 0.45f);
+	ShortcutRoadMID = MakeSurface(ApexConst::RoadMaterial, T.RoadColor * 1.35f + T.GlowAccent * 0.01f, 0.f, 0.5f);
+	UndersideMID = ApexAssets::MakePaint(this, T.UndersideColor, 0.1f, 0.75f);
+	WallMID = ApexAssets::MakePaint(this, T.WallColor, 0.55f, 0.3f);
+	RampMID = ApexAssets::MakePaint(this, T.WallColor * 0.6f + T.GlowAccent * 0.06f, 0.7f, 0.22f);
+	DarkMetalMID = ApexAssets::MakePaint(this, FLinearColor(0.03f, 0.03f, 0.036f), 0.8f, 0.3f);
+	GlowPrimaryMID = ApexAssets::MakeGlow(this, T.GlowPrimary, T.GlowStrength);
+	GlowSecondaryMID = ApexAssets::MakeGlow(this, T.GlowSecondary, T.GlowStrength * 0.85f);
+	GlowAccentMID = ApexAssets::MakeGlow(this, T.GlowAccent, T.GlowStrength * 1.2f);
+	GlowWhiteMID = ApexAssets::MakeGlow(this, FLinearColor(0.9f, 0.95f, 1.f), T.GlowStrength * 1.3f);
+	LaneDashMID = ApexAssets::MakeGlow(this, FLinearColor(0.75f, 0.8f, 0.9f), T.bNight ? 0.7f : 1.5f);
+
+	const FLinearColor ContainerColors[] = {
+		FLinearColor(0.45f, 0.06f, 0.03f), FLinearColor(0.02f, 0.25f, 0.3f), FLinearColor(0.6f, 0.4f, 0.02f),
+		FLinearColor(0.04f, 0.08f, 0.35f), FLinearColor(0.5f, 0.5f, 0.52f),
+	};
+	for (const FLinearColor& C : ContainerColors)
+	{
+		ContainerMIDs.Add(ApexAssets::MakePaint(this, C, 0.35f, 0.55f));
+	}
+}
+
+void AApexTrack::SampleSpline(USplineComponent* Spline, const TArray<FApexTrackPoint>& Points, FApexTrackRoad& Road)
+{
+	const int32 NP = Points.Num();
+	const bool bClosed = Road.bClosed;
+	Road.Length = Spline->GetSplineLength();
+	Road.ControlDistances.SetNum(NP + (bClosed ? 1 : 0));
+	for (int32 i = 0; i < NP; ++i)
+	{
+		Road.ControlDistances[i] = Spline->GetDistanceAlongSplineAtSplinePoint(i);
+	}
+	if (bClosed)
+	{
+		Road.ControlDistances[NP] = Road.Length;
+	}
+
+	const int32 NumSegs = bClosed ? NP : NP - 1;
+	const int32 N = FMath::Max(8, FMath::RoundToInt(Road.Length / SampleSpacing));
+	Road.Spacing = Road.Length / (float)N;
+	const int32 Count = bClosed ? N : N + 1;
+	Road.Samples.SetNum(Count);
+	Road.Bounds = FBox2D(ForceInit);
+	Road.MaxHalfWidth = 0.f;
+
+	auto PointAt = [&](int32 i) -> const FApexTrackPoint&
+	{
+		return bClosed ? Points[((i % NP) + NP) % NP] : Points[FMath::Clamp(i, 0, NP - 1)];
+	};
+	auto CatmullRom = [](float P0, float P1, float P2, float P3, float T)
+	{
+		const float T2 = T * T, T3 = T2 * T;
+		return 0.5f * ((2.f * P1) + (-P0 + P2) * T + (2.f * P0 - 5.f * P1 + 4.f * P2 - P3) * T2 + (-P0 + 3.f * P1 - 3.f * P2 + P3) * T3);
+	};
+
+	int32 Seg = 0;
+	for (int32 k = 0; k < Count; ++k)
+	{
+		const float D = FMath::Min((float)k * Road.Spacing, Road.Length);
+		while (Seg < NumSegs - 1 && D >= Road.ControlDistances[Seg + 1])
+		{
+			++Seg;
+		}
+		const float SegLen = FMath::Max(Road.ControlDistances[Seg + 1] - Road.ControlDistances[Seg], 1.f);
+		const float T = FMath::Clamp((D - Road.ControlDistances[Seg]) / SegLen, 0.f, 1.f);
+		const FApexTrackPoint& P0 = PointAt(Seg - 1);
+		const FApexTrackPoint& P1 = PointAt(Seg);
+		const FApexTrackPoint& P2 = PointAt(Seg + 1);
+		const FApexTrackPoint& P3 = PointAt(Seg + 2);
+
+		FApexTrackSample& S = Road.Samples[k];
+		S.Distance = D;
+		S.MainDistance = D;
+		S.HalfWidth = 0.5f * FMath::Lerp(P1.Width, P2.Width, SmoothStep01(T));
+		S.BankDeg = CatmullRom(P0.BankDeg, P1.BankDeg, P2.BankDeg, P3.BankDeg, T);
+		S.bTunnel = (P1.Flags & EApexTrackFlag::Tunnel) && (P2.Flags & EApexTrackFlag::Tunnel);
+		const bool bNoWall = (P1.Flags & EApexTrackFlag::NoWall) && (P2.Flags & EApexTrackFlag::NoWall);
+		S.bWallL = S.bWallR = !bNoWall;
+		S.WallHeightL = S.WallHeightR = S.bTunnel ? TunnelHeight : WallHeight;
+		S.bRoad = true;
+
+		S.Location = Spline->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+		S.Forward = Spline->GetDirectionAtDistanceAlongSpline(D, ESplineCoordinateSpace::World).GetSafeNormal();
+		if (S.Forward.IsNearlyZero())
+		{
+			S.Forward = FVector::ForwardVector;
+		}
+		FVector Right0 = FVector::CrossProduct(FVector::UpVector, S.Forward).GetSafeNormal();
+		if (Right0.IsNearlyZero())
+		{
+			Right0 = FVector::RightVector;
+		}
+		const FVector Up0 = FVector::CrossProduct(S.Forward, Right0).GetSafeNormal();
+		const float B = FMath::DegreesToRadians(S.BankDeg);
+		const float CB = FMath::Cos(B), SB = FMath::Sin(B);
+		// Positive bank lowers the right edge: rotate Right down and Up toward the right.
+		S.Right = (Right0 * CB - Up0 * SB).GetSafeNormal();
+		S.Up = (Up0 * CB + Right0 * SB).GetSafeNormal();
+
+		Road.Bounds += FVector2D(S.Location.X, S.Location.Y);
+		Road.MaxHalfWidth = FMath::Max(Road.MaxHalfWidth, S.HalfWidth);
+	}
+	Road.Bounds = Road.Bounds.ExpandBy(Road.MaxHalfWidth + 2500.f);
+}
+
+void AApexTrack::BuildMainRoad()
+{
+	const TArray<FApexTrackPoint>& Points = Layout->Points;
+	MainSpline->ClearSplinePoints(false);
+	for (const FApexTrackPoint& P : Points)
+	{
+		MainSpline->AddSplinePoint(P.Location, ESplineCoordinateSpace::World, false);
+	}
+	for (int32 i = 0; i < Points.Num(); ++i)
+	{
+		MainSpline->SetSplinePointType(i, ESplinePointType::CurveClamped, false);
+	}
+	MainSpline->SetClosedLoop(true, false);
+	MainSpline->UpdateSpline();
+
+	Roads.Reserve(1 + Layout->Shortcuts.Num());
+	FApexTrackRoad& Road = Roads.AddDefaulted_GetRef();
+	Road.bClosed = true;
+	Road.ShortcutIndex = INDEX_NONE;
+	SampleSpline(MainSpline, Points, Road);
+}
+
+float AApexTrack::WrapMain(float Distance) const
+{
+	const float Lap = Roads.Num() > 0 ? Roads[0].Length : 0.f;
+	if (Lap <= 1.f)
+	{
+		return 0.f;
+	}
+	float D = FMath::Fmod(Distance, Lap);
+	if (D < 0.f)
+	{
+		D += Lap;
+	}
+	return D;
+}
+
+namespace
+{
+	/** True if D lies in [A, B] on a loop of length Lap (B may exceed Lap). */
+	bool InWrappedRange(float D, float A, float B, float Lap)
+	{
+		if (Lap <= 1.f)
+		{
+			return false;
+		}
+		float X = FMath::Fmod(D - A, Lap);
+		if (X < 0.f)
+		{
+			X += Lap;
+		}
+		return X <= (B - A);
+	}
+}
+
+void AApexTrack::BuildShortcutRoads()
+{
+	const float Lap = Roads[0].Length;
+	for (int32 s = 0; s < Layout->Shortcuts.Num(); ++s)
+	{
+		const FApexShortcutLayout& SL = Layout->Shortcuts[s];
+		if (!Layout->Points.IsValidIndex(SL.BranchPoint) || !Layout->Points.IsValidIndex(SL.RejoinPoint))
+		{
+			UE_LOG(LogApex, Warning, TEXT("ApexTrack: shortcut %d has invalid branch/rejoin points; skipped."), s);
+			continue;
+		}
+		const float Db = Roads[0].ControlDistances[SL.BranchPoint];
+		float Dr = Roads[0].ControlDistances[SL.RejoinPoint];
+		if (Dr <= Db)
+		{
+			Dr += Lap;
+		}
+		const float Par = FMath::Clamp(SL.ParallelLength, 1000.f, (Dr - Db) * 0.25f);
+		const float HalfSc = SL.Width * 0.5f;
+
+		// Anchors run alongside the main road (overlapping its edge by 1 m, 3 cm higher so nothing z-fights).
+		auto Anchor = [&](float D) -> FApexTrackPoint
+		{
+			const FFrame F = FrameAt(0, WrapMain(D));
+			const float Off = SL.Side * (F.HalfWidth + HalfSc - 100.f);
+			FApexTrackPoint P;
+			P.Location = F.Location + F.Right * Off + F.Up * 3.f;
+			P.Width = SL.Width;
+			return P;
+		};
+		TArray<FApexTrackPoint> Pts;
+		Pts.Add(Anchor(Db));
+		Pts.Add(Anchor(Db + Par));
+		Pts.Append(SL.Points);
+		Pts.Add(Anchor(Dr - Par));
+		Pts.Add(Anchor(Dr));
+
+		USplineComponent* Spline = NewObject<USplineComponent>(this, MakeUniqueObjectName(this, USplineComponent::StaticClass(), FName(*FString::Printf(TEXT("ShortcutSpline%d"), s))));
+		Spline->SetupAttachment(Root);
+		Spline->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Spline->RegisterComponent();
+		AddInstanceComponent(Spline);
+		Spline->ClearSplinePoints(false);
+		for (const FApexTrackPoint& P : Pts)
+		{
+			Spline->AddSplinePoint(P.Location, ESplineCoordinateSpace::World, false);
+		}
+		for (int32 i = 0; i < Pts.Num(); ++i)
+		{
+			Spline->SetSplinePointType(i, ESplinePointType::CurveClamped, false);
+		}
+		Spline->SetClosedLoop(false, false);
+		// Lock the parallel stretches to the main road's heading so the fork is a clean Y.
+		const FVector FwdB = FrameAt(0, WrapMain(Db)).Forward;
+		const FVector FwdB1 = FrameAt(0, WrapMain(Db + Par)).Forward;
+		const FVector FwdR1 = FrameAt(0, WrapMain(Dr - Par)).Forward;
+		const FVector FwdR = FrameAt(0, WrapMain(Dr)).Forward;
+		const int32 Last = Pts.Num() - 1;
+		Spline->SetTangentAtSplinePoint(0, FwdB * Par, ESplineCoordinateSpace::World, false);
+		Spline->SetTangentAtSplinePoint(1, FwdB1 * Par, ESplineCoordinateSpace::World, false);
+		Spline->SetTangentAtSplinePoint(Last - 1, FwdR1 * Par, ESplineCoordinateSpace::World, false);
+		Spline->SetTangentAtSplinePoint(Last, FwdR * Par, ESplineCoordinateSpace::World, false);
+		Spline->UpdateSpline();
+		Shortcuts.Add(Spline);
+
+		FApexTrackRoad& Road = Roads.AddDefaulted_GetRef();
+		Road.bClosed = false;
+		Road.ShortcutIndex = s;
+		Road.BranchDistance = Db;
+		Road.RejoinDistance = Dr;
+		Road.ParallelLength = Par;
+		Road.Side = SL.Side;
+		SampleSpline(Spline, Pts, Road);
+
+		// Main-distance mapping: 1:1 along the parallel stretches, linear in between. Progress stays monotonic.
+		const float S1 = Road.ControlDistances[1];
+		const float S2 = Road.ControlDistances[Last - 1];
+		const float Ls = Road.Length;
+		const bool bInnerIsRight = SL.Side < 0.f; // shortcut left of main -> main is on its right
+		for (FApexTrackSample& S : Road.Samples)
+		{
+			const float X = S.Distance;
+			float Md;
+			if (X <= S1)
+			{
+				Md = Db + X * (Par / FMath::Max(S1, 1.f));
+			}
+			else if (X >= S2)
+			{
+				Md = Dr - (Ls - X) * (Par / FMath::Max(Ls - S2, 1.f));
+			}
+			else
+			{
+				Md = FMath::Lerp(Db + Par, Dr - Par, (X - S1) / FMath::Max(S2 - S1, 1.f));
+			}
+			S.MainDistance = WrapMain(Md);
+			// The side facing the main road stays open along both forks.
+			if (X < S1 + 1500.f || X > S2 - 1500.f)
+			{
+				(bInnerIsRight ? S.bWallR : S.bWallL) = false;
+			}
+		}
+
+		// Open the main road's wall on the fork side.
+		for (FApexTrackSample& S : Roads[0].Samples)
+		{
+			if (InWrappedRange(S.Distance, Db - 300.f, Db + Par + 1000.f, Lap) || InWrappedRange(S.Distance, Dr - Par - 1000.f, Dr + 300.f, Lap))
+			{
+				(SL.Side < 0.f ? S.bWallL : S.bWallR) = false;
+			}
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------- features
+//
+// BALLISTICS — why the big jumps are sized the way they are (x along the road, z up, lip at the origin):
+//   takeoff: quadratic ramp h(s) = H (s/L)^2, so the exit slope is 2H/L = tan(theta). H = 3 m, theta = 10 deg
+//            -> L = 2H / tan(theta) = 34 m of ramp.
+//   flight:  z(x) = x tan(theta) - g x^2 / (2 v^2 cos^2(theta))
+//   landing: a slope whose top sits h_land = 1.8 m above the road at the far edge of the gap, so a car only has
+//            to reach z >= h_land - H (+ any road height change across the gap) at x = gap.
+//   minimum speed to clear a gap G:  v^2 >= g G^2 / (2 cos^2(theta) (G tan(theta) - (h_land - H)))
+//     harbor  G = 60 m, g = 1.0 g:  v >= 39.6 m/s = 143 km/h     (cruise into it is 250+ km/h)
+//     canyon  G = 70 m, g = 1.0 g:  v >= 43.1 m/s = 155 km/h,  G = 55 m: 135 km/h
+//   flight distance back to road level, t = (vz + sqrt(vz^2 + 2 g H)) / g, x = v cos(theta) t:
+//     250 km/h: 183 m @ 1.0 g, 213 m @ 0.85 g.   330 km/h (nitro): 299 m @ 1.0 g, ~340 m @ 0.85 g.
+//   so every big jump sits on a dead-straight run of >= 300 m after the lip, with 3.5 m catch fences.
+//   ValidateLayout() recomputes all of this from the built geometry and logs it.
+// Kicker (main road, optional lane): H = 1 m, L = 16 m -> 7.1 deg. 250 km/h: ~1.9 s airtime, 130 m, 3.7 m apex.
+// Shortcut kicker: H = 2 m, L = 15 m -> 14.9 deg; clears a 2.6 m container stack 10..22 m past the lip from
+//   ~90 km/h up (z(22 m) = 2 + 22 tan(15) - g 22^2 / (2 v^2 cos^2) >= 3.1 m).
+// Barrel roll: lip centre 3 m, exit pitch atan(2*3/32) = 10.6 deg, 25 deg twist. At 200 km/h the car is in the
+//   air ~2.3 s; AApexRampTrigger tops the roll rate up so the roll completes with ~15% of the flight to spare.
+
+void AApexTrack::BuildFeatures()
+{
+	auto AddForPoint = [this](int32 RoadIndex, const FApexTrackPoint& P, float D)
+	{
+		const FFrame F = FrameAt(RoadIndex, D);
+		const float W = F.HalfWidth * 2.f;
+		const bool bShortcut = RoadIndex > 0;
+
+		if (P.Flags & EApexTrackFlag::BoostPad)
+		{
+			FApexTrackFeature B;
+			B.Type = EApexTrackFeatureType::BoostPad;
+			B.Road = RoadIndex;
+			B.Distance = D;
+			B.Length = 900.f;
+			if (FMath::IsNearlyZero(P.FeatureLateral))
+			{
+				B.Width = FMath::Min(520.f, W * 0.36f);
+				B.Lateral = -W * 0.22f;
+				Features.Add(B);
+				B.Lateral = W * 0.22f;
+				Features.Add(B);
+			}
+			else
+			{
+				B.Width = 520.f;
+				B.Lateral = P.FeatureLateral;
+				Features.Add(B);
+			}
+		}
+		if (P.Flags & EApexTrackFlag::Ramp)
+		{
+			FApexTrackFeature K;
+			K.Type = EApexTrackFeatureType::Kicker;
+			K.Road = RoadIndex;
+			K.Distance = D;
+			K.Lateral = P.FeatureLateral;
+			K.Width = FMath::IsNearlyZero(P.FeatureLateral) ? W - 160.f : KickerWidth;
+			K.Height = bShortcut ? ShortcutKickerHeight : KickerHeight;
+			K.Length = bShortcut ? ShortcutKickerLength : KickerLength;
+			K.ExitPitchDeg = FMath::RadiansToDegrees(FMath::Atan(2.f * K.Height / K.Length));
+			K.ObstacleLength = P.FeatureLength;
+			Features.Add(K);
+		}
+		if (P.Flags & EApexTrackFlag::BigJump)
+		{
+			FApexTrackFeature J;
+			J.Type = EApexTrackFeatureType::BigJump;
+			J.Road = RoadIndex;
+			J.Distance = D;
+			J.Lateral = 0.f;
+			J.Width = W - 100.f;
+			J.Height = JumpLipHeight;
+			J.ExitPitchDeg = JumpExitPitchDeg;
+			J.Length = 2.f * J.Height / FMath::Tan(FMath::DegreesToRadians(J.ExitPitchDeg));
+			J.Gap = P.FeatureLength > 0.f ? P.FeatureLength : JumpDefaultGap;
+			J.LandingHeight = JumpLandingHeight;
+			J.LandingLength = JumpLandingLength;
+			Features.Add(J);
+		}
+		if (P.Flags & EApexTrackFlag::BarrelRoll)
+		{
+			FApexTrackFeature R;
+			R.Type = EApexTrackFeatureType::BarrelRoll;
+			R.Road = RoadIndex;
+			R.Distance = D;
+			R.Lateral = FMath::IsNearlyZero(P.FeatureLateral) ? W * 0.2f : P.FeatureLateral;
+			R.Width = FMath::Min(BarrelWidth, W * 0.5f);
+			R.Height = BarrelHeight;
+			R.Length = BarrelLength;
+			R.TwistDeg = BarrelTwistDeg;
+			// Raise the outer edge: the tilted surface then pushes the car back toward the middle of the road.
+			R.RaiseSide = R.Lateral >= 0.f ? 1.f : -1.f;
+			R.ExitPitchDeg = FMath::RadiansToDegrees(FMath::Atan(2.f * R.Height / R.Length));
+			Features.Add(R);
+		}
+	};
+
+	for (int32 i = 0; i < Layout->Points.Num(); ++i)
+	{
+		AddForPoint(0, Layout->Points[i], Roads[0].ControlDistances[i]);
+	}
+	for (int32 r = 1; r < Roads.Num(); ++r)
+	{
+		const FApexShortcutLayout& SL = Layout->Shortcuts[Roads[r].ShortcutIndex];
+		for (int32 j = 0; j < SL.Points.Num(); ++j)
+		{
+			// Interior point j is spline point j + 2 (two generated anchors come first).
+			AddForPoint(r, SL.Points[j], Roads[r].ControlDistances[j + 2]);
+		}
+	}
+
+	// Tunnel runs on the main loop.
+	const FApexTrackRoad& Main = Roads[0];
+	const int32 N = Main.Samples.Num();
+	for (int32 i = 0; i < N; ++i)
+	{
+		if (Main.Samples[i].bTunnel && !Main.Samples[(i - 1 + N) % N].bTunnel)
+		{
+			int32 j = i;
+			while (j + 1 < N && Main.Samples[j + 1].bTunnel)
+			{
+				++j;
+			}
+			TunnelZones.Add(FVector2D(Main.Samples[i].Distance, Main.Samples[j].Distance + Main.Spacing));
+		}
+	}
+}
+
+void AApexTrack::ApplyFeatureZonesToSamples()
+{
+	const float Lap = Roads[0].Length;
+	auto ForRange = [this, Lap](int32 RoadIndex, float A, float B, TFunctionRef<void(FApexTrackSample&, float /*Into*/)> Fn)
+	{
+		FApexTrackRoad& Road = Roads[RoadIndex];
+		for (FApexTrackSample& S : Road.Samples)
+		{
+			if (Road.bClosed)
+			{
+				if (InWrappedRange(S.Distance, A, B, Lap))
+				{
+					float Into = FMath::Fmod(S.Distance - A, Lap);
+					if (Into < 0.f) { Into += Lap; }
+					Fn(S, Into);
+				}
+			}
+			else if (S.Distance >= A && S.Distance <= B)
+			{
+				Fn(S, S.Distance - A);
+			}
+		}
+	};
+	auto RaiseWalls = [&ForRange](int32 RoadIndex, float A, float B, float Height)
+	{
+		const float Ramp = 2000.f;
+		ForRange(RoadIndex, A - Ramp, B + Ramp, [&](FApexTrackSample& S, float Into)
+		{
+			const float Total = (B - A) + 2.f * Ramp;
+			const float Edge = FMath::Min(Into, Total - Into);
+			const float H = FMath::Lerp(WallHeight, Height, SmoothStep01(Edge / Ramp));
+			if (!S.bTunnel)
+			{
+				S.WallHeightL = FMath::Max(S.WallHeightL, H);
+				S.WallHeightR = FMath::Max(S.WallHeightR, H);
+			}
+		});
+	};
+
+	for (const FApexTrackFeature& F : Features)
+	{
+		const bool bMain = F.Road == 0;
+		switch (F.Type)
+		{
+		case EApexTrackFeatureType::BigJump:
+			ForRange(F.Road, F.Distance + 1.f, F.Distance + F.Gap - 1.f, [](FApexTrackSample& S, float)
+			{
+				S.bRoad = false;
+				S.bWallL = S.bWallR = false;
+			});
+			RaiseWalls(F.Road, F.Distance - F.Length, F.Distance + F.Gap + 33000.f, CatchFenceHeight);
+			if (bMain)
+			{
+				GapZones.Add(FVector2D(F.Distance, F.Distance + F.Gap));
+				NoRespawnZones.Add(FVector2D(F.Distance - F.Length - 2000.f, F.Distance + F.Gap + F.LandingLength + 3000.f));
+				JumpZones.Add(FVector2D(F.Distance - F.Length, F.Distance + F.Gap + F.LandingLength));
+			}
+			break;
+		case EApexTrackFeatureType::BarrelRoll:
+			RaiseWalls(F.Road, F.Distance - F.Length, F.Distance + 20000.f, RampFenceHeight);
+			if (bMain)
+			{
+				NoRespawnZones.Add(FVector2D(F.Distance - F.Length - 1000.f, F.Distance + 1500.f));
+				JumpZones.Add(FVector2D(F.Distance - F.Length, F.Distance + 500.f));
+			}
+			break;
+		case EApexTrackFeatureType::Kicker:
+			RaiseWalls(F.Road, F.Distance, F.Distance + 15000.f, RampFenceHeight);
+			if (bMain)
+			{
+				NoRespawnZones.Add(FVector2D(F.Distance - F.Length - 500.f, F.Distance + 800.f));
+				JumpZones.Add(FVector2D(F.Distance - F.Length, F.Distance + 300.f));
+			}
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+void AApexTrack::ComputeDriveData(FApexTrackRoad& Road)
+{
+	TArray<FApexTrackSample>& S = Road.Samples;
+	const int32 N = S.Num();
+	if (N < 16)
+	{
+		return;
+	}
+	const bool bClosed = Road.bClosed;
+	auto Idx = [N, bClosed](int32 i) { return bClosed ? ((i % N) + N) % N : FMath::Clamp(i, 0, N - 1); };
+
+	// 1) Signed curvature from the heading change across +-3 samples (+ = right), then a +-5 sample box filter.
+	TArray<float> Raw;
+	Raw.SetNumZeroed(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const int32 A = Idx(i - 3), B = Idx(i + 3);
+		const FVector& FA = S[A].Forward;
+		const FVector& FB = S[B].Forward;
+		const float HA = FMath::Atan2((float)FA.Y, (float)FA.X);
+		const float HB = FMath::Atan2((float)FB.Y, (float)FB.X);
+		const int32 Steps = bClosed ? 6 : FMath::Max(B - A, 1);
+		Raw[i] = FMath::FindDeltaAngleRadians(HA, HB) / (Steps * Road.Spacing);
+	}
+	for (int32 i = 0; i < N; ++i)
+	{
+		float Sum = 0.f;
+		for (int32 o = -5; o <= 5; ++o)
+		{
+			Sum += Raw[Idx(i + o)];
+		}
+		S[i].Curvature = Sum / 11.f;
+	}
+
+	// 2) Recommended speed: v = sqrt(a_lat / |k|), with a bonus for banking into the corner, then a backward
+	//    braking pass so the table already "sees" corners ahead.
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float AbsK = FMath::Max(FMath::Abs(S[i].Curvature), 1e-7f);
+		const float BankS = FMath::Sin(FMath::DegreesToRadians(FMath::Abs(S[i].BankDeg)));
+		const bool bInto = S[i].BankDeg * S[i].Curvature > 0.f;
+		const float ALat = LateralGrip + Gravity * BankS * (bInto ? 1.f : -0.5f);
+		const float V = FMath::Sqrt(ALat / AbsK);
+		S[i].RecommendedKmh = FMath::Clamp(V * ApexConst::CmsToKmh, MinKmh, MaxKmh);
+	}
+	const int32 Passes = bClosed ? 2 : 1;
+	for (int32 Pass = 0; Pass < Passes; ++Pass)
+	{
+		for (int32 i = N - 1; i >= 0; --i)
+		{
+			const int32 Next = i + 1;
+			if (!bClosed && Next >= N)
+			{
+				continue;
+			}
+			const float VNext = S[Idx(Next)].RecommendedKmh * ApexConst::KmhToCms;
+			const float VMax = FMath::Sqrt(VNext * VNext + 2.f * BrakeDecel * Road.Spacing);
+			S[i].RecommendedKmh = FMath::Min(S[i].RecommendedKmh, VMax * ApexConst::CmsToKmh);
+		}
+	}
+
+	// 3) Racing line: outside on entry, inside at the apex, outside on exit. Wide curvature (+-40 m) compared
+	//    with the curvature 70 m ahead and behind.
+	TArray<float> Wide;
+	Wide.SetNumZeroed(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		float Sum = 0.f;
+		for (int32 o = -20; o <= 20; ++o)
+		{
+			Sum += S[Idx(i + o)].Curvature;
+		}
+		Wide[i] = Sum / 41.f;
+	}
+	const int32 Look = FMath::Max(1, FMath::RoundToInt(7000.f / Road.Spacing));
+	const float KRef = 1.f / 15000.f; // a 150 m radius corner earns the full offset
+	TArray<float> Offset;
+	Offset.SetNumZeroed(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const float Score = (2.f * Wide[i] - Wide[Idx(i + Look)] - Wide[Idx(i - Look)]) / KRef;
+		const float Usable = FMath::Max(S[i].HalfWidth - 300.f, 0.f);
+		Offset[i] = FMath::Clamp(Score, -1.f, 1.f) * Usable * 0.8f;
+	}
+	for (int32 i = 0; i < N; ++i)
+	{
+		float Sum = 0.f;
+		for (int32 o = -15; o <= 15; ++o)
+		{
+			Sum += Offset[Idx(i + o)];
+		}
+		S[i].RacingOffset = Sum / 31.f;
+	}
+
+	// Line up dead-centre for big jumps (from well before the takeoff until after the landing).
+	const int32 RoadIndex = (int32)(&Road - Roads.GetData());
+	const float Lap = Roads[0].Length;
+	for (const FApexTrackFeature& F : Features)
+	{
+		if (F.Type != EApexTrackFeatureType::BigJump || F.Road != RoadIndex)
+		{
+			continue;
+		}
+		const float A = F.Distance - F.Length - 15000.f;
+		const float B = F.Distance + F.Gap + F.LandingLength + 3000.f;
+		for (FApexTrackSample& Smp : S)
+		{
+			float Into = Smp.Distance - A;
+			if (bClosed)
+			{
+				Into = FMath::Fmod(Into, Lap);
+				if (Into < 0.f) { Into += Lap; }
+			}
+			if (Into >= 0.f && Into <= B - A)
+			{
+				const float Edge = FMath::Min(Into, (B - A) - Into);
+				Smp.RacingOffset *= 1.f - SmoothStep01(Edge / 6000.f);
+			}
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------- frames
+
+AApexTrack::FFrame AApexTrack::FrameAt(int32 RoadIndex, float Distance) const
+{
+	FFrame F;
+	if (!Roads.IsValidIndex(RoadIndex) || Roads[RoadIndex].Samples.Num() == 0)
+	{
+		F.Location = GetActorLocation();
+		return F;
+	}
+	const FApexTrackRoad& R = Roads[RoadIndex];
+	const int32 N = R.Samples.Num();
+	float D;
+	if (R.bClosed)
+	{
+		D = FMath::Fmod(Distance, R.Length);
+		if (D < 0.f)
+		{
+			D += R.Length;
+		}
+	}
+	else
+	{
+		D = FMath::Clamp(Distance, 0.f, R.Length);
+	}
+	const float X = D / R.Spacing;
+	int32 I0 = FMath::FloorToInt(X);
+	float A = X - (float)I0;
+	int32 I1;
+	if (R.bClosed)
+	{
+		I0 = ((I0 % N) + N) % N;
+		I1 = (I0 + 1) % N;
+	}
+	else
+	{
+		I0 = FMath::Clamp(I0, 0, N - 1);
+		I1 = FMath::Min(I0 + 1, N - 1);
+		if (I0 == N - 1)
+		{
+			A = 0.f;
+		}
+	}
+	const FApexTrackSample& S0 = R.Samples[I0];
+	const FApexTrackSample& S1 = R.Samples[I1];
+	F.Location = FMath::Lerp(S0.Location, S1.Location, A);
+	F.Forward = FMath::Lerp(S0.Forward, S1.Forward, A).GetSafeNormal();
+	const FVector UpL = FMath::Lerp(S0.Up, S1.Up, A).GetSafeNormal();
+	F.Right = FVector::CrossProduct(UpL, F.Forward).GetSafeNormal();
+	F.Up = FVector::CrossProduct(F.Forward, F.Right).GetSafeNormal();
+	F.HalfWidth = FMath::Lerp(S0.HalfWidth, S1.HalfWidth, A);
+	F.Distance = D;
+	F.SampleIndex = A < 0.5f ? I0 : I1;
+	return F;
+}
+
+float AApexTrack::CrownHeight(float Lateral, float HalfWidth) const
+{
+	const float T = HalfWidth > 1.f ? Lateral / HalfWidth : 0.f;
+	return FMath::Max(0.f, CrownCm * (1.f - T * T));
+}
+
+FTransform AApexTrack::GetRoadTransform(int32 Road, float Distance, float LateralOffset) const
+{
+	const FFrame F = FrameAt(Road, Distance);
+	const FVector Loc = F.Location + F.Right * LateralOffset + F.Up * CrownHeight(LateralOffset, F.HalfWidth);
+	return FTransform(FRotationMatrix::MakeFromXZ(F.Forward, F.Up).ToQuat(), Loc);
+}
+
+// ------------------------------------------------------------------------------------------------- component helpers
+
+UProceduralMeshComponent* AApexTrack::NewMeshComponent(const TCHAR* BaseName, bool bCollision, bool bBlockCamera)
+{
+	UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this, MakeUniqueObjectName(this, UProceduralMeshComponent::StaticClass(), FName(BaseName)));
+	M->bUseAsyncCooking = false;            // collision must exist before cars drop onto the grid
+	M->bUseComplexAsSimpleCollision = true;
+	M->SetMobility(EComponentMobility::Static);
+	M->SetupAttachment(Root);
+	M->SetCanEverAffectNavigation(false);
+	if (bCollision)
+	{
+		M->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		if (!bBlockCamera)
+		{
+			M->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		}
+		M->SetGenerateOverlapEvents(false);
+	}
+	else
+	{
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetGenerateOverlapEvents(false);
+	}
+	M->RegisterComponent();
+	AddInstanceComponent(M);
+	GeneratedComponents.Add(M);
+	return M;
+}
+
+UInstancedStaticMeshComponent* AApexTrack::NewInstancedComponent(const TCHAR* BaseName, UStaticMesh* Mesh, UMaterialInterface* Material, bool bCollision)
+{
+	if (!Mesh)
+	{
+		return nullptr;
+	}
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(BaseName)));
+	C->SetStaticMesh(Mesh);
+	if (Material)
+	{
+		C->SetMaterial(0, Material);
+	}
+	C->SetMobility(EComponentMobility::Static);
+	C->SetupAttachment(Root);
+	C->SetCanEverAffectNavigation(false);
+	C->SetCastShadow(bCollision);
+	if (bCollision)
+	{
+		C->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	}
+	else
+	{
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	C->SetGenerateOverlapEvents(false);
+	C->RegisterComponent();
+	AddInstanceComponent(C);
+	GeneratedComponents.Add(C);
+	return C;
+}
+
+namespace
+{
+	/** Cube (100 cm, centred) instance transform spanning SizeCm, oriented by X / Z axes. */
+	FTransform BoxXform(const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm)
+	{
+		return FTransform(FRotationMatrix::MakeFromXZ(AxisX, AxisZ).ToQuat(), Center, SizeCm / 100.f);
+	}
+
+	void AddInstancesSafe(UInstancedStaticMeshComponent* C, const TArray<FTransform>& Xforms)
+	{
+		if (C && Xforms.Num() > 0)
+		{
+			// UE-API-CHECK: AddInstances(Transforms, bShouldReturnIndices, bWorldSpace[, bUpdateNavigation]) in 5.8.
+			C->AddInstances(Xforms, false, true);
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------- road meshes
+
+void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
+{
+	const FApexTrackRoad& R = Roads[RoadIndex];
+	if (R.Samples.Num() < 2)
+	{
+		return;
+	}
+
+	// Gaps on this road, sorted.
+	TArray<FVector2D> Gaps;
+	for (const FApexTrackFeature& F : Features)
+	{
+		if (F.Type == EApexTrackFeatureType::BigJump && F.Road == RoadIndex)
+		{
+			Gaps.Add(FVector2D(F.Distance, FMath::Min(F.Distance + F.Gap, R.Length)));
+		}
+	}
+	Gaps.Sort([](const FVector2D& A, const FVector2D& B) { return A.X < B.X; });
+
+	struct FInterval { float A; float B; bool bCapA; bool bCapB; };
+	TArray<FInterval> Intervals;
+	float Cursor = 0.f;
+	bool bCapCursor = !R.bClosed;
+	for (const FVector2D& G : Gaps)
+	{
+		if (G.X > Cursor + 10.f)
+		{
+			Intervals.Add({ Cursor, (float)G.X, bCapCursor, true });
+		}
+		Cursor = (float)G.Y;
+		bCapCursor = true;
+	}
+	if (R.Length > Cursor + 10.f)
+	{
+		Intervals.Add({ Cursor, R.Length, bCapCursor, !R.bClosed });
+	}
+
+	const bool bMain = RoadIndex == 0;
+	const bool bDashes = !ApexAssets::HasAuthoredMaterial(ApexConst::RoadMaterial);
+	const FLinearColor RoadTag(0.f, 0.f, bMain ? 1.f : 0.f, 1.f);
+	constexpr int32 Cols = 9;
+
+	TArray<FFrame> Frames;
+	int32 ChunkId = 0;
+	for (const FInterval& Iv : Intervals)
+	{
+		// Distances: exact interval ends plus every sample in between.
+		TArray<float> Dists;
+		Dists.Add(Iv.A);
+		const int32 K0 = FMath::CeilToInt(Iv.A / R.Spacing);
+		for (int32 k = K0; (float)k * R.Spacing < Iv.B - 1.f; ++k)
+		{
+			const float D = (float)k * R.Spacing;
+			if (D > Iv.A + 1.f)
+			{
+				Dists.Add(D);
+			}
+		}
+		Dists.Add(Iv.B);
+
+		for (int32 Start = 0; Start < Dists.Num() - 1; Start += SamplesPerChunk)
+		{
+			const int32 End = FMath::Min(Start + SamplesPerChunk, Dists.Num() - 1);
+			Frames.Reset();
+			for (int32 k = Start; k <= End; ++k)
+			{
+				FFrame F = FrameAt(RoadIndex, Dists[k]);
+				F.Distance = Dists[k]; // keep unwrapped for UVs (the loop seam sits under the start line)
+				Frames.Add(F);
+			}
+			const bool bCapStart = Iv.bCapA && Start == 0;
+			const bool bCapEnd = Iv.bCapB && End == Dists.Num() - 1;
+
+			FApexMeshBuilder Top, Under, Edge, Dash;
+			const int32 NF = Frames.Num();
+			for (int32 k = 0; k < NF; ++k)
+			{
+				const FFrame& F = Frames[k];
+				const float Hw = F.HalfWidth;
+				const float V = F.Distance / 100.f;
+				// Road surface: 9 columns with a slight crown.
+				for (int32 j = 0; j < Cols; ++j)
+				{
+					const float T = -1.f + 2.f * (float)j / (float)(Cols - 1);
+					const float Lat = T * Hw;
+					const FVector P = F.Location + F.Right * Lat + F.Up * CrownHeight(Lat, Hw);
+					const FVector N = (F.Up + F.Right * (2.f * CrownCm * Lat / FMath::Max(Hw * Hw, 1.f))).GetSafeNormal();
+					FLinearColor C = RoadTag;
+					C.R = 0.5f * (T + 1.f);
+					C.G = (2.f * Hw) / 4000.f;
+					Top.AddVertex(P, N, FVector2D((Lat + Hw) / 100.f, V), C, F.Right);
+				}
+				// Underside: left face, bottom, right face (separate verts for flat shading).
+				const FVector Lt = F.Location - F.Right * Hw;
+				const FVector Rt = F.Location + F.Right * Hw;
+				const FVector Lb = Lt - F.Up * RoadThickness;
+				const FVector Rb = Rt - F.Up * RoadThickness;
+				Under.AddVertex(Lt, -F.Right, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+				Under.AddVertex(Lb, -F.Right, FVector2D(RoadThickness / 100.f, V), FLinearColor::White, F.Forward);
+				Under.AddVertex(Lb, -F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+				Under.AddVertex(Rb, -F.Up, FVector2D(2.f * Hw / 100.f, V), FLinearColor::White, F.Forward);
+				Under.AddVertex(Rt, F.Right, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+				Under.AddVertex(Rb, F.Right, FVector2D(RoadThickness / 100.f, V), FLinearColor::White, F.Forward);
+				// Neon edge lines just inside each edge.
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					const float LatA = Side * (Hw - 62.f);
+					const float LatB = Side * (Hw - 38.f);
+					Edge.AddVertex(F.Location + F.Right * LatA + F.Up * (CrownHeight(LatA, Hw) + 1.2f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					Edge.AddVertex(F.Location + F.Right * LatB + F.Up * (CrownHeight(LatB, Hw) + 1.2f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+				}
+			}
+			for (int32 k = 0; k + 1 < NF; ++k)
+			{
+				const FVector Up = Frames[k].Up;
+				for (int32 j = 0; j + 1 < Cols; ++j)
+				{
+					const int32 A = k * Cols + j, B = k * Cols + j + 1, C = (k + 1) * Cols + j + 1, D = (k + 1) * Cols + j;
+					Top.AddQuad(A, B, C, D, Up);
+				}
+				const int32 U0 = k * 6, U1 = (k + 1) * 6;
+				Under.AddQuad(U0 + 0, U0 + 1, U1 + 1, U1 + 0, -Frames[k].Right);
+				Under.AddQuad(U0 + 2, U0 + 3, U1 + 3, U1 + 2, -Up);
+				Under.AddQuad(U0 + 4, U0 + 5, U1 + 5, U1 + 4, Frames[k].Right);
+				const int32 E0 = k * 4, E1 = (k + 1) * 4;
+				Edge.AddQuad(E0 + 0, E0 + 1, E1 + 1, E1 + 0, Up);
+				Edge.AddQuad(E0 + 2, E0 + 3, E1 + 3, E1 + 2, Up);
+			}
+			// End caps where the road stops at a jump gap (reads as a slab edge).
+			auto Cap = [&](const FFrame& F, const FVector& Facing)
+			{
+				const FVector Lt = F.Location - F.Right * F.HalfWidth;
+				const FVector Rt = F.Location + F.Right * F.HalfWidth;
+				Under.AddFlatQuad(Lt, Rt, Rt - F.Up * RoadThickness, Lt - F.Up * RoadThickness, Facing);
+			};
+			if (bCapStart) { Cap(Frames[0], -Frames[0].Forward); }
+			if (bCapEnd) { Cap(Frames[NF - 1], Frames[NF - 1].Forward); }
+
+			// Lane dashes (only when the authored road material isn't there to draw them).
+			if (bDashes)
+			{
+				const float D0 = Frames[0].Distance, D1 = Frames[NF - 1].Distance;
+				const float Period = 1200.f, DashLen = 300.f, DashHalfW = 7.f;
+				for (float S = FMath::CeilToFloat(D0 / Period) * Period; S + DashLen <= D1; S += Period)
+				{
+					const FFrame A = FrameAt(RoadIndex, S);
+					const FFrame B = FrameAt(RoadIndex, S + DashLen);
+					const int32 NumLanes = bMain ? 3 : 1;
+					for (int32 l = 0; l < NumLanes; ++l)
+					{
+						const float Frac = bMain ? (-0.5f + 0.5f * l) : 0.f;
+						const float LatA = Frac * A.HalfWidth, LatB = Frac * B.HalfWidth;
+						const FVector PA = A.Location + A.Right * LatA + A.Up * (CrownHeight(LatA, A.HalfWidth) + 1.f);
+						const FVector PB = B.Location + B.Right * LatB + B.Up * (CrownHeight(LatB, B.HalfWidth) + 1.f);
+						Dash.AddFlatQuad(PA - A.Right * DashHalfW, PA + A.Right * DashHalfW, PB + B.Right * DashHalfW, PB - B.Right * DashHalfW, A.Up);
+					}
+				}
+			}
+
+			UProceduralMeshComponent* PMC = NewMeshComponent(bMain ? TEXT("RoadChunk") : TEXT("ShortcutChunk"), true, true);
+			// Non-colliding sections first: every CreateMeshSection call re-cooks the component's collision.
+			Under.Commit(PMC, 0, false, UndersideMID);
+			Edge.Commit(PMC, 1, false, GlowPrimaryMID);
+			Dash.Commit(PMC, 2, false, LaneDashMID);
+			Top.Commit(PMC, 3, true, bMain ? RoadMID : ShortcutRoadMID);
+
+			BuildWallChunk(RoadIndex, Frames, ChunkId++);
+		}
+	}
+}
+
+void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FFrame>& Frames, int32 ChunkId)
+{
+	const FApexTrackRoad& R = Roads[RoadIndex];
+	FApexMeshBuilder Body, TopStrip, Stripe;
+	const int32 NF = Frames.Num();
+
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		int32 k = 0;
+		while (k < NF)
+		{
+			auto HasWall = [&](int32 i)
+			{
+				const FApexTrackSample& S = R.Samples[Frames[i].SampleIndex];
+				return Side < 0 ? S.bWallL : S.bWallR;
+			};
+			if (!HasWall(k))
+			{
+				++k;
+				continue;
+			}
+			int32 End = k;
+			while (End + 1 < NF && HasWall(End + 1))
+			{
+				++End;
+			}
+			if (End > k)
+			{
+				const int32 Base = Body.Vertices.Num();
+				const int32 TBase = TopStrip.Vertices.Num();
+				const int32 SBase = Stripe.Vertices.Num();
+				for (int32 i = k; i <= End; ++i)
+				{
+					const FFrame& F = Frames[i];
+					const FApexTrackSample& S = R.Samples[F.SampleIndex];
+					const float H = Side < 0 ? S.WallHeightL : S.WallHeightR;
+					const FVector Out = F.Right * (float)Side;            // away from the road
+					const FVector E = F.Location + Out * F.HalfWidth;
+					const FVector O = E + Out * WallThickness;
+					const float V = F.Distance / 100.f;
+					// inner face, top, outer face (4 verts each pair, flat-shaded)
+					Body.AddVertex(E - F.Up * 25.f, -Out, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					Body.AddVertex(E + F.Up * H, -Out, FVector2D(H / 100.f, V), FLinearColor::White, F.Forward);
+					Body.AddVertex(E + F.Up * H, F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					Body.AddVertex(O + F.Up * H, F.Up, FVector2D(WallThickness / 100.f, V), FLinearColor::White, F.Forward);
+					Body.AddVertex(O + F.Up * H, Out, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					Body.AddVertex(O - F.Up * RoadThickness, Out, FVector2D((H + RoadThickness) / 100.f, V), FLinearColor::White, F.Forward);
+					// neon strip on top
+					TopStrip.AddVertex(E + Out * 7.f + F.Up * (H + 1.5f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					TopStrip.AddVertex(O - Out * 7.f + F.Up * (H + 1.5f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+					// thin stripe low on the inner face (and a second one halfway up tall walls / tunnels)
+					const float S0 = 30.f, S1 = 43.f;
+					const float M0 = FMath::Max(H * 0.5f, S1 + 20.f), M1 = M0 + 14.f;
+					const FVector In = -Out * 1.5f;
+					Stripe.AddVertex(E + In + F.Up * S0, -Out, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					Stripe.AddVertex(E + In + F.Up * S1, -Out, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+					Stripe.AddVertex(E + In + F.Up * FMath::Min(M0, H - 20.f), -Out, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					Stripe.AddVertex(E + In + F.Up * FMath::Min(M1, H - 6.f), -Out, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+				}
+				for (int32 i = 0; i < End - k; ++i)
+				{
+					const FFrame& F = Frames[k + i];
+					const FVector Out = F.Right * (float)Side;
+					const int32 A = Base + i * 6, B = Base + (i + 1) * 6;
+					Body.AddQuad(A + 0, A + 1, B + 1, B + 0, -Out);
+					Body.AddQuad(A + 2, A + 3, B + 3, B + 2, F.Up);
+					Body.AddQuad(A + 4, A + 5, B + 5, B + 4, Out);
+					const int32 TA = TBase + i * 2, TB = TBase + (i + 1) * 2;
+					TopStrip.AddQuad(TA, TA + 1, TB + 1, TB, F.Up);
+					const int32 SA = SBase + i * 4, SB = SBase + (i + 1) * 4;
+					Stripe.AddQuad(SA, SA + 1, SB + 1, SB, -Out);
+					const FApexTrackSample& Smp = R.Samples[F.SampleIndex];
+					if ((Side < 0 ? Smp.WallHeightL : Smp.WallHeightR) > 200.f)
+					{
+						Stripe.AddQuad(SA + 2, SA + 3, SB + 3, SB + 2, -Out);
+					}
+				}
+				// End caps so the wall reads as a solid block where it stops.
+				auto Cap = [&](const FFrame& F, const FVector& Facing)
+				{
+					const FApexTrackSample& S = R.Samples[F.SampleIndex];
+					const float H = Side < 0 ? S.WallHeightL : S.WallHeightR;
+					const FVector Out = F.Right * (float)Side;
+					const FVector E = F.Location + Out * F.HalfWidth;
+					const FVector O = E + Out * WallThickness;
+					Body.AddFlatQuad(E - F.Up * 25.f, E + F.Up * H, O + F.Up * H, O - F.Up * RoadThickness, Facing);
+				};
+				Cap(Frames[k], -Frames[k].Forward);
+				Cap(Frames[End], Frames[End].Forward);
+			}
+			k = End + 1;
+		}
+	}
+
+	if (Body.IsEmpty())
+	{
+		return;
+	}
+	UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("WallChunk"), true, false);
+	TopStrip.Commit(PMC, 0, false, GlowPrimaryMID);
+	Stripe.Commit(PMC, 1, false, GlowSecondaryMID);
+	Body.Commit(PMC, 2, true, WallMID);
+}
+
+// ------------------------------------------------------------------------------------------------- tunnels
+
+void AApexTrack::BuildTunnels()
+{
+	if (TunnelZones.Num() == 0)
+	{
+		return;
+	}
+	const FApexTrackRoad& Main = Roads[0];
+	UInstancedStaticMeshComponent* RibISM = NewInstancedComponent(TEXT("TunnelRibs"), CubeMesh, GlowSecondaryMID, false);
+	UInstancedStaticMeshComponent* PortalISM = NewInstancedComponent(TEXT("TunnelPortals"), CubeMesh, GlowAccentMID, false);
+	UInstancedStaticMeshComponent* HeadwallISM = NewInstancedComponent(TEXT("TunnelHeadwalls"), CubeMesh, WallMID, true);
+	TArray<FTransform> Ribs, Portals, Headwalls;
+	const float H = TunnelHeight;
+	const float Slab = 60.f;
+
+	for (const FVector2D& Z : TunnelZones)
+	{
+		const float A = (float)Z.X, B = (float)Z.Y;
+		TArray<FFrame> Frames;
+		for (float D = A; D < B; D += Main.Spacing)
+		{
+			FFrame F = FrameAt(0, D);
+			F.Distance = D;
+			Frames.Add(F);
+		}
+		FFrame FE = FrameAt(0, B);
+		FE.Distance = B;
+		Frames.Add(FE);
+		const int32 NF = Frames.Num();
+		if (NF < 2)
+		{
+			continue;
+		}
+
+		FApexMeshBuilder SlabB, Lights, Center;
+		for (int32 k = 0; k < NF; ++k)
+		{
+			const FFrame& F = Frames[k];
+			const float W = F.HalfWidth + WallThickness;
+			const float V = F.Distance / 100.f;
+			const FVector L0 = F.Location - F.Right * W + F.Up * H;
+			const FVector R0 = F.Location + F.Right * W + F.Up * H;
+			const FVector L1 = L0 + F.Up * Slab;
+			const FVector R1 = R0 + F.Up * Slab;
+			SlabB.AddVertex(L0, -F.Up, FVector2D(0.f, V), FLinearColor::White, F.Right);
+			SlabB.AddVertex(R0, -F.Up, FVector2D(2.f * W / 100.f, V), FLinearColor::White, F.Right);
+			SlabB.AddVertex(L1, F.Up, FVector2D(0.f, V), FLinearColor::White, F.Right);
+			SlabB.AddVertex(R1, F.Up, FVector2D(2.f * W / 100.f, V), FLinearColor::White, F.Right);
+			SlabB.AddVertex(L0, -F.Right, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+			SlabB.AddVertex(L1, -F.Right, FVector2D(Slab / 100.f, V), FLinearColor::White, F.Forward);
+			SlabB.AddVertex(R0, F.Right, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+			SlabB.AddVertex(R1, F.Right, FVector2D(Slab / 100.f, V), FLinearColor::White, F.Forward);
+			// Two long light strips on the ceiling and a thinner centre line.
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				const float C = Side * F.HalfWidth * 0.42f;
+				Lights.AddVertex(F.Location + F.Right * (C - 25.f) + F.Up * (H - 2.f), -F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+				Lights.AddVertex(F.Location + F.Right * (C + 25.f) + F.Up * (H - 2.f), -F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+			}
+			Center.AddVertex(F.Location - F.Right * 10.f + F.Up * (H - 2.f), -F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+			Center.AddVertex(F.Location + F.Right * 10.f + F.Up * (H - 2.f), -F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+		}
+		for (int32 k = 0; k + 1 < NF; ++k)
+		{
+			const FFrame& F = Frames[k];
+			const int32 A = k * 8, B = (k + 1) * 8;
+			SlabB.AddQuad(A + 0, A + 1, B + 1, B + 0, -F.Up);
+			SlabB.AddQuad(A + 2, A + 3, B + 3, B + 2, F.Up);
+			SlabB.AddQuad(A + 4, A + 5, B + 5, B + 4, -F.Right);
+			SlabB.AddQuad(A + 6, A + 7, B + 7, B + 6, F.Right);
+			const int32 LA = k * 4, LB = (k + 1) * 4;
+			Lights.AddQuad(LA + 0, LA + 1, LB + 1, LB + 0, -F.Up);
+			Lights.AddQuad(LA + 2, LA + 3, LB + 3, LB + 2, -F.Up);
+			Center.AddQuad(k * 2, k * 2 + 1, (k + 1) * 2 + 1, (k + 1) * 2, -F.Up);
+		}
+		UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("TunnelCeiling"), true, false);
+		Lights.Commit(PMC, 0, false, GlowPrimaryMID);
+		Center.Commit(PMC, 1, false, GlowSecondaryMID);
+		SlabB.Commit(PMC, 2, true, WallMID);
+
+		// Light ribs every 25 m: they strobe past at speed, which sells the velocity.
+		for (float D = A + 1200.f; D < B - 600.f; D += 2500.f)
+		{
+			const FFrame F = FrameAt(0, D);
+			const float Hw = F.HalfWidth;
+			Ribs.Add(BoxXform(F.Location - F.Right * (Hw - 10.f) + F.Up * (H * 0.5f), F.Forward, F.Up, FVector(40.f, 18.f, H)));
+			Ribs.Add(BoxXform(F.Location + F.Right * (Hw - 10.f) + F.Up * (H * 0.5f), F.Forward, F.Up, FVector(40.f, 18.f, H)));
+			Ribs.Add(BoxXform(F.Location + F.Up * (H - 10.f), F.Forward, F.Up, FVector(40.f, 2.f * Hw, 18.f)));
+		}
+		// Portal frames + a headwall above each mouth to hide the terrain seam.
+		for (int32 End = 0; End < 2; ++End)
+		{
+			const float D = End == 0 ? A : B;
+			const FFrame F = FrameAt(0, D);
+			const float Hw = F.HalfWidth + WallThickness;
+			const float Out = End == 0 ? -1.f : 1.f;
+			const FVector Mouth = F.Location + F.Forward * (Out * 60.f);
+			Portals.Add(BoxXform(Mouth - F.Right * (Hw + 40.f) + F.Up * ((H + Slab) * 0.5f), F.Forward, F.Up, FVector(80.f, 80.f, H + Slab)));
+			Portals.Add(BoxXform(Mouth + F.Right * (Hw + 40.f) + F.Up * ((H + Slab) * 0.5f), F.Forward, F.Up, FVector(80.f, 80.f, H + Slab)));
+			Portals.Add(BoxXform(Mouth + F.Up * (H + Slab + 40.f), F.Forward, F.Up, FVector(80.f, 2.f * Hw + 160.f, 80.f)));
+			const float Top = FMath::Max((float)F.Location.Z + H + Slab + 80.f, Layout->GroundZ + 400.f);
+			const float Bottom = (float)F.Location.Z + H + Slab + 80.f;
+			const float HwH = FMath::Max(Top - Bottom, 200.f);
+			const FVector WallC = FVector(Mouth.X, Mouth.Y, Bottom + HwH * 0.5f) + F.Forward * (Out * 160.f);
+			Headwalls.Add(BoxXform(WallC, F.Forward.GetSafeNormal2D(), FVector::UpVector, FVector(300.f, 2.f * Hw + 3000.f, HwH)));
+		}
+	}
+	AddInstancesSafe(RibISM, Ribs);
+	AddInstancesSafe(PortalISM, Portals);
+	AddInstancesSafe(HeadwallISM, Headwalls);
+}
+
+// ------------------------------------------------------------------------------------------------- ramps
+
+void AApexTrack::BuildRamps()
+{
+	for (const FApexTrackFeature& F : Features)
+	{
+		switch (F.Type)
+		{
+		case EApexTrackFeatureType::Kicker:
+		case EApexTrackFeatureType::BigJump:
+		case EApexTrackFeatureType::BarrelRoll:
+			BuildRampMesh(F);
+			if (F.Type == EApexTrackFeatureType::BigJump)
+			{
+				FApexTrackFeature Land = F;
+				Land.Type = EApexTrackFeatureType::Landing;
+				BuildRampMesh(Land);
+			}
+			if (F.Type == EApexTrackFeatureType::Kicker && F.ObstacleLength > 0.f)
+			{
+				BuildObstacle(F);
+			}
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
+{
+	const bool bLanding = F.Type == EApexTrackFeatureType::Landing;
+	const bool bBarrel = F.Type == EApexTrackFeatureType::BarrelRoll;
+	const float Len = bLanding ? F.LandingLength : F.Length;
+	const float H = bLanding ? F.LandingHeight : F.Height;
+	const float D0 = bLanding ? F.Distance + F.Gap : F.Distance - F.Length;
+	const int32 NS = FMath::Max(8, FMath::CeilToInt(Len / 100.f));
+	const int32 NU = bBarrel ? 8 : 4;
+
+	auto Profile = [&](float S, float U) -> float
+	{
+		if (bLanding)
+		{
+			return H * FMath::Square(1.f - S);
+		}
+		if (bBarrel)
+		{
+			// Centre pitches up like a kicker while the cross-slope winds in toward the lip.
+			const float Centre = H * S * S;
+			const float Twist = FMath::Tan(FMath::DegreesToRadians(F.TwistDeg * FMath::Pow(S, 1.3f)));
+			const float Across = U * F.Width * 0.5f * F.RaiseSide;
+			return FMath::Max(0.f, Centre + Across * Twist);
+		}
+		return H * S * S;
+	};
+
+	// Grid of surface points and their road-surface footprints.
+	TArray<FVector> Surf, Foot;
+	TArray<FFrame> Frames;
+	Surf.SetNum((NS + 1) * (NU + 1));
+	Foot.SetNum((NS + 1) * (NU + 1));
+	Frames.SetNum(NS + 1);
+	for (int32 i = 0; i <= NS; ++i)
+	{
+		const float S = (float)i / (float)NS;
+		const FFrame Fr = FrameAt(F.Road, D0 + S * Len);
+		Frames[i] = Fr;
+		for (int32 j = 0; j <= NU; ++j)
+		{
+			const float U = -1.f + 2.f * (float)j / (float)NU;
+			const float Lat = F.Lateral + U * F.Width * 0.5f;
+			const FVector Base = Fr.Location + Fr.Right * Lat + Fr.Up * CrownHeight(Lat, Fr.HalfWidth);
+			Foot[i * (NU + 1) + j] = Base - Fr.Up * 5.f;
+			Surf[i * (NU + 1) + j] = Base + Fr.Up * (Profile(S, U) + 1.5f);
+		}
+	}
+
+	FApexMeshBuilder Surface, Body, Glow;
+	auto Grid = [&](int32 i, int32 j) { return Surf[i * (NU + 1) + j]; };
+	for (int32 i = 0; i <= NS; ++i)
+	{
+		for (int32 j = 0; j <= NU; ++j)
+		{
+			const FVector& P = Grid(i, j);
+			const FVector DS = Grid(FMath::Min(i + 1, NS), j) - Grid(FMath::Max(i - 1, 0), j);
+			const FVector DU = Grid(i, FMath::Min(j + 1, NU)) - Grid(i, FMath::Max(j - 1, 0));
+			FVector N = FVector::CrossProduct(DS, DU).GetSafeNormal();
+			if (FVector::DotProduct(N, Frames[i].Up) < 0.0)
+			{
+				N = -N;
+			}
+			Surface.AddVertex(P, N, FVector2D((float)j / NU * F.Width / 100.f, (float)i / NS * Len / 100.f), FLinearColor::White, Frames[i].Right);
+		}
+	}
+	for (int32 i = 0; i < NS; ++i)
+	{
+		for (int32 j = 0; j < NU; ++j)
+		{
+			const int32 A = i * (NU + 1) + j, B = A + 1, C = A + (NU + 1) + 1, D = A + (NU + 1);
+			Surface.AddQuad(A, B, C, D, Frames[i].Up);
+		}
+	}
+	// Sides.
+	for (int32 i = 0; i < NS; ++i)
+	{
+		const int32 jL = 0, jR = NU;
+		const FVector& FR = Frames[i].Right;
+		Body.AddFlatQuad(Foot[i * (NU + 1) + jL], Grid(i, jL), Grid(i + 1, jL), Foot[(i + 1) * (NU + 1) + jL], -FR);
+		Body.AddFlatQuad(Foot[i * (NU + 1) + jR], Grid(i, jR), Grid(i + 1, jR), Foot[(i + 1) * (NU + 1) + jR], FR);
+	}
+	// Tall end: the lip face for ramps (glowing warning face), the leading face for landings (solid, you hit it if short).
+	const int32 iEnd = bLanding ? 0 : NS;
+	const FVector EndFacing = bLanding ? -Frames[0].Forward : Frames[NS].Forward;
+	for (int32 j = 0; j < NU; ++j)
+	{
+		const FVector A = Foot[iEnd * (NU + 1) + j], B = Foot[iEnd * (NU + 1) + j + 1];
+		const FVector C = Grid(iEnd, j + 1), D = Grid(iEnd, j);
+		if (bLanding)
+		{
+			Body.AddFlatQuad(A, B, C, D, EndFacing);
+		}
+		else
+		{
+			Glow.AddFlatQuad(A, B, C, D, EndFacing);
+		}
+	}
+	// Glowing lip strip across the top edge and thin strips along both top sides.
+	{
+		const int32 iLip = bLanding ? 0 : NS;
+		const int32 iIn = bLanding ? 1 : NS - 1;
+		for (int32 j = 0; j < NU; ++j)
+		{
+			const FVector Up = Frames[iLip].Up * 1.5f;
+			const FVector A = Grid(iLip, j) + Up, B = Grid(iLip, j + 1) + Up;
+			const FVector C = FMath::Lerp(Grid(iLip, j + 1), Grid(iIn, j + 1), 0.45f) + Up;
+			const FVector D = FMath::Lerp(Grid(iLip, j), Grid(iIn, j), 0.45f) + Up;
+			Glow.AddFlatQuad(A, B, C, D, Frames[iLip].Up);
+		}
+		for (int32 i = 0; i < NS; ++i)
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const int32 jE = Side == 0 ? 0 : NU;
+				const int32 jI = Side == 0 ? 1 : NU - 1;
+				const FVector Up = Frames[i].Up * 1.5f;
+				const FVector A = Grid(i, jE) + Up, B = Grid(i + 1, jE) + Up;
+				const FVector C = FMath::Lerp(Grid(i + 1, jE), Grid(i + 1, jI), 0.12f) + Up;
+				const FVector D = FMath::Lerp(Grid(i, jE), Grid(i, jI), 0.12f) + Up;
+				Glow.AddFlatQuad(A, B, C, D, Frames[i].Up);
+			}
+		}
+	}
+
+	UProceduralMeshComponent* PMC = NewMeshComponent(bLanding ? TEXT("LandingRamp") : TEXT("Ramp"), true, false);
+	Glow.Commit(PMC, 0, false, GlowAccentMID);
+	Body.Commit(PMC, 1, true, RampMID);
+	Surface.Commit(PMC, 2, true, RampMID);
+}
+
+void AApexTrack::BuildObstacle(const FApexTrackFeature& F)
+{
+	if (!CubeMesh || ContainerMIDs.Num() == 0)
+	{
+		return;
+	}
+	// A row of shipping containers (12.2 x 2.44 x 2.6 m) lying along the road, filling the width.
+	const float ContL = 1220.f, ContW = 244.f, ContH = 260.f;
+	const float Center = F.Distance + ObstacleGapAfterLip + F.ObstacleLength * 0.5f;
+	const FFrame Fr = FrameAt(F.Road, Center);
+	const int32 Count = FMath::Max(1, FMath::FloorToInt((Fr.HalfWidth * 2.f - 60.f) / (ContW + 8.f)));
+	const float Span = Count * (ContW + 8.f);
+	const float Along = FMath::Max(F.ObstacleLength, ContL) / ContL;
+	for (int32 c = 0; c < Count; ++c)
+	{
+		const float Lat = -Span * 0.5f + (c + 0.5f) * (ContW + 8.f);
+		const FVector Loc = Fr.Location + Fr.Right * Lat + Fr.Up * (ContH * 0.5f + 2.f);
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), FName(TEXT("Container"))));
+		C->SetStaticMesh(CubeMesh);
+		C->SetMaterial(0, ContainerMIDs[c % ContainerMIDs.Num()]);
+		C->SetMobility(EComponentMobility::Static);
+		C->SetupAttachment(Root);
+		C->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		C->SetWorldTransform(BoxXform(Loc, Fr.Forward, Fr.Up, FVector(ContL * Along, ContW, ContH)));
+		C->RegisterComponent();
+		AddInstanceComponent(C);
+		GeneratedComponents.Add(C);
+	}
+	// Glowing hazard bar along the leading top edge so it reads from a distance.
+	UInstancedStaticMeshComponent* Hazard = NewInstancedComponent(TEXT("ObstacleHazard"), CubeMesh, GlowAccentMID, false);
+	const FFrame Lead = FrameAt(F.Road, Center - F.ObstacleLength * 0.5f);
+	TArray<FTransform> X;
+	X.Add(BoxXform(Lead.Location + Lead.Up * (ContH + 6.f) - Lead.Forward * 5.f, Lead.Forward, Lead.Up, FVector(20.f, Span, 14.f)));
+	X.Add(BoxXform(Lead.Location + Lead.Up * (ContH * 0.5f) - Lead.Forward * 8.f, Lead.Forward, Lead.Up, FVector(8.f, Span, 16.f)));
+	AddInstancesSafe(Hazard, X);
+}
+
+// ------------------------------------------------------------------------------------------------- start gantry
+
+void AApexTrack::BuildStartGantry()
+{
+	const FFrame F = FrameAt(0, 0.f);
+	const FVector Fh = F.Forward.GetSafeNormal2D();
+	const FVector Rh = FVector::CrossProduct(FVector::UpVector, Fh).GetSafeNormal();
+	const FVector Up = FVector::UpVector;
+	const float Hw = F.HalfWidth;
+
+	// Glowing arches: square-section tubes along a superellipse (squarish, very readable from a distance).
+	auto BuildArch = [&](float Offset, float Span, float Height, float Thick, UMaterialInterface* Mat)
+	{
+		FApexMeshBuilder M;
+		const int32 Segs = 44;
+		const float Exp = 2.f / 3.2f;
+		const FVector C = F.Location + Fh * Offset;
+		TArray<FVector> Pts;
+		Pts.Add(C - Rh * Span - Up * 400.f); // foot buried below the road
+		for (int32 i = 0; i <= Segs; ++i)
+		{
+			const float Th = UE_PI * (1.f - (float)i / Segs);
+			const float Cs = FMath::Cos(Th), Sn = FMath::Sin(Th);
+			const float X = Span * FMath::Sign(Cs) * FMath::Pow(FMath::Abs(Cs), Exp);
+			const float Z = Height * FMath::Pow(FMath::Abs(Sn), Exp);
+			Pts.Add(C + Rh * X + Up * Z);
+		}
+		Pts.Add(C + Rh * Span - Up * 400.f);
+		const int32 NP = Pts.Num();
+		for (int32 i = 0; i + 1 < NP; ++i)
+		{
+			auto Corners = [&](int32 k, FVector Out[4])
+			{
+				const FVector T = (Pts[FMath::Min(k + 1, NP - 1)] - Pts[FMath::Max(k - 1, 0)]).GetSafeNormal();
+				const FVector Nn = FVector::CrossProduct(Fh, T).GetSafeNormal();
+				const float H2 = Thick * 0.5f;
+				Out[0] = Pts[k] - Fh * H2 - Nn * H2;
+				Out[1] = Pts[k] + Fh * H2 - Nn * H2;
+				Out[2] = Pts[k] + Fh * H2 + Nn * H2;
+				Out[3] = Pts[k] - Fh * H2 + Nn * H2;
+			};
+			FVector A[4], B[4];
+			Corners(i, A);
+			Corners(i + 1, B);
+			for (int32 f = 0; f < 4; ++f)
+			{
+				const int32 g = (f + 1) % 4;
+				const FVector Mid = (A[f] + A[g] + B[f] + B[g]) * 0.25f;
+				const FVector Facing = Mid - (Pts[i] + Pts[i + 1]) * 0.5f;
+				M.AddFlatQuad(A[f], A[g], B[g], B[f], Facing);
+			}
+		}
+		UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("StartArch"), false, false);
+		M.Commit(PMC, 0, false, Mat);
+		PMC->SetCastShadow(false);
+	};
+	UMaterialInstanceDynamic* ArchMID = ApexAssets::MakeGlow(this, Layout->Theme.GlowPrimary, Layout->Theme.GlowStrength * 2.2f);
+	BuildArch(0.f, Hw + 380.f, 1550.f, 90.f, ArchMID);
+	BuildArch(-1100.f, Hw + 300.f, 1250.f, 55.f, GlowSecondaryMID);
+	BuildArch(1100.f, Hw + 300.f, 1250.f, 55.f, GlowSecondaryMID);
+
+	// Towers at the arch feet, a banner beam with abstract chevrons, and the chequered line.
+	UInstancedStaticMeshComponent* Towers = NewInstancedComponent(TEXT("GantryTowers"), CubeMesh, DarkMetalMID, true);
+	UInstancedStaticMeshComponent* Bands = NewInstancedComponent(TEXT("GantryBands"), CubeMesh, GlowAccentMID, false);
+	UInstancedStaticMeshComponent* Checks = NewInstancedComponent(TEXT("StartLine"), CubeMesh, GlowWhiteMID, false);
+	TArray<FTransform> TowerX, BandX, CheckX;
+	const float TowerOff = Hw + 520.f;
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		const FVector Base = F.Location + Rh * (Side * TowerOff);
+		TowerX.Add(BoxXform(Base + Up * 900.f, Fh, Up, FVector(260.f, 260.f, 2200.f)));
+		for (int32 b = 0; b < 4; ++b)
+		{
+			BandX.Add(BoxXform(Base + Up * (350.f + b * 420.f), Fh, Up, FVector(275.f, 275.f, 28.f)));
+		}
+	}
+	const float BeamZ = 1080.f;
+	TowerX.Add(BoxXform(F.Location + Up * BeamZ + Fh * 150.f, Fh, Up, FVector(110.f, 2.f * TowerOff, 170.f)));
+	for (int32 c = -6; c <= 6; ++c)
+	{
+		// ">>" glyphs on the beam's back face, readable by the grid
+		const FVector P = F.Location + Up * BeamZ + Fh * (150.f - 60.f) + Rh * (c * 2.f * TowerOff / 14.f);
+		BandX.Add(BoxXform(P + Up * 30.f, -Fh, (Up + Rh * 0.8f).GetSafeNormal(), FVector(8.f, 70.f, 16.f)));
+		BandX.Add(BoxXform(P - Up * 30.f, -Fh, (Up - Rh * 0.8f).GetSafeNormal(), FVector(8.f, 70.f, 16.f)));
+	}
+	const int32 NumSq = FMath::Max(4, FMath::FloorToInt(2.f * Hw / 100.f));
+	const float Sq = 2.f * Hw / NumSq;
+	for (int32 Row = 0; Row < 3; ++Row)
+	{
+		const float D = -150.f + (Row + 0.5f) * 100.f;
+		const FFrame R = FrameAt(0, D);
+		for (int32 c = 0; c < NumSq; ++c)
+		{
+			if (((Row + c) & 1) == 0)
+			{
+				const float Lat = -Hw + (c + 0.5f) * Sq;
+				const FVector P = R.Location + R.Right * Lat + R.Up * (CrownHeight(Lat, R.HalfWidth) + 1.f);
+				CheckX.Add(BoxXform(P, R.Forward, R.Up, FVector(98.f, Sq - 2.f, 2.f)));
+			}
+		}
+	}
+	AddInstancesSafe(Towers, TowerX);
+	AddInstancesSafe(Bands, BandX);
+	AddInstancesSafe(Checks, CheckX);
+
+	// Two real lights on the gantry so the grid is lit at night (the rest of the track is emissive only).
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), FName(TEXT("GantryLight"))));
+		L->SetupAttachment(Root);
+		L->SetMobility(EComponentMobility::Movable);
+		L->IntensityUnits = ELightUnits::Candelas; // UE-API-CHECK: ULocalLightComponent::IntensityUnits
+		L->Intensity = Layout->Theme.bNight ? 2500.f : 4000.f;
+		L->AttenuationRadius = 4500.f;
+		L->SetLightColor(Layout->Theme.GlowPrimary);
+		L->SetCastShadows(false);
+		L->SetWorldLocation(F.Location + Rh * (Side * (Hw * 0.6f)) + Up * 1300.f);
+		L->RegisterComponent();
+		AddInstanceComponent(L);
+		GeneratedComponents.Add(L);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------- chevrons & pillars
+
+void AApexTrack::BuildCornerSigns()
+{
+	const FApexTrackRoad& Main = Roads[0];
+	UInstancedStaticMeshComponent* Boards = NewInstancedComponent(TEXT("ChevronBoards"), CubeMesh, DarkMetalMID, false);
+	UInstancedStaticMeshComponent* Arrows = NewInstancedComponent(TEXT("ChevronArrows"), CubeMesh, GlowAccentMID, false);
+	TArray<FTransform> BoardX, ArrowX;
+	const float Lap = Main.Length;
+	float LastPlaced = -1e9f;
+	for (const FApexTrackSample& S : Main.Samples)
+	{
+		const float AbsK = FMath::Abs(S.Curvature);
+		if (AbsK < 1.f / 30000.f || S.bTunnel || !S.bRoad)
+		{
+			continue;
+		}
+		bool bInJump = false;
+		for (const FVector2D& Z : JumpZones)
+		{
+			bInJump |= InWrappedRange(S.Distance, (float)Z.X - 3000.f, (float)Z.Y + 3000.f, Lap);
+		}
+		if (bInJump || S.Distance - LastPlaced < 2600.f)
+		{
+			continue;
+		}
+		const float Turn = S.Curvature > 0.f ? 1.f : -1.f;   // + right
+		const float Outside = -Turn;
+		const bool bWall = Outside < 0.f ? S.bWallL : S.bWallR;
+		if (!bWall)
+		{
+			continue;
+		}
+		LastPlaced = S.Distance;
+		const float WallH = Outside < 0.f ? S.WallHeightL : S.WallHeightR;
+		const FVector Fh = S.Forward.GetSafeNormal2D();
+		const FVector Rh = FVector::CrossProduct(FVector::UpVector, Fh).GetSafeNormal();
+		const FVector Top = S.Location + S.Right * (Outside * (S.HalfWidth + WallThickness * 0.5f)) + S.Up * WallH;
+		const FVector Board = Top + FVector::UpVector * 140.f;
+		BoardX.Add(BoxXform(Board, -Fh, FVector::UpVector, FVector(12.f, 300.f, 115.f)));
+		BoardX.Add(BoxXform(Top + FVector::UpVector * 40.f, Fh, FVector::UpVector, FVector(14.f, 14.f, 80.f)));
+		// Two ">" glyphs pointing into the corner.
+		const FVector Dir = Rh * Turn;
+		for (int32 c = 0; c < 2; ++c)
+		{
+			const float O = (c == 0 ? -55.f : 55.f);
+			const FVector Tip = Board - Fh * 8.f + Dir * (O + 28.f);
+			for (int32 v = -1; v <= 1; v += 2)
+			{
+				const FVector EndP = Board - Fh * 8.f + Dir * (O - 28.f) + FVector::UpVector * (38.f * v);
+				const FVector Axis = (Tip - EndP).GetSafeNormal();
+				ArrowX.Add(BoxXform((Tip + EndP) * 0.5f, Axis, -Fh, FVector((float)FVector::Dist(Tip, EndP) + 14.f, 16.f, 6.f)));
+			}
+		}
+	}
+	AddInstancesSafe(Boards, BoardX);
+	AddInstancesSafe(Arrows, ArrowX);
+}
+
+void AApexTrack::BuildPillars()
+{
+	if (!Layout->bBridgePillars)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* Columns = NewInstancedComponent(TEXT("PillarColumns"), CylinderMesh, UndersideMID, true);
+	UInstancedStaticMeshComponent* Caps = NewInstancedComponent(TEXT("PillarCaps"), CubeMesh, UndersideMID, true);
+	UInstancedStaticMeshComponent* Rings = NewInstancedComponent(TEXT("PillarRings"), CylinderMesh, GlowSecondaryMID, false);
+	TArray<FTransform> ColX, CapX, RingX;
+	const float GroundZ = Layout->GroundZ;
+	for (int32 r = 0; r < Roads.Num(); ++r)
+	{
+		const FApexTrackRoad& Road = Roads[r];
+		const int32 Step = FMath::Max(1, FMath::RoundToInt(4000.f / Road.Spacing));
+		for (int32 i = Step / 2; i < Road.Samples.Num(); i += Step)
+		{
+			const FApexTrackSample& S = Road.Samples[i];
+			if (!S.bRoad || S.bTunnel || S.Location.Z - GroundZ < 700.f)
+			{
+				continue;
+			}
+			const float TopZ = (float)S.Location.Z - RoadThickness - 120.f;
+			const float BottomZ = GroundZ - 2500.f;
+			const float Len = TopZ - BottomZ;
+			const FVector Fh = S.Forward.GetSafeNormal2D();
+			ColX.Add(FTransform(FQuat::Identity, FVector(S.Location.X, S.Location.Y, (TopZ + BottomZ) * 0.5f), FVector(2.6f, 2.6f, Len / 100.f)));
+			CapX.Add(BoxXform(FVector(S.Location.X, S.Location.Y, (float)S.Location.Z - RoadThickness - 60.f), Fh, FVector::UpVector, FVector(300.f, S.HalfWidth * 1.8f, 120.f)));
+			const float RingZ = FMath::Max(GroundZ, Layout->WaterZ) + 450.f;
+			if (RingZ < TopZ - 200.f)
+			{
+				RingX.Add(FTransform(FQuat::Identity, FVector(S.Location.X, S.Location.Y, RingZ), FVector(2.75f, 2.75f, 0.3f)));
+			}
+		}
+	}
+	AddInstancesSafe(Columns, ColX);
+	AddInstancesSafe(Caps, CapX);
+	AddInstancesSafe(Rings, RingX);
+}
+
+// ------------------------------------------------------------------------------------------------- gameplay actors
+
+void AApexTrack::SpawnPieces()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	FActorSpawnParameters P;
+	P.Owner = this;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FApexTrackTheme& T = Layout->Theme;
+
+	for (const FApexTrackFeature& F : Features)
+	{
+		if (F.Type == EApexTrackFeatureType::BoostPad)
+		{
+			const FTransform X = GetRoadTransform(F.Road, F.Distance, F.Lateral);
+			const FVector Up = X.GetRotation().GetUpVector();
+			if (AApexBoostPad* Pad = World->SpawnActor<AApexBoostPad>(AApexBoostPad::StaticClass(), FTransform(X.GetRotation(), X.GetLocation() + Up * 160.f), P))
+			{
+				Pad->Configure(F.Width, F.Length, T.GlowPrimary, T.RoadColor * 0.5f, T.GlowStrength * 1.6f);
+				SpawnedActors.Add(Pad);
+			}
+		}
+		else if (F.Type == EApexTrackFeatureType::BarrelRoll)
+		{
+			const FTransform X = GetRoadTransform(F.Road, F.Distance + 350.f, F.Lateral);
+			const FVector Up = X.GetRotation().GetUpVector();
+			if (AApexRampTrigger* Trig = World->SpawnActor<AApexRampTrigger>(AApexRampTrigger::StaticClass(), FTransform(X.GetRotation(), X.GetLocation() + Up * (F.Height + 120.f)), P))
+			{
+				// Natural roll: the car leaves the lip already twisted by TwistDeg, and the ramp spins it at about
+				// TwistDeg over the time it spends on the last half of the ramp (~40 deg/s at 200 km/h).
+				Trig->Configure(FVector(350.f, F.Width * 0.5f + 150.f, 420.f), F.RaiseSide, F.Height, F.ExitPitchDeg, F.TwistDeg, 40.f);
+				SpawnedActors.Add(Trig);
+			}
+		}
+		else if (F.Type == EApexTrackFeatureType::BigJump)
+		{
+			// Anything that drops into the gap respawns at once (on the landing side, see GetRespawnTransform).
+			const FTransform X = GetRoadTransform(F.Road, F.Distance + F.Gap * 0.5f, 0.f);
+			const FFrame Fr = FrameAt(F.Road, F.Distance + F.Gap * 0.5f);
+			const float Depth = 6000.f;
+			const FVector Loc = X.GetLocation() - FVector::UpVector * (500.f + Depth);
+			if (AApexRespawnZone* Zone = World->SpawnActor<AApexRespawnZone>(AApexRespawnZone::StaticClass(), FTransform(FRotationMatrix::MakeFromXZ(Fr.Forward.GetSafeNormal2D(), FVector::UpVector).ToQuat(), Loc), P))
+			{
+				Zone->Configure(FVector(F.Gap * 0.5f + 1500.f, Fr.HalfWidth + 2500.f, Depth));
+				SpawnedActors.Add(Zone);
+			}
+		}
+	}
+
+	if (bSpawnCheckpointTriggers)
+	{
+		for (int32 i = 0; i < CheckpointDistances.Num(); ++i)
+		{
+			const float D = CheckpointDistances[i];
+			const FTransform X = GetRoadTransform(0, D, 0.f);
+			const float Hw = GetWidthAtDistance(D) * 0.5f;
+			const FVector Up = X.GetRotation().GetUpVector();
+			if (AApexCheckpoint* CP = World->SpawnActor<AApexCheckpoint>(AApexCheckpoint::StaticClass(), FTransform(X.GetRotation(), X.GetLocation() + Up * 500.f), P))
+			{
+				CP->Configure(i, D, FVector(150.f, Hw + 300.f, 700.f));
+				SpawnedActors.Add(CP);
+			}
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------- validation
+
+void AApexTrack::ValidateLayout() const
+{
+	const FApexTrackRoad& Main = Roads[0];
+	const float Lap = Main.Length;
+	int32 Warnings = 0;
+	UE_LOG(LogApex, Log, TEXT("ApexTrack '%s': lap %.2f km, %d samples, %d shortcut(s), %d features, min Z %.1f m."),
+		*Layout->Id.ToString(), Lap / 100000.f, Main.Samples.Num(), Roads.Num() - 1, Features.Num(), MinZ / 100.f);
+
+	// Closure: the spline is closed, so just make sure the authored first/last points aren't on top of each other.
+	if (FVector::Dist(Layout->Points[0].Location, Layout->Points.Last().Location) < 500.f)
+	{
+		UE_LOG(LogApex, Warning, TEXT("  last control point duplicates the first; the loop will kink at the line."));
+		++Warnings;
+	}
+
+	// Banking must lean into the corner.
+	for (int32 i = 0; i < Layout->Points.Num(); ++i)
+	{
+		const float Bank = Layout->Points[i].BankDeg;
+		const FApexTrackSample& S = Main.Samples[FMath::Clamp(FMath::RoundToInt(Main.ControlDistances[i] / Main.Spacing), 0, Main.Samples.Num() - 1)];
+		if (FMath::Abs(Bank) > 2.f && FMath::Abs(S.Curvature) > 1.f / 150000.f && Bank * S.Curvature < 0.f)
+		{
+			UE_LOG(LogApex, Warning, TEXT("  point %d banks %.1f deg away from its corner (radius %.0f m)."), i, Bank, 1.f / FMath::Abs(S.Curvature) / 100.f);
+			++Warnings;
+		}
+	}
+
+	// Grade and smoothness.
+	float MaxGrade = 0.f, MaxGradeAt = 0.f, MinRadius = 1e9f, MinRadiusAt = 0.f;
+	for (int32 i = 0; i < Main.Samples.Num(); ++i)
+	{
+		const FApexTrackSample& A = Main.Samples[i];
+		const FApexTrackSample& B = Main.Samples[(i + 1) % Main.Samples.Num()];
+		const float Grade = FMath::Abs((float)(B.Location.Z - A.Location.Z)) / Main.Spacing;
+		if (Grade > MaxGrade) { MaxGrade = Grade; MaxGradeAt = A.Distance; }
+		if (FMath::Abs(A.Curvature) > 1e-7f && 1.f / FMath::Abs(A.Curvature) < MinRadius) { MinRadius = 1.f / FMath::Abs(A.Curvature); MinRadiusAt = A.Distance; }
+	}
+	UE_LOG(LogApex, Log, TEXT("  max grade %.1f%% at %.0f m, tightest radius %.0f m at %.0f m."), MaxGrade * 100.f, MaxGradeAt / 100.f, MinRadius / 100.f, MinRadiusAt / 100.f);
+	if (MaxGrade > 0.12f) { UE_LOG(LogApex, Warning, TEXT("  grade above 12%%.")); ++Warnings; }
+
+	// Plan-view conflicts: two stretches overlapping in XY must be >= 12 m apart vertically.
+	struct FProbe { FVector P; float Hw; int32 Road; int32 Index; float Dist; };
+	TArray<FProbe> Probes;
+	for (int32 r = 0; r < Roads.Num(); ++r)
+	{
+		const FApexTrackRoad& Road = Roads[r];
+		for (int32 i = 0; i < Road.Samples.Num(); i += 4)
+		{
+			const FApexTrackSample& S = Road.Samples[i];
+			if (!S.bRoad)
+			{
+				continue;
+			}
+			// Skip the fork stretches of shortcuts: they are meant to touch the main road.
+			if (r > 0 && (S.Distance < Road.ParallelLength + 4000.f || S.Distance > Road.Length - Road.ParallelLength - 4000.f))
+			{
+				continue;
+			}
+			Probes.Add({ S.Location, S.HalfWidth, r, i, S.Distance });
+		}
+	}
+	int32 Conflicts = 0;
+	for (int32 a = 0; a < Probes.Num(); ++a)
+	{
+		for (int32 b = a + 1; b < Probes.Num(); ++b)
+		{
+			const FProbe& A = Probes[a];
+			const FProbe& B = Probes[b];
+			if (A.Road == B.Road)
+			{
+				const float Sep = FMath::Abs(A.Dist - B.Dist);
+				const float Along = Roads[A.Road].bClosed ? FMath::Min(Sep, Lap - Sep) : Sep;
+				if (Along < 16000.f)
+				{
+					continue;
+				}
+			}
+			const float H2 = (float)FVector::DistSquared2D(A.P, B.P);
+			const float Need = A.Hw + B.Hw + 300.f;
+			if (H2 < Need * Need && FMath::Abs((float)(A.P.Z - B.P.Z)) < 1200.f)
+			{
+				if (Conflicts++ < 5)
+				{
+					UE_LOG(LogApex, Warning, TEXT("  roads overlap: road %d @ %.0f m and road %d @ %.0f m (%.1f m apart, %.1f m vertical)."),
+						A.Road, A.Dist / 100.f, B.Road, B.Dist / 100.f, FMath::Sqrt(H2) / 100.f, FMath::Abs((float)(A.P.Z - B.P.Z)) / 100.f);
+				}
+			}
+		}
+	}
+	Warnings += Conflicts;
+
+	// Jumps: recompute the ballistics from the real geometry.
+	for (const FApexTrackFeature& F : Features)
+	{
+		if (F.Type != EApexTrackFeatureType::BigJump)
+		{
+			continue;
+		}
+		const float Th = FMath::DegreesToRadians(F.ExitPitchDeg);
+		const float G1 = 980.f, G085 = 833.f;
+		const FFrame Lip = FrameAt(F.Road, F.Distance);
+		const FFrame Far = FrameAt(F.Road, F.Distance + F.Gap);
+		const float Target = (float)(Far.Location.Z - Lip.Location.Z) + F.LandingHeight - F.Height; // z needed at x = gap, rel. lip
+		const float Denom = F.Gap * FMath::Tan(Th) - Target;
+		const float VMin = Denom > 0.f ? FMath::Sqrt(G1 * F.Gap * F.Gap / (2.f * FMath::Square(FMath::Cos(Th)) * Denom)) : -1.f;
+		auto Flight = [&](float Kmh, float G)
+		{
+			const float V = Kmh * ApexConst::KmhToCms;
+			const float Vz = V * FMath::Sin(Th);
+			const float T = (Vz + FMath::Sqrt(Vz * Vz + 2.f * G * F.Height)) / G;
+			return V * FMath::Cos(Th) * T;
+		};
+		const float X250 = Flight(250.f, G085), X330 = Flight(330.f, G085);
+		// How far the road stays straight after the lip.
+		const float Yaw0 = FMath::Atan2((float)Lip.Forward.Y, (float)Lip.Forward.X);
+		float Straight = 0.f;
+		for (float D = 0.f; D < 50000.f; D += 500.f)
+		{
+			const FFrame Fr = FrameAt(F.Road, F.Distance + D);
+			if (FMath::Abs(FMath::RadiansToDegrees(FMath::FindDeltaAngleRadians(Yaw0, FMath::Atan2((float)Fr.Forward.Y, (float)Fr.Forward.X)))) > 4.f)
+			{
+				break;
+			}
+			Straight = D;
+		}
+		UE_LOG(LogApex, Log, TEXT("  jump @ %.0f m: gap %.0f m, lip %.1f m @ %.1f deg -> clears from %.0f km/h (1 g); flight %.0f m @ 250, %.0f m @ 330 km/h (0.85 g); straight for %.0f m."),
+			F.Distance / 100.f, F.Gap / 100.f, F.Height / 100.f, F.ExitPitchDeg, VMin > 0.f ? VMin * ApexConst::CmsToKmh : -1.f,
+			X250 / 100.f, X330 / 100.f, Straight / 100.f);
+		if (VMin < 0.f || VMin * ApexConst::CmsToKmh > 200.f)
+		{
+			UE_LOG(LogApex, Warning, TEXT("  jump @ %.0f m needs more than 200 km/h to clear."), F.Distance / 100.f);
+			++Warnings;
+		}
+		if (Straight < X250)
+		{
+			UE_LOG(LogApex, Warning, TEXT("  jump @ %.0f m: road turns before a 250 km/h landing."), F.Distance / 100.f);
+			++Warnings;
+		}
+	}
+
+	for (int32 r = 1; r < Roads.Num(); ++r)
+	{
+		const FApexTrackRoad& Road = Roads[r];
+		UE_LOG(LogApex, Log, TEXT("  shortcut %d: %.0f m vs %.0f m of main road (saves %.0f m)."), Road.ShortcutIndex,
+			Road.Length / 100.f, (Road.RejoinDistance - Road.BranchDistance) / 100.f, (Road.RejoinDistance - Road.BranchDistance - Road.Length) / 100.f);
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexTrack '%s': validation done, %d warning(s)."), *Layout->Id.ToString(), Warnings);
+}
+
+void AApexTrack::SpawnScenery()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	FActorSpawnParameters P;
+	P.Owner = this;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Scenery = World->SpawnActor<AApexScenery>(AApexScenery::StaticClass(), FTransform::Identity, P);
+	if (Scenery)
+	{
+		Scenery->BuildForTrack(this);
+		SpawnedActors.Add(Scenery);
+	}
+}
+
+void AApexTrack::NotifyEnvironment()
+{
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<AApexEnvironment> It(World); It; ++It)
+		{
+			It->ApplyTheme(GetTheme());
+		}
+	}
+}
+
+// =================================================================================================== queries
+
+int32 AApexTrack::FindNearestSample(const FApexTrackRoad& Road, const FVector& P, float& OutMetric) const
+{
+	const int32 N = Road.Samples.Num();
+	OutMetric = TNumericLimits<float>::Max();
+	if (N == 0)
+	{
+		return INDEX_NONE;
+	}
+	// Vertical distance counts 3x so stacked roads (bridges over roads) never get confused.
+	auto Metric = [&Road, &P](int32 i)
+	{
+		const FVector D = P - Road.Samples[i].Location;
+		return (float)(D.X * D.X + D.Y * D.Y + 9.0 * D.Z * D.Z);
+	};
+	constexpr int32 Stride = 6;
+	int32 C1 = 0, C2 = INDEX_NONE;
+	float M1 = TNumericLimits<float>::Max(), M2 = TNumericLimits<float>::Max();
+	for (int32 i = 0; i < N; i += Stride)
+	{
+		const float M = Metric(i);
+		if (M < M1)
+		{
+			C2 = C1; M2 = M1;
+			C1 = i; M1 = M;
+		}
+		else if (M < M2)
+		{
+			C2 = i; M2 = M;
+		}
+	}
+	int32 Best = C1;
+	float BestM = M1;
+	auto Refine = [&](int32 C)
+	{
+		for (int32 o = -Stride; o <= Stride; ++o)
+		{
+			int32 i = C + o;
+			if (Road.bClosed)
+			{
+				i = ((i % N) + N) % N;
+			}
+			else if (i < 0 || i >= N)
+			{
+				continue;
+			}
+			const float M = Metric(i);
+			if (M < BestM)
+			{
+				BestM = M;
+				Best = i;
+			}
+		}
+	};
+	Refine(C1);
+	if (C2 != INDEX_NONE)
+	{
+		Refine(C2);
+	}
+	OutMetric = BestM;
+	return Best;
+}
+
+float AApexTrack::ProjectToRoad(const FApexTrackRoad& Road, int32 SampleIndex, const FVector& WorldLoc) const
+{
+	const FApexTrackSample& S = Road.Samples[SampleIndex];
+	const float Along = FMath::Clamp((float)FVector::DotProduct(WorldLoc - S.Location, S.Forward), -Road.Spacing, Road.Spacing);
+	const float D = S.Distance + Along;
+	if (Road.bClosed)
+	{
+		float W = FMath::Fmod(D, Road.Length);
+		return W < 0.f ? W + Road.Length : W;
+	}
+	return FMath::Clamp(D, 0.f, Road.Length);
+}
+
+float AApexTrack::GetLapLength() const
+{
+	return Roads.Num() > 0 ? Roads[0].Length : 0.f;
+}
+
+float AApexTrack::GetDistanceAlongTrack(const FVector& WorldLoc) const
+{
+	if (Roads.Num() == 0)
+	{
+		return 0.f;
+	}
+	float BestMetric;
+	const int32 I = FindNearestSample(Roads[0], WorldLoc, BestMetric);
+	if (I == INDEX_NONE)
+	{
+		return 0.f;
+	}
+	float Result = ProjectToRoad(Roads[0], I, WorldLoc);
+	const float Lap = Roads[0].Length;
+
+	// On a shortcut? Use its monotonic main-distance mapping so progress never jumps backwards.
+	const FVector2D P2(WorldLoc);
+	for (int32 r = 1; r < Roads.Num(); ++r)
+	{
+		const FApexTrackRoad& R = Roads[r];
+		if (!R.Bounds.IsInside(P2))
+		{
+			continue;
+		}
+		float M;
+		const int32 J = FindNearestSample(R, WorldLoc, M);
+		if (J == INDEX_NONE || M >= BestMetric)
+		{
+			continue;
+		}
+		const FApexTrackSample& S = R.Samples[J];
+		if (FMath::Abs((float)FVector::DotProduct(WorldLoc - S.Location, S.Right)) > S.HalfWidth + 600.f)
+		{
+			continue;
+		}
+		const float Ds = ProjectToRoad(R, J, WorldLoc);
+		const float X = Ds / R.Spacing;
+		const int32 K0 = FMath::Clamp(FMath::FloorToInt(X), 0, R.Samples.Num() - 1);
+		const int32 K1 = FMath::Min(K0 + 1, R.Samples.Num() - 1);
+		const float A = FMath::Clamp(X - (float)K0, 0.f, 1.f);
+		float M0 = R.Samples[K0].MainDistance, M1 = R.Samples[K1].MainDistance;
+		if (M1 < M0 - Lap * 0.5f) { M1 += Lap; }
+		Result = WrapMain(FMath::Lerp(M0, M1, A));
+		BestMetric = M;
+	}
+	return Result;
+}
+
+FTransform AApexTrack::GetTransformAtDistance(float Distance, float LateralOffset) const
+{
+	if (Roads.Num() == 0)
+	{
+		return GetActorTransform();
+	}
+	return GetRoadTransform(0, Distance, LateralOffset);
+}
+
+FVector AApexTrack::GetRightVectorAtDistance(float Distance) const
+{
+	return Roads.Num() > 0 ? FrameAt(0, Distance).Right : GetActorRightVector();
+}
+
+float AApexTrack::GetWidthAtDistance(float Distance) const
+{
+	return Roads.Num() > 0 ? FrameAt(0, Distance).HalfWidth * 2.f : 1800.f;
+}
+
+float AApexTrack::GetLateralOffset(const FVector& WorldLoc) const
+{
+	if (Roads.Num() == 0)
+	{
+		return 0.f;
+	}
+	float M;
+	const int32 I = FindNearestSample(Roads[0], WorldLoc, M);
+	if (I == INDEX_NONE)
+	{
+		return 0.f;
+	}
+	const FFrame F = FrameAt(0, ProjectToRoad(Roads[0], I, WorldLoc));
+	return (float)FVector::DotProduct(WorldLoc - F.Location, F.Right);
+}
+
+bool AApexTrack::IsOffTrack(const FVector& WorldLoc) const
+{
+	if (Roads.Num() == 0)
+	{
+		return false;
+	}
+	auto OnRoad = [this, &WorldLoc](int32 r)
+	{
+		float M;
+		const int32 I = FindNearestSample(Roads[r], WorldLoc, M);
+		if (I == INDEX_NONE)
+		{
+			return false;
+		}
+		const FFrame F = FrameAt(r, ProjectToRoad(Roads[r], I, WorldLoc));
+		const FVector Rel = WorldLoc - F.Location;
+		const float Lat = FMath::Abs((float)FVector::DotProduct(Rel, F.Right));
+		const float H = (float)FVector::DotProduct(Rel, F.Up);
+		// A car-width of shoulder is fine; so is flying high over a jump. Dropping below the deck is not.
+		return Lat <= F.HalfWidth + 250.f && H > -600.f && H < 6000.f;
+	};
+	if (OnRoad(0))
+	{
+		return false;
+	}
+	const FVector2D P2(WorldLoc);
+	for (int32 r = 1; r < Roads.Num(); ++r)
+	{
+		if (Roads[r].Bounds.IsInside(P2) && OnRoad(r))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool AApexTrack::IsInNoRespawnZone(float Distance, float& OutZoneEnd) const
+{
+	const float Lap = GetLapLength();
+	for (const FVector2D& Z : NoRespawnZones)
+	{
+		if (InWrappedRange(Distance, (float)Z.X, (float)Z.Y, Lap))
+		{
+			OutZoneEnd = (float)Z.Y;
+			return true;
+		}
+	}
+	return false;
+}
+
+FTransform AApexTrack::GetRespawnTransform(float Distance) const
+{
+	if (Roads.Num() == 0)
+	{
+		return GetActorTransform();
+	}
+	float D = WrapMain(Distance);
+	float ZoneEnd = 0.f;
+	// Never respawn on a ramp or over a gap: move forward past it (a free jump is better than a failed one).
+	for (int32 Guard = 0; Guard < 4 && IsInNoRespawnZone(D, ZoneEnd); ++Guard)
+	{
+		D = WrapMain(ZoneEnd + 1000.f);
+	}
+	FTransform T = GetRoadTransform(0, D, 0.f);
+	T.AddToTranslation(T.GetRotation().GetUpVector() * 120.f);
+	return T;
+}
+
+FTransform AApexTrack::GetGridTransform(int32 SlotIndex) const
+{
+	if (Roads.Num() == 0)
+	{
+		return GetActorTransform();
+	}
+	const int32 Slot = FMath::Max(SlotIndex, 0);
+	const int32 Row = Slot / 2;
+	const int32 Col = Slot % 2;
+	const float Width = GetWidthAtDistance(0.f);
+	// Pole sits 9 m behind the line; rows every 10 m, right column staggered 5 m back.
+	const float D = -(900.f + Row * 1000.f + Col * 500.f);
+	const float Lat = (Col == 0 ? -1.f : 1.f) * Width * 0.22f;
+	FTransform T = GetRoadTransform(0, WrapMain(D), Lat);
+	T.AddToTranslation(T.GetRotation().GetUpVector() * 70.f);
+	return T;
+}
+
+int32 AApexTrack::GetNumCheckpoints() const
+{
+	return CheckpointDistances.Num() > 0 ? CheckpointDistances.Num() : NumCheckpoints;
+}
+
+float AApexTrack::GetCheckpointDistance(int32 Index) const
+{
+	if (CheckpointDistances.Num() == 0)
+	{
+		return 0.f;
+	}
+	return CheckpointDistances[((Index % CheckpointDistances.Num()) + CheckpointDistances.Num()) % CheckpointDistances.Num()];
+}
+
+float AApexTrack::GetRecommendedSpeedKmh(float Distance) const
+{
+	if (Roads.Num() == 0 || Roads[0].Samples.Num() == 0)
+	{
+		return 300.f;
+	}
+	const FApexTrackRoad& R = Roads[0];
+	const float X = WrapMain(Distance) / R.Spacing;
+	const int32 I0 = FMath::FloorToInt(X) % R.Samples.Num();
+	const int32 I1 = (I0 + 1) % R.Samples.Num();
+	return FMath::Lerp(R.Samples[I0].RecommendedKmh, R.Samples[I1].RecommendedKmh, X - FMath::FloorToFloat(X));
+}
+
+float AApexTrack::GetRacingLineOffset(float Distance) const
+{
+	if (Roads.Num() == 0 || Roads[0].Samples.Num() == 0)
+	{
+		return 0.f;
+	}
+	const FApexTrackRoad& R = Roads[0];
+	const float X = WrapMain(Distance) / R.Spacing;
+	const int32 I0 = FMath::FloorToInt(X) % R.Samples.Num();
+	const int32 I1 = (I0 + 1) % R.Samples.Num();
+	return FMath::Lerp(R.Samples[I0].RacingOffset, R.Samples[I1].RacingOffset, X - FMath::FloorToFloat(X));
+}
+
+bool AApexTrack::GetShortcutAhead(float Distance, float LookAhead, int32& OutShortcutIndex) const
+{
+	OutShortcutIndex = INDEX_NONE;
+	float Best = TNumericLimits<float>::Max();
+	for (int32 r = 1; r < Roads.Num(); ++r)
+	{
+		const float Ahead = WrapMain(Roads[r].BranchDistance - Distance);
+		if (Ahead <= LookAhead && Ahead < Best)
+		{
+			Best = Ahead;
+			OutShortcutIndex = Roads[r].ShortcutIndex;
+		}
+	}
+	return OutShortcutIndex != INDEX_NONE;
+}
+
+USplineComponent* AApexTrack::GetShortcutSpline(int32 Index) const
+{
+	return Shortcuts.IsValidIndex(Index) ? Shortcuts[Index].Get() : nullptr;
+}
+
+float AApexTrack::GetMinZ() const
+{
+	return Roads.Num() > 0 ? MinZ : GetActorLocation().Z;
+}
+
+const FApexTrackTheme& AApexTrack::GetTheme() const
+{
+	return Layout ? Layout->Theme : ApexTrackLayouts::GetAll()[0].Theme;
+}
+
+bool AApexTrack::IsJumpAhead(float Distance, float LookAhead) const
+{
+	const float Lap = GetLapLength();
+	const float D = WrapMain(Distance);
+	for (const FVector2D& Z : JumpZones)
+	{
+		if (InWrappedRange(D, (float)Z.X, (float)Z.Y, Lap) || WrapMain((float)Z.X - D) <= LookAhead)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+TArray<float> AApexTrack::GetTrafficLaneOffsets() const
+{
+	if (TrafficLanes.Num() > 0)
+	{
+		return TrafficLanes;
+	}
+	return { -600.f, -200.f, 200.f, 600.f };
+}
+
+bool AApexTrack::IsInJumpGap(float Distance) const
+{
+	const float Lap = GetLapLength();
+	for (const FVector2D& Z : GapZones)
+	{
+		if (InWrappedRange(Distance, (float)Z.X, (float)Z.Y, Lap))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+float AApexTrack::GetCeilingHeight(float Distance) const
+{
+	if (Roads.Num() == 0)
+	{
+		return 0.f;
+	}
+	const FFrame F = FrameAt(0, Distance);
+	return Roads[0].Samples[F.SampleIndex].bTunnel ? TunnelHeight : 0.f;
+}

@@ -1,0 +1,136 @@
+// NEON APEX — rival driver brain (system 4: race). Drives its owner AApexVehicle through the
+// vehicle's public input setters only. AI cars are unpossessed pawns; no AIController is used.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "ApexTypes.h"
+#include "ApexAIDriverComponent.generated.h"
+
+class AApexVehicle;
+class AApexTrack;
+class AApexRaceGameMode;
+class AApexTrafficManager;
+class USplineComponent;
+
+UCLASS(ClassGroup = (Apex), meta = (BlueprintSpawnableComponent))
+class NEONAPEX_API UApexAIDriverComponent : public UActorComponent
+{
+	GENERATED_BODY()
+public:
+	UApexAIDriverComponent();
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	/** Skill 0.85..1.05 (corner speed, braking point, line accuracy, nitro technique).
+	 *  Aggression 0..1 (takedown swipes, rams, traffic avoidance). PersonalOffset: cm added to the racing line. */
+	void SetPersonality(float InSkill, float InAggression, float InPersonalOffset);
+	/** Autopilot: used on the player's car after the finish line. No takedowns, no rubber band, no score forwarding. */
+	void SetAutopilot(bool bInAutopilot);
+	/** Hard cap on cruising speed (km/h), e.g. to keep a faster class car fair. 0 = no cap. */
+	void SetSpeedCapKmh(float InCapKmh) { SpeedCapKmh = InCapKmh; }
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float Skill = 0.95f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float Aggression = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float PersonalOffset = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float SpeedCapKmh = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bAllowShortcuts = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bAllowTakedowns = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bRubberBand = true;
+	/** Rubber band strength: +/- this fraction of top speed at RubberBandRange cm from the player. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandMax = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandRange = 40000.f;
+
+	// Read-only state (debug / HUD)
+	float GetTargetSpeedKmh() const { return TargetSpeedKmh; }
+	bool IsOnShortcut() const { return ActiveShortcut != INDEX_NONE; }
+	bool IsAttacking() const { return AttackTimer > 0.f; }
+	bool IsAutopilot() const { return bAutopilot; }
+
+private:
+	UFUNCTION() void HandleScoreEvent(EApexScoreEvent Event, float Value);
+	UFUNCTION() void HandleRespawned();
+
+	bool ResolveRefs();
+	void ApplyInputs(float Throttle, float Brake, float Steer, bool bHandbrake, bool bNitro);
+	void ResetDrivingState();
+
+	float WrapDist(float D) const;
+	float SignedWrapDist(float D) const;
+	float NormSkill() const { return FMath::Clamp((Skill - 0.85f) / 0.2f, 0.f, 1.f); }
+
+	/** Max speed (km/h) we can carry right now so we can still slow down for every corner within the braking horizon. */
+	float PlanSpeedKmh(float Dist, float SpeedCms) const;
+	/** Updates shortcut commitment; returns true and the pursuit target if following a shortcut. */
+	bool UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, FVector& OutTarget, float& OutSpeedCapKmh);
+	/** Lateral dodge (cm, track-right +) away from cars/traffic we are closing on. Also limits speed when boxed in. */
+	float ComputeAvoidance(const FVector& Loc, const FVector& Fwd, const FVector& Right, const FVector& Vel, float MyLateral, float HalfWidth, bool bIgnorePlayer, float& InOutTargetKmh);
+	/** Takedown logic against the player. Returns true and a lateral target when attacking. */
+	bool UpdateAttack(float DeltaTime, const FVector& Loc, const FVector& Fwd, const FVector& Right, float SpeedKmh, float MyLateral, float& OutLateral);
+	float ComputeRubberBand() const;   // -RubberBandMax..+RubberBandMax (+ = behind, go faster)
+	bool UpdateNitro(float DeltaTime, float SpeedKmh, float TargetKmh, float TopKmh, float AbsSteer, float RubberBand);
+	bool UpdateStuck(float DeltaTime, float SpeedKmh, float DesiredSteer, float Throttle, const FVector& Fwd, const FVector& TrackFwd);
+
+	UPROPERTY() TObjectPtr<AApexVehicle> Vehicle;
+	UPROPERTY() TObjectPtr<AApexTrack> Track;
+	TWeakObjectPtr<AApexRaceGameMode> GameMode;
+	TWeakObjectPtr<AApexTrafficManager> Traffic;
+	TWeakObjectPtr<USplineComponent> ShortcutSpline;
+
+	FRandomStream Rand;
+	bool bAutopilot = false;
+	bool bScoreBound = false;
+	bool bRespawnBound = false;
+	float TrafficRetryTimer = 0.f;
+
+	// Personality, rolled at BeginPlay
+	float ReactionTime = 0.2f;
+	float DriftLove = 0.5f;          // chance to drift a tight corner
+	float NitroEagerness = 0.5f;     // lower bar threshold before burning
+	float LineWanderPhase = 0.f;
+
+	// Driving state
+	float TargetSpeedKmh = 0.f;
+	float CurrentSteer = 0.f;
+	float AvoidOffset = 0.f;
+	float LifeTime = 0.f;
+
+	// Drift
+	float DriftPulseTimer = 0.f;
+	float DriftCooldown = 0.f;
+	bool bDriftCommitted = false;
+	int32 DriftDecisionSerial = -1;  // corner id we already rolled for
+
+	// Shortcut
+	int32 ActiveShortcut = INDEX_NONE;
+	int32 ConsideredShortcut = INDEX_NONE;
+	float ShortcutLength = 0.f;
+	float ShortcutExitDist = 0.f;    // main-spline distance where the shortcut rejoins
+
+	// Attack
+	float AttackTimer = 0.f;
+	float AttackCooldown = 4.f;
+	float AttackSide = 0.f;
+	bool bRamming = false;
+	float RamDecisionCooldown = 0.f;
+
+	// Nitro
+	bool bNitroOn = false;
+	float NitroBurstTime = 0.f;
+	bool bWaitingPerfect = false;
+	float PerfectWaitTime = 0.f;
+	float NitroCooldown = 0.f;
+
+	// Rubber band: eased top-speed multiplier pushed to the vehicle
+	float TopSpeedMult = 1.f;
+
+	// Stuck recovery
+	float StuckTimer = 0.f;
+	float ReverseTimer = 0.f;
+	float RecoverSteer = 0.f;
+	int32 ReverseAttempts = 0;
+	float GoodDrivingTimer = 0.f;
+	float WrongWayTimer = 0.f;
+};

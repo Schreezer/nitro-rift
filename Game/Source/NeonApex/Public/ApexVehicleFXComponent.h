@@ -1,0 +1,256 @@
+// NEON APEX - per-vehicle visual + feedback FX (system 2: FX & audio).
+//
+// Reads only the owning AApexVehicle's public state API and drives:
+//   - camera (player only): FOV 90 -> 110 with speed, +12 nitro kick, procedural noise shake (speed rumble,
+//     nitro shake, trauma), spring "kicks" (landing thump, takedown punch), slow FOV punches, steering lean,
+//     and a nitro pull-in along the arm. All camera offsets are applied as *deltas* on the camera's relative
+//     transform (on the spring-arm socket) and on top of whatever FOV the vehicle sets, so the vehicle's own
+//     camera modes are never overwritten;
+//   - post-process (player only) on the vehicle camera: motion blur by speed, chromatic aberration and
+//     vignette on nitro, bloom burst on Shockwave, desaturate punch on wreck, plus the optional
+//     M_Apex_SpeedPP blendable (SpeedAmount / NitroAmount);
+//   - lights: headlight spot(s), tail light + brake glow bars, accent underglow pulsing with nitro;
+//   - particles via UApexParticlePool: nitro flame cones + embers, tire smoke, sparks (hits, scrapes,
+//     hard landings), shockwave rings, debris, landing dust, speed streaks; and skid marks;
+//   - one-shot sounds via ApexSfx for every score event, nitro ignition, landings, crashes.
+// AI cars get lights and (cheaper, distance-culled) particles only.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "ApexTypes.h"
+#include "ApexSfx.h"
+#include "ApexVehicleFXComponent.generated.h"
+
+class AApexVehicle;
+class UApexParticlePool;
+class UCameraComponent;
+class USpringArmComponent;
+class USpotLightComponent;
+class UPointLightComponent;
+class UStaticMeshComponent;
+class UStaticMesh;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UPrimitiveComponent;
+class APlayerCameraManager;
+struct FHitResult;
+
+/** Per-frame snapshot of the owning vehicle's state (internal to UApexVehicleFXComponent). */
+struct FApexFXFrame
+{
+	FVector Location = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;
+	FVector Fwd = FVector::ForwardVector;
+	FVector Right = FVector::RightVector;
+	FVector Up = FVector::UpVector;
+	FTransform ActorXf = FTransform::Identity;
+	float SpeedKmh = 0.f;
+	float SpeedCms = 0.f;
+	float ForwardKmh = 0.f;
+	float SpeedFrac = 0.f;
+	float Throttle = 0.f;
+	float Steering = 0.f;
+	float NitroAmount = 0.f;
+	float GroundZ = -1.0e9f;
+	float ListenerDistance = 0.f;
+	EApexNitroTier Tier = EApexNitroTier::Off;
+	bool bAirborne = false;
+	bool bWrecked = false;
+	bool bGhosted = false;
+	bool bDrifting = false;
+	bool bBurning = false;
+	bool bPreview = false;
+	bool bNear = true;
+};
+
+UCLASS(ClassGroup = (Apex), meta = (BlueprintSpawnableComponent))
+class NEONAPEX_API UApexVehicleFXComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UApexVehicleFXComponent();
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	// ---- Optional hooks for other systems (additions; not required by the contract) ----
+
+	/** Add camera trauma 0..1 (shake grows with trauma^2). Player car only. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|FX")
+	void AddCameraTrauma(float Amount);
+
+	/** Slow, springy FOV punch in degrees (negative = zoom in). Player car only. */
+	UFUNCTION(BlueprintCallable, Category = "Apex|FX")
+	void AddFovPunch(float Degrees);
+
+	/** Spark burst at a world location. Strength01 scales count and speed. */
+	void SpawnSparks(const FVector& Location, const FVector& Normal, float Strength01);
+
+	// ---- Camera tuning ----
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SpeedFovAdd = 20.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroFovKick = 12.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SpeedRumbleCm = 1.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroShakeCm = 2.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float TraumaShakeCm = 13.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float TraumaRollDeg = 3.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float TraumaDecayPerSec = 1.5f;
+	/** Fraction of the arm length the camera pulls in toward the car at full nitro. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroPullInFraction = 0.08f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SteerLeanDeg = 1.6f;
+
+	// ---- Post-process tuning ----
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|PostProcess") float BloomBaseline = 0.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|PostProcess") float BloomBurstAdd = 6.f;
+
+	// ---- Lights (candelas) ----
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float HeadlightCandela = 3200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float HeadlightRadius = 5000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowCandela = 60.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowRadius = 420.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleCandela = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeCandela = 45.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleGlow = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeGlow = 50.f;
+
+	// ---- Particles ----
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float SmokeRatePerWheel = 30.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float FlameEmberRate = 55.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float StreakRate = 70.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float SkidMarkLife = 9.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float SkidMarkWidth = 26.f;
+	/** AI cars farther than this from the active camera skip continuous particle emission. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float AIDetailDistance = 9000.f;
+	/** AI one-shot sounds farther than this are not played. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Audio") float AIAudibleDistance = 8000.f;
+
+private:
+	UFUNCTION() void HandleScoreEvent(EApexScoreEvent Event, float Value);
+	UFUNCTION() void HandleWrecked(AActor* ByWhom);
+	UFUNCTION() void HandleRespawned();
+	UFUNCTION() void HandleBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+
+	void Build();
+	void Teardown();
+	void GatherFrameState(float Dt);
+	void UpdateLights(float Dt);
+	void UpdateFlames(float Dt);
+	void UpdateTires(float Dt);
+	void UpdateStreaks(float Dt);
+	void UpdateCamera(float Dt);
+	void UpdatePostProcess(float Dt);
+
+	void OnLanded(float AirTime);
+	void OnNitroTierChanged(EApexNitroTier OldTier, EApexNitroTier NewTier);
+	void TriggerShockwaveFX();
+	void TriggerPerfectFX();
+	void TriggerTakedownFX(float Strength);
+	void TriggerWreckFX();
+	void SpawnFlameBurst(int32 Count, float SpeedScale);
+	void SpawnDebris(int32 Count, const FVector& Origin, float Speed);
+	void SpawnRing(UApexParticlePool* Pool, int32 Segments, float Speed, float Thickness, float HeightOffset, float Life);
+	void PlaySfx(EApexSfx Type, float Volume);
+
+	UStaticMeshComponent* MakeMeshPart(UStaticMesh* Mesh, UMaterialInterface* Material, FName Name);
+	FLinearColor GetFlameColor(EApexNitroTier Tier, bool bCore) const;
+	FVector ExhaustWorld(int32 Index) const;
+
+	// ---- cached references ----
+	UPROPERTY(Transient) TObjectPtr<AApexVehicle> Vehicle;
+	UPROPERTY(Transient) TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY(Transient) TObjectPtr<USpringArmComponent> SpringArm;
+	TWeakObjectPtr<APlayerCameraManager> CachedCameraManager;
+
+	// ---- pools ----
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> FlamePool;
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SmokePool;
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SparkPool;
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> DebrisPool;
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> StreakPool;
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SkidPool;
+
+	// ---- lights / meshes ----
+	UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> Headlights;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> Underglow;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> TailLight;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> BrakeBars;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> FlameCones;   // [outer L, outer R, (core L, core R)]
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BrakeMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FlameMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FlameCoreMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SpeedPPMID;
+
+	// ---- build info ----
+	bool bBuilt = false;
+	bool bBuiltAsPlayer = false;
+	bool bTouchedPostProcess = false;
+	FName BuiltSpecId;
+	FVector BuiltExtent = FVector::ZeroVector;
+	FLinearColor BuiltPaint = FLinearColor::Black;
+	FLinearColor Accent = FLinearColor(0.f, 0.9f, 1.f);
+	float HalfL = 230.f, HalfW = 100.f, HalfH = 57.f, BottomZ = -57.f;
+	FVector ExhaustLocal[2] = { FVector::ZeroVector, FVector::ZeroVector };
+
+	// ---- per-frame snapshot of vehicle state ----
+	FApexFXFrame F;
+
+	// ---- transitions ----
+	bool bWasAirborne = false;
+	bool bWasWrecked = false;
+	float MaxAirTime = 0.f;
+	EApexNitroTier PrevTier = EApexNitroTier::Off;
+	EApexNitroTier LastFlameTier = EApexNitroTier::Off;
+	bool bConesVisible = false;
+	float PrevForwardKmh = 0.f;
+
+	// ---- effect state ----
+	float Time = 0.f;
+	float NitroBlend = 0.f;       // 0..1.6 eased nitro intensity (camera / PP)
+	float ShockFlash = 0.f;       // 1 -> 0 after a Shockwave
+	float PerfectFlash = 0.f;     // 1 -> 0 after a Perfect nitro
+	float BloomBurst = 0.f;
+	float WreckDesat = 0.f;
+	float BrakeLevel = 0.f;
+	float LastBrakeGlow = -1.f;
+	float LastTailIntensity = -1.f;
+	float LastUnderglowIntensity = -1.f;
+	bool bUnderglowTinted = false;
+	float LastHeadlightIntensity = -1.f;
+	float LastSpeedPP = -1.f;
+	float LastNitroPP = -1.f;
+	float SparkBudget = 40.f;
+	double LastShockwaveFXTime = -100.0;
+	double LastPerfectFXTime = -100.0;
+	double LastWreckFXTime = -100.0;
+	double LastCrashSfxTime = -100.0;
+	double LastSlipstreamSfxTime = -100.0;
+
+	// camera
+	float Trauma = 0.f;
+	float FovAdd = 0.f;
+	float FovPunch = 0.f;
+	float FovPunchVel = 0.f;
+	float FovBase = 90.f;
+	float LastWrittenFov = -1.f;
+	bool bHaveFovBase = false;
+	FVector KickOffset = FVector::ZeroVector;
+	FVector KickVel = FVector::ZeroVector;
+	FVector CamBaseLoc = FVector::ZeroVector;
+	FRotator CamBaseRot = FRotator::ZeroRotator;
+	FVector LastCamLoc = FVector::ZeroVector;
+	FRotator LastCamRot = FRotator::ZeroRotator;
+	bool bHaveCamBase = false;
+	float SteerLean = 0.f;
+
+	// emitters
+	float SmokeAccum[4] = { 0.f, 0.f, 0.f, 0.f };
+	float FlameAccum = 0.f;
+	float StreakAccum = 0.f;
+	bool bSkidActive[4] = { false, false, false, false };
+	FVector SkidLast[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
+	int32 FlameExhaustToggle = 0;
+
+	FRandomStream Rand;
+};
