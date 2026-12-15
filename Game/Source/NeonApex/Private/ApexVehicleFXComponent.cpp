@@ -3,6 +3,8 @@
 #include "ApexParticlePool.h"
 #include "ApexCatalog.h"
 #include "ApexSfx.h"
+#include "ApexTrack.h"
+#include "EngineUtils.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -327,8 +329,30 @@ void UApexVehicleFXComponent::Build()
 		return true;
 	};
 
+	// Day tracks: AI headlights and underglow are invisible in sunlight but each one is a full deferred light pass
+	// (one AI headlight measured 8 ms of GPU at the canyon). AI cars get local lights only at night, and fade
+	// them out with distance there.
+	bool bNightTrack = true;
+	if (UWorld* World = GetWorld())
+	{
+		TActorIterator<AApexTrack> TrackIt(World);
+		if (TrackIt)
+		{
+			bNightTrack = TrackIt->GetTheme().bNight;
+		}
+	}
+	const bool bAILights = bNightTrack;
+	auto LimitAILight = [bPlayer](ULocalLightComponent* L)
+	{
+		if (!bPlayer)
+		{
+			L->MaxDrawDistance = 9000.f;
+			L->MaxDistanceFadeRange = 2500.f;
+		}
+	};
+
 	const float HeadZ = BottomZ + HalfH * 0.9f;
-	const int32 NumHeadlights = bPlayer ? 2 : 1;
+	const int32 NumHeadlights = bPlayer ? 2 : (bAILights ? 1 : 0);
 	for (int32 i = 0; i < NumHeadlights; ++i)
 	{
 		USpotLightComponent* Spot = NewObject<USpotLightComponent>(Owner, MakeUniqueObjectName(Owner, USpotLightComponent::StaticClass(), TEXT("FX_Headlight")));
@@ -360,17 +384,22 @@ void UApexVehicleFXComponent::Build()
 		Spot->SetLightColor(GHeadlightColor);
 		Spot->SetIntensity(HeadlightCandela * (bPlayer ? 1.f : 1.4f));
 		Spot->SetVolumetricScatteringIntensity(bPlayer ? 1.5f : 0.6f);
-		SetupLight(Spot, Loc, Rot, bPlayer ? HeadlightRadius : HeadlightRadius * 0.7f);
+		LimitAILight(Spot);
+		SetupLight(Spot, Loc, Rot, bPlayer ? (bNightTrack ? HeadlightRadius : HeadlightRadius * 0.5f) : HeadlightRadius * 0.7f);
 		Headlights.Add(Spot);
 	}
 
-	Underglow = NewObject<UPointLightComponent>(Owner, MakeUniqueObjectName(Owner, UPointLightComponent::StaticClass(), TEXT("FX_Underglow")));
-	Underglow->SetLightColor(Accent);
-	Underglow->SetIntensity(UnderglowCandela);
-	Underglow->SetSourceRadius(HalfW * 0.6f);
-	Underglow->SetSoftSourceRadius(HalfL * 0.5f);
-	Underglow->SetVolumetricScatteringIntensity(0.f);
-	SetupLight(Underglow, FVector(0.f, 0.f, BottomZ - 6.f), FRotator::ZeroRotator, bPlayer ? UnderglowRadius : UnderglowRadius * 0.8f);
+	if (bPlayer || bAILights)
+	{
+		Underglow = NewObject<UPointLightComponent>(Owner, MakeUniqueObjectName(Owner, UPointLightComponent::StaticClass(), TEXT("FX_Underglow")));
+		Underglow->SetLightColor(Accent);
+		Underglow->SetIntensity(UnderglowCandela);
+		Underglow->SetSourceRadius(HalfW * 0.6f);
+		Underglow->SetSoftSourceRadius(HalfL * 0.5f);
+		Underglow->SetVolumetricScatteringIntensity(0.f);
+		LimitAILight(Underglow);
+		SetupLight(Underglow, FVector(0.f, 0.f, BottomZ - 6.f), FRotator::ZeroRotator, bPlayer ? UnderglowRadius : UnderglowRadius * 0.8f);
+	}
 
 	if (bPlayer)
 	{

@@ -16,6 +16,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Engine/EngineTypes.h"
 #include "ApexTrackLayouts.h"
 #include "ApexEnvironment.generated.h"
 
@@ -96,4 +97,7 @@ private:
 	bool bMapHasSkyLight = false;
 	bool bMapHasFog = false;
 	bool bSkyLightFromCubemap = false;
+	FTimerHandle SkyFreezeTimer;
+
+	void ScheduleStaticSkyCapture(const FApexTrackTheme& T);
 };

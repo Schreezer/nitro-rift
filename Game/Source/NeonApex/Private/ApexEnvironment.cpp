@@ -18,6 +18,7 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/Scene.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/StaticMesh.h"
@@ -47,6 +48,11 @@ namespace ApexEnvLocal
 	TAutoConsoleVariable<int32> CVarMoonShadows(
 		TEXT("apex.World.MoonShadows"), 0,
 		TEXT("Night themes: 1 = the moon casts (virtual) shadows, 0 = off (default; the neon does the lighting and VSM time goes to the city)."),
+		ECVF_Default);
+
+	TAutoConsoleVariable<int32> CVarStaticSkyCapture(
+		TEXT("apex.World.StaticSkyCapture"), 1,
+		TEXT("Day themes: 1 = capture the sky light once after the world spawns (default), 0 = real-time capture every frame."),
 		ECVF_Default);
 }
 using namespace ApexEnvLocal;   // named (not anonymous) so unity builds cannot clash with other files' helpers
@@ -166,6 +172,10 @@ void AApexEnvironment::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		PostVolume->Destroy();
 	}
 	PostVolume = nullptr;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SkyFreezeTimer);
+	}
 	bBeganPlay = false;
 	Super::EndPlay(EndPlayReason);
 }
@@ -256,6 +266,37 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 		}
 	}
 	ApplyWorldSky(Theme);
+	ScheduleStaticSkyCapture(Theme);
+}
+
+void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
+{
+	UWorld* World = GetWorld();
+	if (!World || !SkyLight || bMapHasSkyLight)
+	{
+		return;
+	}
+	World->GetTimerManager().ClearTimer(SkyFreezeTimer);
+	// Day tracks have a fixed sun, so a real-time capture every frame (~3 ms of sky + cloud rendering on the M1 Max)
+	// buys nothing. Keep it on while the world finishes spawning, then capture once and stop. Night tracks keep
+	// real-time capture (or the cubemap): their dome mesh sits inside the classic capture's sky distance.
+	if (T.bNight || bSkyLightFromCubemap || CVarStaticSkyCapture.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	if (!SkyLight->bRealTimeCapture)
+	{
+		SkyLight->SetRealTimeCapture(true);
+	}
+	World->GetTimerManager().SetTimer(SkyFreezeTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		if (SkyLight && !bSkyLightFromCubemap)
+		{
+			SkyLight->SetRealTimeCapture(false);
+			SkyLight->RecaptureSky();
+			UE_LOG(LogApex, Log, TEXT("ApexEnvironment: day sky light captured once (real-time capture off)."));
+		}
+	}), 2.5f, false);
 }
 
 void AApexEnvironment::ApplyLight(const FApexTrackTheme& T)
@@ -356,7 +397,8 @@ void AApexEnvironment::ApplyClouds(const FApexTrackTheme& T)
 	Clouds->SetLayerBottomAltitude(6.f);              // km    UE-API-CHECK: cloud layer setters (km units)
 	Clouds->SetLayerHeight(4.f);                       // km
 	Clouds->SetTracingMaxDistance(50.f);              // km
-	Clouds->SetViewSampleCountScale(0.75f);           // cheaper; the layer is far away
+	Clouds->SetViewSampleCountScale(0.5f);            // cheaper; the layer is far away and thin (was 4 ms at 0.75)
+	Clouds->SetReflectionViewSampleCountScale(0.25f); // sky light / reflection captures
 	Clouds->SetShadowViewSampleCountScale(0.5f);
 }
 

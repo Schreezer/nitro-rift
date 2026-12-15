@@ -577,7 +577,7 @@ void AApexWorldLife::InitLightPool()
 {
 	using namespace ApexLifeTuning;
 	const int32 Wanted = FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights);
-	PoolSize = bNight ? Wanted : FMath::Min(8, Wanted);
+	PoolSize = bNight ? Wanted : 0;   // day: invisible in sunlight, ~3 ms of deferred light passes at the canyon
 	AnchorState.Init(0, WorldAnchors.Lights.Num());
 	if (WorldAnchors.Lights.Num() == 0)
 	{
@@ -636,7 +636,7 @@ void AApexWorldLife::TickLightPool(float Dt, const FVector& CamLoc, const FVecto
 	if (bRescore)
 	{
 		const int32 Wanted = FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights);
-		const int32 Active = FMath::Min(PoolLights.Num(), bNight ? Wanted : FMath::Min(8, Wanted));
+		const int32 Active = FMath::Min(PoolLights.Num(), bNight ? Wanted : 0);
 
 		// Score every anchor near the camera: Priority / (1 + d / 50 m) * (1 + 0.5 * dot(fwd, dir)).
 		ScoreScratch.Reset();
