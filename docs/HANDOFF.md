@@ -35,11 +35,13 @@ All agent work stopped at 10:12 IST for the hard stop. The editor build compiles
 ## Next, in order
 
 1. **Re-run content setup:** `scripts/editor_lock.sh <UnrealEditor-Cmd> Game/NeonApex.uproject -run=pythonscript -script=$PWD/Game/Content/Python/apex_setup.py ... -AllowCommandletRendering "-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=False"` (full command in README.md). Check for `APEX_SETUP: OK` and 0 unbound slots.
-2. **Finish the canyon kit:**
-   - Import every group the asset thread has marked ready in `assets-src/MANIFEST.md`. As of 10:00: sky, boulders, flora, cliffs, formations, mesas, ground, roadside, plus setpieces f33705d.
-   - Build `apex_canyon_materials.py` per `assets-src/environment/canyon/materials/README.md` once canyon/materials passes review (the varnish streak fix was in re-review).
-   - Replace the procedural mesas, cliffs and hoodoos with the kit.
-   - Groups that were not ready at the stop (backdrop, tunnel, bridges, vfx, solar, roadcuts, outpost, racecamp) are listed in MANIFEST.md's "Unfinished" table. Do not import them until they pass review.
+2. **Finish the canyon kit.** The asset thread's final status (10:18 IST): assets-src is clean at commit 6667f9d.
+   - **Ready set:** materials, mesas, cliffs, formations, boulders, ground, flora, sky, roadside, solar. Setpieces f33705d is already imported.
+   - **Re-import canyon/materials.** It passed its 4th review, and the 12 m streak repeat is gone. Strata textures are now 4096×2048 covering 42×12 m, varnish 4096×1024 covering 34×12 m. New params: StrataTileU 4200, VarnishTileU 3400, VarnishOffset 150, DetailOffset 100, StrataTopU 0.2777.
+   - **Far rock material:** materials.json adds `M_Canyon_Rock_Far`, a 10-sample variant for use beyond about 150–200 m.
+   - **Build `apex_canyon_materials.py`** per `assets-src/environment/canyon/materials/README.md`, then replace the procedural mesas, cliffs and hoodoos with the kit.
+   - **canyon/solar:** power tower, heliostats, PV rows, switch yard, pylons, plus an authored jump-gateway truss with sockets at the tower bases. It can replace the procedural SolarGate banner.
+   - **Parked, do not import:** backdrop, tunnel, roadcuts, bridges, outpost, vfx (fixes committed but not re-reviewed) and racecamp (failed review). MANIFEST.md lists them under "Unfinished (not passed review, do not import)".
 3. **Make the steam visible:** debug plume, material, cull distance. Then re-measure harbor fps on a quiet machine (target 60 avg, 1% low 45).
 4. **AI:** canyon start-area rear-ends (300–470 m); the autoplay player car causes many wrecks.
 5. **Audio:** check what the stopped agent left in place, then finish engine layers, nitro, impacts and the original music loop.
