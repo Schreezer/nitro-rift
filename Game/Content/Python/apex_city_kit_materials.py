@@ -267,6 +267,8 @@ else if (kind < 2.5)
 	c = Ticker.SampleGrad(TickerSampler, float2(UV.x + Time * TickerSpeed, UV.y), du, dv).rgb;
 }
 // kind 3: no clip, the mask alone shapes the light (holo cone).
+// Contrast > 1 deepens the clip's darks against its highlights (additive holo cards over lit facades).
+c = pow(max(c, float3(0.0, 0.0, 0.0)), Contrast);
 if (MaskMode < 0.5)
 {
 	// RGB sub-pixel LED mask (16 x 16 LEDs per tile) at LEDPitch cm, faded out with distance.
@@ -486,6 +488,7 @@ def kit_screen_graph(ctx, mat, w, additive):
         ("ScanCount", w.scalar("ScanCount", 180.0)),
         ("ScanSpeed", w.scalar("ScanSpeed", 0.0)),
         ("FlickerAmount", w.scalar("FlickerAmount", 0.0)),
+        ("Contrast", w.scalar("Contrast", 1.0)),
         ("Color", w.vector("Color", (1.0, 1.0, 1.0))),
         ("Strength", w.scalar("EmissiveStrength", 8.0)),
         ("Opacity", w.scalar("Opacity", 1.0)),
@@ -591,10 +594,13 @@ def wneon(name, group, color, strength, etex=None, blink=0.0, duty=0.5, low=0.05
 
 def kscreen(name, group, wide=None, tall=None, kind=-1.0, pick=-1.0, strength=8.0, additive=False, mask=None,
             mask_mode=None, mask_pan=0.0, color=(1.0, 1.0, 1.0), opacity=1.0, flicker=0.0, scan=0.08,
-            scan_speed=0.0, led_pitch=6.0):
+            scan_speed=0.0, led_pitch=6.0, contrast=1.0, scan_count=None):
     """wide / tall: lists of flipbook names (up to 4 / 2); configs come from FLIPBOOKS."""
     s = {"Kind": kind, "Pick": pick, "EmissiveStrength": strength, "Opacity": opacity, "FlickerAmount": flicker,
-         "ScanAmount": scan, "ScanSpeed": scan_speed, "MaskPanU": mask_pan, "LEDPitch": led_pitch}
+         "ScanAmount": scan, "ScanSpeed": scan_speed, "MaskPanU": mask_pan, "LEDPitch": led_pitch,
+         "Contrast": contrast}
+    if scan_count is not None:
+        s["ScanCount"] = scan_count
     v = {"Color": color}
     t = {}
     if wide:
@@ -648,8 +654,11 @@ def mi_specs():
         kscreen(n("M_Screen", SIGN), SIGN, wide=list(WIDE_POOL), tall=list(TALL_POOL), strength=8.0),
         kscreen(n("M_HoloCard", SIGN), SIGN, wide=["T_Screen_Waves_E", "T_Screen_Bassline_E", "T_Screen_Waves_E",
                                                     "T_Screen_GlyphRain_E"],
-                kind=0.0, strength=3.0, additive=True, mask="T_HoloPanel_M", mask_mode=1.0,
-                color=(0.55, 0.95, 1.0), opacity=0.55, flicker=0.3, scan=0.25, scan_speed=4.0),
+                # Additive over lit facades: at 3.0 x 55 % the card washed out. Brighter, with a contrast curve so the
+                # clip's darks stay see-through and its highlights pop; coarser, deeper scanlines keep it a hologram.
+                kind=0.0, strength=7.0, additive=True, mask="T_HoloPanel_M", mask_mode=1.0,
+                color=(0.45, 0.92, 1.0), opacity=0.9, flicker=0.25, scan=0.4, scan_count=110.0, scan_speed=4.0,
+                contrast=1.6),
         kscreen(n("M_HoloCone", SIGN), SIGN, kind=3.0, strength=2.5, additive=True, mask="T_HoloCone_M",
                 mask_mode=1.0, mask_pan=0.05, color=AWM.lin("#19E6FF"), flicker=0.2, scan=0.2, scan_speed=3.0),
         wneon(n("M_HoloEmitter", SIGN), SIGN, AWM.lin("#19E6FF"), 25.0),

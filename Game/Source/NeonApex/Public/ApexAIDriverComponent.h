@@ -48,6 +48,13 @@ public:
 	bool IsOnShortcut() const { return ActiveShortcut != INDEX_NONE; }
 	bool IsAttacking() const { return AttackTimer > 0.f; }
 	bool IsAutopilot() const { return bAutopilot; }
+	/** This tick's main-spline distance and lateral offset (cm), shared so rivals can place us without a spline query. */
+	bool GetTrackPos(float& OutDist, float& OutLateral) const
+	{
+		OutDist = LastDist;
+		OutLateral = LastLateral;
+		return bTrackPosValid;
+	}
 
 private:
 	UFUNCTION() void HandleScoreEvent(EApexScoreEvent Event, float Value);
@@ -63,15 +70,20 @@ private:
 	float WrapDist(float D) const;
 	float SignedWrapDist(float D) const;
 	float NormSkill() const { return FMath::Clamp((Skill - 0.85f) / 0.2f, 0.f, 1.f); }
+	/** Lap index (0 = first lap) of this car, or INDEX_NONE before the line / without a game mode. */
+	int32 GetLapIndex() const;
+	/** -ApexAutoplay's autopilot on the player car while the race is still on (not the post-finish victory lap). */
+	bool IsRacingAutoplay() const;
 
 	/** Max speed (km/h) we can carry right now so we can still slow down for every corner within the braking horizon. */
 	float PlanSpeedKmh(float Dist, float SpeedCms) const;
 	/** Updates shortcut commitment; returns true and the pursuit target if following a shortcut. */
 	bool UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, float MainLateral, float MainHalfWidth, FVector& OutTarget, float& OutSpeedCapKmh);
 	/** True while a main-road ramp (big jump, roll, kicker, set-piece launch line) is close ahead or under us; OutLateral = the line to hold (centre, or clear beside rolls / kickers). */
-	bool FindRampLine(float Dist, float SpeedCms, float& OutLateral) const;
+	bool FindRampLine(float Dist, float SpeedCms, float& OutLateral, bool& bOutBigJump) const;
 	/** Lateral dodge (cm, track-right +) away from cars/traffic we are closing on. Also limits speed when boxed in. */
-	float ComputeAvoidance(const FVector& Loc, const FVector& Fwd, const FVector& Right, const FVector& Vel, float MyLateral, float HalfWidth, bool bIgnorePlayer, float& InOutTargetKmh);
+	float ComputeAvoidance(const FVector& Loc, const FVector& Fwd, const FVector& Right, const FVector& Vel, float MyDist, float MyLateral, float HalfWidth,
+		const FVector& TrackFwd, bool bIgnorePlayer, bool bHoldLine, float GapTime, float& InOutTargetKmh);
 	/** Takedown logic against the player. Returns true and a lateral target when attacking. */
 	bool UpdateAttack(float DeltaTime, const FVector& Loc, const FVector& Fwd, const FVector& Right, float SpeedKmh, float MyLateral, float& OutLateral);
 	float ComputeRubberBand() const;   // -RubberBandMax..+RubberBandMax (+ = behind, go faster)
@@ -100,7 +112,14 @@ private:
 	float TargetSpeedKmh = 0.f;
 	float CurrentSteer = 0.f;
 	float AvoidOffset = 0.f;
+	// Lateral band (track offsets, cm) we may steer into this tick without squeezing a rival beside us or one closing
+	// from behind; set by ComputeAvoidance.
+	float LatMinAllowed = -BIG_NUMBER;
+	float LatMaxAllowed = BIG_NUMBER;
 	float LifeTime = 0.f;
+	float LastDist = 0.f;
+	float LastLateral = 0.f;
+	bool bTrackPosValid = false;
 
 	// Drift
 	float DriftPulseTimer = 0.f;
@@ -143,6 +162,7 @@ private:
 	int32 TraceCount = 0;
 	float TraceTimer = 0.f;
 	bool bWreckLog = false;
+	bool bAutoplayFlag = false;     // -ApexAutoplay on the command line (the director's test autopilot)
 	bool bWreckBound = false;
 	float LastThrottle = 0.f;
 	float LastBrake = 0.f;
@@ -154,4 +174,5 @@ private:
 	int32 ReverseAttempts = 0;
 	float GoodDrivingTimer = 0.f;
 	float WrongWayTimer = 0.f;
+	float OutsideWallTimer = 0.f;   // grounded beyond the main road's wall line, not on a shortcut
 };

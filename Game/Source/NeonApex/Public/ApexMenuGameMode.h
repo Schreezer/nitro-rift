@@ -1,7 +1,8 @@
 // NEON APEX — front-end game mode for /Game/Maps/MainMenu (system 5: UI).
-// Builds a showroom from code (turntable, neon rings, spotlights, camera), parks the selected car on the
+// Builds a showroom from code (turntable, neon rings, softbox + rim lights, camera), parks the selected car on the
 // turntable, and shows the Slate menu stack (SApexMenuRoot). The garage drives the turntable through
-// FOnApexGaragePreview.
+// FOnApexGaragePreview. The camera is fitted to each car's turntable footprint (MeasureCar), so every car stays
+// fully in frame, clear of the menu panel, at any turntable angle.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -33,10 +34,10 @@ public:
 	/** Show this car + paint on the turntable (no-op if it is already showing). */
 	void PreviewCar(int32 CarIndex, const FLinearColor& Paint);
 
-	/** Turntable spin, deg/s. */
-	UPROPERTY(EditDefaultsOnly, Category = "Showroom") float TurntableSpeed = 14.f;
-	/** Spin kick when a new car drops in, deg/s (decays back to TurntableSpeed). */
-	UPROPERTY(EditDefaultsOnly, Category = "Showroom") float SwapSpinSpeed = 260.f;
+	/** Turntable spin, deg/s. Kept slow: fast turns smear wheels and the floor reflection (TSR / Lumen history). */
+	UPROPERTY(EditDefaultsOnly, Category = "Showroom") float TurntableSpeed = 8.f;
+	/** Yaw a newly shown car starts at: nose to the left of frame in a front three-quarter view. */
+	UPROPERTY(EditDefaultsOnly, Category = "Showroom") float HeroYaw = -6.f;
 
 private:
 	void BuildShowroom();
@@ -45,6 +46,10 @@ private:
 	void SpawnPreviewCar(int32 CarIndex, const FLinearColor& Paint);
 	void GroundCar(AApexVehicle* Car) const;
 	void PoseImportedCar(AApexVehicle* Car) const;
+	/** Showroom-only tuning of the car's own lights (dimmer underglow and headlights than on the track). */
+	void StyleShowroomCar(AApexVehicle* Car) const;
+	/** Measures the volume the car sweeps on the turntable (radius around its pivot, height) for camera fitting. */
+	void MeasureCar(AApexVehicle* Car);
 	void UpdateCamera(float DeltaSeconds, bool bSnap);
 	void HandleScreenChanged(EApexMenuScreen Screen);
 	void QuitGame();
@@ -52,6 +57,9 @@ private:
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, const FVector& Location, const FRotator& Rotation, const FVector& Scale, UMaterialInterface* Material, bool bCollide);
 	void AddSpotLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float OuterConeDeg, bool bShadows);
 	void AddPointLight(const FVector& Location, const FLinearColor& Color, float IntensityCd, float Radius);
+	/** Shadowless soft box (rect light) aimed at Target. */
+	void AddRectLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float Width, float Height, float BarnDoorDeg);
+	float GetViewAspect() const;
 
 	UPROPERTY(Transient) TObjectPtr<AActor> Showroom;
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> ShowroomCamera;
@@ -67,7 +75,16 @@ private:
 	int32 ShownCarIndex = INDEX_NONE;
 	FLinearColor ShownPaint = FLinearColor::Transparent;
 	float CurrentYawSpeed = 0.f;
-	float CarYaw = 30.f;
+	float CarYaw = -6.f;
+
+	// Turntable footprint of the shown car (MeasureCar): radius it sweeps around the pivot, its height and the
+	// world Z of its vertical centre. Eased so the camera glides between cars of different sizes.
+	float CarFitRadius = 260.f;
+	float CarFitHeight = 130.f;
+	float CarFitCenterZ = 80.f;
+	float ShownFitRadius = 260.f;
+	float ShownFitHeight = 130.f;
+	float ShownFitCenterZ = 80.f;
 	double ShowroomTime = 0.0;
 
 	// Camera rig (eased toward a per-screen preset).

@@ -343,15 +343,24 @@ public:
 		// --- Menu glass: left-weighted gradient, wider on the track screen ---
 		if (PanelAmt > 0.01f)
 		{
+			// One smooth gradient (overlapping slices left dark seams every 25 px that read as vertical stripes).
 			const float PanelW = W * FMath::Lerp(0.46f, 1.0f, WideAmt);
-			const int32 Slices = 36;
-			const float SliceW = PanelW / float(Slices);
-			for (int32 i = 0; i < Slices; ++i)
+			const int32 NumStops = 24;
+			TArray<FSlateGradientStop> Stops;
+			Stops.Reserve(NumStops + 1);
+			for (int32 i = 0; i <= NumStops; ++i)
 			{
-				const float X01 = float(i) / float(Slices);
+				const float X01 = float(i) / float(NumStops);
 				const float Falloff = 1.f - ApexUI::EaseInOut((X01 - FMath::Lerp(0.5f, 0.85f, WideAmt)) / FMath::Lerp(0.5f, 0.15f, WideAmt));
 				const float Alpha = FMath::Lerp(0.88f, 0.8f, WideAmt) * FMath::Clamp(Falloff, 0.f, 1.f) * PanelAmt;
-				PaintRect(Out, LayerId, G, SliceW * float(i), 0.f, SliceW + 1.f, H, ApexUI::WithAlpha(Navy, Alpha));
+				Stops.Add(FSlateGradientStop(FVector2f(X01 * PanelW, 0.f), ApexUI::WithAlpha(Navy, Alpha)));
+			}
+			if (PanelW > 1.f && H > 1.f)
+			{
+				// Orient_Vertical: the colour changes along X (vertical iso-lines).
+				FSlateDrawElement::MakeGradient(Out, LayerId,
+					G.ToPaintGeometry(FVector2D(PanelW, H), FSlateLayoutTransform(FVector2D(0.f, 0.f))),
+					MoveTemp(Stops), Orient_Vertical, ESlateDrawEffect::None);
 			}
 
 			// Top rule: cyan with a magenta lead.
@@ -990,20 +999,22 @@ public:
 			Stats->AddSlot().AutoHeight().Padding(FMargin(24.f, 5.f, 18.f, 5.f))
 			[
 				SNew(SHorizontalBox)
+				// Label column sized for the longest label ("ACCELERATION") plus a clear gap before the bar.
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(SBox).WidthOverride(150.f)
+					SNew(SBox).WidthOverride(170.f)
 					[
 						SNew(STextBlock)
 						.Text(StatLabels[i])
-						.Font(ApexUI::FontEx(EApexFont::Bold, 14, 160))
+						.Font(ApexUI::FontEx(EApexFont::Bold, 14, 120))
 						.ColorAndOpacity(SC(ApexUI::TextDim))
+						.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
 					]
 				]
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(14.f, 0.f, 0.f, 0.f))
 				[
 					SNew(SApexStatBar)
-					.BarSize(FVector2D(280.f, 12.f))
+					.BarSize(FVector2D(252.f, 10.f))
 					.Segments(14)
 					.Value_Lambda([this, i]() { return StatTarget[i]; })
 					.Marker_Lambda([this, i]() { return bShowMarker ? StatMarker[i] : -1.f; })
@@ -1013,7 +1024,7 @@ public:
 				[
 					SNew(STextBlock)
 					.Text_Lambda([this, i]() { return StatValue[i]; })
-					.Font(ApexUI::Font(EApexFont::Display, 22))
+					.Font(ApexUI::FontEx(EApexFont::Display, 21, 30))
 					.ColorAndOpacity_Lambda([this, i]() { return SC(StatDelta[i] > 0.01f ? ApexUI::Success : (StatDelta[i] < -0.01f ? ApexUI::TextDim : ApexUI::White)); })
 					.Justification(ETextJustify::Right)
 				]
@@ -1236,17 +1247,19 @@ public:
 								SNew(SImage).Image_Lambda([this]() { return ClassBadge ? ClassBadge : ApexUI::NoBrush(); })
 							]
 						]
+						// Text pill only when there is no badge art: the class shows once.
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 						[
 							SNew(SBorder)
+							.Visibility_Lambda([this]() { return ClassBadge ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 							.BorderImage(ApexUI::SmallRoundedBrush())
-							.BorderBackgroundColor_Lambda([this]() { return SC(ClassBadge ? ApexUI::WithAlpha(ClassColor, 0.18f) : ClassColor); })
+							.BorderBackgroundColor_Lambda([this]() { return SC(ClassColor); })
 							.Padding(FMargin(12.f, 3.f))
 							[
 								SNew(STextBlock)
 								.Text_Lambda([this]() { return ClassText; })
 								.Font(ApexUI::FontEx(EApexFont::Display, 20, 80))
-								.ColorAndOpacity_Lambda([this]() { return SC(ClassBadge ? ClassColor : FLinearColor(0.01f, 0.01f, 0.04f)); })
+								.ColorAndOpacity(SC(FLinearColor(0.01f, 0.01f, 0.04f)))
 							]
 						]
 						+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(10.f, 0.f, 0.f, 0.f))

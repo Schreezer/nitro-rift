@@ -81,55 +81,62 @@ namespace
 
 	constexpr FCarPose NoCar = { false, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
 
+	// Framing rule of thumb (Asphalt poster): the hero car 7-12 m from a low lens (0.4-0.6 m) so it spans a third of the
+	// frame or more, slightly below the car looking up, with a layered background and nothing between lens and car. The
+	// log line "beauty <cam>: car X m from the camera, frame x a..b y c..d" gives the car's screen box for each shot.
 	const FBeautyCam HarborCams[] = {
 		// Low behind-left of the car on the grid, START gantry over it.
 		{ TEXT("grid"),       0,  0, 62.f, { -30.f,  -5.f,   0.55f }, {  25.f,  -1.f,  4.f }, { true, -21.f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
-		// Long lens down the neon boulevard toward the start gantry, car in the foreground.
-		{ TEXT("boulevard"),  0, 62, 32.f, {   0.f,   3.f,   0.9f }, { 570.f,   0.f,  6.f }, { true,  24.f, -1.5f, 0.f,   0.f,  0.f,   0.f } },
-		{ TEXT("expressway"), 0,  5, 70.f, {  -6.f,  -5.f,   0.8f }, { 100.f,   0.f,  8.f }, { true,   4.f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
+		// Long lens down the neon boulevard toward the start gantry, car in the foreground (15 m: a third of the frame).
+		{ TEXT("boulevard"),  0, 62, 32.f, {   0.f,   3.f,   0.7f }, { 570.f,   1.f,  6.f }, { true,  15.f,  1.2f, 0.f,  -3.f,  0.f,   0.f } },
+		{ TEXT("expressway"), 0,  5, 70.f, {  -6.f,  -5.f,   0.5f }, { 100.f,  -1.f,  8.f }, { true,  1.5f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
 		// Rooftop leap (lip at point 9, 42 m gap to tower B): low on tower A's roof deck behind the car, the lip, the
 		// checkpoint ring over the gap and B's sky deck ahead.
-		{ TEXT("jump_appr"),  0,  9, 62.f, { -62.f,  -5.f,   0.6f }, {  15.f,   0.f,  6.f }, { true, -48.f, -2.f,  0.f,   0.f,  0.f,   0.f } },
-		// In the gap between the towers, level with the car: mid-leap through the checkpoint ring (21 m past the lip,
-		// ~6 m over the lip line) against the downtown towers.
-		{ TEXT("midair"),     0,  9, 45.f, {  33.f, -21.f,   5.5f }, {  18.f,   0.f,  5.f }, { true,  21.f,  0.f,  6.f,   0.f,  1.f,   0.f } },
-		{ TEXT("fork"),       0, 17, 60.f, { -52.f,  -1.f,   0.6f }, {  40.f,  -4.f,  3.f }, { true, -41.f, -3.f,  0.f,  -4.f,  0.f,   0.f } },
+		{ TEXT("jump_appr"),  0,  9, 62.f, { -62.f,  -5.f,   0.5f }, {  15.f,   0.f,  6.f }, { true, -54.f, -3.2f, 0.f,   0.f,  0.f,   0.f } },
+		// Beside the car a metre and a half under it, on the east side of the gap just past tower A's lip: looking west at
+		// the car rising off the lip (nose turned a touch toward the lens), the downtown towers behind it. The checkpoint
+		// ring (21 m on) and its light stay at the left edge. (From the gap 33 m out the ring light's fog filled the frame.)
+		{ TEXT("midair"),     0,  9, 52.f, {   8.f, -10.5f,  1.5f }, {  9.5f,  1.5f, 4.f  }, { true,  9.f,  0.f,  3.5f, -6.f,  5.f,   0.f } },
+		{ TEXT("fork"),       0, 17, 60.f, { -52.f,  -3.f,   0.5f }, {  40.f,  -5.f,  3.f }, { true, -44.5f, -2.5f, 0.f, -4.f,  0.f,   0.f } },
 		// Container yard (SM_SP_ContainerYard from 5 m past SC1, tipped-container lip ~10 m before point 4): low in the
 		// open shortcut past the yard, looking back; the car ~14 m out, just clear of the kicker and flying at the lens,
 		// the tipped containers, gantry crane and stacks behind it. (Car at -11: 19 m, small; at -3: 10.7 m, cropped.)
 		{ TEXT("yard"),       1,  4, 55.f, {   8.f,   3.5f,  2.2f }, { -30.f,   0.f,  5.f }, { true,  -6.f,  1.f,  4.2f,  0.f, -2.f,   0.f } },
-		// Low across the road: the car mid-roll off the twisted ramp.
-		{ TEXT("roll"),       0, 24, 60.f, { -10.f,  -7.f,   0.8f }, {  12.f,   3.f,  4.f }, { true,  11.f,  5.f,  4.2f,  0.f,  4.f, 115.f } },
+		// Low across the road, under the car mid-roll off the twisted ramp, the holo ring over it.
+		{ TEXT("roll"),       0, 24, 62.f, {   2.f,  -6.f,   0.5f }, {  12.f,   3.f,  4.5f }, { true,  11.f,  5.f,  4.2f,  0.f,  4.f, 115.f } },
 		{ TEXT("tunnel"),     0, 38, 60.f, { -40.f,   6.f,   0.7f }, {  60.f,   0.f,  1.f }, { true, -29.f,  2.5f, 0.f,   0.f,  0.f,   0.f } },
 		// From outside the hairpin apex, raised: the car drifting past the neon market.
-		{ TEXT("hairpin"),    0, 52, 60.f, {   5.f, -15.f,   4.5f }, {  -8.f,   6.f,  3.f }, { true,  -8.f, -2.f,  0.f,  30.f,  0.f,  -2.f } },
+		{ TEXT("hairpin"),    0, 52, 60.f, {   5.f, -15.f,   3.f  }, {  -6.f,   4.f,  2.f }, { true,  -2.f, -5.f,  0.f,  30.f,  0.f,  -2.f } },
 		// Low at the right kerb looking across the boulevard: the car close in front, the storefronts, neon plaza and the
 		// arch down the street behind it.
-		{ TEXT("sidewalk"),   0, 63, 55.f, {   0.f,   9.f,   0.8f }, {  40.f,  -2.f,  3.f }, { true,  12.f,  3.f,  0.f,  -6.f,  0.f,   0.f } },
+		{ TEXT("sidewalk"),   0, 63, 55.f, {   0.f,   9.f,   0.6f }, {  40.f,  -6.f,  3.f }, { true,  9.5f,  3.5f, 0.f,  -6.f,  0.f,   0.f } },
 		// Over the east bay: the jump bridge in front, the layered downtown across the water.
 		{ TEXT("aerial"),    -2,  0, 60.f, { 1100.f, 600.f, 200.f }, { 150.f, 150.f,  0.f }, NoCar },
 	};
 	const FBeautyCam CanyonCams[] = {
 		// Ahead of the grid looking back into the low sun: the car backlit under the start gantry.
-		{ TEXT("grid"),        0,  0, 65.f, {   28.f,   1.5f, 0.8f }, {  -20.f,  0.f, 3.f }, { true,  16.f, -1.5f, 0.f,  0.f,  0.f,    0.f } },
-		{ TEXT("sweeper"),     0,  5, 70.f, {   -2.f,   5.f,  1.f  }, {   90.f,  0.f, 3.f }, { true,  14.f,  1.5f, 0.f,  0.f,  0.f,    0.f } },
-		{ TEXT("jump_appr"),   0,  9, 65.f, { -112.f,  -3.f,  0.6f }, {   20.f,  0.f, 6.f }, { true, -104.f, -0.5f, 0.f,  0.f,  0.f,    0.f } },
+		{ TEXT("grid"),        0,  0, 65.f, {   28.f,   1.5f, 0.6f }, {  -20.f,  0.f, 3.f }, { true,  19.5f, -1.2f, 0.f,  0.f,  0.f,    0.f } },
+		{ TEXT("sweeper"),     0,  5, 70.f, {   -1.f,   4.8f, 0.5f }, {   60.f, -7.f, 3.f }, { true,  8.f,   2.5f, 0.f,  0.f,  0.f,    0.f } },
+		// Low behind the car on mesa one's run-up, the jump gantry and the checkpoint ring ahead.
+		{ TEXT("jump_appr"),   0,  9, 65.f, { -110.f,  -1.8f, 0.5f }, {   20.f, -0.5f, 6.f }, { true, -102.5f, -0.3f, 0.f, 0.f,  0.f,    0.f } },
 		// Solar gate (twin lattice towers at mid-gap, 22 m out, panel truss overhead): low on the landing run looking
 		// back, the car through the gate and coming down at the lens.
-		{ TEXT("midair"),      0,  9, 55.f, {   78.f,   4.f,  4.5f }, {   35.f,  0.f, 11.f }, { true,  60.f,  0.f,  4.5f, 0.f, -1.f,    0.f } },
-		{ TEXT("fork"),        0, 16, 60.f, {  -55.f,  -4.f,  0.8f }, {   40.f,  5.f, 3.f }, { true, -38.f,  4.5f, 0.f,  3.f,  0.f,    0.f } },
+		{ TEXT("midair"),      0,  9, 55.f, {   70.f,   3.5f, 3.5f }, {   35.f,  0.f, 11.f }, { true,  60.f,  0.f,  4.5f, 0.f, -1.f,    0.f } },
+		{ TEXT("fork"),        0, 16, 60.f, {  -47.f,   2.2f, 0.5f }, {   40.f,  8.f, 3.f }, { true, -38.f,  4.5f, 0.f,  3.f,  0.f,    0.f } },
 		// Construction site on the cliffside shortcut (plank ramp from 5 m past SC2, the road through the tower's ground
 		// floor, the plank kicker off the level-1 slab): out past the tower looking back, the car leaving the ground floor.
 		{ TEXT("quarry"),      1,  6, 58.f, {    2.f,   3.5f, 1.5f }, {  -50.f,  0.f, 6.f }, { true, -10.f,  2.f,  0.f,  0.f,  0.f,    0.f } },
 		// Into the sun: the car silhouetted mid-roll.
-		{ TEXT("roll"),        0, 29, 58.f, {  -12.f,  -7.f,  0.8f }, {   12.f,  4.f, 4.f }, { true,  11.f,  6.f,  4.2f, 0.f,  4.f,  115.f } },
-		// Reverse angle from the landing run: the car flying at the camera, lit by the sun behind it.
-		{ TEXT("jump2_appr"),  0, 39, 45.f, {   52.f,   7.f,  5.f  }, {   25.f,  0.f, 7.f }, { true,  33.f,  0.f,  6.5f, 0.f,  2.f,    0.f } },
-		{ TEXT("rim_roll"),    0, 48, 58.f, {   -8.f,   7.f,  0.8f }, {   14.f, -4.f, 4.f }, { true,  12.f, -6.f,  4.2f, 0.f,  4.f, -115.f } },
-		{ TEXT("rim_sweeper"), 0, 54, 65.f, {    0.f,  -5.f,  1.f  }, {   90.f,  0.f, 3.f }, { true,  14.f, -1.f,  0.f,  0.f,  0.f,    0.f } },
-		// Breakthrough billboard on the downhill (launch ramp lip at point 57, lat -6.5 m; panel 24 m on, 3..15 m up):
-		// low behind-left, the car just off the ramp and about to smash the panel.
-		{ TEXT("downhill"),    0, 57, 62.f, {   -6.f, -10.5f, 1.2f }, {   24.f, -1.f, 8.f }, { true,   6.f, -6.5f, 4.8f, 0.f,  8.f,    0.f } },
+		{ TEXT("roll"),        0, 29, 62.f, {    0.f,  -6.f,  0.5f }, {   12.f,  4.f, 4.5f }, { true,  11.f,  6.f,  4.2f, 0.f,  4.f,  115.f } },
+		// Reverse angle from the landing ramp (55 m on, 1.8 m tall at its leading edge, falling over 42 m; the lens sits
+		// 0.85 m over its surface): the car coming down at the camera over the edge, lit by the sun behind it.
+		{ TEXT("jump2_appr"),  0, 39, 50.f, {   66.f,   4.5f, 1.8f }, {   40.f,  0.f, 6.f }, { true,  54.f,  0.f,  3.5f, 0.f, -2.f,    0.f } },
+		{ TEXT("rim_roll"),    0, 48, 62.f, {    2.f,   6.f,  0.5f }, {   14.f, -4.f, 4.5f }, { true,  12.f, -6.f,  4.2f, 0.f,  4.f, -115.f } },
+		{ TEXT("rim_sweeper"), 0, 54, 65.f, {    0.f,  -5.f,  0.5f }, {   90.f,  0.f, 3.f }, { true,  9.f,  -2.f,  0.f,  0.f,  0.f,    0.f } },
+		// The downhill finish straight, just past the breakthrough billboard (launch ramp lip at point 57; panel 24 m on,
+		// facing uphill, so its unlit back and the low sun are all a reverse angle gets): low behind the car looking down
+		// the 9% hill, the neon strip, the START gantry and the mesas below.
+		{ TEXT("downhill"),    0, 57, 62.f, {   31.f,  -3.f,  1.0f }, {  130.f, -1.f, -3.5f }, { true,  39.f, -1.5f, 0.f,  0.f,  0.f,    0.f } },
 		{ TEXT("aerial"),     -1,  0, 80.f, {    0.f,   0.f,  0.f  }, {    0.f,  0.f, 0.f }, NoCar },
 	};
 
@@ -143,6 +150,7 @@ namespace
 	{
 		TWeakObjectPtr<AApexVehicle> Car;
 		float RideOffsetCm = 50.f;   // actor origin above the ground under the wheels
+		FBox LocalBox = FBox(ForceInit);   // the car's body meshes in actor space (FX helpers left out)
 		bool bPrepared = false;
 		bool bFirstShot = true;
 		bool bStreamed = false;   // streaming flushed for the current shot
@@ -211,6 +219,9 @@ namespace
 		return false;
 #endif
 	}
+
+	/** Where the car's box lands in the shot: "frame x 0.31..0.66 y 0.40..0.71" (0..1 across / down), "CLIPPED" if it leaves the frame. */
+	FString CarFraming(const FVector& CamLoc, const FRotator& CamRot, float FovDeg, const FTransform& CarX, const FBox& LocalBox);
 
 	/** -ApexBeautyOnly=name,name: shoot only these cameras (handy when tuning one shot). */
 	bool BeautyCamWanted(const TCHAR* Name)
@@ -327,6 +338,45 @@ namespace
 			UE_LOG(LogApex, Warning, TEXT("ApexDirector: ignoring -ApexShotRes=%s (want e.g. 2560x1440)"), *Value);
 		}
 		return CommandLineWindowRes();
+	}
+
+	FString CarFraming(const FVector& CamLoc, const FRotator& CamRot, float FovDeg, const FTransform& CarX, const FBox& LocalBox)
+	{
+		if (!LocalBox.IsValid)
+		{
+			return TEXT("frame unknown");
+		}
+		const FIntPoint Res = WantedShotRes();
+		const float Aspect = Res.Y > 0 ? float(Res.X) / float(Res.Y) : 16.f / 9.f;
+		const FRotationMatrix M(CamRot);
+		const FVector Fwd = M.GetUnitAxis(EAxis::X);
+		const FVector Right = M.GetUnitAxis(EAxis::Y);
+		const FVector Up = M.GetUnitAxis(EAxis::Z);
+		// The camera's field of view is horizontal.
+		const float TanH = FMath::Tan(FMath::DegreesToRadians(FovDeg * 0.5f));
+		const float TanV = TanH / Aspect;
+		FBox2D Screen(ForceInit);
+		bool bBehind = false;
+		for (int32 Corner = 0; Corner < 8; ++Corner)
+		{
+			const FVector Local((Corner & 1) ? LocalBox.Max.X : LocalBox.Min.X, (Corner & 2) ? LocalBox.Max.Y : LocalBox.Min.Y,
+				(Corner & 4) ? LocalBox.Max.Z : LocalBox.Min.Z);
+			const FVector D = CarX.TransformPosition(Local) - CamLoc;
+			const float X = float(D | Fwd);
+			if (X < 10.f)
+			{
+				bBehind = true;
+				continue;
+			}
+			Screen += FVector2D(0.5f + 0.5f * float(D | Right) / X / TanH, 0.5f - 0.5f * float(D | Up) / X / TanV);
+		}
+		if (!Screen.bIsValid)
+		{
+			return TEXT("frame: car behind the camera");
+		}
+		const bool bClipped = bBehind || Screen.Min.X < 0.f || Screen.Max.X > 1.f || Screen.Min.Y < 0.f || Screen.Max.Y > 1.f;
+		return FString::Printf(TEXT("frame x %.2f..%.2f y %.2f..%.2f%s"), Screen.Min.X, Screen.Max.X, Screen.Min.Y, Screen.Max.Y,
+			bClipped ? TEXT(" CLIPPED") : TEXT(""));
 	}
 
 	FViewport* GameViewport()
@@ -744,6 +794,7 @@ void AApexDirector::TickBeauty(float RealDt)
 					if (!M->GetName().StartsWith(TEXT("FX_")) && MB.GetSize().Z < 250.f)
 					{
 						MinZ = FMath::Min(MinZ, (float)MB.Min.Z);
+						GBeautyCar.LocalBox += MB.ShiftBy(-Car->GetActorLocation());
 					}
 				}
 			}
@@ -834,7 +885,8 @@ void AApexDirector::TickBeauty(float RealDt)
 				// Roll about the car's centre, not its wheels: lift the origin along the car's own up axis.
 				const FVector Centre = Wheels + RoadRot.GetUpVector() * GBeautyCar.RideOffsetCm;
 				Car->SetActorLocationAndRotation(Centre, Rot, false, nullptr, ETeleportType::TeleportPhysics);
-				UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty %s: car %.1f m from the camera"), C.Name, FVector::Dist(Loc, Centre) / 100.f);
+				UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty %s: car %.1f m from the camera, %s"), C.Name, FVector::Dist(Loc, Centre) / 100.f,
+					*CarFraming(Loc, (Look - Loc).Rotation(), C.FovDeg, Car->GetActorTransform(), GBeautyCar.LocalBox));
 				LogBlocker(World, Loc, Centre, Car, TEXT("car"), C.Name);
 			}
 		}

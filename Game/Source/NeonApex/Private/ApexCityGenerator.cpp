@@ -9,6 +9,7 @@
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -133,8 +134,8 @@ FApexCityStats FApexCityGenerator::Build(FApexWorldContext& Ctx)
 
 	BuildFrontage();
 	FlushClaims();
-	UE_LOG(LogApex, Log, TEXT("ApexCity: frontage kit: modular buildings %d (%d modules), scaffolds %d, roadworks %d, hedges %d"),
-		StatModular, StatModules, StatScaffolds, StatRoadworks, StatHedges);
+	UE_LOG(LogApex, Log, TEXT("ApexCity: frontage kit: modular buildings %d (%d modules), scaffolds %d, roadworks %d, hedges %d, socket steam %d / dust %d"),
+		StatModular, StatModules, StatScaffolds, StatRoadworks, StatHedges, StatSocketSteam, StatSocketDust);
 	if (bHarborStyle)
 	{
 		BuildCables();
@@ -216,10 +217,13 @@ void FApexCityGenerator::Setup(FApexWorldContext& Ctx)
 	StatScaffolds = 0;
 	StatRoadworks = 0;
 	StatHedges = 0;
+	StatSocketSteam = 0;
+	StatSocketDust = 0;
 	StatSpanAt.Reset();
 	StatSpanReject.Reset();
 	NamedCache.Reset();
 	NamedMisses.Reset();
+	VfxSocketCache.Reset();
 	FrontMask.SetNum(TrackPtr->GetNumRoads());
 	for (int32 R = 0; R < TrackPtr->GetNumRoads(); ++R)
 	{
@@ -770,6 +774,71 @@ void FApexCityGenerator::AddPiece(const FPick& P, const FTransform& X, const FSt
 	}
 	Sink->Add(Key, Inst);
 	++Result.Instances;
+	// Street kit pieces with SteamVFX / DustVFX sockets (vent grates and stacks, noodle stands, jackhammer digs and
+	// the clusters built from them) feed ApexWorldLife's pooled steam quads, so the plume comes out of the prop.
+	if (Anchors)
+	{
+		for (const FVfxPoint& V : VfxSockets(P.Mesh))
+		{
+			if (AddSteamAnchor(X.TransformPosition(V.Local), 250.f))
+			{
+				++(V.bDust ? StatSocketDust : StatSocketSteam);
+			}
+		}
+	}
+}
+
+const TArray<FApexCityGenerator::FVfxPoint>& FApexCityGenerator::VfxSockets(const UStaticMesh* Mesh)
+{
+	if (const TArray<FVfxPoint>* Hit = VfxSocketCache.Find(Mesh))
+	{
+		return *Hit;
+	}
+	TArray<FVfxPoint>& Out = VfxSocketCache.Add(Mesh);
+	if (!Mesh)
+	{
+		return Out;
+	}
+	for (const UStaticMeshSocket* S : Mesh->Sockets)
+	{
+		if (!S)
+		{
+			continue;
+		}
+		const FString SName = S->SocketName.ToString();
+		const bool bSteam = SName.Contains(TEXT("SteamVFX"));
+		const bool bDust = !bSteam && SName.Contains(TEXT("DustVFX"));
+		if (!bSteam && !bDust)
+		{
+			continue;
+		}
+		// Twin sockets (a noodle stand's two pots) would stack two plumes on one spot: keep one per 1.2 m.
+		const FVector L = S->RelativeLocation;
+		const bool bNear = Out.ContainsByPredicate([&L](const FVfxPoint& E) { return FVector::DistSquared(E.Local, L) < FMath::Square(120.f); });
+		if (!bNear)
+		{
+			Out.Add(FVfxPoint{ L, bDust });
+		}
+	}
+	return Out;
+}
+
+bool FApexCityGenerator::AddSteamAnchor(const FVector& P, float MinGapCm)
+{
+	if (!Anchors)
+	{
+		return false;
+	}
+	const float Gap2 = FMath::Square(MinGapCm);
+	for (const FVector& V : Anchors->SteamVents)
+	{
+		if (FVector::DistSquared(V, P) < Gap2)
+		{
+			return false;
+		}
+	}
+	Anchors->SteamVents.Add(P);
+	return true;
 }
 
 void FApexCityGenerator::AddShape(UStaticMesh* Shape, int32 Mat, const FTransform& X, const FStyle& St, const float* CD)
@@ -4078,8 +4147,20 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 	{
 		const FRunPt P = RunAt(Pts, Arc, A);
 		const FVector V = To3(P.P + P.N * 90.f, P.Z + SidewalkTop + 2.f);
-		Anchors->SteamVents.Add(V);
-		Box(CM_Steel, V, To3(Rot90(P.N)), Up, FVector(120.f, 60.f, 6.f), Prop);
+		if (const FPick* Grate = Named(TEXT("SM_Street_SteamVent_Grate")))
+		{
+			// The imported grate (flush, 1.2 x 0.85 m); its SteamVFX socket adds the steam anchor in AddPiece.
+			AddPiece(*Grate, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(Rot90(P.N)), 0.f), To3(P.P + P.N * 90.f, P.Z + SidewalkTop)), Prop);
+			if (VfxSockets(Grate->Mesh).Num() == 0)
+			{
+				AddSteamAnchor(V, 250.f);
+			}
+		}
+		else
+		{
+			AddSteamAnchor(V, 250.f);
+			Box(CM_Steel, V, To3(Rot90(P.N)), Up, FVector(120.f, 60.f, 6.f), Prop);
+		}
 	}
 }
 

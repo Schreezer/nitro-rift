@@ -26,6 +26,8 @@ mkdir -p "$OUT"
 STYLE=(-background '#101014' -fill '#E8E8F0' -pointsize 22)
 
 for T in neon_harbor solar_canyon; do
+  # Drop this track's old pairs first, so a renamed or removed camera leaves no stale image behind.
+  rm -f "$OUT/compare_${T}_"*.jpg "$OUT/overview_${T}.jpg"
   pairs=()
   for b in "$ROOT/$BEFORE/${BEFORE}_${T}_"*.png; do
     [[ -e "$b" ]] || continue

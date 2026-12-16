@@ -157,6 +157,13 @@ private:
 		bool IsValid() const { return Mesh != nullptr; }
 	};
 
+	/** A steam or dust emitter socket of a mesh, in mesh space. */
+	struct FVfxPoint
+	{
+		FVector Local = FVector::ZeroVector;
+		bool bDust = false;
+	};
+
 	/** Oriented 2D rectangle used to pack buildings densely (the occupancy grid is only 10 m). */
 	struct FObb
 	{
@@ -238,6 +245,11 @@ private:
 
 	// ------------------------------------------------------------------ primitives
 	void AddPiece(const FPick& P, const FTransform& X, const FStyle& St, const float* CD = nullptr, UMaterialInterface* Override0 = nullptr);
+	/** Local positions of a mesh's steam/dust VFX sockets (SteamVFX*, *_SteamVFX_A, DustVFX ...), sockets closer than
+	 *  1.2 m merged into one plume. Cached per mesh; empty for meshes without them. */
+	const TArray<FVfxPoint>& VfxSockets(const UStaticMesh* Mesh);
+	/** Adds a steam anchor (ApexWorldLife's pooled steam batch) unless one already sits within MinGapCm. True when added. */
+	bool AddSteamAnchor(const FVector& P, float MinGapCm);
 	void AddShape(UStaticMesh* Shape, int32 Mat, const FTransform& X, const FStyle& St, const float* CD = nullptr);
 	void Box(int32 Mat, const FVector& C, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, const FStyle& St, const float* CD = nullptr);
 	void Beam(int32 Mat, const FVector& A, const FVector& B, float Thickness, const FStyle& St);
@@ -390,6 +402,9 @@ private:
 	int32 StatScaffolds = 0;
 	int32 StatRoadworks = 0;
 	int32 StatHedges = 0;
+	int32 StatSocketSteam = 0;         // steam anchors from SteamVFX sockets of placed street meshes
+	int32 StatSocketDust = 0;          // ... and from DustVFX sockets (roadworks digs)
+	TMap<const UStaticMesh*, TArray<FVfxPoint>> VfxSocketCache;   // local steam/dust socket points per mesh
 	FString StatSpanReject;
 	TMap<FName, TSharedPtr<FPick>> NamedCache;   // shared: pointers handed out stay valid while the map grows
 	TSet<FName> NamedMisses;

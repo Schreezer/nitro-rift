@@ -172,8 +172,11 @@ NANITE_PATTERNS = ["environment/city/landmark/SM_Env_RiftSpire.fbx"]
 LOD_CHAIN_NANITE = os.environ.get("APEX_IMPORT_LOD_NANITE", "") not in ("", "0")
 # LOD screen sizes that override the manifest's start values. OfficeBlock: the LOD0 alu mullion grid -> flat LOD1 panes
 # reads as a brighter pop at 0.35, so LOD1 waits until the block is smaller on screen.
+# ContainerYard_Runout: the set-piece section quotes no sizes, so it fell back to the engine defaults; use the street kit's
+# 1.0 / 0.35 / 0.12 / 0.04 chain (apply on an existing asset with --fixup --only Runout).
 SCREEN_SIZE_OVERRIDES = {
     "SM_Env_FacBld_OfficeBlock": [1.0, 0.25, 0.12, 0.04],
+    "SM_SP_ContainerYard_Runout": [1.0, 0.35, 0.12, 0.04],
 }
 # Meshes without UCX that must not get auto-generated box collision (sky, backdrops, holograms, cards, wheels).
 NO_COLLISION_PATTERNS = ["SM_Env_SkyDome", "SM_Env_Skyline*", "SM_Env_Mountain*", "*HoloRing*", "*_Beam",
@@ -703,6 +706,29 @@ class Plan(object):
         self.by_rel = {}
 
 
+CAR_DATA_RE = re.compile(r"^cars/([^/_.][^/]*)/")
+
+
+def add_data_file(plan, rel, g):
+    """A JSON row of a manifest group -> plan.data_files, keyed by file name. Car data (cars/<id>/car.json) belongs to the
+    car folder scan, which keys it "<id>/car.json"; a manifest line that mentions it from another group's section (a
+    usage note quoting "cars/sparrow/car.json", or a car table sitting under the wrong heading) must not add a second,
+    bare "car.json" in that group. Same for any file outside the group's folder whose name is already taken."""
+    base = os.path.basename(rel)
+    if CAR_DATA_RE.match(rel):
+        plan.skipped.append((rel, "car data file (listed by the cars/<id>/ scan)", g.slug))
+        return
+    have = plan.data_files.get(base)
+    if have and have.get("source") != rel:
+        folder = g.folder.strip().strip("/")
+        if folder and not rel.startswith(folder + "/"):
+            plan.skipped.append((rel, "data file name '{}' already taken by {}".format(base, have["source"]), g.slug))
+            return
+        warn("data file name '{}' is used by {} and {}; keeping the first".format(base, have["source"], rel))
+        return
+    plan.data_files.setdefault(base, {"source": rel, "group": g.slug})
+
+
 def collect(assets_src, opts):
     plan = Plan()
     manifest_path = os.path.join(assets_src, "MANIFEST.md")
@@ -806,7 +832,7 @@ def collect(assets_src, opts):
                         plan.skipped.append((rel, "preview/work/src folder", g.slug))
                         continue
                     if ext in DATA_EXTS:
-                        plan.data_files.setdefault(base, {"source": rel, "group": g.slug})
+                        add_data_file(plan, rel, g)
                         continue
                     if base.upper().startswith("SK_"):
                         plan.skipped.append((rel, "skeletal mesh (SK_*)", g.slug))
@@ -1255,6 +1281,21 @@ def merge_docs(old, new):
         combined = dict(old.get(section) or {})
         combined.update(new.get(section) or {})
         merged[section] = combined
+    # One key per data file source: an old entry for a source that the new plan lists under another name is stale
+    # (e.g. a bare "car.json" in environment_setpieces for cars/sparrow/car.json, now keyed "sparrow/car.json").
+    new_data = new.get("data_files") or {}
+    keyed = {d.get("source"): k for k, d in new_data.items()}
+    for k, d in list(merged["data_files"].items()):
+        owner = keyed.get(d.get("source"))
+        if k not in new_data and owner is not None and owner != k:
+            log("prune: data file {} (same source as {})".format(k, owner))
+            del merged["data_files"][k]
+    # Car data files only come from the car folder scan ("<id>/car.json"): drop bare / misgrouped leftovers.
+    for k, d in list(merged["data_files"].items()):
+        m = CAR_DATA_RE.match(d.get("source") or "")
+        if m and not (k.startswith(m.group(1) + "/") and (d.get("group") or "").startswith("cars_")):
+            log("prune: data file {} (car data outside its car group)".format(k))
+            del merged["data_files"][k]
     return merged
 
 
@@ -1328,12 +1369,31 @@ def stage_data_files(doc, path, assets_src):
         d["staged"] = "NeonApex/Data/" + rel.replace(os.sep, "/")
 
 
+def remove_orphan_staged(doc, path):
+    """Delete staged copies under Data/src that no data_files entry points at any more (left by pruned entries)."""
+    data_dir = os.path.dirname(os.path.abspath(path))
+    src_dir = os.path.join(data_dir, "src")
+    if not os.path.isdir(src_dir):
+        return
+    keep = {os.path.normpath(os.path.join(data_dir, os.path.relpath(d["staged"], "NeonApex/Data")))
+            for d in (doc.get("data_files") or {}).values() if d.get("staged")}
+    for dp, _dn, fn in os.walk(src_dir, topdown=False):
+        for n in fn:
+            full = os.path.normpath(os.path.join(dp, n))
+            if n.lower().endswith(".json") and full not in keep:
+                log("prune: staged copy {}".format(os.path.relpath(full, data_dir)))
+                os.remove(full)
+        if dp != src_dir and not os.listdir(dp):
+            os.rmdir(dp)
+
+
 def write_json(doc, path, assets_src, stage=True):
     if is_inside(path, assets_src):
         raise RuntimeError("refusing to write inside assets-src: {}".format(path))
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     if stage:
         stage_data_files(doc, path, assets_src)
+        remove_orphan_staged(doc, path)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2, sort_keys=True)

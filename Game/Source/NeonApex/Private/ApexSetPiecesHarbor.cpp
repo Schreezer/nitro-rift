@@ -728,7 +728,9 @@ namespace ApexSetPiecesHarbor
 					{
 						B.Light(XY.TransformPosition(FVector(X, 0.f, 1400.f)), X < 40000.f ? Magenta : L.Theme.GlowAccent, 4000.f, 3500.f);
 					}
-					B.Probe(TEXT("yard.runout"), FTransform(XY.GetRotation(), XY.TransformPosition(FVector(40000.f, 0.f, 500.f))), FVector(150.f, 1600.f, 500.f));
+					// Yard X 560 m, ~50 m before the exit funnel: the governed arcs (13 deg / 300 km/h) land ~400 m out, so at
+					// X 400 m the jumpers were still >10 m up and the probe never fired.
+					B.Probe(TEXT("yard.runout"), FTransform(XY.GetRotation(), XY.TransformPosition(FVector(56000.f, 0.f, 500.f))), FVector(150.f, 1600.f, 500.f));
 					RoadProbe(B, TEXT("yard.exit"), SR, YardD0 + 62500.f, 500.f);
 					UE_LOG(LogApex, Log, TEXT("ApexSetPieces: container yard runout at yard X 160..610 m (deck lifted %.1f cm over the ribbon), quay slab %.1f m deep"),
 						RunLift, Depth / 100.f);

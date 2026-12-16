@@ -73,6 +73,21 @@ else
   echo "warning: no staged app with cooked content at $STAGED_APP; the archived app may be incomplete" >&2
 fi
 
+# Opt the app out of App Nap. With its window in the background or covered, macOS naps the app after about 20 s
+# and coalesces its timers: the frame limiter's short sleeps (FrameRateLimit=60 in DefaultGameUserSettings.ini)
+# then last ~100 ms, and the game drops from 60 to 15-19 fps while game, render and GPU times stay low.
+# UE only holds an App Nap opt-out while cooking, so set LSAppNapIsDisabled in the bundle and re-sign it with
+# its existing identity, identifier, entitlements and flags (editing Info.plist invalidates the signature, and
+# a sandboxed app with a broken signature does not launch).
+if [[ -f "$ARCHIVED_APP/Contents/Info.plist" ]]; then
+  echo "==> Disabling App Nap in $ARCHIVED_APP"
+  plutil -replace LSAppNapIsDisabled -bool YES "$ARCHIVED_APP/Contents/Info.plist"
+  # An ad hoc or unsigned app has no Authority line (codesign -dvv fails on an unsigned one): sign ad hoc ("-").
+  SIGN_ID="$(codesign -dvv "$ARCHIVED_APP" 2>&1 | sed -n 's/^Authority=//p' | head -1 || true)"
+  codesign --force --sign "${SIGN_ID:--}" --preserve-metadata=identifier,entitlements,flags,runtime "$ARCHIVED_APP"
+  codesign --verify --strict "$ARCHIVED_APP"
+fi
+
 APP="$(find "$ARCHIVE_DIR" -maxdepth 3 -name '*.app' -type d -print -quit 2>/dev/null || true)"
 if [[ -n "$APP" ]]; then
   if [[ ! -d "$APP/Contents/UE" ]]; then

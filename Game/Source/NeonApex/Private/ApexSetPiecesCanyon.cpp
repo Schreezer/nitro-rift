@@ -208,6 +208,15 @@ namespace ApexSetPiecesCanyon
 		B.Named(FName(TEXT("SM_SP_BreakBillboard_LaunchRamp")), B.DeckOnRoad(0, DR - 1600.f, DR, KLat, 542.f), O);
 		// The AI (and -ApexAutoplay) lines up on the ramp: the gag is every car going through the panel.
 		B.Track->AddRampLine(DR - 1600.f, DR + 300.f, KLat);
+		// Launch governor over the lip, for its heading clamp: the ramp's outer edge is 8 cm inside the left wall, and cars
+		// that left it drifting left landed outside the wall and ground along it to the start arch, or clipped the frame's
+		// left post (run aiq_c1: 2 wrecks). Its axis points 1.5 deg right of the road, so the +-1.5 deg clamp keeps every
+		// flight between straight on and 3 deg right (a 250 m flight lands within 6.5 m right of the ramp line).
+		{
+			const FFrame FRp = B.MainFrame(DR);
+			const FTransform XG(FRotator(0.f, YawX(FRp.Fwd2D) + 1.5f, 0.f), B.MainFrame(DR + 300.f).At(KLat, 400.f));
+			B.Governor(TEXT("billboard"), XG, FVector(450.f, 650.f, 500.f), 9.f, 0.f);
+		}
 
 		// Frame: upright (yaw only) on the road centre 24 m past the lip; posts stand outside the walls.
 		const float DF = DR + 2400.f;
@@ -405,6 +414,15 @@ namespace ApexSetPiecesCanyon
 		const FVector Rt = FG.FlatRight();
 		const float TowerLat = FG.HalfWidth + 1000.f;
 		B.Claim(FG.At2D(0.f), Gap * 0.5f + 2500.f);
+
+		// Launch governor over the lip: 10 deg / 270 km/h lands ~260 m past the lip, ~120 m before the landing run ends
+		// in the left sweeper. Ungoverned, the cars left the 16 deg ramp face at 14-15 deg, flew 270-330 m for 4.2-4.9 s
+		// and landed at the end of the landing run or on their roofs (run aiq_c0: 3 wrecks at 1430-1500 m; a 349 km/h
+		// car flew 526 m and rolled). The vehicle's lip trim already brought the cars it caught to ~10.6 deg.
+		{
+			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
+			B.Governor(TEXT("mesa1"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 10.f, 270.f);
+		}
 
 		// Twin lattice towers rising out of the ravine, outside the flight envelope.
 		for (int32 S = -1; S <= 1; S += 2)
@@ -702,6 +720,15 @@ namespace ApexSetPiecesCanyon
 		}
 		const FVector Up = UpV();
 		const float Gap = J->Gap > 0.f ? J->Gap : 5500.f;
+
+		// Launch governor: 10.5 deg / 290 km/h lands <= ~300 m past the lip, inside the 55 m gap + 320 m landing run (a
+		// 334 km/h car flew 386 m and one off the 17 deg ramp face rolled 5.5 s out in run aiq_c0).
+		{
+			const FFrame FL = B.MainFrame(DLip);
+			const float LipZ = (float)FL.Loc.Z + J->Height;
+			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
+			B.Governor(TEXT("mesa2"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 10.5f, 290.f);
+		}
 
 		// The receiver: the jump points west at the Solar Spire, so light the landing and frame it with glow pylons.
 		const FFrame FR = B.MainFrame(DLip + Gap + 1200.f);

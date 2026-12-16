@@ -166,6 +166,14 @@ on an M1 Max (most of it shader compiles); later ones take 3 to 5 minutes. The D
 - UE 5.9 archives the bare executable app from `Game/Binaries/Mac`, which has no cooked content. The script
   replaces it with the staged app, `Game/Saved/StagedBuilds/Mac/NeonApex.app`, whose `Contents/UE` holds the
   paks. It stops with an error if the archived app has no `Contents/UE`.
+- The script sets `LSAppNapIsDisabled` in the archived app's `Info.plist` and re-signs the app with its existing
+  identity, entitlements and flags. Without it, macOS put the app in App Nap about 20 s after launch whenever its
+  window was in the background or covered (the usual case for scripted test runs). Timer coalescing then
+  stretched the 60 fps frame limiter's sleeps to about 100 ms: 60 fps fell to 15-19 fps while game, render and
+  GPU times stayed low. Editor `-game` runs did not show it because the editor's saved settings turn off vsync
+  and the frame cap.
+- The bundle identifier is `com.nitrorift.game` (`[/Script/MacTargetPlatform.XcodeProjectSettings]` in
+  `DefaultEngine.ini`).
 - `bSharedMaterialNativeLibraries` is `False` in `DefaultGame.ini`. With native Metal shader libraries, the
   packaged app crashed at startup: `Assertion failed: NumSpecializationConstants == 0 || SpecConstants.Num() ==
   NumSpecializationConstants` while precaching global compute shaders.
@@ -179,8 +187,9 @@ Packaged/Mac/NeonApex.app/Contents/MacOS/NeonApex -windowed -ResX=1920 -ResY=108
 ```
 
 The packaged app is sandboxed. Its saves, config and screenshots go to
-`~/Library/Containers/com.YourCompany.NeonApex/Data/Library/Application Support/Epic/NeonApex/Saved/`
-(screenshots under `Screenshots/Mac/`), not `Game/Saved`. Crash reports go to `~/Library/Logs/DiagnosticReports/NeonApex-*.ips`.
+`~/Library/Containers/com.nitrorift.game/Data/Library/Application Support/Epic/NeonApex/Saved/`
+(screenshots under `Screenshots/Mac/`), not `Game/Saved`. Apps packaged before the bundle identifier was set use
+`com.YourCompany.NeonApex` in that path. Crash reports go to `~/Library/Logs/DiagnosticReports/NeonApex-*.ips`.
 
 The build scripts cap Unreal Build Tool at 6 parallel compile actions so a shared Mac stays usable. Set
 `APEX_MAX_ACTIONS=<n>` to change that.

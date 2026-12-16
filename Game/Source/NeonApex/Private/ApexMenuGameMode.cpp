@@ -1,7 +1,9 @@
 #include "ApexMenuGameMode.h"
+#include "ApexTypes.h"
 #include "ApexDirector.h"
 #include "ApexMenuWidgets.h"
 #include "ApexVehicle.h"
+#include "ApexVehicleFXComponent.h"
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
 
@@ -18,6 +20,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -28,27 +31,49 @@
 
 namespace
 {
-	/** A framing of the turntable per menu screen. LookShift moves the aim point to camera-left (cm),
-	 *  which pushes the car to the right of frame, clear of the menu panel. */
+	/** A framing of the turntable per menu screen. The camera orbits the car's centre at Azimuth/Elevation and backs
+	 *  off until the volume the car sweeps on the turntable fits inside a screen box: ScreenPos is where the car's
+	 *  centre lands and FitHalf the half-size of the box it must stay inside, both in NDC (-1..1, +Y up). MinDist
+	 *  keeps small cars from crowding the lens on screens that are not about the car. */
 	struct FApexShowroomShot
 	{
-		FVector Location;
-		float LookZ;
-		float LookShift;
+		float AzimuthDeg;
+		float ElevationDeg;
 		float Fov;
+		FVector2D ScreenPos;
+		FVector2D FitHalf;
+		float MinDist;
 	};
 
 	FApexShowroomShot GetShot(EApexMenuScreen Screen)
 	{
 		switch (Screen)
 		{
-		case EApexMenuScreen::Title:       return { FVector(900.f, -760.f, 105.f), 150.f, 0.f, 38.f };
-		case EApexMenuScreen::Main:        return { FVector(880.f, -760.f, 230.f), 60.f, 125.f, 36.f };
-		case EApexMenuScreen::Garage:      return { FVector(800.f, -690.f, 150.f), 55.f, 135.f, 34.f };
-		case EApexMenuScreen::TrackSelect: return { FVector(1150.f, -320.f, 700.f), 0.f, -140.f, 40.f };
-		case EApexMenuScreen::Settings:    return { FVector(-880.f, -760.f, 220.f), 60.f, 125.f, 36.f };
-		default:                           return { FVector(900.f, -760.f, 105.f), 150.f, 0.f, 38.f };
+		// Garage: the car sits in the free area right of the 640 px panel (x 760..1890, y 110..930 at 1080p).
+		case EApexMenuScreen::Garage:      return { -40.8f, 6.f, 30.f, FVector2D(0.38f, 0.04f), FVector2D(0.58f, 0.74f), 900.f };
+		case EApexMenuScreen::Main:        return { -40.8f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
+		case EApexMenuScreen::TrackSelect: return { -15.5f, 30.f, 40.f, FVector2D(-0.28f, 0.1f), FVector2D(0.5f, 0.5f), 1380.f };
+		case EApexMenuScreen::Settings:    return { -139.2f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
+		// Title: the car sits low, under the logo and the "PRESS ENTER" line (y ~610 px at 1080p).
+		case EApexMenuScreen::Title:
+		default:                           return { -40.2f, 2.f, 38.f, FVector2D(0.f, -0.5f), FVector2D(0.56f, 0.3f), 1170.f };
 		}
+	}
+
+	/** Distance at which a cylinder (radius R, height H) seen from Elevation fits the shot's screen box. */
+	float FitDistance(const FApexShowroomShot& Shot, float R, float H, float Aspect)
+	{
+		const float T = FMath::Tan(FMath::DegreesToRadians(Shot.Fov * 0.5f));  // horizontal FOV is kept (MaintainXFOV)
+		const float TV = T / FMath::Max(Aspect, 0.5f);
+		const float El = FMath::DegreesToRadians(Shot.ElevationDeg);
+		// Horizontal: the silhouette of a circle of radius R seen from D spans R / sqrt(D^2 - R^2) in tangent units.
+		const float Kx = FMath::Max(Shot.FitHalf.X * T, 0.01f);
+		const float Dh = R * FMath::Sqrt(1.f + 1.f / (Kx * Kx));
+		// Vertical: the car's height plus the foreshortened disc it sweeps; its near half is closer to the lens.
+		const float HalfV = 0.5f * (H * FMath::Cos(El) + 2.f * R * FMath::Sin(El));
+		const float Ky = FMath::Max(Shot.FitHalf.Y * TV, 0.01f);
+		const float Dv = HalfV / Ky + 0.5f * R;
+		return FMath::Max3(Dh, Dv, Shot.MinDist) * 1.04f;  // 4% for the handheld drift
 	}
 }
 
@@ -182,7 +207,12 @@ void AApexMenuGameMode::AddSpotLight(const FVector& Location, const FVector& Tar
 	L->SetInnerConeAngle(OuterConeDeg * 0.55f);
 	L->SetOuterConeAngle(OuterConeDeg);
 	L->SetCastShadows(bShadows);
-	L->SetVolumetricScatteringIntensity(1.6f);
+	// Only the key draws a beam in the haze; coloured lights scattering in it read as glowing blobs.
+	L->SetVolumetricScatteringIntensity(bShadows ? 0.6f : 0.f);
+	if (bShadows)
+	{
+		L->SetSourceRadius(35.f);  // soft contact shadow under the car
+	}
 	L->RegisterComponent();
 	Showroom->AddInstanceComponent(L);
 }
@@ -202,6 +232,31 @@ void AApexMenuGameMode::AddPointLight(const FVector& Location, const FLinearColo
 	L->SetLightColor(Color);
 	L->SetAttenuationRadius(Radius);
 	L->SetCastShadows(false);
+	L->RegisterComponent();
+	Showroom->AddInstanceComponent(L);
+}
+
+void AApexMenuGameMode::AddRectLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float Width, float Height, float BarnDoorDeg)
+{
+	if (!Showroom)
+	{
+		return;
+	}
+	URectLightComponent* L = NewObject<URectLightComponent>(Showroom);
+	L->SetMobility(EComponentMobility::Movable);
+	L->SetupAttachment(Showroom->GetRootComponent());
+	L->SetRelativeLocation(Location);
+	L->SetRelativeRotation((Target - Location).Rotation());  // rect lights emit along +X
+	L->SetIntensityUnits(ELightUnits::Candelas);
+	L->SetIntensity(IntensityCd);
+	L->SetLightColor(Color);
+	L->SetAttenuationRadius(2600.f);
+	L->SetSourceWidth(Width);
+	L->SetSourceHeight(Height);
+	L->SetBarnDoorAngle(BarnDoorDeg);
+	L->SetBarnDoorLength(BarnDoorDeg > 0.f ? 30.f : 0.f);
+	L->SetCastShadows(false);
+	L->SetVolumetricScatteringIntensity(0.f);
 	L->RegisterComponent();
 	Showroom->AddInstanceComponent(L);
 }
@@ -231,32 +286,42 @@ void AApexMenuGameMode::BuildShowroom()
 	UStaticMesh* Cylinder = ApexAssets::LoadMesh(ApexConst::CylinderMesh);
 	UStaticMesh* Cube = ApexAssets::LoadMesh(ApexConst::CubeMesh);
 
-	// Glossy black floor: Lumen reflections of the car and the neon do the heavy lifting.
-	UMaterialInstanceDynamic* FloorMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.006f, 0.008f, 0.016f), 0.0f, 0.12f);
+	// Polished dark floor: a satin clear coat gives a soft, slightly blurred reflection of the car and the neon (a
+	// mirror coat smeared the turning car through the reflection history).
+	UMaterialInstanceDynamic* FloorMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.005f, 0.006f, 0.011f), 0.0f, 0.3f);
+	if (FloorMat)
+	{
+		FloorMat->SetScalarParameterValue(TEXT("ClearCoat"), 0.8f);
+		FloorMat->SetScalarParameterValue(TEXT("ClearCoatRoughness"), 0.14f);
+	}
 	AddMesh(Plane, FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, FVector(90.f, 90.f, 1.f), FloorMat, true);
 
-	// Turntable: dark brushed-metal disc (Cylinder is 100 cm wide/tall with a centred pivot).
-	UMaterialInstanceDynamic* DiscMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.025f, 0.028f, 0.04f), 0.85f, 0.28f);
+	// Turntable: glossy black lacquer disc (Cylinder is 100 cm wide/tall with a centred pivot). Dark and glossy so it
+	// mirrors the car; a brighter satin metal turned into a flat grey stage under the soft box.
+	UMaterialInstanceDynamic* DiscMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.008f, 0.009f, 0.012f), 0.2f, 0.22f);
 	AddMesh(Cylinder, FVector(0.f, 0.f, DiscTopZ * 0.5f), FRotator::ZeroRotator, FVector(8.6f, 8.6f, DiscTopZ / 100.f), DiscMat, true);
 
-	// Cyan rim peeking out from under the disc.
-	UMaterialInstanceDynamic* CyanGlow = ApexAssets::MakeGlow(Showroom, FLinearColor(0.f, 0.85f, 1.f), 60.f);
-	AddMesh(Cylinder, FVector(0.f, 0.f, 3.5f), FRotator::ZeroRotator, FVector(8.95f, 8.95f, 0.07f), CyanGlow, false);
+	// Thin cyan rim peeking out from under the disc.
+	const float CyanStrength = 9.f;
+	UMaterialInstanceDynamic* CyanGlow = ApexAssets::MakeGlow(Showroom, FLinearColor(0.f, 0.85f, 1.f), CyanStrength);
+	AddMesh(Cylinder, FVector(0.f, 0.f, 3.5f), FRotator::ZeroRotator, FVector(8.8f, 8.8f, 0.05f), CyanGlow, false);
 
 	// Thin magenta halo on the floor: a magenta disc masked by a slightly smaller floor-coloured disc.
-	UMaterialInstanceDynamic* MagentaGlow = ApexAssets::MakeGlow(Showroom, FLinearColor(1.f, 0.05f, 0.6f), 40.f);
+	const float MagentaStrength = 7.f;
+	UMaterialInstanceDynamic* MagentaGlow = ApexAssets::MakeGlow(Showroom, FLinearColor(1.f, 0.05f, 0.6f), MagentaStrength);
 	AddMesh(Cylinder, FVector(0.f, 0.f, 1.0f), FRotator::ZeroRotator, FVector(10.f, 10.f, 0.02f), MagentaGlow, false);
-	AddMesh(Cylinder, FVector(0.f, 0.f, 1.25f), FRotator::ZeroRotator, FVector(9.7f, 9.7f, 0.025f), FloorMat, false);
+	AddMesh(Cylinder, FVector(0.f, 0.f, 1.25f), FRotator::ZeroRotator, FVector(9.8f, 9.8f, 0.025f), FloorMat, false);
 
 	GlowMaterials.Reset();
 	GlowBaseStrength.Reset();
-	if (CyanGlow) { GlowMaterials.Add(CyanGlow); GlowBaseStrength.Add(60.f); }
-	if (MagentaGlow) { GlowMaterials.Add(MagentaGlow); GlowBaseStrength.Add(40.f); }
+	if (CyanGlow) { GlowMaterials.Add(CyanGlow); GlowBaseStrength.Add(CyanStrength); }
+	if (MagentaGlow) { GlowMaterials.Add(MagentaGlow); GlowBaseStrength.Add(MagentaStrength); }
 
 	// Neon light bars on an arc behind the car (behind = away from the default camera side).
 	const FVector2D BackDir = FVector2D(-0.76f, 0.65f).GetSafeNormal();
 	const float BackYaw = FMath::RadiansToDegrees(FMath::Atan2(BackDir.Y, BackDir.X));
 	const int32 NumBars = 9;
+	const float BarStrength = 14.f;
 	for (int32 i = 0; i < NumBars; ++i)
 	{
 		const float A = FMath::DegreesToRadians(BackYaw + FMath::Lerp(-62.f, 62.f, float(i) / float(NumBars - 1)));
@@ -264,35 +329,43 @@ void AApexMenuGameMode::BuildShowroom()
 		const float Height = (i % 2 == 0) ? 620.f : 480.f;
 		const FVector Loc(FMath::Cos(A) * Radius, FMath::Sin(A) * Radius, Height * 0.5f);
 		const bool bCyan = (i % 2 == 0);
-		UMaterialInstanceDynamic* BarMat = ApexAssets::MakeGlow(Showroom, bCyan ? FLinearColor(0.f, 0.85f, 1.f) : FLinearColor(1.f, 0.05f, 0.6f), 30.f);
-		AddMesh(Cube, Loc, FRotator(0.f, FMath::RadiansToDegrees(A), 0.f), FVector(0.12f, 0.12f, Height / 100.f), BarMat, false);
+		UMaterialInstanceDynamic* BarMat = ApexAssets::MakeGlow(Showroom, bCyan ? FLinearColor(0.f, 0.85f, 1.f) : FLinearColor(1.f, 0.05f, 0.6f), BarStrength);
+		AddMesh(Cube, Loc, FRotator(0.f, FMath::RadiansToDegrees(A), 0.f), FVector(0.1f, 0.1f, Height / 100.f), BarMat, false);
 		if (BarMat && (i % 3 == 1))
 		{
 			GlowMaterials.Add(BarMat);
-			GlowBaseStrength.Add(30.f);
+			GlowBaseStrength.Add(BarStrength);
 		}
 	}
 	// A low horizontal strip tying the bars together.
-	UMaterialInstanceDynamic* StripMat = ApexAssets::MakeGlow(Showroom, FLinearColor(0.35f, 0.1f, 1.f), 18.f);
-	AddMesh(Cube, FVector(BackDir.X * 1500.f, BackDir.Y * 1500.f, 40.f), FRotator(0.f, BackYaw + 90.f, 0.f), FVector(24.f, 0.06f, 0.06f), StripMat, false);
+	UMaterialInstanceDynamic* StripMat = ApexAssets::MakeGlow(Showroom, FLinearColor(0.35f, 0.1f, 1.f), 10.f);
+	AddMesh(Cube, FVector(BackDir.X * 1500.f, BackDir.Y * 1500.f, 40.f), FRotator(0.f, BackYaw + 90.f, 0.f), FVector(24.f, 0.05f, 0.05f), StripMat, false);
 
-	// Lighting: warm key with shadows, cool fill, hard top light (volumetric beam), coloured rims.
-	const FVector Target(0.f, 0.f, 40.f);
-	AddSpotLight(FVector(420.f, -380.f, 520.f), Target, FLinearColor(1.f, 0.94f, 0.88f), 9000.f, 38.f, true);
-	AddSpotLight(FVector(-320.f, 520.f, 380.f), Target, FLinearColor(0.55f, 0.8f, 1.f), 3500.f, 45.f, false);
-	AddSpotLight(FVector(0.f, 0.f, 720.f), FVector(0.f, 0.f, 0.f), FLinearColor(1.f, 1.f, 1.f), 7000.f, 30.f, false);
-	AddPointLight(FVector(-460.f, -260.f, 90.f), FLinearColor(1.f, 0.08f, 0.6f), 3000.f, 1300.f);
-	AddPointLight(FVector(-260.f, 460.f, 90.f), FLinearColor(0.f, 0.8f, 1.f), 3000.f, 1300.f);
-	AddPointLight(FVector(520.f, 420.f, 60.f), FLinearColor(0.4f, 0.2f, 1.f), 1200.f, 1000.f);
+	// Lighting, studio style: an overhead soft box and a broad camera-side soft box draw clean highlight bands along
+	// the paint; one shadowed key models the shape and grounds the car; coloured rims from high behind cut the
+	// silhouette. Everything sits high, so no light (or its floor reflection) shows under the car.
+	const FVector Target(0.f, 0.f, 50.f);
+	auto Around = [](float AzimuthDeg, float Dist, float Z)
+	{
+		const float A = FMath::DegreesToRadians(AzimuthDeg);
+		return FVector(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist, Z);
+	};
+	const float CamAz = GetShot(EApexMenuScreen::Garage).AzimuthDeg;
+	AddRectLight(FVector(0.f, 0.f, 640.f), FVector(0.f, 0.f, 0.f), FLinearColor(1.f, 0.98f, 0.95f), 7500.f, 460.f, 150.f, 55.f);
+	AddRectLight(Around(CamAz + 8.f, 900.f, 330.f), Target, FLinearColor(0.92f, 0.95f, 1.f), 3200.f, 520.f, 140.f, 0.f);
+	AddSpotLight(Around(CamAz + 32.f, 640.f, 560.f), Target, FLinearColor(1.f, 0.95f, 0.9f), 4500.f, 34.f, true);
+	AddSpotLight(Around(CamAz - 75.f, 700.f, 420.f), Target, FLinearColor(0.6f, 0.78f, 1.f), 1800.f, 48.f, false);
+	AddSpotLight(Around(CamAz + 180.f + 58.f, 620.f, 300.f), Target, FLinearColor(0.f, 0.75f, 1.f), 3400.f, 46.f, false);
+	AddSpotLight(Around(CamAz + 180.f - 58.f, 620.f, 300.f), Target, FLinearColor(1.f, 0.1f, 0.65f), 3400.f, 46.f, false);
 
-	// Low volumetric haze so the spotlights draw beams.
+	// Thin haze so the key draws a faint beam without fogging the car.
 	if (AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FTransform::Identity, Params))
 	{
 		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
 		{
-			FogComp->SetFogDensity(0.03f);
-			FogComp->SetFogHeightFalloff(0.35f);
-			FogComp->SetFogInscatteringColor(FLinearColor(0.004f, 0.008f, 0.03f)); // UE-API-CHECK: setter name after the 5.3 "inscattering luminance" rename
+			FogComp->SetFogDensity(0.012f);
+			FogComp->SetFogHeightFalloff(0.5f);
+			FogComp->SetFogInscatteringColor(FLinearColor(0.003f, 0.006f, 0.022f)); // UE-API-CHECK: setter name after the 5.3 "inscattering luminance" rename
 			FogComp->SetVolumetricFog(true);
 			FogComp->SetVolumetricFogScatteringDistribution(0.35f);
 		}
@@ -308,12 +381,17 @@ void AApexMenuGameMode::BuildShowroom()
 			Cam->SetFieldOfView(CamFov);
 			Cam->PostProcessBlendWeight = 1.f;
 			FPostProcessSettings& PP = Cam->PostProcessSettings;
+			// Product-shot grade: gentle bloom (light paints and the underglow blew out at 1.6), no chromatic
+			// fringe (it smeared colour along every wheel edge), a soft vignette.
 			PP.bOverride_BloomIntensity = true;
-			PP.BloomIntensity = 1.6f;
+			PP.BloomIntensity = 0.5f;
 			PP.bOverride_VignetteIntensity = true;
-			PP.VignetteIntensity = 0.65f;
+			PP.VignetteIntensity = 0.45f;
 			PP.bOverride_SceneFringeIntensity = true;
-			PP.SceneFringeIntensity = 0.8f;
+			PP.SceneFringeIntensity = 0.f;
+			// Lumen reflection / final gather quality stay at the project defaults: with the glossy disc mirroring
+			// the car, reflection quality 2 + final gather 1.5 dropped the heavier imported cars (Aurora, Ironclad,
+			// Nova Zero, Umbra) to 45-57 fps in the garage.
 			PP.bOverride_MotionBlurAmount = true;
 			PP.MotionBlurAmount = 0.f;
 			// The showroom is mostly black: clamp eye adaptation so it cannot blow out the lit car.
@@ -362,8 +440,9 @@ void AApexMenuGameMode::SpawnPreviewCar(int32 CarIndex, const FLinearColor& Pain
 		PreviewVehicle->SetPreviewMode(true);
 		PoseImportedCar(PreviewVehicle);
 		GroundCar(PreviewVehicle);
+		StyleShowroomCar(PreviewVehicle);
+		MeasureCar(PreviewVehicle);
 		ShownPaint = Paint;
-		CurrentYawSpeed = FMath::Max(CurrentYawSpeed, TurntableSpeed + 60.f);  // a little flourish
 		return;
 	}
 
@@ -373,6 +452,9 @@ void AApexMenuGameMode::SpawnPreviewCar(int32 CarIndex, const FLinearColor& Pain
 		PreviewVehicle = nullptr;
 	}
 
+	// Every new car starts at the hero angle and turns slowly from there (no spin kick: a fast turn smears the
+	// wheels and the floor reflection for a second after each swap).
+	CarYaw = HeroYaw;
 	const FTransform SpawnTM(FRotator(0.f, CarYaw, 0.f), FVector(0.f, 0.f, DiscTopZ + 80.f));
 	AApexVehicle* Car = World->SpawnActorDeferred<AApexVehicle>(AApexVehicle::StaticClass(), SpawnTM, nullptr, nullptr,
 		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -387,11 +469,13 @@ void AApexMenuGameMode::SpawnPreviewCar(int32 CarIndex, const FLinearColor& Pain
 	Car->RacerName = Spec.DisplayName;
 	PoseImportedCar(Car);
 	GroundCar(Car);
+	StyleShowroomCar(Car);
+	MeasureCar(Car);
 
 	PreviewVehicle = Car;
 	ShownCarIndex = CarIndex;
 	ShownPaint = Paint;
-	CurrentYawSpeed = SwapSpinSpeed;
+	CurrentYawSpeed = TurntableSpeed;
 }
 
 void AApexMenuGameMode::PoseImportedCar(AApexVehicle* Car) const
@@ -402,6 +486,61 @@ void AApexMenuGameMode::PoseImportedCar(AApexVehicle* Car) const
 	{
 		Car->SetPreviewWheelSteer(12.f);
 	}
+}
+
+void AApexMenuGameMode::StyleShowroomCar(AApexVehicle* Car) const
+{
+	// The track values light up road and fog around a car at speed; on a glossy showroom floor they read as a hot
+	// cyan pool under the car that blooms over light paints. Dim them here (FX reads both every frame).
+	if (UApexVehicleFXComponent* FX = Car ? Car->GetFX() : nullptr)
+	{
+		FX->UnderglowCandela = 14.f;
+		FX->HeadlightCandela = 450.f;
+	}
+}
+
+void AApexMenuGameMode::MeasureCar(AApexVehicle* Car)
+{
+	if (!Car)
+	{
+		return;
+	}
+	// Bounds of every visible mesh in the car's own frame. The turntable spins the actor around its pivot, so the
+	// footprint is the farthest XY corner from the pivot, whatever the yaw.
+	const FTransform ActorTM = Car->GetActorTransform();
+	float MaxR2 = 0.f;
+	float MinZ = TNumericLimits<float>::Max();
+	float MaxZ = -TNumericLimits<float>::Max();
+	TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
+	for (UStaticMeshComponent* M : Meshes)
+	{
+		if (!M || !M->GetStaticMesh() || !M->IsVisible() || M->bHiddenInGame || M->IsA<UInstancedStaticMeshComponent>())
+		{
+			continue;
+		}
+		const FBox Local = M->CalcBounds(M->GetComponentTransform().GetRelativeTransform(ActorTM)).GetBox();
+		if (!Local.IsValid || Local.GetSize().GetMax() > 2000.f)
+		{
+			continue;  // not part of the car body (a stray FX volume would wreck the framing)
+		}
+		for (int32 Corner = 0; Corner < 8; ++Corner)
+		{
+			const float X = (Corner & 1) ? float(Local.Max.X) : float(Local.Min.X);
+			const float Y = (Corner & 2) ? float(Local.Max.Y) : float(Local.Min.Y);
+			MaxR2 = FMath::Max(MaxR2, X * X + Y * Y);
+		}
+		MinZ = FMath::Min(MinZ, float(Local.Min.Z));
+		MaxZ = FMath::Max(MaxZ, float(Local.Max.Z));
+	}
+	if (MaxR2 <= 1.f || MaxZ <= MinZ)
+	{
+		return;
+	}
+	CarFitRadius = FMath::Clamp(FMath::Sqrt(MaxR2), 150.f, 500.f);
+	CarFitHeight = FMath::Clamp(MaxZ - MinZ, 60.f, 320.f);
+	CarFitCenterZ = float(ActorTM.GetLocation().Z) + 0.5f * (MinZ + MaxZ);
+	UE_LOG(LogApex, Log, TEXT("ApexShowroom: %s turntable radius %.0f cm, height %.0f cm, centre z %.0f"),
+		*Car->RacerName.ToString(), CarFitRadius, CarFitHeight, CarFitCenterZ);
 }
 
 void AApexMenuGameMode::GroundCar(AApexVehicle* Car) const
@@ -509,6 +648,26 @@ void AApexMenuGameMode::QuitGame()
 // Tick: turntable, camera rig, neon pulse
 // -------------------------------------------------------------------------------------------------
 
+float AApexMenuGameMode::GetViewAspect() const
+{
+	const UWorld* World = GetWorld();
+	const UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+	if (!Viewport && GEngine)
+	{
+		Viewport = GEngine->GameViewport;
+	}
+	if (Viewport)
+	{
+		FVector2D Size(0.f, 0.f);
+		Viewport->GetViewportSize(Size);
+		if (Size.X > 1.f && Size.Y > 1.f)
+		{
+			return float(Size.X / Size.Y);
+		}
+	}
+	return 16.f / 9.f;
+}
+
 void AApexMenuGameMode::UpdateCamera(float DeltaSeconds, bool bSnap)
 {
 	if (!ShowroomCamera)
@@ -517,15 +676,39 @@ void AApexMenuGameMode::UpdateCamera(float DeltaSeconds, bool bSnap)
 	}
 	const FApexShowroomShot Shot = GetShot(CameraScreen);
 
-	// Slow handheld drift keeps the shot alive.
-	const float T = float(ShowroomTime);
-	const FVector Drift(FMath::Sin(T * 0.21f) * 45.f, FMath::Sin(T * 0.17f + 1.3f) * 45.f, FMath::Sin(T * 0.29f + 0.4f) * 14.f);
-	const FVector TargetLoc = Shot.Location + Drift;
+	// Ease the car footprint so a size change between cars is a glide, not a jump.
+	if (bSnap)
+	{
+		ShownFitRadius = CarFitRadius;
+		ShownFitHeight = CarFitHeight;
+		ShownFitCenterZ = CarFitCenterZ;
+	}
+	else
+	{
+		ShownFitRadius = FMath::FInterpTo(ShownFitRadius, CarFitRadius, DeltaSeconds, 3.f);
+		ShownFitHeight = FMath::FInterpTo(ShownFitHeight, CarFitHeight, DeltaSeconds, 3.f);
+		ShownFitCenterZ = FMath::FInterpTo(ShownFitCenterZ, CarFitCenterZ, DeltaSeconds, 3.f);
+	}
 
-	const FVector BaseLook(0.f, 0.f, Shot.LookZ);
-	const FVector2D Fwd = FVector2D(BaseLook.X - TargetLoc.X, BaseLook.Y - TargetLoc.Y).GetSafeNormal();
-	const FVector Right(-Fwd.Y, Fwd.X, 0.f);
-	const FVector TargetLook = BaseLook - Right * Shot.LookShift;
+	const float Aspect = GetViewAspect();
+	const float Dist = FitDistance(Shot, ShownFitRadius, ShownFitHeight, Aspect);
+	const FVector Pivot(0.f, 0.f, ShownFitCenterZ);
+	const float Az = FMath::DegreesToRadians(Shot.AzimuthDeg);
+	const float El = FMath::DegreesToRadians(Shot.ElevationDeg);
+	const FVector Orbit(FMath::Cos(El) * FMath::Cos(Az), FMath::Cos(El) * FMath::Sin(Az), FMath::Sin(El));
+
+	// Slow handheld drift keeps the shot alive; scaled with the distance so it reads the same for every car. The
+	// aim is re-solved after the drift, so the car itself stays put on screen.
+	const float T = float(ShowroomTime);
+	const FVector Drift(FMath::Sin(T * 0.21f) * 0.024f * Dist, FMath::Sin(T * 0.17f + 1.3f) * 0.024f * Dist, FMath::Sin(T * 0.29f + 0.4f) * 0.008f * Dist);
+	const FVector TargetLoc = Pivot + Orbit * Dist + Drift;
+
+	// Aim at the pivot, then turn the lens so the pivot lands on Shot.ScreenPos instead of the frame centre.
+	const float TanH = FMath::Tan(FMath::DegreesToRadians(Shot.Fov * 0.5f));
+	FRotator Aim = (Pivot - TargetLoc).Rotation();
+	Aim.Yaw -= FMath::RadiansToDegrees(FMath::Atan(Shot.ScreenPos.X * TanH));
+	Aim.Pitch -= FMath::RadiansToDegrees(FMath::Atan(Shot.ScreenPos.Y * TanH / FMath::Max(Aspect, 0.5f)));
+	const FVector TargetLook = TargetLoc + Aim.Vector() * Dist;
 
 	if (bSnap)
 	{
@@ -561,7 +744,8 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 		Rot.Pitch = 0.f;
 		Rot.Roll = 0.f;
 		Rot.Yaw = CarYaw;
-		PreviewVehicle->SetActorRotation(Rot, ETeleportType::TeleportPhysics);
+		// No teleport: the body does not simulate in preview, and a plain move keeps motion vectors continuous.
+		PreviewVehicle->SetActorRotation(Rot, ETeleportType::None);
 	}
 
 	if (MenuWidget.IsValid() && ShowroomTime > 1.0)
