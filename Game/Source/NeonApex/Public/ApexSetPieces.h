@@ -123,6 +123,7 @@ struct NEONAPEX_API FApexSetPieceBuilder
 	int32 NumLights = 0;
 	int32 NumCrowds = 0;
 	int32 NumClaimFails = 0;
+	int32 NumHoloCards = 0;
 
 	// ------------------------------------------------------------------ track
 	bool IsValid() const;

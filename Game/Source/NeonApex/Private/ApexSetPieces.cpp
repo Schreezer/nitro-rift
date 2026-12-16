@@ -80,8 +80,8 @@ void FApexSetPieces::Build(FApexWorldContext& Ctx)
 	{
 		++NumBuilt;
 	}
-	UE_LOG(LogApex, Log, TEXT("ApexSetPieces: '%s' pieces %d, instances %d (imported %d, colliding %d), lights %d, crowds %d, claim conflicts %d in %.1f ms"),
-		*Id.ToString(), NumBuilt, B.NumInstances, B.NumImported, B.NumColliders, B.NumLights, B.NumCrowds,
+	UE_LOG(LogApex, Log, TEXT("ApexSetPieces: '%s' pieces %d, instances %d (imported %d, colliding %d), lights %d, crowds %d, holo cards %d, claim conflicts %d in %.1f ms"),
+		*Id.ToString(), NumBuilt, B.NumInstances, B.NumImported, B.NumColliders, B.NumLights, B.NumCrowds, B.NumHoloCards,
 		B.NumClaimFails, (FPlatformTime::Seconds() - StartTime) * 1000.0);
 }
 

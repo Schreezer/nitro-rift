@@ -3457,6 +3457,22 @@ bool FApexCityGenerator::PlaceCrossStreet(const TArray<FRunPt>& Pts, const TArra
 		}
 	}
 
+	// Narrow planted median islands (1.8 x 10 m, curbed, z 0 = road surface) down the centre of the 14 m street past the
+	// closure: the side-traffic lanes run 3.5 m either side, so they keep 1.6 m to the curb. Long axis = local Y.
+	if (const FPick* Median = bHarborStyle ? Named(TEXT("SM_Street_Cluster_MedianIsland_Narrow")) : nullptr)
+	{
+		const float MedianYaw = ApexWorldMath::YawForLocalX(Along);
+		int32 NumIslands = 0;
+		for (float D = 3400.f; D + 600.f <= Len - 1200.f && NumIslands < 4; D += 1500.f)
+		{
+			const FVector2D Pos = Pm.P + N * D;
+			AddPiece(*Median, FTransform(FRotator(0.f, MedianYaw, 0.f), To3(Pos, Query->GroundHeight(Pos) + 4.f)),
+				FStyle{ EApexWorldLayer::Street, false, false, 40000.f, false, 0 });
+			++NumIslands;
+			++Result.Props;
+		}
+	}
+
 	// Street lights receding into the city: corridors of light between the blocks.
 	if (PkStreetLight.Num() > 0)
 	{

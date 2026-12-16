@@ -1,0 +1,1321 @@
+{
+ "model": "src/drive_check.py air mode: point-mass car on the lane centreline, gravity 0.85 x 9.81 = 8.34 m/s2 (ground and air), launch override at the kicker lip: velocity = v (cos a, sin a) with v = speedometer speed, pitch a held in the air, no drag / air control / assists; 4.6 x 1.9 x 1.25 m body sampled against every UCX hull; take-off point = the real lip (socket `lip`)",
+ "speeds_kmh": "115-324 in 5 km/h steps (+324)",
+ "frame": "Takeoff-local = rooftop actor frame (Takeoff pivot = lane centre at A's entry edge, z 0 = A's roof deck top); UE cm, X along the jump",
+ "datum": {
+  "landing_pivot_ue_cm": [
+   9600.0,
+   0.0,
+   -300.0
+  ],
+  "b_deck_top_z_cm": {
+   "landing_local": 0.0,
+   "actor": -300.0
+  },
+  "sign_hull_underside_z_cm": {
+   "landing_local": 3300.0,
+   "actor": 3000.0
+  },
+  "sign_hull": "UCX_SM_SP_Rooftop_Landing_13: Landing-local X 8130-8430, Y +-1210, Z 3300-4300 cm",
+  "previous_sign_hull_underside_z_cm": {
+   "landing_local": 2200.0,
+   "actor": 1900.0
+  },
+  "note": "the old manifest's 23.5 m was the sign panel's lower edge; the hull (and bottom truss / floodlights) started at 22.0 m, which is what the game measured"
+ },
+ "clean": "no hull hit and first touchdown on B's landing ramp / roof / runout before the exit (X 41600 cm)",
+ "angles": {
+  "10.0": {
+   "clean_min_kmh": 115,
+   "clean_max_kmh": 320,
+   "clean_contiguous": true,
+   "land_x_m_range": [
+    115.8,
+    408.4
+   ],
+   "min_sign_clearance_m": 11.84,
+   "min_sign_clearance_at_kmh": 324,
+   "sign_hits": 0,
+   "max_apex_z_m": 17.47,
+   "first_fail": [
+    324,
+    "lands past the exit (X 416.6 m)"
+   ],
+   "fails": [
+    [
+     324,
+     "lands past the exit (X 416.6 m)"
+    ]
+   ],
+   "runs": [
+    {
+     "kmh": 115,
+     "ok": true,
+     "land_x_m": 115.8,
+     "apex_z_m": 4.67,
+     "carry_m": 61.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 120,
+     "ok": true,
+     "land_x_m": 121.6,
+     "apex_z_m": 4.83,
+     "carry_m": 67.6,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 125,
+     "ok": true,
+     "land_x_m": 126.2,
+     "apex_z_m": 5.0,
+     "carry_m": 72.2,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 130,
+     "ok": true,
+     "land_x_m": 130.6,
+     "apex_z_m": 5.18,
+     "carry_m": 76.6,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 135,
+     "ok": true,
+     "land_x_m": 135.2,
+     "apex_z_m": 5.36,
+     "carry_m": 81.2,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 140,
+     "ok": true,
+     "land_x_m": 140.0,
+     "apex_z_m": 5.56,
+     "carry_m": 86.0,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 145,
+     "ok": true,
+     "land_x_m": 144.8,
+     "apex_z_m": 5.75,
+     "carry_m": 90.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 150,
+     "ok": true,
+     "land_x_m": 149.8,
+     "apex_z_m": 5.96,
+     "carry_m": 95.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 155,
+     "ok": true,
+     "land_x_m": 155.0,
+     "apex_z_m": 6.17,
+     "carry_m": 101.0,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 160,
+     "ok": true,
+     "land_x_m": 160.4,
+     "apex_z_m": 6.39,
+     "carry_m": 106.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 165,
+     "ok": true,
+     "land_x_m": 165.8,
+     "apex_z_m": 6.62,
+     "carry_m": 111.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 170,
+     "ok": true,
+     "land_x_m": 171.4,
+     "apex_z_m": 6.85,
+     "carry_m": 117.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 175,
+     "ok": true,
+     "land_x_m": 177.0,
+     "apex_z_m": 7.09,
+     "carry_m": 123.0,
+     "sign_clearance_m": 30.95,
+     "fail": null
+    },
+    {
+     "kmh": 180,
+     "ok": true,
+     "land_x_m": 183.0,
+     "apex_z_m": 7.34,
+     "carry_m": 129.0,
+     "sign_clearance_m": 29.49,
+     "fail": null
+    },
+    {
+     "kmh": 185,
+     "ok": true,
+     "land_x_m": 189.0,
+     "apex_z_m": 7.6,
+     "carry_m": 135.0,
+     "sign_clearance_m": 28.13,
+     "fail": null
+    },
+    {
+     "kmh": 190,
+     "ok": true,
+     "land_x_m": 195.2,
+     "apex_z_m": 7.86,
+     "carry_m": 141.2,
+     "sign_clearance_m": 26.89,
+     "fail": null
+    },
+    {
+     "kmh": 195,
+     "ok": true,
+     "land_x_m": 201.4,
+     "apex_z_m": 8.13,
+     "carry_m": 147.4,
+     "sign_clearance_m": 25.74,
+     "fail": null
+    },
+    {
+     "kmh": 200,
+     "ok": true,
+     "land_x_m": 207.8,
+     "apex_z_m": 8.4,
+     "carry_m": 153.8,
+     "sign_clearance_m": 24.67,
+     "fail": null
+    },
+    {
+     "kmh": 205,
+     "ok": true,
+     "land_x_m": 214.4,
+     "apex_z_m": 8.68,
+     "carry_m": 160.4,
+     "sign_clearance_m": 23.68,
+     "fail": null
+    },
+    {
+     "kmh": 210,
+     "ok": true,
+     "land_x_m": 221.2,
+     "apex_z_m": 8.97,
+     "carry_m": 167.2,
+     "sign_clearance_m": 22.76,
+     "fail": null
+    },
+    {
+     "kmh": 215,
+     "ok": true,
+     "land_x_m": 228.2,
+     "apex_z_m": 9.27,
+     "carry_m": 174.2,
+     "sign_clearance_m": 21.91,
+     "fail": null
+    },
+    {
+     "kmh": 220,
+     "ok": true,
+     "land_x_m": 235.2,
+     "apex_z_m": 9.57,
+     "carry_m": 181.2,
+     "sign_clearance_m": 21.11,
+     "fail": null
+    },
+    {
+     "kmh": 225,
+     "ok": true,
+     "land_x_m": 242.4,
+     "apex_z_m": 9.88,
+     "carry_m": 188.4,
+     "sign_clearance_m": 20.36,
+     "fail": null
+    },
+    {
+     "kmh": 230,
+     "ok": true,
+     "land_x_m": 249.8,
+     "apex_z_m": 10.2,
+     "carry_m": 195.8,
+     "sign_clearance_m": 19.66,
+     "fail": null
+    },
+    {
+     "kmh": 235,
+     "ok": true,
+     "land_x_m": 257.2,
+     "apex_z_m": 10.53,
+     "carry_m": 203.2,
+     "sign_clearance_m": 19.01,
+     "fail": null
+    },
+    {
+     "kmh": 240,
+     "ok": true,
+     "land_x_m": 265.0,
+     "apex_z_m": 10.86,
+     "carry_m": 211.0,
+     "sign_clearance_m": 18.4,
+     "fail": null
+    },
+    {
+     "kmh": 245,
+     "ok": true,
+     "land_x_m": 272.8,
+     "apex_z_m": 11.2,
+     "carry_m": 218.8,
+     "sign_clearance_m": 17.82,
+     "fail": null
+    },
+    {
+     "kmh": 250,
+     "ok": true,
+     "land_x_m": 280.8,
+     "apex_z_m": 11.54,
+     "carry_m": 226.8,
+     "sign_clearance_m": 17.28,
+     "fail": null
+    },
+    {
+     "kmh": 255,
+     "ok": true,
+     "land_x_m": 288.8,
+     "apex_z_m": 11.89,
+     "carry_m": 234.8,
+     "sign_clearance_m": 16.77,
+     "fail": null
+    },
+    {
+     "kmh": 260,
+     "ok": true,
+     "land_x_m": 297.2,
+     "apex_z_m": 12.25,
+     "carry_m": 243.2,
+     "sign_clearance_m": 16.29,
+     "fail": null
+    },
+    {
+     "kmh": 265,
+     "ok": true,
+     "land_x_m": 305.6,
+     "apex_z_m": 12.62,
+     "carry_m": 251.6,
+     "sign_clearance_m": 15.83,
+     "fail": null
+    },
+    {
+     "kmh": 270,
+     "ok": true,
+     "land_x_m": 314.2,
+     "apex_z_m": 12.99,
+     "carry_m": 260.2,
+     "sign_clearance_m": 15.41,
+     "fail": null
+    },
+    {
+     "kmh": 275,
+     "ok": true,
+     "land_x_m": 322.8,
+     "apex_z_m": 13.37,
+     "carry_m": 268.8,
+     "sign_clearance_m": 15.0,
+     "fail": null
+    },
+    {
+     "kmh": 280,
+     "ok": true,
+     "land_x_m": 331.8,
+     "apex_z_m": 13.76,
+     "carry_m": 277.8,
+     "sign_clearance_m": 14.61,
+     "fail": null
+    },
+    {
+     "kmh": 285,
+     "ok": true,
+     "land_x_m": 340.8,
+     "apex_z_m": 14.15,
+     "carry_m": 286.8,
+     "sign_clearance_m": 14.23,
+     "fail": null
+    },
+    {
+     "kmh": 290,
+     "ok": true,
+     "land_x_m": 350.0,
+     "apex_z_m": 14.55,
+     "carry_m": 296.0,
+     "sign_clearance_m": 13.87,
+     "fail": null
+    },
+    {
+     "kmh": 295,
+     "ok": true,
+     "land_x_m": 359.4,
+     "apex_z_m": 14.96,
+     "carry_m": 305.4,
+     "sign_clearance_m": 13.52,
+     "fail": null
+    },
+    {
+     "kmh": 300,
+     "ok": true,
+     "land_x_m": 368.8,
+     "apex_z_m": 15.38,
+     "carry_m": 314.8,
+     "sign_clearance_m": 13.2,
+     "fail": null
+    },
+    {
+     "kmh": 305,
+     "ok": true,
+     "land_x_m": 378.4,
+     "apex_z_m": 15.8,
+     "carry_m": 324.4,
+     "sign_clearance_m": 12.89,
+     "fail": null
+    },
+    {
+     "kmh": 310,
+     "ok": true,
+     "land_x_m": 388.2,
+     "apex_z_m": 16.23,
+     "carry_m": 334.2,
+     "sign_clearance_m": 12.59,
+     "fail": null
+    },
+    {
+     "kmh": 315,
+     "ok": true,
+     "land_x_m": 398.2,
+     "apex_z_m": 16.66,
+     "carry_m": 344.2,
+     "sign_clearance_m": 12.31,
+     "fail": null
+    },
+    {
+     "kmh": 320,
+     "ok": true,
+     "land_x_m": 408.4,
+     "apex_z_m": 17.11,
+     "carry_m": 354.4,
+     "sign_clearance_m": 12.04,
+     "fail": null
+    },
+    {
+     "kmh": 324,
+     "ok": false,
+     "land_x_m": 416.6,
+     "apex_z_m": 17.47,
+     "carry_m": 362.6,
+     "sign_clearance_m": 11.84,
+     "fail": "lands past the exit (X 416.6 m)"
+    }
+   ]
+  },
+  "12.0": {
+   "clean_min_kmh": 115,
+   "clean_max_kmh": 295,
+   "clean_contiguous": true,
+   "land_x_m_range": [
+    123.6,
+    407.0
+   ],
+   "min_sign_clearance_m": 7.38,
+   "min_sign_clearance_at_kmh": 324,
+   "sign_hits": 0,
+   "max_apex_z_m": 23.82,
+   "first_fail": [
+    300,
+    "lands past the exit (X 418.4 m)"
+   ],
+   "fails": [
+    [
+     300,
+     "lands past the exit (X 418.4 m)"
+    ],
+    [
+     305,
+     "hits the EXIT gantry at X 399.2 m"
+    ],
+    [
+     310,
+     "hits the EXIT gantry at X 400.4 m"
+    ],
+    [
+     315,
+     "lands past the exit (X 453.2 m)"
+    ],
+    [
+     320,
+     "lands past the exit (X 465.2 m)"
+    ],
+    [
+     324,
+     "lands past the exit (X 475.0 m)"
+    ]
+   ],
+   "runs": [
+    {
+     "kmh": 115,
+     "ok": true,
+     "land_x_m": 123.6,
+     "apex_z_m": 5.47,
+     "carry_m": 69.6,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 120,
+     "ok": true,
+     "land_x_m": 128.4,
+     "apex_z_m": 5.7,
+     "carry_m": 74.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 125,
+     "ok": true,
+     "land_x_m": 133.2,
+     "apex_z_m": 5.95,
+     "carry_m": 79.2,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 130,
+     "ok": true,
+     "land_x_m": 138.4,
+     "apex_z_m": 6.2,
+     "carry_m": 84.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 135,
+     "ok": true,
+     "land_x_m": 143.6,
+     "apex_z_m": 6.47,
+     "carry_m": 89.6,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 140,
+     "ok": true,
+     "land_x_m": 149.2,
+     "apex_z_m": 6.74,
+     "carry_m": 95.2,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 145,
+     "ok": true,
+     "land_x_m": 154.8,
+     "apex_z_m": 7.03,
+     "carry_m": 100.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 150,
+     "ok": true,
+     "land_x_m": 160.6,
+     "apex_z_m": 7.32,
+     "carry_m": 106.6,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 155,
+     "ok": true,
+     "land_x_m": 166.6,
+     "apex_z_m": 7.63,
+     "carry_m": 112.6,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 160,
+     "ok": true,
+     "land_x_m": 172.8,
+     "apex_z_m": 7.94,
+     "carry_m": 118.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 165,
+     "ok": true,
+     "land_x_m": 179.0,
+     "apex_z_m": 8.27,
+     "carry_m": 125.0,
+     "sign_clearance_m": 30.25,
+     "fail": null
+    },
+    {
+     "kmh": 170,
+     "ok": true,
+     "land_x_m": 185.6,
+     "apex_z_m": 8.6,
+     "carry_m": 131.6,
+     "sign_clearance_m": 28.47,
+     "fail": null
+    },
+    {
+     "kmh": 175,
+     "ok": true,
+     "land_x_m": 192.2,
+     "apex_z_m": 8.95,
+     "carry_m": 138.2,
+     "sign_clearance_m": 26.85,
+     "fail": null
+    },
+    {
+     "kmh": 180,
+     "ok": true,
+     "land_x_m": 199.0,
+     "apex_z_m": 9.3,
+     "carry_m": 145.0,
+     "sign_clearance_m": 25.36,
+     "fail": null
+    },
+    {
+     "kmh": 185,
+     "ok": true,
+     "land_x_m": 206.2,
+     "apex_z_m": 9.67,
+     "carry_m": 152.2,
+     "sign_clearance_m": 23.99,
+     "fail": null
+    },
+    {
+     "kmh": 190,
+     "ok": true,
+     "land_x_m": 213.4,
+     "apex_z_m": 10.04,
+     "carry_m": 159.4,
+     "sign_clearance_m": 22.73,
+     "fail": null
+    },
+    {
+     "kmh": 195,
+     "ok": true,
+     "land_x_m": 220.8,
+     "apex_z_m": 10.43,
+     "carry_m": 166.8,
+     "sign_clearance_m": 21.56,
+     "fail": null
+    },
+    {
+     "kmh": 200,
+     "ok": true,
+     "land_x_m": 228.4,
+     "apex_z_m": 10.82,
+     "carry_m": 174.4,
+     "sign_clearance_m": 20.48,
+     "fail": null
+    },
+    {
+     "kmh": 205,
+     "ok": true,
+     "land_x_m": 236.0,
+     "apex_z_m": 11.23,
+     "carry_m": 182.0,
+     "sign_clearance_m": 19.48,
+     "fail": null
+    },
+    {
+     "kmh": 210,
+     "ok": true,
+     "land_x_m": 244.0,
+     "apex_z_m": 11.64,
+     "carry_m": 190.0,
+     "sign_clearance_m": 18.55,
+     "fail": null
+    },
+    {
+     "kmh": 215,
+     "ok": true,
+     "land_x_m": 252.2,
+     "apex_z_m": 12.07,
+     "carry_m": 198.2,
+     "sign_clearance_m": 17.68,
+     "fail": null
+    },
+    {
+     "kmh": 220,
+     "ok": true,
+     "land_x_m": 260.4,
+     "apex_z_m": 12.5,
+     "carry_m": 206.4,
+     "sign_clearance_m": 16.87,
+     "fail": null
+    },
+    {
+     "kmh": 225,
+     "ok": true,
+     "land_x_m": 269.0,
+     "apex_z_m": 12.95,
+     "carry_m": 215.0,
+     "sign_clearance_m": 16.11,
+     "fail": null
+    },
+    {
+     "kmh": 230,
+     "ok": true,
+     "land_x_m": 277.6,
+     "apex_z_m": 13.4,
+     "carry_m": 223.6,
+     "sign_clearance_m": 15.41,
+     "fail": null
+    },
+    {
+     "kmh": 235,
+     "ok": true,
+     "land_x_m": 286.4,
+     "apex_z_m": 13.87,
+     "carry_m": 232.4,
+     "sign_clearance_m": 14.75,
+     "fail": null
+    },
+    {
+     "kmh": 240,
+     "ok": true,
+     "land_x_m": 295.4,
+     "apex_z_m": 14.34,
+     "carry_m": 241.4,
+     "sign_clearance_m": 14.12,
+     "fail": null
+    },
+    {
+     "kmh": 245,
+     "ok": true,
+     "land_x_m": 304.8,
+     "apex_z_m": 14.83,
+     "carry_m": 250.8,
+     "sign_clearance_m": 13.54,
+     "fail": null
+    },
+    {
+     "kmh": 250,
+     "ok": true,
+     "land_x_m": 314.2,
+     "apex_z_m": 15.32,
+     "carry_m": 260.2,
+     "sign_clearance_m": 12.99,
+     "fail": null
+    },
+    {
+     "kmh": 255,
+     "ok": true,
+     "land_x_m": 323.6,
+     "apex_z_m": 15.83,
+     "carry_m": 269.6,
+     "sign_clearance_m": 12.47,
+     "fail": null
+    },
+    {
+     "kmh": 260,
+     "ok": true,
+     "land_x_m": 333.4,
+     "apex_z_m": 16.34,
+     "carry_m": 279.4,
+     "sign_clearance_m": 11.97,
+     "fail": null
+    },
+    {
+     "kmh": 265,
+     "ok": true,
+     "land_x_m": 343.4,
+     "apex_z_m": 16.87,
+     "carry_m": 289.4,
+     "sign_clearance_m": 11.48,
+     "fail": null
+    },
+    {
+     "kmh": 270,
+     "ok": true,
+     "land_x_m": 353.6,
+     "apex_z_m": 17.4,
+     "carry_m": 299.6,
+     "sign_clearance_m": 11.03,
+     "fail": null
+    },
+    {
+     "kmh": 275,
+     "ok": true,
+     "land_x_m": 363.8,
+     "apex_z_m": 17.95,
+     "carry_m": 309.8,
+     "sign_clearance_m": 10.6,
+     "fail": null
+    },
+    {
+     "kmh": 280,
+     "ok": true,
+     "land_x_m": 374.4,
+     "apex_z_m": 18.5,
+     "carry_m": 320.4,
+     "sign_clearance_m": 10.19,
+     "fail": null
+    },
+    {
+     "kmh": 285,
+     "ok": true,
+     "land_x_m": 385.2,
+     "apex_z_m": 19.07,
+     "carry_m": 331.2,
+     "sign_clearance_m": 9.8,
+     "fail": null
+    },
+    {
+     "kmh": 290,
+     "ok": true,
+     "land_x_m": 396.0,
+     "apex_z_m": 19.64,
+     "carry_m": 342.0,
+     "sign_clearance_m": 9.44,
+     "fail": null
+    },
+    {
+     "kmh": 295,
+     "ok": true,
+     "land_x_m": 407.0,
+     "apex_z_m": 20.23,
+     "carry_m": 353.0,
+     "sign_clearance_m": 9.09,
+     "fail": null
+    },
+    {
+     "kmh": 300,
+     "ok": false,
+     "land_x_m": 418.4,
+     "apex_z_m": 20.82,
+     "carry_m": 364.4,
+     "sign_clearance_m": 8.76,
+     "fail": "lands past the exit (X 418.4 m)"
+    },
+    {
+     "kmh": 305,
+     "ok": false,
+     "land_x_m": null,
+     "apex_z_m": 21.43,
+     "carry_m": null,
+     "sign_clearance_m": 8.44,
+     "fail": "hits the EXIT gantry at X 399.2 m"
+    },
+    {
+     "kmh": 310,
+     "ok": false,
+     "land_x_m": null,
+     "apex_z_m": 22.04,
+     "carry_m": null,
+     "sign_clearance_m": 8.14,
+     "fail": "hits the EXIT gantry at X 400.4 m"
+    },
+    {
+     "kmh": 315,
+     "ok": false,
+     "land_x_m": 453.2,
+     "apex_z_m": 22.67,
+     "carry_m": 399.2,
+     "sign_clearance_m": 7.86,
+     "fail": "lands past the exit (X 453.2 m)"
+    },
+    {
+     "kmh": 320,
+     "ok": false,
+     "land_x_m": 465.2,
+     "apex_z_m": 23.3,
+     "carry_m": 411.2,
+     "sign_clearance_m": 7.59,
+     "fail": "lands past the exit (X 465.2 m)"
+    },
+    {
+     "kmh": 324,
+     "ok": false,
+     "land_x_m": 475.0,
+     "apex_z_m": 23.82,
+     "carry_m": 421.0,
+     "sign_clearance_m": 7.38,
+     "fail": "lands past the exit (X 475.0 m)"
+    }
+   ]
+  },
+  "14.0": {
+   "clean_min_kmh": 115,
+   "clean_max_kmh": 275,
+   "clean_contiguous": true,
+   "land_x_m_range": [
+    129.4,
+    404.6
+   ],
+   "min_sign_clearance_m": 2.88,
+   "min_sign_clearance_at_kmh": 324,
+   "sign_hits": 0,
+   "max_apex_z_m": 31.25,
+   "first_fail": [
+    280,
+    "lands past the exit (X 416.6 m)"
+   ],
+   "fails": [
+    [
+     280,
+     "lands past the exit (X 416.6 m)"
+    ],
+    [
+     285,
+     "hits the EXIT gantry at X 399.2 m"
+    ],
+    [
+     290,
+     "hits the EXIT gantry at X 403.6 m"
+    ],
+    [
+     295,
+     "lands past the exit (X 454.2 m)"
+    ],
+    [
+     300,
+     "lands past the exit (X 467.2 m)"
+    ],
+    [
+     305,
+     "lands past the exit (X 480.4 m)"
+    ],
+    [
+     310,
+     "lands past the exit (X 493.8 m)"
+    ],
+    [
+     315,
+     "lands past the exit (X 507.4 m)"
+    ],
+    [
+     320,
+     "lands past the exit (X 521.2 m)"
+    ],
+    [
+     324,
+     "lands past the exit (X 532.4 m)"
+    ]
+   ],
+   "runs": [
+    {
+     "kmh": 115,
+     "ok": true,
+     "land_x_m": 129.4,
+     "apex_z_m": 6.4,
+     "carry_m": 75.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 120,
+     "ok": true,
+     "land_x_m": 134.8,
+     "apex_z_m": 6.72,
+     "carry_m": 80.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 125,
+     "ok": true,
+     "land_x_m": 140.4,
+     "apex_z_m": 7.05,
+     "carry_m": 86.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 130,
+     "ok": true,
+     "land_x_m": 146.2,
+     "apex_z_m": 7.4,
+     "carry_m": 92.2,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 135,
+     "ok": true,
+     "land_x_m": 152.2,
+     "apex_z_m": 7.76,
+     "carry_m": 98.2,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 140,
+     "ok": true,
+     "land_x_m": 158.4,
+     "apex_z_m": 8.13,
+     "carry_m": 104.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 145,
+     "ok": true,
+     "land_x_m": 164.8,
+     "apex_z_m": 8.51,
+     "carry_m": 110.8,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 150,
+     "ok": true,
+     "land_x_m": 171.4,
+     "apex_z_m": 8.91,
+     "carry_m": 117.4,
+     "sign_clearance_m": 31.75,
+     "fail": null
+    },
+    {
+     "kmh": 155,
+     "ok": true,
+     "land_x_m": 178.2,
+     "apex_z_m": 9.33,
+     "carry_m": 124.2,
+     "sign_clearance_m": 30.35,
+     "fail": null
+    },
+    {
+     "kmh": 160,
+     "ok": true,
+     "land_x_m": 185.2,
+     "apex_z_m": 9.75,
+     "carry_m": 131.2,
+     "sign_clearance_m": 28.18,
+     "fail": null
+    },
+    {
+     "kmh": 165,
+     "ok": true,
+     "land_x_m": 192.4,
+     "apex_z_m": 10.19,
+     "carry_m": 138.4,
+     "sign_clearance_m": 26.21,
+     "fail": null
+    },
+    {
+     "kmh": 170,
+     "ok": true,
+     "land_x_m": 199.8,
+     "apex_z_m": 10.65,
+     "carry_m": 145.8,
+     "sign_clearance_m": 24.41,
+     "fail": null
+    },
+    {
+     "kmh": 175,
+     "ok": true,
+     "land_x_m": 207.4,
+     "apex_z_m": 11.11,
+     "carry_m": 153.4,
+     "sign_clearance_m": 22.76,
+     "fail": null
+    },
+    {
+     "kmh": 180,
+     "ok": true,
+     "land_x_m": 215.2,
+     "apex_z_m": 11.59,
+     "carry_m": 161.2,
+     "sign_clearance_m": 21.25,
+     "fail": null
+    },
+    {
+     "kmh": 185,
+     "ok": true,
+     "land_x_m": 223.2,
+     "apex_z_m": 12.09,
+     "carry_m": 169.2,
+     "sign_clearance_m": 19.86,
+     "fail": null
+    },
+    {
+     "kmh": 190,
+     "ok": true,
+     "land_x_m": 231.6,
+     "apex_z_m": 12.6,
+     "carry_m": 177.6,
+     "sign_clearance_m": 18.57,
+     "fail": null
+    },
+    {
+     "kmh": 195,
+     "ok": true,
+     "land_x_m": 240.0,
+     "apex_z_m": 13.12,
+     "carry_m": 186.0,
+     "sign_clearance_m": 17.39,
+     "fail": null
+    },
+    {
+     "kmh": 200,
+     "ok": true,
+     "land_x_m": 248.8,
+     "apex_z_m": 13.65,
+     "carry_m": 194.8,
+     "sign_clearance_m": 16.29,
+     "fail": null
+    },
+    {
+     "kmh": 205,
+     "ok": true,
+     "land_x_m": 257.6,
+     "apex_z_m": 14.2,
+     "carry_m": 203.6,
+     "sign_clearance_m": 15.27,
+     "fail": null
+    },
+    {
+     "kmh": 210,
+     "ok": true,
+     "land_x_m": 266.8,
+     "apex_z_m": 14.76,
+     "carry_m": 212.8,
+     "sign_clearance_m": 14.32,
+     "fail": null
+    },
+    {
+     "kmh": 215,
+     "ok": true,
+     "land_x_m": 276.0,
+     "apex_z_m": 15.34,
+     "carry_m": 222.0,
+     "sign_clearance_m": 13.44,
+     "fail": null
+    },
+    {
+     "kmh": 220,
+     "ok": true,
+     "land_x_m": 285.6,
+     "apex_z_m": 15.93,
+     "carry_m": 231.6,
+     "sign_clearance_m": 12.62,
+     "fail": null
+    },
+    {
+     "kmh": 225,
+     "ok": true,
+     "land_x_m": 295.4,
+     "apex_z_m": 16.53,
+     "carry_m": 241.4,
+     "sign_clearance_m": 11.85,
+     "fail": null
+    },
+    {
+     "kmh": 230,
+     "ok": true,
+     "land_x_m": 305.2,
+     "apex_z_m": 17.15,
+     "carry_m": 251.2,
+     "sign_clearance_m": 11.13,
+     "fail": null
+    },
+    {
+     "kmh": 235,
+     "ok": true,
+     "land_x_m": 315.4,
+     "apex_z_m": 17.78,
+     "carry_m": 261.4,
+     "sign_clearance_m": 10.46,
+     "fail": null
+    },
+    {
+     "kmh": 240,
+     "ok": true,
+     "land_x_m": 325.8,
+     "apex_z_m": 18.42,
+     "carry_m": 271.8,
+     "sign_clearance_m": 9.81,
+     "fail": null
+    },
+    {
+     "kmh": 245,
+     "ok": true,
+     "land_x_m": 336.4,
+     "apex_z_m": 19.07,
+     "carry_m": 282.4,
+     "sign_clearance_m": 9.19,
+     "fail": null
+    },
+    {
+     "kmh": 250,
+     "ok": true,
+     "land_x_m": 347.2,
+     "apex_z_m": 19.75,
+     "carry_m": 293.2,
+     "sign_clearance_m": 8.61,
+     "fail": null
+    },
+    {
+     "kmh": 255,
+     "ok": true,
+     "land_x_m": 358.2,
+     "apex_z_m": 20.43,
+     "carry_m": 304.2,
+     "sign_clearance_m": 8.06,
+     "fail": null
+    },
+    {
+     "kmh": 260,
+     "ok": true,
+     "land_x_m": 369.6,
+     "apex_z_m": 21.13,
+     "carry_m": 315.6,
+     "sign_clearance_m": 7.54,
+     "fail": null
+    },
+    {
+     "kmh": 265,
+     "ok": true,
+     "land_x_m": 381.0,
+     "apex_z_m": 21.84,
+     "carry_m": 327.0,
+     "sign_clearance_m": 7.05,
+     "fail": null
+    },
+    {
+     "kmh": 270,
+     "ok": true,
+     "land_x_m": 392.6,
+     "apex_z_m": 22.56,
+     "carry_m": 338.6,
+     "sign_clearance_m": 6.59,
+     "fail": null
+    },
+    {
+     "kmh": 275,
+     "ok": true,
+     "land_x_m": 404.6,
+     "apex_z_m": 23.3,
+     "carry_m": 350.6,
+     "sign_clearance_m": 6.15,
+     "fail": null
+    },
+    {
+     "kmh": 280,
+     "ok": false,
+     "land_x_m": 416.6,
+     "apex_z_m": 24.05,
+     "carry_m": 362.6,
+     "sign_clearance_m": 5.74,
+     "fail": "lands past the exit (X 416.6 m)"
+    },
+    {
+     "kmh": 285,
+     "ok": false,
+     "land_x_m": null,
+     "apex_z_m": 24.82,
+     "carry_m": null,
+     "sign_clearance_m": 5.34,
+     "fail": "hits the EXIT gantry at X 399.2 m"
+    },
+    {
+     "kmh": 290,
+     "ok": false,
+     "land_x_m": null,
+     "apex_z_m": 25.59,
+     "carry_m": null,
+     "sign_clearance_m": 4.97,
+     "fail": "hits the EXIT gantry at X 403.6 m"
+    },
+    {
+     "kmh": 295,
+     "ok": false,
+     "land_x_m": 454.2,
+     "apex_z_m": 26.39,
+     "carry_m": 400.2,
+     "sign_clearance_m": 4.62,
+     "fail": "lands past the exit (X 454.2 m)"
+    },
+    {
+     "kmh": 300,
+     "ok": false,
+     "land_x_m": 467.2,
+     "apex_z_m": 27.19,
+     "carry_m": 413.2,
+     "sign_clearance_m": 4.28,
+     "fail": "lands past the exit (X 467.2 m)"
+    },
+    {
+     "kmh": 305,
+     "ok": false,
+     "land_x_m": 480.4,
+     "apex_z_m": 28.01,
+     "carry_m": 426.4,
+     "sign_clearance_m": 3.96,
+     "fail": "lands past the exit (X 480.4 m)"
+    },
+    {
+     "kmh": 310,
+     "ok": false,
+     "land_x_m": 493.8,
+     "apex_z_m": 28.84,
+     "carry_m": 439.8,
+     "sign_clearance_m": 3.66,
+     "fail": "lands past the exit (X 493.8 m)"
+    },
+    {
+     "kmh": 315,
+     "ok": false,
+     "land_x_m": 507.4,
+     "apex_z_m": 29.69,
+     "carry_m": 453.4,
+     "sign_clearance_m": 3.37,
+     "fail": "lands past the exit (X 507.4 m)"
+    },
+    {
+     "kmh": 320,
+     "ok": false,
+     "land_x_m": 521.2,
+     "apex_z_m": 30.55,
+     "carry_m": 467.2,
+     "sign_clearance_m": 3.09,
+     "fail": "lands past the exit (X 521.2 m)"
+    },
+    {
+     "kmh": 324,
+     "ok": false,
+     "land_x_m": 532.4,
+     "apex_z_m": 31.25,
+     "carry_m": 478.4,
+     "sign_clearance_m": 2.88,
+     "fail": "lands past the exit (X 532.4 m)"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,1033 @@
+{
+  "units": "UE space: cm, X forward, Y right, Z up (Blender Y mirrored); degrees",
+  "parent": "billboard actor pivot = SM_SP_BreakBillboard_Frame pivot (bottom centre under the panel, panel plane X 0, panel faces -X); SM_SP_BreakBillboard_Panel shares it",
+  "pivot": "each chunk mesh pivot = its own volume centroid (geometry centred on the FBX origin, identity object transform, so 'Transform Vertex to Absolute' on/off gives the same pivot)",
+  "placement": "spawn SM_SP_BreakBillboard_Chunk_NN at actor_transform * (location_cm, rotation_deg); rotation is identity for every chunk (pieces are modelled in their rest orientation)",
+  "rotation_order": "UE FRotator (pitch, yaw, roll)",
+  "mass_model": "volume x 159.1 kg/m3 (= 35 kg/m2 over the 0.22 m thick panel)",
+  "collision": "one UCX_SM_SP_BreakBillboard_Chunk_NN per FBX: exact convex hull of the chunk (2n verts)",
+  "chunk_count": 34,
+  "total_mass_kg": 9999.6,
+  "chunks": [
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_00",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_00.fbx",
+      "location_cm": [
+        0.0,
+        132.1,
+        936.8
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        115.9,
+        125.3
+      ],
+      "volume_m3": 0.9143,
+      "face_area_m2": 4.16,
+      "mass_kg": 145.5,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_01",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_01.fbx",
+      "location_cm": [
+        0.0,
+        -298.1,
+        1263.3
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        192.4,
+        210.4
+      ],
+      "volume_m3": 1.5591,
+      "face_area_m2": 7.09,
+      "mass_kg": 248.0,
+      "tris": 28,
+      "ucx_verts": 16,
+      "ucx_tris": 28
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_02",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_02.fbx",
+      "location_cm": [
+        0.0,
+        412.0,
+        676.5
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        131.6,
+        183.7
+      ],
+      "volume_m3": 1.222,
+      "face_area_m2": 5.55,
+      "mass_kg": 194.4,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_03",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_03.fbx",
+      "location_cm": [
+        0.0,
+        247.9,
+        794.9
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        125.9,
+        106.6
+      ],
+      "volume_m3": 0.7253,
+      "face_area_m2": 3.3,
+      "mass_kg": 115.4,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_04",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_04.fbx",
+      "location_cm": [
+        0.0,
+        52.9,
+        557.8
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        87.7,
+        146.7
+      ],
+      "volume_m3": 0.6773,
+      "face_area_m2": 3.08,
+      "mass_kg": 107.7,
+      "tris": 12,
+      "ucx_verts": 8,
+      "ucx_tris": 12
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_05",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_05.fbx",
+      "location_cm": [
+        0.0,
+        -149.4,
+        435.5
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        206.0,
+        181.1
+      ],
+      "volume_m3": 2.037,
+      "face_area_m2": 9.26,
+      "mass_kg": 324.1,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_06",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_06.fbx",
+      "location_cm": [
+        0.0,
+        -178.3,
+        667.1
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        120.0,
+        153.2
+      ],
+      "volume_m3": 0.8604,
+      "face_area_m2": 3.91,
+      "mass_kg": 136.9,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_07",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_07.fbx",
+      "location_cm": [
+        0.0,
+        -69.2,
+        949.0
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        99.5,
+        160.5
+      ],
+      "volume_m3": 0.9921,
+      "face_area_m2": 4.51,
+      "mass_kg": 157.8,
+      "tris": 24,
+      "ucx_verts": 14,
+      "ucx_tris": 24
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_08",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_08.fbx",
+      "location_cm": [
+        0.0,
+        28.1,
+        750.3
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        121.4,
+        102.8
+      ],
+      "volume_m3": 0.7704,
+      "face_area_m2": 3.5,
+      "mass_kg": 122.6,
+      "tris": 24,
+      "ucx_verts": 14,
+      "ucx_tris": 24
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_09",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_09.fbx",
+      "location_cm": [
+        0.0,
+        223.5,
+        619.0
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        120.1,
+        87.0
+      ],
+      "volume_m3": 0.6508,
+      "face_area_m2": 2.96,
+      "mass_kg": 103.5,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_10",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_10.fbx",
+      "location_cm": [
+        0.0,
+        -533.8,
+        884.0
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        220.6,
+        160.4
+      ],
+      "volume_m3": 1.6417,
+      "face_area_m2": 7.46,
+      "mass_kg": 261.2,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_11",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_11.fbx",
+      "location_cm": [
+        0.0,
+        -266.1,
+        1030.1
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        120.9,
+        88.2
+      ],
+      "volume_m3": 0.5439,
+      "face_area_m2": 2.47,
+      "mass_kg": 86.5,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_12",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_12.fbx",
+      "location_cm": [
+        0.0,
+        -409.4,
+        1163.0
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        76.6,
+        187.7
+      ],
+      "volume_m3": 0.6539,
+      "face_area_m2": 2.97,
+      "mass_kg": 104.0,
+      "tris": 12,
+      "ucx_verts": 8,
+      "ucx_tris": 12
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_13",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_13.fbx",
+      "location_cm": [
+        0.0,
+        247.3,
+        410.3
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        230.2,
+        122.7
+      ],
+      "volume_m3": 2.0169,
+      "face_area_m2": 9.17,
+      "mass_kg": 320.9,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_14",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_14.fbx",
+      "location_cm": [
+        0.0,
+        -231.4,
+        876.5
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        113.2,
+        121.7
+      ],
+      "volume_m3": 0.7677,
+      "face_area_m2": 3.49,
+      "mass_kg": 122.1,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_15",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_15.fbx",
+      "location_cm": [
+        0.0,
+        365.8,
+        1019.6
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        156.4,
+        162.3
+      ],
+      "volume_m3": 1.5948,
+      "face_area_m2": 7.25,
+      "mass_kg": 253.7,
+      "tris": 32,
+      "ucx_verts": 18,
+      "ucx_tris": 32
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_16",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_16.fbx",
+      "location_cm": [
+        0.0,
+        1074.4,
+        574.4
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        152.8,
+        277.6
+      ],
+      "volume_m3": 2.8381,
+      "face_area_m2": 12.9,
+      "mass_kg": 451.5,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_17",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_17.fbx",
+      "location_cm": [
+        0.0,
+        89.6,
+        1154.9
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        178.0,
+        155.7
+      ],
+      "volume_m3": 1.4014,
+      "face_area_m2": 6.37,
+      "mass_kg": 223.0,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_18",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_18.fbx",
+      "location_cm": [
+        0.0,
+        -110.8,
+        1369.8
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        247.5,
+        182.8
+      ],
+      "volume_m3": 2.3118,
+      "face_area_m2": 10.51,
+      "mass_kg": 367.8,
+      "tris": 12,
+      "ucx_verts": 8,
+      "ucx_tris": 12
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_19",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_19.fbx",
+      "location_cm": [
+        0.0,
+        -489.9,
+        564.3
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        237.7,
+        272.3
+      ],
+      "volume_m3": 4.4236,
+      "face_area_m2": 20.11,
+      "mass_kg": 703.8,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_20",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_20.fbx",
+      "location_cm": [
+        0.0,
+        845.9,
+        438.6
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        187.8,
+        207.1
+      ],
+      "volume_m3": 1.7107,
+      "face_area_m2": 7.78,
+      "mass_kg": 272.2,
+      "tris": 8,
+      "ucx_verts": 6,
+      "ucx_tris": 8
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_21",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_21.fbx",
+      "location_cm": [
+        0.0,
+        1090.1,
+        1300.2
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        127.9,
+        235.1
+      ],
+      "volume_m3": 1.9967,
+      "face_area_m2": 9.08,
+      "mass_kg": 317.7,
+      "tris": 12,
+      "ucx_verts": 8,
+      "ucx_tris": 12
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_22",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_22.fbx",
+      "location_cm": [
+        0.0,
+        -953.5,
+        1124.9
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        263.1,
+        275.6
+      ],
+      "volume_m3": 4.3137,
+      "face_area_m2": 19.61,
+      "mass_kg": 686.3,
+      "tris": 12,
+      "ucx_verts": 8,
+      "ucx_tris": 12
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_23",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_23.fbx",
+      "location_cm": [
+        0.0,
+        970.1,
+        984.8
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        218.0,
+        228.2
+      ],
+      "volume_m3": 3.106,
+      "face_area_m2": 14.12,
+      "mass_kg": 494.1,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_24",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_24.fbx",
+      "location_cm": [
+        0.0,
+        829.2,
+        1359.4
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        150.0,
+        155.4
+      ],
+      "volume_m3": 1.7306,
+      "face_area_m2": 7.87,
+      "mass_kg": 275.3,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_25",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_25.fbx",
+      "location_cm": [
+        0.0,
+        -818.6,
+        1407.4
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        379.7,
+        124.2
+      ],
+      "volume_m3": 2.826,
+      "face_area_m2": 12.85,
+      "mass_kg": 449.6,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_26",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_26.fbx",
+      "location_cm": [
+        0.0,
+        646.7,
+        824.0
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        236.8,
+        165.0
+      ],
+      "volume_m3": 2.1257,
+      "face_area_m2": 9.66,
+      "mass_kg": 338.2,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_27",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_27.fbx",
+      "location_cm": [
+        0.0,
+        -593.3,
+        1124.5
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        155.9,
+        292.0
+      ],
+      "volume_m3": 2.0414,
+      "face_area_m2": 9.28,
+      "mass_kg": 324.8,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_28",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_28.fbx",
+      "location_cm": [
+        0.0,
+        -968.4,
+        603.7
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        254.2,
+        353.4
+      ],
+      "volume_m3": 6.5024,
+      "face_area_m2": 29.56,
+      "mass_kg": 1034.5,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_29",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_29.fbx",
+      "location_cm": [
+        0.0,
+        649.0,
+        1102.2
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        160.2,
+        173.6
+      ],
+      "volume_m3": 1.6206,
+      "face_area_m2": 7.37,
+      "mass_kg": 257.8,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_30",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_30.fbx",
+      "location_cm": [
+        0.0,
+        557.5,
+        1339.7
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        139.1,
+        176.8
+      ],
+      "volume_m3": 1.4875,
+      "face_area_m2": 6.76,
+      "mass_kg": 236.6,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_31",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_31.fbx",
+      "location_cm": [
+        0.0,
+        395.2,
+        1386.0
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        105.4,
+        161.5
+      ],
+      "volume_m3": 0.7914,
+      "face_area_m2": 3.6,
+      "mass_kg": 125.9,
+      "tris": 12,
+      "ucx_verts": 8,
+      "ucx_tris": 12
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_32",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_32.fbx",
+      "location_cm": [
+        0.0,
+        233.6,
+        1338.7
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        153.0,
+        173.5
+      ],
+      "volume_m3": 1.5375,
+      "face_area_m2": 6.99,
+      "mass_kg": 244.6,
+      "tris": 16,
+      "ucx_verts": 10,
+      "ucx_tris": 16
+    },
+    {
+      "name": "SM_SP_BreakBillboard_Chunk_33",
+      "fbx": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_33.fbx",
+      "location_cm": [
+        0.0,
+        631.4,
+        518.4
+      ],
+      "rotation_deg": {
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "roll": 0.0
+      },
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "half_extent_cm": [
+        11.0,
+        227.5,
+        217.9
+      ],
+      "volume_m3": 2.4614,
+      "face_area_m2": 11.19,
+      "mass_kg": 391.6,
+      "tris": 20,
+      "ucx_verts": 12,
+      "ucx_tris": 20
+    }
+  ]
+}

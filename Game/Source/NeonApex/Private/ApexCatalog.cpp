@@ -478,7 +478,7 @@ const TArray<FApexCarSpec>& ApexCatalog::GetCars()
 			FLinearColor(0.003f, 0.003f, 0.005f), FLinearColor(1.0f, 0.62f, 0.1f), 50000),
 		MakeCar("phantomx", LOCTEXT("Phantom", "HALCYON X"), LOCTEXT("PhantomTag", "Silent. Electric. The final boss."),
 			EApexCarClass::S, EApexBodyStyle::Wedge, 385.f, 2.1f, 0.75f, 1.0f, 1350.f, FVector(475, 204, 104), 37.f,
-			FLinearColor(0.45f, 0.0f, 0.95f), FLinearColor(1.0f, 0.3f, 0.0f), 60000),
+			FLinearColor(0.0024f, 0.117f, 0.2086f), FLinearColor(1.0f, 0.1946f, 0.0137f), 60000),   // Kingfisher #08607E, underglow #FF7A1F
 		};
 
 		// Imported cars (catalog id == import id): the import supplies the body, size, mass and default paint.

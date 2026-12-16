@@ -990,7 +990,7 @@
           "M_FacadeGlass",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 40850
       },
@@ -1032,7 +1032,7 @@
           "M_FacadeGlass",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 9958
       },
@@ -1074,7 +1074,7 @@
           "M_FacadeGlass",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 17896
       },
@@ -1116,7 +1116,7 @@
           "M_FacadeGlass",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 45198
       },
@@ -1158,7 +1158,7 @@
           "M_FacadeGlass",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 14854
       },
@@ -1200,7 +1200,7 @@
           "M_FacadeGlass",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 32560
       },
@@ -1241,7 +1241,7 @@
           "M_FacadeNeon",
           "M_FacadeInterior"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 11258
       },
@@ -7163,7 +7163,7 @@
           "M_Roof_Trim",
           "M_Roof_Lantern"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [
           "end",
           "start"
@@ -7206,7 +7206,7 @@
           "M_Roof_Trim",
           "M_Roof_Lantern"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [
           "end",
           "start"
@@ -14802,7 +14802,7 @@
           "M_Roof_Trim",
           "M_Roof_Emissive"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 33034
       },
@@ -14843,7 +14843,7 @@
           "M_Roof_AviationLight",
           "M_Roof_Emissive"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 24774
       },
@@ -14882,7 +14882,7 @@
         "material_slots": [
           "M_Roof_Trim"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 23532
       },
@@ -14923,7 +14923,7 @@
           "M_Roof_Emissive",
           "M_Roof_AviationLight"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [
           "sign_face"
         ],
@@ -16319,6 +16319,958 @@
       "path": "/Game/NeonApex/Imported/environment/rooftops/meshes/roof/SM_Roof_WaterTankWood_B.SM_Roof_WaterTankWood_B",
       "source": "environment/rooftops/meshes/roof/SM_Roof_WaterTankWood_B.fbx"
     },
+    "SM_SP_BreakBillboard_Chunk_00": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_00.SM_SP_BreakBillboard_Chunk_00",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_00.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_01": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_01.SM_SP_BreakBillboard_Chunk_01",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_01.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_02": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_02.SM_SP_BreakBillboard_Chunk_02",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_02.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_03": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_03.SM_SP_BreakBillboard_Chunk_03",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_03.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_04": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_04.SM_SP_BreakBillboard_Chunk_04",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_04.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_05": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_05.SM_SP_BreakBillboard_Chunk_05",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_05.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_06": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_06.SM_SP_BreakBillboard_Chunk_06",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_06.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_07": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_07.SM_SP_BreakBillboard_Chunk_07",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_07.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_08": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_08.SM_SP_BreakBillboard_Chunk_08",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_08.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_09": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_09.SM_SP_BreakBillboard_Chunk_09",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_09.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_10": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_10.SM_SP_BreakBillboard_Chunk_10",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_10.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_11": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_11.SM_SP_BreakBillboard_Chunk_11",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_11.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_12": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_12.SM_SP_BreakBillboard_Chunk_12",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_12.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_13": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_13.SM_SP_BreakBillboard_Chunk_13",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_13.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_14": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_14.SM_SP_BreakBillboard_Chunk_14",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_14.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_15": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_15.SM_SP_BreakBillboard_Chunk_15",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_15.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_16": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_16.SM_SP_BreakBillboard_Chunk_16",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_16.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_17": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_17.SM_SP_BreakBillboard_Chunk_17",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_17.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_18": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_18.SM_SP_BreakBillboard_Chunk_18",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_18.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_19": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_19.SM_SP_BreakBillboard_Chunk_19",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_19.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_20": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_20.SM_SP_BreakBillboard_Chunk_20",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_20.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_21": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_21.SM_SP_BreakBillboard_Chunk_21",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_21.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_22": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_22.SM_SP_BreakBillboard_Chunk_22",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_22.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_23": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_23.SM_SP_BreakBillboard_Chunk_23",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_23.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_24": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_24.SM_SP_BreakBillboard_Chunk_24",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_24.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_25": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_25.SM_SP_BreakBillboard_Chunk_25",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_25.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_26": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_26.SM_SP_BreakBillboard_Chunk_26",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_26.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_27": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_27.SM_SP_BreakBillboard_Chunk_27",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_27.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_28": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_28.SM_SP_BreakBillboard_Chunk_28",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_28.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_29": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_29.SM_SP_BreakBillboard_Chunk_29",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_29.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_30": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_30.SM_SP_BreakBillboard_Chunk_30",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_30.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_31": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_31.SM_SP_BreakBillboard_Chunk_31",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_31.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_32": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_32.SM_SP_BreakBillboard_Chunk_32",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_32.fbx"
+    },
+    "SM_SP_BreakBillboard_Chunk_33": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Billboard",
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 604
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_BreakBillboard_Chunk_00 .. _33",
+        "Drivable surfaces": "-",
+        "Format": "FBX, 1 mesh + UCX_SM_SP_BreakBillboard_Chunk_NN each (6-18 hull verts)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "own volume centroid (geometry centred on the FBX origin)",
+        "Scale / units": "cm; up to 0.22x7.59x7.07 m",
+        "Tris (LOD0)": "604 in all (8-32 each)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_33.SM_SP_BreakBillboard_Chunk_33",
+      "source": "environment/setpieces/billboard/chunks/SM_SP_BreakBillboard_Chunk_33.fbx"
+    },
     "SM_SP_BreakBillboard_Chunks": {
       "group": "environment_setpieces",
       "import": {
@@ -16662,6 +17614,54 @@
       },
       "path": "/Game/NeonApex/Imported/environment/setpieces/container_yard/SM_SP_ContainerYard.SM_SP_ContainerYard",
       "source": "environment/setpieces/container_yard/SM_SP_ContainerYard.fbx"
+    },
+    "SM_SP_ContainerYard_Runout": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/setpieces/container_yard/SM_SP_ContainerYard_Runout_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/setpieces/container_yard/SM_SP_ContainerYard_Runout_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/setpieces/container_yard/SM_SP_ContainerYard_Runout_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_SP_Concrete",
+          "M_SP_Asphalt",
+          "M_SP_Neon",
+          "M_SP_Lamp",
+          "M_SP_Trim",
+          "M_SP_Decal",
+          "M_SP_Container",
+          "M_SP_Signs",
+          "M_SP_Glass"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 42140
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_SP_ContainerYard_Runout",
+        "Drivable surfaces": "450 x 30 m flat asphalt apron at yard floor level (yard X 160-610 m, flat UCX in 3 boxes), jersey funnel to the 16 m road at exit",
+        "Format": "FBX (UCX x192)",
+        "License": "Original (NITRO RIFT, project-owned)",
+        "Pivot": "lane centre at the start edge, z0 = deck top = yard floor; place at yard (16000, 0, 0) cm, yaw 0",
+        "Scale / units": "cm; 450.0x82.0x57.0 m",
+        "Tris (LOD0)": "42140"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/container_yard/SM_SP_ContainerYard_Runout.SM_SP_ContainerYard_Runout",
+      "source": "environment/setpieces/container_yard/SM_SP_ContainerYard_Runout.fbx"
     },
     "SM_SP_Fountain_Jets": {
       "group": "environment_setpieces",
@@ -17167,7 +18167,7 @@
         ],
         "nanite": true,
         "sockets": [],
-        "tris_lod0": 25028
+        "tris_lod0": 25956
       },
       "kind": "mesh",
       "notes": {
@@ -17176,8 +18176,8 @@
         "Format": "FBX (UCX x26)",
         "License": "Original (NITRO RIFT, project-owned)",
         "Pivot": "lane centre at its gap edge, z0 = roof deck top",
-        "Scale / units": "cm; 102.8x46.0x69.3 m",
-        "Tris (LOD0)": "25028"
+        "Scale / units": "cm; 102.8x46.0x80.3 m",
+        "Tris (LOD0)": "25956"
       },
       "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_SP_Rooftop_Landing.SM_SP_Rooftop_Landing",
       "source": "environment/setpieces/rooftop/SM_SP_Rooftop_Landing.fbx"
@@ -19828,7 +20828,7 @@
           "M_Street_Cards",
           "M_Street_Glass"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [
           "SteamVent_Grate_4_SteamVFX"
         ],
@@ -19872,7 +20872,7 @@
           "M_Street_Cards",
           "M_Street_Glass"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 16148
       },
@@ -19913,7 +20913,7 @@
           "M_Street_Prints",
           "M_Street_Cards"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 10714
       },
@@ -19953,7 +20953,7 @@
           "M_Street_Trim",
           "M_Street_Cards"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 8976
       },
@@ -20035,7 +21035,7 @@
           "M_Street_Cards",
           "M_Street_Glass"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [],
         "tris_lod0": 19422
       },
@@ -20076,7 +21076,7 @@
           "M_Street_Prints",
           "M_Street_Cards"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [
           "NoodleStand_Stools_0_SteamVFX_A",
           "NoodleStand_Stools_0_SteamVFX_B",
@@ -20121,7 +21121,7 @@
           "M_Street_Prints",
           "M_Street_Cards"
         ],
-        "nanite": true,
+        "nanite": false,
         "sockets": [
           "JackhammerPit_6_DustVFX",
           "SteamVent_Stack_4_SteamVFX"
@@ -67663,6 +68663,16 @@
       "source": "cars/sparrow/car.json",
       "staged": "NeonApex/Data/src/environment_setpieces/car.json"
     },
+    "chunks.json": {
+      "group": "environment_setpieces",
+      "source": "environment/setpieces/billboard/chunks/chunks.json",
+      "staged": "NeonApex/Data/src/environment_setpieces/chunks.json"
+    },
+    "container_yard_jump.json": {
+      "group": "environment_setpieces",
+      "source": "environment/setpieces/container_yard/container_yard_jump.json",
+      "staged": "NeonApex/Data/src/environment_setpieces/container_yard_jump.json"
+    },
     "decals.json": {
       "group": "environment_road_detail",
       "source": "environment/road_detail/decals.json",
@@ -67728,6 +68738,11 @@
       "source": "track_kit/road/road_pieces.json",
       "staged": "NeonApex/Data/src/track_kit_road/road_pieces.json"
     },
+    "rooftop_jump.json": {
+      "group": "environment_setpieces",
+      "source": "environment/setpieces/rooftop/rooftop_jump.json",
+      "staged": "NeonApex/Data/src/environment_setpieces/rooftop_jump.json"
+    },
     "rooftops.json": {
       "group": "environment_rooftops",
       "source": "environment/rooftops/rooftops.json",
@@ -67764,7 +68779,7 @@
       "staged": "NeonApex/Data/src/cars_vanta/vanta/car.json"
     }
   },
-  "generated": "2026-12-16T02:11:07",
+  "generated": "2026-12-16T03:08:10",
   "groups": {
     "cars_aurora": {
       "folder": "cars/aurora/",
@@ -67866,7 +68881,7 @@
       "folder": "environment/setpieces/",
       "status": "ready",
       "title": "environment/setpieces - MANIFEST part (landmark set pieces for jumps and shortcuts)",
-      "usage_notes": "Seven original hero set pieces built procedurally by `environment/setpieces/src/` (headless Blender 5.2). FBX = centimeters via `tools/common.export_ue_fbx` (1 Blender m = 100 UE cm, Y mirrored on import). Every FBX holds one render mesh (except the chunk FBX) plus `UCX_<Mesh>_NN` convex hulls. FBX files carry material slots only (no embedded/copied textures): build the UE materials from the texture table below. Tri counts are from re-importing each FBX (`src/validate_fbx.py` -> `work/validate.json`; UCX excluded). `validate_fbx.py` also fails on inside-out parts: no closed island of a render mesh may have negative signed volume, neither as exported nor after welding vertices by 1.5 cm (so thin parts such as beacon collars, now >= 2 cm, cannot collapse into inverted shells when a DCC or importer merges by distance); every piece passes. Drive direction for every jump is +X (UE +X). All names, words and logos on textures are invented.\n\n\n**Materials (16 shared M_SP_* slots + M_CrowdCard from track_kit/roadside)** - texture set, UV mode, emission strength used in the previews:\n\n| Material slot | Textures | Notes |\n|---|---|---|\n| M_SP_Concrete | T_SP_Concrete_BC / _N / _ORM | (world tiling, 1 UV = 4 m) |\n| M_SP_Asphalt | T_SP_Asphalt_BC / _N / _ORM | (1 UV = 8 m, lane paint is geometry) |\n| M_SP_Trim | T_SP_Trim_BC / _N / _ORM | trim sheet: hazard, chevron, yellow/galv/dark steel, rust, wood, metro tiles, diamond plate, grating, white, black strips (src/layout.py TRIM) |\n| M_SP_Neon | T_SP_Neon_BC / _E | (emissive x14) and M_SP_Lamp (emissive x45): 8 colour swatches |\n| M_SP_Signs | T_SP_Signs_BC / _E | (emissive x4): 16 sign tiles (BRIDGE OUT, DETOUR, JUMP, BERTH 07, RM, ARC VALE ...) |\n| M_SP_Container | T_SP_Container_BC (4096) / _N / _ORM (2048) | 6 livery rows (GRENTHAVIK, XELVANTO CARGO, AURAKAI, ULVMORRA, OKUMO LINES, RIFTPORT; owner codes end in X, so never a real ISO 6346 / BIC owner code) |\n| M_SP_Billboard | T_SP_Billboard_BC / _E | (emissive x5): KRAKZ 'BREAK THROUGH.' ad |\n| M_SP_Metro | T_SP_Metro_BC / _N / _ORM / _E | (emissive x4): car side/nose/roof/underframe |\n| M_SP_Facade | T_SP_Facade_BC / _N / _ORM / _E | (emissive x3): 8x8 window-bay atlas (4 m bays: dark, warm, cool, blinds, office, TV, silhouettes) |\n| M_SP_RoofSign | T_SP_RoofSign_BC / _E | (emissive x3.5): 'Nevralux SKY HOTEL', '40M GAP', 'LAND ZONE B' |\n| M_SP_Holo | T_SP_Holo_E | (translucent additive, x8; E doubles as opacity) |\n| M_SP_Water | T_SP_Water_N | (dark glossy water, ripple normal) ; M_SP_WaterJet is a constant translucent emissive (x1.2, #73CCFF, two-sided) |\n| M_SP_Decal | T_SP_Decals_BC / _ORM / _E | (masked/dithered on BC alpha, or a DBuffer deferred decal; emissive x3 on the ad and departure tiles): 4x4 atlas of graffiti x4, grime streak, puddles x2, oil, cracks x2, tactile strip, departure board, 4 ad lightboxes (ZUROMIKI, OSKVEL LINE, ZEMBA, NITRO / RIFT GP) - src/layout.py DECALS |\n| M_SP_Glass | - | constant: base #08090F-ish, roughness 0.04, opacity 0.55 (translucent) |\n| M_CrowdCard | track_kit/roadside/textures/T_CrowdCards_BC (not duplicated here) | shared with track_kit/roadside: RGBA flipbook 8x2 cells, Masked, two-sided; SM_SP_Plaza_Crowd UVs pick the cells |\n\n### Usage notes for the Unreal team\n\n**Import.** FBX, 'Combine Meshes' OFF, auto-generate collision OFF (UCX hulls are in the files), normals imported. Normal maps are OpenGL (green up): tick Flip Green Channel. ORM = R AO, G roughness, B metallic (linear). _E textures are sRGB emissive colour; multiply by the strength in the texture table. Neon (`M_SP_Neon`) and lamps (`M_SP_Lamp`) sample one swatch each via UVs, so one material instance per colour is not needed. All set pieces share 16 material slots (`M_SP_*`, incl. M_SP_Lamp, M_SP_WaterJet, M_SP_Decal and M_SP_Glass), so the whole group needs ~16 material instances, plus `M_CrowdCard` (the plaza crowd uses track_kit/roadside's crowd material and texture). Decal quads (`M_SP_Decal`) float 1-1.5 cm off their surface: use a masked material (alpha clip 0.33, or dithered opacity) or swap them for DBuffer decal actors.\n\n**Lightmap UVs.** Not shipped: the meshes carry one UV channel (UV0, texture space). The group targets Lumen; for baked lighting tick 'Generate Lightmap UVs' on import (min res 128, larger for the overpass/yard/plaza).\n\n**Wet night.** Asphalt and concrete were previewed at 0.3x / 0.7x roughness (`render_lib.wet_materials`); drive this from a global wetness parameter in the master material so reflections pop.\n\n**Sockets** (UE cm, relative to the main piece pivot, yaw 0):\n\n- *1 Collapsed overpass*: `ramp_toe` [0, 0, 0] (ground road joins here (road kit z0 = 0)); `lip` [5219.5, -0.0, 1304.9] pitch 14.04 deg (real deck end at y 0 (jagged lip; collision follows the jag)); `landing_start` [8550.0, 0, 1400.0] (jagged edge at y 0); `deck_end` [12400.0, 0, 1400.0] (snap SM_Road_Elevated_25m here (+X, z = 1400 cm))\n- *2 Harbor container yard*: `channel_entry` [0, 0, 0]; `ramp_toe` [7600.0, 0, 0]; `lip` [9982.8, 0, 534.9] pitch 14.0 deg; `gantry_place` [4000, 0, 0] (SM_SP_GantryCrane pivot goes here (yaw 0))\n- *3 Construction-site shortcut*: `tower_entry` [0, 0, 400.0] (level-1 slab top); `ramp_place` [-4600.0, 0, 0] (SM_SP_PlankRamp pivot (its flat top deck meets the slab at X 0)); `kicker_place` [2500.0, 0, 400.0] (SM_SP_PlankKicker pivot on the slab); `lip` [3000.0, 0, 510.0] pitch 12.4 deg; `crane_place` [1500, -2200, 0] (SM_SP_TowerCrane pivot, yaw 0 (jib over +X))\n- *4 Breakthrough billboard*: `panel_plane` [0, 0, 300.0] (panel spans Y +-12 m, Z 3..15 m, faces -X); `launch_ramp_place` [-4000, 0, 0] (SM_SP_BreakBillboard_LaunchRamp pivot); `launch_lip` [-2400.0, 0, 320.0] pitch 11.3 deg\n- *5 Neon arch plaza*: `ramp_toe` [0, 0, 0]; `lip` [2400.0, 0, 500.0] pitch 11.8 deg (ramp runs straight to the lip); `arch_place` [4000.0, 0, 0] (SM_SP_NeonArch pivot); `holo_place` [4000.0, 0, 1400.0] (SM_SP_NeonArch_Holo pivot (ring centre), spin about local X (UE X)); `jets_place` [4000.0, 0, 0] (SM_SP_Fountain_Jets pivot); `ring_window` [4000.0, 0, 1400.0]\n- *6 Metro shortcut + elevated metro*: `entrance_top` [0, 0, 0]; `entrance_tunnel_end` [15000.0, 0, -850.0] (snap SM_SP_Metro_Platform_20m here); `platform_end` [2000.0, 0, 0] (next platform segment); `viaduct_end` [4000.0, 0, 0] (next viaduct segment); `viaduct_track_L` [0, 200.0, 43.0] (rail-top centre of track 1 (cars pivot here)); `viaduct_track_R` [0, -200.0, 43.0]\n- *7 Rooftop jump*: `entry` [0, 0, 0] (Takeoff pivot: lane centre at the entry edge, roof deck top); `street_level` [0, 0, -4000.0] (facade bottom of building A); `lip` [5400.0, 0, 282.1] pitch 10.0 deg; `landing_place` [9600.0, 0, -300.0] (SM_SP_Rooftop_Landing pivot (yaw 0)); `landing_ramp_top` [9800.0, 0, -50.0] pitch -5.9 deg; `runout_place` [9600.0, 0, -300.0] (SM_SP_Rooftop_Runout pivot (= landing_place, yaw 0)); `exit` [41600.0, 0, -300.0] (end of the runout sky deck: snap SM_Road_Elevated_* / a down-ramp here (deck top z 0 of B)); `gap_dressing_place` [0, 0, 0] (SM_SP_Rooftop_GapDressing shares the Takeoff pivot); `landing_street_level` [0, 0, -3700.0] (B-local: facade bottom of building B)\n\n**Jump / shortcut speed windows** (`src/drive_check.py` -> `work/drivecheck.json`: arcade point-mass car, constant horizontal speed, g 9.81, no air control or assists, 4.6 x 1.9 x 1.25 m body sampled against every UCX hull on the lane centreline, speeds 50-324 km/h in 7 km/h steps). Put a speed clamp / boost volume before each lip if the game's speeds fall outside a window:\n\n| Piece | Line | Clean min | Clean max | Below min / above max |\n|---|---|---|---|---|\n| 1 Overpass | ramp lip (13.05 m, 14 deg) -> intact deck | 101 km/h | 137 km/h on the 39 m intact deck; 302 km/h tested (lands 405.2 m past the toe) | below: falls into the rubble or hits the jagged landing edge. Above 137 km/h the car lands on the elevated road snapped at `deck_end`: keep >= 300 m of SM_Road_Elevated_* after it, or clamp speed |\n| 2 Container yard | channel -> 14 deg tipped-container kicker | 50 km/h (lowest tested) | 324 km/h | clean at every tested speed; 16.04 m air at 300 km/h, land on open ground (keep 150 m clear after the kicker) |\n| 3 Construction | plank ramp -> level-1 slab -> kicker | 50 km/h (lowest tested) | 324 km/h | no ceiling contact at any tested speed: above ~90 km/h the car floats off the ramp crest, min headroom under the level-2 slab 2.16 m at 300 km/h |\n| 4 Billboard | 3.2 m / 11.3 deg lip, 24 m to the panel | 94 km/h | 324 km/h (tested) | below: hits the bottom frame beam (z 2.4-3.0) or lands short; every clean run hits the panel between z 4.13 and 7.23 m |\n| 5 Plaza | 5 m / 11.8 deg terrace lip -> ring window -> plaza | 79 km/h | 324 km/h (tested) | below: clips the ring's lower segment (fountain spire is visual-only, no hull) |\n| 6 Metro | street crest -> open cut -> portal -> tunnel | 50 km/h (lowest tested) | 324 km/h | stays on the road at every tested speed (vertical curve), 4.25 m roof clearance under the portal lintel |\n| 7 Rooftop | 2.82 m / 10 deg kicker -> 40 m gap -> roof B -> 220 m runout sky deck | 115 km/h | 324 km/h (tested; lands 372.2 m past the entry, exit at 416 m; 2.57 m under the raised hotel sign) | below: falls into the gap or hits B's landing-ramp face (put a boost volume before the kicker if slower cars must make it) |\n\n**Per piece.**\n\n1. *Collapsed overpass*: ramp toe at ground, 14 deg broken deck to a jagged lip at 13.05 m (`lip` socket = real deck end at Y 0), 33 m gap over the fallen span, landing on the intact deck at the road kit's elevated height (14 m); `deck_end` snaps `SM_Road_Elevated_*` pieces (track_kit/road). The approach span is broken into 5 slabs: open transverse fracture joints (0.1 m, 2-4 cm steps, spalled lips, rebar fans bridging the crack, crack decals), each slab rolled up to +-0.8 deg (twist), 6 spalled through-holes off the drive line (|Y| > 2 m) with jittered rims, two layers of exposed (partly sagging) rebar mesh, rim spalls and a sparking cable stub each; broken parapet runs (snapped jersey ends with rebar fans, a toppled / hanging jersey piece, spalled deck edge), a steel top rail torn and bent out over every break, parapet neon lit in pieces / dead / hanging, lane paint scuffed and broken (none across holes or joints), amber beacons at every fracture, 14 road flares (red, `M_SP_Lamp`) at the toe and up the ramp, a flashing arrow-board trailer on the toe shoulder (UCX). Collision on the ramp is one straight plane (the visual slab steps / roll are <= 4 cm on the drive line, <= 12 cm at the kerbs), so a car never trips on a joint. The fallen spans' girders and the gap pier's cap are snapped (tapered jagged ends with rebar and prestress strands; the cap is sheared past +2 m with its end wedged against the column); rubble slabs and big chunks are chipped multi-facet fragments with fused lumps and rebar stubs. Detail also: big slabs hanging on rebar at the lip, torn guardrail, snapped lamp posts with dangling heads, crack/puddle decals. The fallen span is dark (no neon); its amber sparking cable stubs (`M_SP_Lamp`) should flicker in UE (material time sine or a Niagara spark emitter). Collision follows the jagged edges (hull strips per jag) so a car cannot land on air or snag on an invisible lip; the fallen-span hulls are trimmed to the slab. The rubble field is clusters of broken deck slabs leaning on each other (rebar ends), wedged chunks and grit (no domes). Speed window: see the table above.\n2. *Container yard*: the yard mesh is a complete 80 m channel (asphalt floor slab, top z 0, with its own flat UCX) + kicker; the 6 `SM_SP_Container40_*` meshes (12.19 x 2.44 x 2.59 m, 548 tris, shared atlas) are for extra stacks/ramps anywhere. Place `SM_SP_GantryCrane` at the `gantry_place` socket; it straddles the channel (clear span 32 m, 30 m tall): plated yellow steel with stiffeners and seams, X-braced legs, a 6-flight stair tower riding on an outrigger deck bolted to the +Y sill beam (raking struts, tie brackets to the leg, bridge to the portal beam), railed catwalks, cable festoon, bogies with motors and buffers, a glazed lit operator cab. Floodlights under the girders are emitters only (place UE spot lights at the stats light hints: 9 kW-ish, 70 deg cone, aimed down). Entry funnel: the yard mesh carries angled jersey barriers from Y +-12 m at X -12 to the 14.8 m channel (+-7.4 m) at X -0.5 and the berth gate posts stand at Y +-8.9 m (outside the 16 m road): end the 16 m road kit at X -12 or kerb it into the funnel, never butt it straight onto the channel.\n3. *Construction*: place `SM_SP_PlankRamp` at `ramp_place` (X -46 m: its 6 m flat deck meets the level-1 slab), `SM_SP_PlankKicker` at `kicker_place`, `SM_SP_TowerCrane` at `crane_place`. Level 1 is a double-height transfer storey (8 m floor to floor, 7.7 m clear): the level-2 slab and its edge beams have UCX hulls over the whole lane (x 0-30 m, y +-12.3 m, underside z 11.7 m), so a car that floats off the ramp at speed meets a ceiling instead of clipping out of the building (none does in the drive check, see the table). Soffit cable trays and cyan LED battens light the lane. Level 1 is dressed as a live site outside the 10 m clear lane (|Y| > 5 m, every hittable item has a UCX): back-propping rows (steel props + H20 bearers to the soffit), CMU block pallets, cement-bag pallets, rebar stock racks on bearers, plywood formwork + H20 stacks, a cable reel, a towable mixer, a skid-steer loader with beacon, a mobile light tower, hoarding panels with site boards, slab-edge guard rails with mesh + toe boards, edge rubble and offcuts, cones on the lane edge (visual only, no hull) and hazard tape between the columns, puddle/oil/crack decals, a distribution board with cable runs. Soffit: hanging cage work lamps (low outside the lane, tight under the slab over it: nothing over the lane hangs below z 10.9 m), festoon string lights along both column lines and the outer edge, extra cable trays with conduits and hanger rods, a galvanised air duct, a sprinkler main. The crane (82 m) has a glazed operator cab with interior light and access platform, internal mast ladder + rest platforms, a climbing frame, railed jib walkway with a magenta LED line, a 4-wheel trolley with sheaves + hook block + slung rebar load, counter-jib walkway, 6-slab ballast stack, hoist winch and electrical house, anemometer, and red aviation lights at the jib tip, counter-jib end, peak (+ white strobe) and mid-mast (36 m). Collision on its footing and mast only (jib and counter-jib are out of reach).\n4. *Breakthrough billboard*: show `SM_SP_BreakBillboard_Panel` until the car hits it (its UCX is a thin trigger-sized hull: use it as an overlap trigger, not blocking), then hide it and spawn the 34 chunks from `SM_SP_BreakBillboard_Chunks.fbx` (import as separate meshes; each chunk has its own UCX) and simulate physics. `billboard_chunks.json` lists each chunk's centroid (UE cm) and a suggested mass (35 kg/m2). The chunks share the panel's UVs, so the ad stays continuous across the shards. Alternatively build a Geometry Collection from the chunks. Launch ramp at `launch_ramp_place`, lip 3.2 m, 11.3 deg; the panel spans z 3-15 m (bottom frame beam 2.4-3.0 m), so cars that do not jump pass under it.\n5. *Neon arch plaza*: drive ramp to a 5 m terrace lip, then over the fountain to the plaza floor. Place the arch, holo bands, jets and `SM_SP_Plaza_Crowd` at their sockets / the plaza pivot. The fountain is three tiers (r 9 m basin, r 5.6 m tier, r 2.6 m bowl, spire to 5.9 m) with water planes, magenta/cyan lit rings and 16 lamp spots; its collision is stacked hulls (rim ring, tier, bowl up to 3.3 m). The spire above the bowl has no hull (visual only: optional overlap -> spray / spark FX), so slow jumpers skim it instead of stopping dead. `SM_SP_Fountain_Jets` (translucent `M_SP_WaterJet`, two-sided) is a stand-in: Niagara water is recommended. `SM_SP_NeonArch_Holo` is meant to spin (RotatingMovement ~20 deg/s about X). The ring window (inner radius 10.1 m, centre 14 m up) is aligned with the jump arc. Dressing in the mesh: planters, curved benches, bollards along the landing lane, 2 kiosks, 4 holo ad pillars, tree grates (all with UCX where reachable). `plaza_arch/plaza_dressing.json` lists environment/street foliage to place (trees in the grates, hedges in the planters; asset name, UE cm relative to the plaza pivot, yaw). `SM_SP_Plaza_Crowd` is 67 alpha crowd cards (1.15 x 2.3 m at 0.74-0.84 scale, each picking one of the 16 cells of track_kit/roadside's `T_CrowdCards_BC` via UVs, material slot `M_CrowdCard` = the roadside crowd material) facing the jump line, with dark contact shadow quads; no collision. Add a small WPO bob per card in the material, or swap for MetaHuman / Mass crowds. No lamp post or hull stands on the landing lane (|Y| < 9 m).\n6. *Metro*: the entrance is a 130 m open cut: a convex vertical curve z = -K1 x^2 (K1 set so a car stays on the road up to ~300 km/h) followed by a sag into the flat track bed at -8.5 m (exact profile in `work/stats_metro.json` -> sockets.ramp_profile; floor collision = 5 m chords of the curve). The first 24 m are a funnel from the 16 m street (walls at Y +-8.75 m, sloped 0.25 -> 1.1 m wall noses, 3x2 water-drum crash cushions with hazard boards and beacons in front) to the 12 m ramp; the gantry posts, totem and no-entry signs stand outside Y +-8.5 m. The cut has 9.6 m precast retaining walls (panel ribs, magenta strip, wall lamps, conduits, graffiti/grime decals, drainage grates, railing) and a 12.5 m street apron each side. The portal opening (13 x 5.5 m, Y +-6.5 m) is centred on the ramp. The tunnel then has two recessed track beds (rails, twin-block sleepers, third rail with a yellow cover) beside a raised walkway with a chamfered nose, crash cushions, turnstile line, ticket/vending machines; snap `SM_SP_Metro_Platform_20m` segments end to end from `entrance_tunnel_end` (interior faces point inward; cap the far end with another entrance rotated 180 deg). Each segment has the platform edge (yellow line, tactile strip, magenta under-coping light), clad columns, benches, vending, departure boards, ad lightboxes, cable trays, conduits, LED fixtures (cool #A8C8FF spot hints, dim) and graffiti/grime/puddle decals. Rails and sleepers are visual only: the track bed collision is one flat slab at rail-top height, and the vault and the entrance lintel have their own hulls. Viaduct segments snap every 40 m at street height + 12 m (pier reaches -12 m); the underside has transverse diaphragm ribs every 4 m, longitudinal stiffeners, segment joints, cable trays, deck drains with downpipes along the pier, and bearing plinths + stoppers on an elliptical pier cap. Train = Lead + Mid + Tail on a track socket at 2060 cm spacing (Tail nose faces -X); animate along a spline for a moving elevated train.\n7. *Rooftop jump*: place `SM_SP_Rooftop_Landing` and `SM_SP_Rooftop_Runout` at `landing_place` (+9600, 0, -300) and `SM_SP_Rooftop_GapDressing` at the Takeoff pivot. Building facades extend 40 m (A) / 37 m (B) down to street level; sink them into a podium if the roofs should be lower. Kicker lip 2.82 m / 10 deg; building gap 40 m (42 m lip to landing edge); landing ramp 2.5 m -> 0 over 24 m, B's 100 m roof lane, then the runout: a 220 m elevated sky deck at roof height (16 m lane + shoulders, jersey parapets with magenta neon + catch fence, box girder on 5 hammerhead piers to the street, expansion joints, streetlights, lane studs, an EXIT gantry at B-local X 306 past the furthest landing) to `exit` (B-local X 320), where SM_Road_Elevated_* or a down-ramp snaps on. The hotel sign gateway on B is raised (underside 23.5 m above B's deck, sign band + trusses have hulls) so the 324 km/h arc passes under it. Speed window in the table above. Neon guide lights: cyan edge lights + white cross bars on A, magenta/cyan on B (all `M_SP_Lamp`), magenta chevrons on the deck and kicker.\n\n**Budgets.** Largest is SM_SP_Overpass_Collapsed at 57118 tris; every hero mesh is under the 60k cap (metro tunnel entrance ~25k, platform ~16k, gantry crane ~14k). No LODs are shipped: enable UE auto-LOD (3 LODs, 50/25/12 %) or Nanite on the big pieces (they are opaque except M_SP_Glass/M_SP_Holo/M_SP_WaterJet/M_SP_Decal, which Nanite ignores per section).\n\n**Previews** (EEVEE, 1600x900; preview only, nothing below is exported): `preview/contact_sheet.png`; `preview/street_night.png` (driving camera 1.5 m, 17 mm, down a dressed wet 4-lane street - lane paint, kerbs, sidewalks, puddle/crack decals, environment/facades buildings, environment/props streetlights, props and traffic, environment/street trees, environment/rooftops lantern and cable spans, steam plumes - under the metro viaduct and the 3-car train on the near track, toward the overpass ramp); `preview/hero_setpieces.png` (car on the computed jump arc 0.62 s after the overpass lip at 30 m/s, with motion blur and light trails: collapsed overpass, metro viaduct + train and the Lumen Ring plaza in one frame); `preview/rooftop_hero.png` (chase view on the kicker arc); `<piece>.png` / `<piece>_b.png` (driving camera) / `_c`, `_d` shots per piece, each on a context road with facades and traffic, `containers.png` (6 liveries), `metro_c.png` (platform tunnel interior), `metro_d.png` (train close-up), `metro_e.png` (bottom of the open cut and the portal), `construction_c.png` (full 82 m tower crane, low angle, aviation lights lit), `construction_d.png` (inside the double-height drive storey, dressed working floor), `rooftop_d.png` (runout sky deck from B), `plaza_arch_c/_d.png` (crowd cards + fountain close-up). City towers in the previews are environment/city meshes used for context only.\n\n**Rebuild.** `python3 -I src/make_textures.py` with Blender's bundled python (textures), then for each piece `Blender -b --factory-startup --python src/build_<piece>.py` (writes FBX + work/<piece>.blend + stats), `src/render_piece.py -- <piece> [a|b|c]`, `src/render_scene.py -- hero|street|skyline`, `src/make_contact_sheet.sh`, `src/validate_fbx.py`, `src/drive_check.py` (speed windows), `python3 src/gen_manifest.py`.\n\n### Third-party sources\n\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Hazard Amber #FFB000, Gravel White #E9ECF2, Nitro Blue #1E5BFF, Rift Magenta #E8128F, Toxic Lime #8FD61A, Night Stage #141B33.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Sparrow_Body and SK_Sparrow (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Sparrow_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 6.5 cm (arch gaps 7.0/7.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/sparrow/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.42 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3938 cage vertices, 0 outside, closest 16.4 cm to the glass).\nPaint islands (build check, ok): 16 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class D compact rally hot hatch (original). Raised gravel ride height, boxy bolt-on M_Trim fender flares with chrome rivets, roof-front light pod with four round aux lamps, roof scoop, big painted roof-edge spoiler with carbon endplates + high brake light, mudflaps with accent bands, accent tow eyes, steel skid plate, matte-black hood with louvered vents and hood pins, diagonal double livery stripe (M_PaintAccent painted into the body), vertical taillights, black plastic bumpers, racing fuel filler (right rear quarter).\nWheels: white deep-dish crossing-mesh rims (17 in) on block-tread gravel tires (raised blocks built by src/build.py around the carkit wheel), drilled discs, separate non-spinning calipers.\nExhaust: one 10.8 cm large-bore tip (left, exhaust_l) and an 8 cm pipe (right, exhaust_r) under the rear bumper, both with titanium heat-tint inner walls, plumbed to a transverse silencer.\nInterior: bucket seats with harnesses, dash, wheel, carbon roll cage fitted under the roof plus X door bars.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.6 mm at intensity 0.3 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Crimson Bite #B0101E, Junkyard Black #0C0D11, Big Block Blue #1747C8, Hazard Amber #FFAA00, Kennel Green #0E4A2C, Pit Gunmetal #4A4F5A.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Bulldog_Body and SK_Bulldog (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Bulldog_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/bulldog/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 0 cage vertices, 0 outside, closest 0 cm to the glass).\nPaint islands (build check, ok): 11 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class C muscle fastback. Long hood with a polished supercharger case (chrome ribs, ribbed drive pulley, black belt dropping into the hood) and a painted bug-catcher scoop with a chrome-framed mouth through a hood opening, full-width recessed grille with twin-bar LED headlight pods and a chrome blade, chin spoiler + splitter strakes, flared haunches, louvered fastback glass (16 conformal M_Paint shingles in a railed frame), ducktail kick in the deck, quad round tail lamps (M_Taillight ring + M_Brakelight centre) in a black tail panel, side pipes along the sills with dual stacked tips exiting outward-back just ahead of the rear wheels.\nRacing stripes: twin M_PaintAccent stripes + pinstripes over nose, hood, roof, louvers and deck plus a side strobe on the doors, painted into the paint faces along exact iso-lines (variant accent colour; no texture).\nInterior (custom, oxblood M_Interior + chrome): pleated low-back buckets with a centre arm rest (split-bench feel), rear bench, dash with a padded roll and a chrome strip, chrome-ringed binnacle tilted toward the driver with 2 large + 2 small alloy-faced gauges (chrome bezels, red M_Taillight needles) and a 3-gauge centre stack, 39 cm thin-rim steering wheel with three drilled chrome spokes on a chrome hub, tall chrome shifter, door cards. Extra previews: cockpit_dash.png, cockpit_ws.png.\nWheels: chrome split 5-spoke deep dish, 20 in front / 21 in rear, spoke face 4.4 / 6.6 cm inboard behind a stepped polished lip; rear tires 34.5 cm wide on a 158 cm track inside the haunch flares.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Cyan Surge #19E6FF, Neon Magenta #FF2BD6, Hazard Amber #FFB000, Rift Violet #6A1EF2, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Kestrel_Body and SK_Kestrel (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Kestrel_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/kestrel/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.15 % (limit 1.0 %).\nPaint islands (build check, ok): 13 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B open wedge speedster. Flat spade nose (28 cm tall leading edge) between high fender blades with three-projector headlight clusters + LED brows, fender louvers, twin NACA ducts, nose slot intake, carbon dive planes; low wraparound aeroscreen, open cockpit (carbon tub, coaming, harnesses, steering wheel display, pedal box), chrome roll hoops with streamlined headrest fairings (magenta crest stripes) running back into the pedestal wing mounts; twin centre-high slash-cut titanium tips with chrome collars and boots rising through a raised, louvred carbon heat-shield plate; side pods with mesh intakes; carbon lower body to just under the character line with a magenta pinstripe on the boundary.\nLights: 3 projectors per side (M_Headlight dome, chrome barrel + bezel) and an LED brow (M_Headlight); tri-bar taillights at the outer corners (M_Taillight); inboard brake bars + centre rain light on the rear valance (M_Brakelight); cyan underglow strip under the 10 cm floor.\nWheels: cross-spoke lattice rims (16 spoke pairs crossing at mid-radius, hex nodes at every crossing and rim joint, concave face, over/under spoke depths), 19\" front / 20\" rear, gunmetal M_Rim, drilled discs, magenta calipers (separate meshes).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.4 (emission #FF1030); M_Brakelight 1.4 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Acid Lime #A6FF00, Hex Magenta #FF2BD6, Static Cyan #19E6FF, Burnout Orange #FF6A00, Asphalt Satin #1A1C22, Drift White #EEF1F5.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Hexrunner_Body and SK_Hexrunner (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Hexrunner_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/hexrunner/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.03 %, LOD2 0.1 %, LOD3 0.39 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3922 cage vertices, 0 outside, closest 19.7 cm to the glass).\nPaint islands (build check, ok): 29 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B widebody drift hatch. Boxy two-door hatch body (4.35 m, 2.55 m wheelbase), bolt-on overfenders with chrome bolt heads, carbon roof + pillars, hex-mesh upper grille and big lower intake, hexagon brake ducts / hood extractors / quarter vents / rear corner vents, carbon canards, magenta tow straps, GT wing on tall uprights, roof vortex generators, 6-fin diffuser, twin titanium tips angled out of the right rear corner.\nLights: hexagon DRL rings + projector domes + LED blade (M_Headlight); hexagon tail rings + full-width light bar (M_Taillight), inner hexagons in M_Brakelight.\nWheels: 10-pair multi-spoke deep-dish rims, stretched tires, negative camber (SK/GLB: front 5 deg, rear 3 deg, rotated about the hub; SM wheels upright, see car.json camber_deg).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_LightBar, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FFB000).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.04. Variants: Gunmetal Hazard #3A3F4A, Hazard Orange #FF6A00, Riot Black #121318, Desert Plate #8C7A58, Arctic Bastion #C9CFD8, Breach Violet #2A1F45.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Ironclad_Body and SK_Ironclad (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Ironclad_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/ironclad/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.38 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3978 cage vertices, 0 outside, closest 10.9 cm to the glass).\nPaint islands (build check, ok): 14 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A armored heavy GT (takedown king). Slab sides (constant character line + shoulder between the arches) with hard faceted creases, flat hood centre plate between hard fender-blade breaks, short nose chamfer, flat armored roof with crisp headers, armored cabin: painted rear quarters behind a wide B pillar so the only side glass is a slit door window, faceted wheel-arch recesses with bolted armor flare plates, plate seams with bolt rows (doors, rear quarters, hood, tail), heavy ram bar about 14 cm proud of the fascia (11 x 13 cm main bar, lower bar, two push uprights to headlight height on bolted fascia flanges, hazard-orange caps + stripe plates, rubber push pads) over a barred centre intake, slit headlights with 4 projector modules + LED blade, armored bolted side skirts with a hazard stripe, rear window under a full-width painted louver pack in a bolted perimeter frame, amber roof light bar (M_LightBar, extra emissive slot), faceted wedge mirrors on bolted base plates, quad side-exit exhausts in bolted bays behind the rear wheels, rear armored bumper bar with hazard-orange tow hook, deep-dish 8-spoke rims with beadlock bolt rings.\nCustom geometry (cars/ironclad/src/build.py, carkit custom parts): ram_bar, light_bar, rear_louvers (opening measured on the finished canopy by ray-cast material lookup; blades span the exact glass width and end under the frame), armor_mirror (faceted wedge housing, carbon stalk, M_Mirror face), armor_skirt, arch_armor, exhaust_shroud, rear_bar, rear_vent, projectors, bolt_rows; build_canopy_armored wraps carkit.build_canopy (paints the rear-quarter glass, re-fairs it, tags the roof-edge crease); the beadlock ring + chrome dish wall wrap carkit.build_wheel (also for wheel LODs).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_PaintLivery, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.25 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Zero Point #F2F5FF, Endurance Violet #5A1EE0, Night Shift #0E0F16, Hazard Prototype #FFB000, Cyan Pulse #12C8F0, Magenta Apex #FF2BD6.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_NovaZero_Body and SK_NovaZero (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_NovaZero_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/novazero/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3542 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 10 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S Le Mans-prototype-style road racer. Central bubble canopy (painted roof + solid rear flanks, roof intake), tall front fender pods with louvered tops and stacked LED light blades in their fronts, deep channels between pods and nose (violet inner walls, cyan crease line), NACA ducts, stacked dive planes, wide carbon splitter + carbon nose lip; huge violet shark fin (cyan leading/top edge) rising off the canopy crown behind the roof intake at roof height (1.04 m) and running 25-30 cm over the engine deck into the leading edge of a two-element carbon wing at roof height (continuing under it as a central pylon) on swan necks with fender-mounted endplates (LED trailing edges); rear wheel fairings over the top of the rear tires; recessed carbon rear fascia behind a painted tail frame, twin central high titanium exhausts in a carbon-framed surround (frame kicked rearward), deep mesh rear vents, raised 7-fin diffuser, rain light.\nLivery: white #F2F5FF M_Paint, violet M_PaintLivery panels (extra slot, per-variant livery_hex; the rear flank's front edge is raked like the side intake, with a cyan slash on the split), cyan M_PaintAccent pinstripes/caliper/centre-lock ring/fin edge. Carbon floor, sills, skirts, splitter, nose lip, rear fascia, wing, endplates.\ncarkit gaps handled in src/build.py (carkit untouched): vented aero-disc rim style 'aerovent' wraps K.build_wheel; second livery colour via M_PaintLivery + wrapped K.set_variant; custom endplates (carkit's endplate kicks ~7 cm above the wing). Zebra QA strips only M_Paint/M_PaintAccent: run with NZ_QA_LIVERY_AS_PAINT=1 --views zebra to check the panels under the livery (work/qa_livery_as_paint/).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 9.0 (emission #19E6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Ghost Pearl #E8ECF5, Eclipse Black #0C0D12, Liquid Silver #B9BFC9, Ion Violet #6A1EF2, Plasma Teal #0B86A8, Rift Magenta #FF2BD6.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_PhantomX_Body and SK_PhantomX (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_PhantomX_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/phantomx/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.13 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.1 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3702 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 2 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S EV hypercar. Smooth teardrop body with boat-tail plan (tail 128 cm wide) ending in a ducktail kick modelled into the paint loft (crisp lip, no separate plate), covered rear wheels (spats), jet-fighter bubble canopy in dark tinted glass (alpha 0.80) with a raised chrome bow and a black carbon roof crown, carbon dorsal spine with a cyan crest seam between twin service hatches, full-width cyan light bar + projector eyes, razor light seams along the front fender creases and rear haunches, glowing carbon side blades, carbon door scallops into battery-cooling side intakes, fender/haunch louvered extractors, tapered canards rooted outboard of the corner intakes, splitter, 6-fin diffuser.\nNitro / plasma thrusters: two round hollow nozzles standing out of a 5 cm recessed carbon rear band (hex grille, two satin-silver strakes either side of the badge); carkit `exhaust` tips + a build.py `custom` part (shroud, stator vanes, emissive ring, centre spike). Heat tint ramp overridden per car (car.json exhaust_heat_tint: short gold band, violet/blue deeper).\nRear lights: full-width M_Taillight bar with a separate centre M_Brakelight segment; front: full-width M_Headlight bar + LED eye strip + 3 projector modules per side.\nWheels: aerodisc built in build.py (aero_disc): smooth swept windows (16 samples per side on LOD0, cosine spaced), M_Chrome walls + 3.5 mm chamfer, two-tone face (M_Rim #A9AFB8 dish, M_Chrome band), light ring; tire 40 segments and no inboard drill caps to stay under 6k tris.\nBody LODs (build.py decimated wrapper): LOD2/LOD3 keep the M_Brakelight, M_Taillight and M_Mirror outlines; LOD3 pins only the nose-cap pocket outline (M_Trim at x > 2.0, the free collapse slid a nose-cap vertex below the floor); LOD2/LOD3 vertices the collapse pushed outside the LOD0 surface are pulled back onto it (no LOD exceeds LOD0's bounds). LOD3 ratio 0.105.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_InteriorAccent, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.45 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Sunset Rose #FF4F8B, Champagne Dusk #C9AE86, Midnight Orchid #3B1456, Pearl Aurora #ECE6EE, Lagoon Teal #0FA8A8, Noir Rose #141016.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Aurora_Body and SK_Aurora (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Aurora_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/aurora/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 168 cage vertices, 0 outside, closest 13.3 cm to the glass).\nPaint islands (build check, ok): 17 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A teardrop grand tourer. Front-mid-engine proportions: 0.90 m front overhang, 1.64 m hood between muscular rounded front fenders (13 cm above the hood centre), cab set back (windscreen base 0.64 m ahead of the wheelbase centre, 0.74 m behind the front axle; roof peak 0.20 m behind the centre), teardrop greenhouse narrowing in plan into a fastback, 1.04 m tail tapering to 1.08 m wide, small active lip spoiler with a champagne trailing edge.\nLights: split headlights (LED blade + chrome reflector in a long almond slit over a thinner almond that tapers into the fender line: chrome eyelid over three slim rectangular projector modules, M_Headlight); slim tail brow wrapping the rounded corners (M_Taillight) with inboard M_Brakelight segments, centre rain light in the diffuser band; magenta underglow.\nDetail: oval wide grille with champagne blade, hood heat extractors with louvers, side gills with three champagne strakes, champagne beltline, flush chrome door pulls, GT door mirrors (flat 21 x 11 cm housing tapering to an inboard-swept nose, carbon bezel, 18 x 9 cm M_Mirror face, broad painted blade rising out of the door top), chrome NR nose badge in a raised champagne oval rim, carbon rocker band arch to arch with a champagne sill hairline + carbon skirts, quad oval titanium tips (lips 1.5 cm proud of a hex-mesh panel that sits 1 cm in front of the 7 cm deep carbon surround floor; the floor is cut open at each tip, so the 28 cm heat-tinted bores read down to their dark end caps) over a full-width diffuser ramp with 4 fins between the tips, carbon chin lip hugging the nose underside (1.3 cm overhang, no gap), two-tone leather cabin (swept bolstered seats with blended headrests, quilted light inserts with stitched pleats and piping, light console top, padded dash brow).\nWheels: 21 in, 24 thin polished spokes (12 pairs, 6 deg sweep), 5 lug bolts, drilled discs, champagne calipers (separate meshes); tire 48 segments to stay under the 6k wheel budget.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #7A3CFF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Void Regent #0A0A10, Eclipse Violet #5A1290, Molten Gold #B8892A, Wraith Silver #AEB3BE, Blood Moon #6A0A1C, Abyss Teal #0C5A66.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Spectre_Body and SK_Spectre (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Spectre_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/spectre/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 4002 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 7 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S long-tail, 5.05 m. Centre-seat bubble canopy (driver centre, two passenger seats set back) with a painted spine and bow; painted flying buttresses (gold inlay) grow out of the rear canopy and fly over two louvred deck tunnels to the tops of twin tail booms; open channel between the booms with a carbon bridge wing (gold Gurney) on the boom tops; tunnelled hood with a central keel between tall fender pods.\nLights: two slim LED slits per side (M_Headlight); arched taillight slits that follow each boom crest (M_Taillight); brake light bar on the channel's front wall (M_Brakelight); violet underglow.\nExhausts: quad top-exit titanium pipes (heat-tint UV ramp) rising up and back out of a carbon exhaust deck, carbon heat-shield collars; exhaust_l/_r direction (-0.5, 0, 0.866).\nWheels: gold split five-spoke rims (M_Rim gold, constant over all paint variants), drilled discs, separate calipers in the accent colour; 20 in front / 22 in rear.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Rift Violet #6A1EF2, Neon Magenta #FF2BD6, Cyan Surge #12C8F0, Hazard Amber #FFB000, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Vanta_Body and SK_Vanta (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Vanta_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/vanta/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.01 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3766 cage vertices, 0 outside, closest 1.8 cm to the glass).\nPaint islands (build check, ok): 4 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A stealth wedge. Razor nose (30 cm tall leading edge; front overhang 96 cm to the splitter tip, 93 cm body, vs 88 cm rear; 8 cm shorter than before), fender blades over 5 cm arch gaps, painted A/C pillars flush in the canopy, carbon door scallops into big side intakes, flowing down into a carbon rocker band (to the sill crease) and side skirts, swan-neck two-element wing, quad titanium tips in a carbon surround, C-shaped taillight brow with inboard M_Brakelight segments.\nLights: two LED blades per headlight slot (M_Headlight); outer taillight blades + C (M_Taillight); two inboard brake segments (M_Brakelight); cyan underglow strip 1 cm below the 10 cm floor.\nPaint fairing: wide, shallow arch flares (1 cm over 24/30 cm bands) keep the rear-quarter and front-fender reflections continuous (zebra close QA); carbon roll cage follows the roof line inside the glass.\nCut remnants: door scallop and centre intake leave no M_Paint inside (surface-following pocket floors, body mirrored from its left half); low side shots from both doors (camera 0.35 m high, 1.3 m off) match. Fleet QA (Dec 2026): carkit.check_paint_islands run read-only on all 10 shipped SM_*_Body.fbx (report cars/vanta/work/fleet_islands.json, not shipped): no car has a one-sided exterior paint island; the only one-sided island on every car is the 16 cm2 M_PaintAccent 12 o'clock mark on the steering wheel (by design).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "usage_notes": "Seven original hero set pieces built procedurally by `environment/setpieces/src/` (headless Blender 5.2). FBX = centimeters via `tools/common.export_ue_fbx` (1 Blender m = 100 UE cm, Y mirrored on import). Every FBX holds one render mesh (except the chunk FBX) plus `UCX_<Mesh>_NN` convex hulls. FBX files carry material slots only (no embedded/copied textures): build the UE materials from the texture table below. Tri counts are from re-importing each FBX (`src/validate_fbx.py` -> `work/validate.json`; UCX excluded). `validate_fbx.py` also fails on inside-out parts: no closed island of a render mesh may have negative signed volume, neither as exported nor after welding vertices by 1.5 cm (so thin parts such as beacon collars, now >= 2 cm, cannot collapse into inverted shells when a DCC or importer merges by distance); every piece passes. Drive direction for every jump is +X (UE +X). All names, words and logos on textures are invented.\n\n\n**Materials (16 shared M_SP_* slots + M_CrowdCard from track_kit/roadside)** - texture set, UV mode, emission strength used in the previews:\n\n| Material slot | Textures | Notes |\n|---|---|---|\n| M_SP_Concrete | T_SP_Concrete_BC / _N / _ORM | (world tiling, 1 UV = 4 m) |\n| M_SP_Asphalt | T_SP_Asphalt_BC / _N / _ORM | (1 UV = 8 m, lane paint is geometry) |\n| M_SP_Trim | T_SP_Trim_BC / _N / _ORM | trim sheet: hazard, chevron, yellow/galv/dark steel, rust, wood, metro tiles, diamond plate, grating, white, black strips (src/layout.py TRIM) |\n| M_SP_Neon | T_SP_Neon_BC / _E | (emissive x14) and M_SP_Lamp (emissive x45): 8 colour swatches |\n| M_SP_Signs | T_SP_Signs_BC / _E | (emissive x4): 16 sign tiles (BRIDGE OUT, DETOUR, JUMP, BERTH 07, RM, ARC VALE ...) |\n| M_SP_Container | T_SP_Container_BC (4096) / _N / _ORM (2048) | 6 livery rows (GRENTHAVIK, XELVANTO CARGO, AURAKAI, ULVMORRA, OKUMO LINES, RIFTPORT; owner codes end in X, so never a real ISO 6346 / BIC owner code) |\n| M_SP_Billboard | T_SP_Billboard_BC / _E | (emissive x5): KRAKZ 'BREAK THROUGH.' ad |\n| M_SP_Metro | T_SP_Metro_BC / _N / _ORM / _E | (emissive x4): car side/nose/roof/underframe |\n| M_SP_Facade | T_SP_Facade_BC / _N / _ORM / _E | (emissive x3): 8x8 window-bay atlas (4 m bays: dark, warm, cool, blinds, office, TV, silhouettes) |\n| M_SP_RoofSign | T_SP_RoofSign_BC / _E | (emissive x3.5): 'Nevralux SKY HOTEL', '40M GAP', 'LAND ZONE B' |\n| M_SP_Holo | T_SP_Holo_E | (translucent additive, x8; E doubles as opacity) |\n| M_SP_Water | T_SP_Water_N | (dark glossy water, ripple normal) ; M_SP_WaterJet is a constant translucent emissive (x1.2, #73CCFF, two-sided) |\n| M_SP_Decal | T_SP_Decals_BC / _ORM / _E | (masked/dithered on BC alpha, or a DBuffer deferred decal; emissive x3 on the ad and departure tiles): 4x4 atlas of graffiti x4, grime streak, puddles x2, oil, cracks x2, tactile strip, departure board, 4 ad lightboxes (ZUROMIKI, OSKVEL LINE, ZEMBA, NITRO / RIFT GP) - src/layout.py DECALS |\n| M_SP_Glass | - | constant: base #08090F-ish, roughness 0.04, opacity 0.55 (translucent) |\n| M_CrowdCard | track_kit/roadside/textures/T_CrowdCards_BC (not duplicated here) | shared with track_kit/roadside: RGBA flipbook 8x2 cells, Masked, two-sided; SM_SP_Plaza_Crowd UVs pick the cells |\n\n### Usage notes for the Unreal team\n\n**Import.** FBX, 'Combine Meshes' OFF, auto-generate collision OFF (UCX hulls are in the files), normals imported. Normal maps are OpenGL (green up): tick Flip Green Channel. ORM = R AO, G roughness, B metallic (linear). _E textures are sRGB emissive colour; multiply by the strength in the texture table. Neon (`M_SP_Neon`) and lamps (`M_SP_Lamp`) sample one swatch each via UVs, so one material instance per colour is not needed. All set pieces share 16 material slots (`M_SP_*`, incl. M_SP_Lamp, M_SP_WaterJet, M_SP_Decal and M_SP_Glass), so the whole group needs ~16 material instances, plus `M_CrowdCard` (the plaza crowd uses track_kit/roadside's crowd material and texture). Decal quads (`M_SP_Decal`) float 1-1.5 cm off their surface: use a masked material (alpha clip 0.33, or dithered opacity) or swap them for DBuffer decal actors.\n\n**Lightmap UVs.** Not shipped: the meshes carry one UV channel (UV0, texture space). The group targets Lumen; for baked lighting tick 'Generate Lightmap UVs' on import (min res 128, larger for the overpass/yard/plaza).\n\n**Wet night.** Asphalt and concrete were previewed at 0.3x / 0.7x roughness (`render_lib.wet_materials`); drive this from a global wetness parameter in the master material so reflections pop.\n\n**Sockets** (UE cm, relative to the main piece pivot, yaw 0):\n\n- *1 Collapsed overpass*: `ramp_toe` [0, 0, 0] (ground road joins here (road kit z0 = 0)); `lip` [5219.5, -0.0, 1304.9] pitch 14.04 deg (real deck end at y 0 (jagged lip; collision follows the jag)); `landing_start` [8550.0, 0, 1400.0] (jagged edge at y 0); `deck_end` [12400.0, 0, 1400.0] (snap SM_Road_Elevated_25m here (+X, z = 1400 cm))\n- *2 Harbor container yard*: `channel_entry` [0, 0, 0]; `ramp_toe` [7600.0, 0, 0]; `lip` [9982.8, 0, 534.9] pitch 14.0 deg; `gantry_place` [4000, 0, 0] (SM_SP_GantryCrane pivot goes here (yaw 0)); `runout.start` [0, 0, 0] (runout pivot: lane centre at the start edge, z 0 = deck top = yard floor); `runout.yard_place` [16000.0, 0, 0] (where this pivot goes in the yard actor frame (yaw 0)); `runout.exit` [45000.0, 0, 0] (deck end at road level: snap the 16 m road kit here (+X); yard X 610 m); `runout.crane_1` [11000.0, 0, 0] (portal crane centre, girder underside 45 m); `runout.crane_2` [29000.0, 0, 0] (portal crane centre, girder underside 45 m)\n- *3 Construction-site shortcut*: `tower_entry` [0, 0, 400.0] (level-1 slab top); `ramp_place` [-4600.0, 0, 0] (SM_SP_PlankRamp pivot (its flat top deck meets the slab at X 0)); `kicker_place` [2500.0, 0, 400.0] (SM_SP_PlankKicker pivot on the slab); `lip` [3000.0, 0, 510.0] pitch 12.4 deg; `crane_place` [1500, -2200, 0] (SM_SP_TowerCrane pivot, yaw 0 (jib over +X))\n- *4 Breakthrough billboard*: `panel_plane` [0, 0, 300.0] (panel spans Y +-12 m, Z 3..15 m, faces -X); `launch_ramp_place` [-4000, 0, 0] (SM_SP_BreakBillboard_LaunchRamp pivot); `launch_lip` [-2400.0, 0, 320.0] pitch 11.3 deg\n- *5 Neon arch plaza*: `ramp_toe` [0, 0, 0]; `lip` [2400.0, 0, 500.0] pitch 11.8 deg (ramp runs straight to the lip); `arch_place` [4000.0, 0, 0] (SM_SP_NeonArch pivot); `holo_place` [4000.0, 0, 1400.0] (SM_SP_NeonArch_Holo pivot (ring centre), spin about local X (UE X)); `jets_place` [4000.0, 0, 0] (SM_SP_Fountain_Jets pivot); `ring_window` [4000.0, 0, 1400.0]\n- *6 Metro shortcut + elevated metro*: `entrance_top` [0, 0, 0]; `entrance_tunnel_end` [15000.0, 0, -850.0] (snap SM_SP_Metro_Platform_20m here); `platform_end` [2000.0, 0, 0] (next platform segment); `viaduct_end` [4000.0, 0, 0] (next viaduct segment); `viaduct_track_L` [0, 200.0, 43.0] (rail-top centre of track 1 (cars pivot here)); `viaduct_track_R` [0, -200.0, 43.0]\n- *7 Rooftop jump*: `entry` [0, 0, 0] (Takeoff pivot: lane centre at the entry edge, roof deck top); `street_level` [0, 0, -4000.0] (facade bottom of building A); `lip` [5400.0, 0, 282.1] pitch 10.0 deg; `landing_place` [9600.0, 0, -300.0] (SM_SP_Rooftop_Landing pivot (yaw 0)); `landing_ramp_top` [9800.0, 0, -50.0] pitch -5.9 deg; `runout_place` [9600.0, 0, -300.0] (SM_SP_Rooftop_Runout pivot (= landing_place, yaw 0)); `exit` [41600.0, 0, -300.0] (end of the runout sky deck: snap SM_Road_Elevated_* / a down-ramp here (deck top z 0 of B)); `gap_dressing_place` [0, 0, 0] (SM_SP_Rooftop_GapDressing shares the Takeoff pivot); `landing_street_level` [0, 0, -3700.0] (B-local: facade bottom of building B)\n\n**Jump / shortcut speed windows** (`src/drive_check.py` -> `work/drivecheck.json`: arcade point-mass car, constant horizontal speed, g 9.81, no air control or assists, 4.6 x 1.9 x 1.25 m body sampled against every UCX hull on the lane centreline, speeds 50-324 km/h in 7 km/h steps). Rows 2 and 7 are re-run with the game's numbers (air gravity 0.85 g, cars leaving the kicker at 10-14 deg; see the two tables below); rows 1 and 3-6 are still the 1 g / ramp-angle check. Put a speed clamp / boost volume before each lip if the game's speeds fall outside a window:\n\n| Piece | Line | Clean min | Clean max | Below min / above max |\n|---|---|---|---|---|\n| 1 Overpass | ramp lip (13.05 m, 14 deg) -> intact deck | 101 km/h | 137 km/h on the 39 m intact deck; 302 km/h tested (lands 405.2 m past the toe) | below: falls into the rubble or hits the jagged landing edge. Above 137 km/h the car lands on the elevated road snapped at `deck_end`: keep >= 300 m of SM_Road_Elevated_* after it, or clamp speed |\n| 2 Container yard + runout | channel -> 14 deg tipped-container kicker (lip 5.35 m) -> yard landing zone -> 450 m runout | 115 km/h (lowest tested) | 324 km/h (highest tested) at every angle 10-14 deg (0.85 g) | every integer speed 115-324 km/h lands on the yard zone or SM_SP_ContainerYard_Runout with no hull hit (1050 runs); no speed cap. See the yard + runout table below |\n| 3 Construction | plank ramp -> level-1 slab -> kicker | 50 km/h (lowest tested) | 324 km/h | no ceiling contact at any tested speed: above ~90 km/h the car floats off the ramp crest, min headroom under the level-2 slab 2.16 m at 300 km/h |\n| 4 Billboard | 3.2 m / 11.3 deg lip, 24 m to the panel | 94 km/h | 324 km/h (tested) | below: hits the bottom frame beam (z 2.4-3.0) or lands short; every clean run hits the panel between z 4.13 and 7.23 m |\n| 5 Plaza | 5 m / 11.8 deg terrace lip -> ring window -> plaza | 79 km/h | 324 km/h (tested) | below: clips the ring's lower segment (fountain spire is visual-only, no hull) |\n| 6 Metro | street crest -> open cut -> portal -> tunnel | 50 km/h (lowest tested) | 324 km/h | stays on the road at every tested speed (vertical curve), 4.25 m roof clearance under the portal lintel |\n| 7 Rooftop | 2.82 m / 10 deg kicker -> 40 m gap -> roof B -> 220 m runout sky deck | 115 km/h (lowest tested) | 320 km/h at 10 deg, 295 km/h at 12 deg, 275 km/h at 14 deg (0.85 g) | above: lands past `exit` (X 416 m) or hits the EXIT gantry; no run touches the hotel sign (min clearance 2.88 m). Below 115 km/h untested here (1 g check: falls into the gap or hits B's landing-ramp face) |\n\n**7 Rooftop at game settings** (`src/drive_check.py -- rooftop --g 0.85 --launch 10,12,14 --kmh 115:324:5` -> `src/jump_tables.py` -> `rooftop/rooftop_jump.json`). Gravity 0.85 x 9.81 m/s2, the car leaves the real lip (Takeoff-local X 54 m, z 2.82 m) at the given angle with v = speedometer speed (v cos a, v sin a), holds that pitch in the air, no drag or assists; 115-324 km/h in 5 km/h steps. Clean = no hull hit and first touchdown on B's ramp / roof / runout before `exit`. Sign clearance = sign-hull underside minus the highest body point under it (4.6 x 1.9 x 1.25 m box, pitched). X / z are Takeoff-local metres (z 0 = A's deck, B's deck = -3 m).\n\n| Launch angle | Clean min | Clean max | Landing X (clean runs) | Highest apex (any run) | Min sign clearance | Above clean max |\n|---|---|---|---|---|---|---|\n| 10 deg | 115 km/h | 320 km/h | 115.8-408.4 m | z 17.47 m | 11.84 m (at 324 km/h) | lands past the exit (from 324 km/h) |\n| 12 deg | 115 km/h | 295 km/h | 123.6-407.0 m | z 23.82 m | 7.38 m (at 324 km/h) | hits the EXIT gantry; lands past the exit (from 300 km/h) |\n| 14 deg | 115 km/h | 275 km/h | 129.4-404.6 m | z 31.25 m | 2.88 m (at 324 km/h) | hits the EXIT gantry; lands past the exit (from 280 km/h) |\n\nSign datum (fix for the game's report): B's roof deck top = UE z 0 cm in SM_SP_Rooftop_Landing's own space (its pivot) = z -300 cm in the rooftop actor (Takeoff) frame. The hotel-sign hull `UCX_SM_SP_Rooftop_Landing_13` underside is now z 3300 cm Landing-local = 3000 cm actor frame, i.e. 33.0 m above B's deck (the render mesh's lowest part over the lane, the floodlight bases, is at 33.06 m). Before this fix it was 2200 cm Landing-local (22.0 m above the deck, what the game measured); the old '23.5 m' was the lower edge of the sign face, not the hull. The 14 deg / 324 km/h arc puts the highest body point 30.1 m above B's deck under the sign, so 28 m would not have been enough. Suggested clamp: <= 275 km/h at the kicker while launches can reach 14 deg (or snap >= 120 m of SM_Road_Elevated_* at `exit`; the EXIT gantry at B-local X 306 m is hit by 12-14 deg launches just above the clean max).\n\n**2 Container yard kicker + runout at game settings** (`src/drive_check.py -- container_yard --g 0.85 --launch 10,11,12,13,14 --kmh 115:324:1` -> `src/jump_tables.py` -> `container_yard/container_yard_jump.json`). Same car model as the rooftop table (0.85 g, launch at the real lip with v = speedometer speed, pitch held, no drag / assists), every integer speed 115-324 km/h at 10, 11, 12, 13 and 14 deg (1050 runs). Landing surfaces: the yard's level ground up to yard X 163.69 m (end of the yard mesh), then only the runout's UCX deck (no ground plane under it) and the 16 m road at z 0 past its exit. Clean = no hull hit and first touchdown on the yard zone or the runout before the exit (yard X 610 m). Apex = above the yard floor; carry = lip -> touchdown; landing X in the yard frame (runout-local = yard X - 160 m); min clearance = lowest gap between the underside of any hull spanning the lane above 10 m (yard gantry girder, the runout's two portal-crane girders, underside 45 m) and the highest car-body point under it.\n\n| Launch | Clean | Landing X range (yard frame) | Margin to exit | Highest apex | Min overhead clearance |\n|---|---|---|---|---|---|\n| 10 deg | 115-324 km/h, all 210 speeds | 162.2-460.2 m | 149.8 m | z 19.99 m | 23.37 m (324 km/h, at X 265.8 m) |\n| 11 deg | 115-324 km/h, all 210 speeds | 165.0-489.4 m | 120.6 m | z 23.03 m | 20.35 m (324 km/h, at X 271.8 m) |\n| 12 deg | 115-324 km/h, all 210 speeds | 168.0-518.8 m | 91.2 m | z 26.34 m | 17.31 m (324 km/h, at X 271.8 m) |\n| 13 deg | 115-324 km/h, all 210 speeds | 171.0-547.8 m | 62.2 m | z 29.93 m | 14.25 m (324 km/h, at X 271.8 m) |\n| 14 deg | 115-324 km/h, all 210 speeds | 174.0-576.4 m | 33.6 m | z 33.78 m | 11.17 m (324 km/h, at X 271.8 m) |\n\n| Launch | Speed | Apex above floor (above lip) | Apex past lip | Carry | Air time | Landing X (yard) | Lands on | Min clearance |\n|---|---|---|---|---|---|---|---|---|\n| 10 deg | 115 km/h | 7.19 m (1.84 m) | 21.8 m | 62.4 m | 1.98 s | 162.2 m | yard zone | 28.05 m |\n| 10 deg | 130 km/h | 7.71 m (2.36 m) | 26.2 m | 75.2 m | 2.11 s | 175.0 m | runout | 28.05 m |\n| 10 deg | 150 km/h | 8.49 m (3.14 m) | 34.6 m | 94.2 m | 2.3 s | 194.0 m | runout | 28.05 m |\n| 10 deg | 175 km/h | 9.62 m (4.27 m) | 49.4 m | 121.2 m | 2.53 s | 221.0 m | runout | 28.05 m |\n| 10 deg | 200 km/h | 10.93 m (5.58 m) | 61.6 m | 152.0 m | 2.78 s | 251.8 m | runout | 28.05 m |\n| 10 deg | 225 km/h | 12.41 m (7.06 m) | 81.4 m | 186.4 m | 3.03 s | 286.2 m | runout | 28.05 m |\n| 10 deg | 250 km/h | 14.07 m (8.72 m) | 97.0 m | 224.6 m | 3.28 s | 324.4 m | runout | 28.05 m |\n| 10 deg | 275 km/h | 15.9 m (10.55 m) | 117.2 m | 266.6 m | 3.54 s | 366.4 m | runout | 28.05 m |\n| 10 deg | 300 km/h | 17.91 m (12.56 m) | 141.8 m | 312.6 m | 3.81 s | 412.4 m | runout | 25.76 m |\n| 10 deg | 324 km/h | 19.99 m (14.64 m) | 169.0 m | 360.4 m | 4.07 s | 460.2 m | runout | 23.37 m |\n| 12 deg | 115 km/h | 7.99 m (2.64 m) | 25.8 m | 68.2 m | 2.18 s | 168.0 m | runout | 28.05 m |\n| 12 deg | 130 km/h | 8.73 m (3.38 m) | 30.8 m | 83.0 m | 2.35 s | 182.8 m | runout | 28.05 m |\n| 12 deg | 150 km/h | 9.85 m (4.5 m) | 41.2 m | 105.0 m | 2.58 s | 204.8 m | runout | 28.05 m |\n| 12 deg | 175 km/h | 11.47 m (6.12 m) | 59.0 m | 136.6 m | 2.87 s | 236.4 m | runout | 28.05 m |\n| 12 deg | 200 km/h | 13.35 m (8.0 m) | 73.6 m | 172.6 m | 3.18 s | 272.4 m | runout | 28.05 m |\n| 12 deg | 225 km/h | 15.47 m (10.12 m) | 97.0 m | 213.2 m | 3.49 s | 313.0 m | runout | 28.05 m |\n| 12 deg | 250 km/h | 17.85 m (12.5 m) | 115.6 m | 258.2 m | 3.8 s | 358.0 m | runout | 27.43 m |\n| 12 deg | 275 km/h | 20.47 m (15.12 m) | 144.6 m | 308.0 m | 4.12 s | 407.8 m | runout | 23.19 m |\n| 12 deg | 300 km/h | 23.35 m (18.0 m) | 166.8 m | 362.4 m | 4.45 s | 462.2 m | runout | 19.95 m |\n| 12 deg | 324 km/h | 26.34 m (20.99 m) | 200.4 m | 419.0 m | 4.76 s | 518.8 m | runout | 17.31 m |\n| 14 deg | 115 km/h | 8.93 m (3.58 m) | 28.8 m | 74.2 m | 2.39 s | 174.0 m | runout | 28.05 m |\n| 14 deg | 130 km/h | 9.93 m (4.58 m) | 36.6 m | 90.8 m | 2.59 s | 190.6 m | runout | 28.05 m |\n| 14 deg | 150 km/h | 11.44 m (6.09 m) | 49.6 m | 116.0 m | 2.87 s | 215.8 m | runout | 28.05 m |\n| 14 deg | 175 km/h | 13.64 m (8.29 m) | 67.4 m | 152.0 m | 3.22 s | 251.8 m | runout | 28.05 m |\n| 14 deg | 200 km/h | 16.18 m (10.83 m) | 87.4 m | 193.2 m | 3.58 s | 293.0 m | runout | 28.05 m |\n| 14 deg | 225 km/h | 19.06 m (13.71 m) | 108.6 m | 239.8 m | 3.95 s | 339.6 m | runout | 27.53 m |\n| 14 deg | 250 km/h | 22.27 m (16.92 m) | 137.6 m | 291.6 m | 4.33 s | 391.4 m | runout | 21.71 m |\n| 14 deg | 275 km/h | 25.83 m (20.48 m) | 162.6 m | 348.8 m | 4.71 s | 448.6 m | runout | 17.4 m |\n| 14 deg | 300 km/h | 29.72 m (24.37 m) | 192.8 m | 411.4 m | 5.09 s | 511.2 m | runout | 13.86 m |\n| 14 deg | 324 km/h | 33.78 m (28.43 m) | 227.6 m | 476.6 m | 5.46 s | 576.4 m | runout | 11.17 m |\n\n**Runout placement (replaces the old speed-cap advice: no cap is needed).** Datum: the yard actor frame = SM_SP_ContainerYard pivot (channel entrance, road centre, z 0 = yard floor top), UE cm, yaw about Z; the kicker pivot is the yard's `lip` socket [9982.8, 0.0, 534.9] = top of the tipped-container hull `UCX_SM_SP_ContainerYard_31` at its +X edge on the lane centre (5.35 m above the floor; the hull's lower +X corner reaches X 100.45 m). SM_SP_ContainerYard_Runout pivot (lane centre at its start edge, z 0 = deck top = yard floor) goes at **[16000.0, 0.0, 0.0] cm, yaw 0 deg relative to the yard pivot** = **[6017.2, 0.0, -534.9] cm, yaw 0 deg relative to the kicker lip** (= [8400.0, 0.0, 0.0] cm from `ramp_toe`), scale 1. Its first 3.69 m overlap the end of the yard's landing corridor; the deck ends at yard X 610 m (socket `exit`, z 0) where the 16 m road kit snaps on. The furthest touchdown (14 deg, 324 km/h) is at yard X 576.4 m, 33.6 m before the exit. Length note: the brief asked for 250-300 m from the game's measured ~250 m carry, but this drag-free 0.85 g model carries up to 476.6 m past the lip at 324 km/h / 14 deg, and the requirement that every speed lands on the yard zone or the runout needs the deck to reach past yard X 576 m: hence 450 m. An elevated deck would not shorten it while still returning to road level (the 14 deg / 324 km/h arc is still 24 m up at yard X 460 m). If the in-game carry with drag is ~250 m, cars land in the first half and the rest is runout.\n\n**Runout notes for the level.** (a) *No landing ramp face, by design*: the deck is level on purpose: touchdowns spread over yard X 162.2-576.4 m (10-14 deg, 115-324 km/h), so a raised landing ramp would put a face in the path of every arc that comes down short of it, and a ramp only matches one carry. Arcs meet the level deck at 11.64-21.49 deg below horizontal (runout touchdowns; table: touchdown_deg). Touchdown angle on the runout 11.64-21.49 deg (shallowest 10 deg / 324 km/h, steepest 14 deg / 115 km/h). (b) *Ground*: only the 30 m lane deck (top z 0, 60 cm slab, UCX) is in the mesh. The container stacks, masts, RTGs, crane rails / legs and the exit funnel stand at z 0 on nothing, so the level must supply level ground at z 0 under the whole 450 x 82 m footprint (yard X 16000-61000 cm, Y -4103 to 4103 cm, z 0), continuing the yard's own level ground. (c) *Crane height*: both portal cranes are identical: girder underside 45.0 m (the clearance datum above), girder top 48.4 m, machinery-house roof 52.3 m, geometry top 56.4 m (aviation lamp on the machinery-house mast = the piece's highest point). (d) *Seam with the yard*: the yard's last landing-zone stacks (|Y| 1670-1930 cm) end at yard X 16364 cm; the runout's first stack column starts at runout-local X 1050 cm (hulls from yard X 16420 cm); `src/check_runout_overlap.py` finds 0 overlaps > 1 cm between 3895 runout parts / hulls and 5003 yard parts / hulls (work/runout_overlap.json).\n\n**Per piece.**\n\n1. *Collapsed overpass*: ramp toe at ground, 14 deg broken deck to a jagged lip at 13.05 m (`lip` socket = real deck end at Y 0), 33 m gap over the fallen span, landing on the intact deck at the road kit's elevated height (14 m); `deck_end` snaps `SM_Road_Elevated_*` pieces (track_kit/road). The approach span is broken into 5 slabs: open transverse fracture joints (0.1 m, 2-4 cm steps, spalled lips, rebar fans bridging the crack, crack decals), each slab rolled up to +-0.8 deg (twist), 6 spalled through-holes off the drive line (|Y| > 2 m) with jittered rims, two layers of exposed (partly sagging) rebar mesh, rim spalls and a sparking cable stub each; broken parapet runs (snapped jersey ends with rebar fans, a toppled / hanging jersey piece, spalled deck edge), a steel top rail torn and bent out over every break, parapet neon lit in pieces / dead / hanging, lane paint scuffed and broken (none across holes or joints), amber beacons at every fracture, 14 road flares (red, `M_SP_Lamp`) at the toe and up the ramp, a flashing arrow-board trailer on the toe shoulder (UCX). Collision on the ramp is one straight plane (the visual slab steps / roll are <= 4 cm on the drive line, <= 12 cm at the kerbs), so a car never trips on a joint. The fallen spans' girders and the gap pier's cap are snapped (tapered jagged ends with rebar and prestress strands; the cap is sheared past +2 m with its end wedged against the column); rubble slabs and big chunks are chipped multi-facet fragments with fused lumps and rebar stubs. Detail also: big slabs hanging on rebar at the lip, torn guardrail, snapped lamp posts with dangling heads, crack/puddle decals. The fallen span is dark (no neon); its amber sparking cable stubs (`M_SP_Lamp`) should flicker in UE (material time sine or a Niagara spark emitter). Collision follows the jagged edges (hull strips per jag) so a car cannot land on air or snag on an invisible lip; the fallen-span hulls are trimmed to the slab. The rubble field is clusters of broken deck slabs leaning on each other (rebar ends), wedged chunks and grit (no domes). Speed window: see the table above.\n2. *Container yard*: the yard mesh is a complete 80 m channel (asphalt floor slab, top z 0, with its own flat UCX) + kicker; the 6 `SM_SP_Container40_*` meshes (12.19 x 2.44 x 2.59 m, 548 tris, shared atlas) are for extra stacks/ramps anywhere. Place `SM_SP_GantryCrane` at the `gantry_place` socket; it straddles the channel (clear span 32 m, 30 m tall): plated yellow steel with stiffeners and seams, X-braced legs, a 6-flight stair tower riding on an outrigger deck bolted to the +Y sill beam (raking struts, tie brackets to the leg, bridge to the portal beam), railed catwalks, cable festoon, bogies with motors and buffers, a glazed lit operator cab. Floodlights under the girders are emitters only (place UE spot lights at the stats light hints: 9 kW-ish, 70 deg cone, aimed down). Entry funnel: the yard mesh carries angled jersey barriers from Y +-12 m at X -12 to the 14.8 m channel (+-7.4 m) at X -0.5 and the berth gate posts stand at Y +-8.9 m (outside the 16 m road): end the 16 m road kit at X -12 or kerb it into the funnel, never butt it straight onto the channel. **Runout** (`SM_SP_ContainerYard_Runout`, placement + datum in the table section above): a ground-level quay apron 450 x 30 m (asphalt, flat UCX; level, no landing-ramp face; needs level ground at z 0 under its 450 x 82 m footprint, see the runout notes above), lane-edge neon guides (segmented cyan / magenta strips at Y +-12.7 m), runway edge lamps, lane dashes, touchdown bars every 50 m from the lip, neon chevrons, puddle / oil decals, green threshold lamps; jersey parapets (neon stripe) at Y +-15.3 m with a 4.2 m inward-leaning catch fence (grating panel, posts, rails, neon top tube) and fence-mounted distance boards (neon bars = metres past the lip / 50, white at each 100 m); 3 rows of container stacks per side (1-5 high, shared container atlas; inner row with corner posts, full-detail boxes at the threshold, reefer status lamps; columns from runout X 10.5 m so they clear the yard's last landing-zone stacks, which end at yard X 163.64 m), 7 lit 30 m yard masts, 2 rubber-tyred gantries over the side stacks, and two portal gantry cranes on rails at Y +-29 m straddling the whole apron (56.4 m to the aviation lamp, girder top 48.4 m, girder underside 45 m, neon girders, trolley + glazed cab + hanging container over the stacks, never over the lane, stair flights, aviation lights): every arc flies under them, min clearance in the table above. Exit: jersey funnel 30 -> 17.2 m (runout X 420-446), EXIT gantry at X 432 (past every touchdown), end plate at X 450. UCX x192 (deck, parapets + fences, every stack run, masts, crane legs / sills / girders / trolleys / cabs / hanging loads, RTGs, exit gantry). Light hints (masts 60 kW spots, crane floods, neon fills) in work/stats_container_runout.json, runout-local m. SM5 LOD chain: `_LOD1/_LOD2/_LOD3.fbx` + `_LODGroup.fbx` (LodGroup node, children LOD0..LOD3, LOD0 UCX at the root), same recipe as environment/facades; screen sizes 1.0 / 0.35 / 0.12 / 0.04; re-import check (tris, pivot, bounds within 1 %, node + child order) in work/lod_validate_runout.json. LOD1 drops container corner posts, fence detail, lamp housings and small crane parts; LOD2 merges the back stack rows into one box per stack and keeps the main crane / mast / fence forms; LOD3 is stack blocks, slab, jerseys, fence panels and crane boxes.\n3. *Construction*: place `SM_SP_PlankRamp` at `ramp_place` (X -46 m: its 6 m flat deck meets the level-1 slab), `SM_SP_PlankKicker` at `kicker_place`, `SM_SP_TowerCrane` at `crane_place`. Level 1 is a double-height transfer storey (8 m floor to floor, 7.7 m clear): the level-2 slab and its edge beams have UCX hulls over the whole lane (x 0-30 m, y +-12.3 m, underside z 11.7 m), so a car that floats off the ramp at speed meets a ceiling instead of clipping out of the building (none does in the drive check, see the table). Soffit cable trays and cyan LED battens light the lane. Level 1 is dressed as a live site outside the 10 m clear lane (|Y| > 5 m, every hittable item has a UCX): back-propping rows (steel props + H20 bearers to the soffit), CMU block pallets, cement-bag pallets, rebar stock racks on bearers, plywood formwork + H20 stacks, a cable reel, a towable mixer, a skid-steer loader with beacon, a mobile light tower, hoarding panels with site boards, slab-edge guard rails with mesh + toe boards, edge rubble and offcuts, cones on the lane edge (visual only, no hull) and hazard tape between the columns, puddle/oil/crack decals, a distribution board with cable runs. Soffit: hanging cage work lamps (low outside the lane, tight under the slab over it: nothing over the lane hangs below z 10.9 m), festoon string lights along both column lines and the outer edge, extra cable trays with conduits and hanger rods, a galvanised air duct, a sprinkler main. The crane (82 m) has a glazed operator cab with interior light and access platform, internal mast ladder + rest platforms, a climbing frame, railed jib walkway with a magenta LED line, a 4-wheel trolley with sheaves + hook block + slung rebar load, counter-jib walkway, 6-slab ballast stack, hoist winch and electrical house, anemometer, and red aviation lights at the jib tip, counter-jib end, peak (+ white strobe) and mid-mast (36 m). Collision on its footing and mast only (jib and counter-jib are out of reach).\n4. *Breakthrough billboard*: show `SM_SP_BreakBillboard_Panel` until the car hits it (its UCX is a thin trigger-sized hull: use it as an overlap trigger, not blocking), then hide it and spawn the 34 chunks (count checked: 34 Voronoi cells, 34 meshes, 34 hulls). Preferred: the split meshes in `billboard/chunks/` - one FBX per chunk, `SM_SP_BreakBillboard_Chunk_00` .. `_33`, each with its own `UCX_SM_SP_BreakBillboard_Chunk_NN` (the exact convex hull of the chunk, 6-18 verts; the chunks are convex prisms so hull = chunk) and its pivot at its own volume centroid (geometry centred on the FBX origin, so 'Transform Vertex to Absolute' on or off gives the same pivot). `billboard/chunks/chunks.json` gives each chunk's rest transform relative to the billboard actor pivot (= Frame pivot): `location_cm` (UE space), `rotation_deg` (identity for all), scale 1, plus volume, face area, half extents and `mass_kg` = volume x 159.1 kg/m3 (35 kg/m2 over the 0.22 m panel; 10 t for the whole panel): spawn each at actor transform x rest transform and enable physics. The combined `SM_SP_BreakBillboard_Chunks.fbx` (chunks pre-placed around the Frame pivot, hulls named `UCX_SM_SP_BreakBillboard_Chunk_NN_00`) and the older `billboard_chunks.json` (vertex-average centroids) are kept unchanged for anything already wired to them. `preview/billboard_chunks.png`: the 34 split FBXs placed from chunks.json (right, reads as the intact ad) and pushed apart with their hulls (left). The chunks share the panel's UVs, so the ad stays continuous across the shards. Alternatively build a Geometry Collection from the chunks. Launch ramp at `launch_ramp_place`, lip 3.2 m, 11.3 deg; the panel spans z 3-15 m (bottom frame beam 2.4-3.0 m), so cars that do not jump pass under it.\n5. *Neon arch plaza*: drive ramp to a 5 m terrace lip, then over the fountain to the plaza floor. Place the arch, holo bands, jets and `SM_SP_Plaza_Crowd` at their sockets / the plaza pivot. The fountain is three tiers (r 9 m basin, r 5.6 m tier, r 2.6 m bowl, spire to 5.9 m) with water planes, magenta/cyan lit rings and 16 lamp spots; its collision is stacked hulls (rim ring, tier, bowl up to 3.3 m). The spire above the bowl has no hull (visual only: optional overlap -> spray / spark FX), so slow jumpers skim it instead of stopping dead. `SM_SP_Fountain_Jets` (translucent `M_SP_WaterJet`, two-sided) is a stand-in: Niagara water is recommended. `SM_SP_NeonArch_Holo` is meant to spin (RotatingMovement ~20 deg/s about X). The ring window (inner radius 10.1 m, centre 14 m up) is aligned with the jump arc. Dressing in the mesh: planters, curved benches, bollards along the landing lane, 2 kiosks, 4 holo ad pillars, tree grates (all with UCX where reachable). `plaza_arch/plaza_dressing.json` lists environment/street foliage to place (trees in the grates, hedges in the planters; asset name, UE cm relative to the plaza pivot, yaw). `SM_SP_Plaza_Crowd` is 67 alpha crowd cards (1.15 x 2.3 m at 0.74-0.84 scale, each picking one of the 16 cells of track_kit/roadside's `T_CrowdCards_BC` via UVs, material slot `M_CrowdCard` = the roadside crowd material) facing the jump line, with dark contact shadow quads; no collision. Add a small WPO bob per card in the material, or swap for MetaHuman / Mass crowds. No lamp post or hull stands on the landing lane (|Y| < 9 m).\n6. *Metro*: the entrance is a 130 m open cut: a convex vertical curve z = -K1 x^2 (K1 set so a car stays on the road up to ~300 km/h) followed by a sag into the flat track bed at -8.5 m (exact profile in `work/stats_metro.json` -> sockets.ramp_profile; floor collision = 5 m chords of the curve). The first 24 m are a funnel from the 16 m street (walls at Y +-8.75 m, sloped 0.25 -> 1.1 m wall noses, 3x2 water-drum crash cushions with hazard boards and beacons in front) to the 12 m ramp; the gantry posts, totem and no-entry signs stand outside Y +-8.5 m. The cut has 9.6 m precast retaining walls (panel ribs, magenta strip, wall lamps, conduits, graffiti/grime decals, drainage grates, railing) and a 12.5 m street apron each side. The portal opening (13 x 5.5 m, Y +-6.5 m) is centred on the ramp. The tunnel then has two recessed track beds (rails, twin-block sleepers, third rail with a yellow cover) beside a raised walkway with a chamfered nose, crash cushions, turnstile line, ticket/vending machines; snap `SM_SP_Metro_Platform_20m` segments end to end from `entrance_tunnel_end` (interior faces point inward; cap the far end with another entrance rotated 180 deg). Each segment has the platform edge (yellow line, tactile strip, magenta under-coping light), clad columns, benches, vending, departure boards, ad lightboxes, cable trays, conduits, LED fixtures (cool #A8C8FF spot hints, dim) and graffiti/grime/puddle decals. Rails and sleepers are visual only: the track bed collision is one flat slab at rail-top height, and the vault and the entrance lintel have their own hulls. Viaduct segments snap every 40 m at street height + 12 m (pier reaches -12 m); the underside has transverse diaphragm ribs every 4 m, longitudinal stiffeners, segment joints, cable trays, deck drains with downpipes along the pier, and bearing plinths + stoppers on an elliptical pier cap. Train = Lead + Mid + Tail on a track socket at 2060 cm spacing (Tail nose faces -X); animate along a spline for a moving elevated train.\n7. *Rooftop jump*: place `SM_SP_Rooftop_Landing` and `SM_SP_Rooftop_Runout` at `landing_place` (+9600, 0, -300) and `SM_SP_Rooftop_GapDressing` at the Takeoff pivot. Building facades extend 40 m (A) / 37 m (B) down to street level; sink them into a podium if the roofs should be lower. Kicker lip 2.82 m / 10 deg; building gap 40 m (42 m lip to landing edge); landing ramp 2.5 m -> 0 over 24 m, B's 100 m roof lane, then the runout: a 220 m elevated sky deck at roof height (16 m lane + shoulders, jersey parapets with magenta neon + catch fence, box girder on 5 hammerhead piers to the street, expansion joints, streetlights, lane studs, an EXIT gantry at B-local X 306 past the furthest landing) to `exit` (B-local X 320), where SM_Road_Elevated_* or a down-ramp snaps on. The hotel sign gateway on B is raised so every arc passes under it: sign-hull underside 33.0 m above B's deck = UE z 3300 cm in the Landing mesh's own space (deck z 0) = z 3000 cm in the rooftop actor frame (deck z -300 cm); sign band + trusses have hulls, posts 42.6 m. Minimum clearance over all launches (0.85 g, 10-14 deg, 115-324 km/h) is 2.88 m (14 deg, 324 km/h); see the rooftop table above. Speed window in the table above. Neon guide lights: cyan edge lights + white cross bars on A, magenta/cyan on B (all `M_SP_Lamp`), magenta chevrons on the deck and kicker.\n\n**Budgets.** Largest is SM_SP_ContainerYard_Runout_LODGroup at 68442 tris; every hero mesh is under the 60k cap (metro tunnel entrance ~25k, platform ~16k, gantry crane ~14k, container-yard runout ~42k). Only SM_SP_ContainerYard_Runout ships an SM5 LOD chain (see piece 2); for the others no LODs are shipped: enable UE auto-LOD (3 LODs, 50/25/12 %) or Nanite on the big pieces (they are opaque except M_SP_Glass/M_SP_Holo/M_SP_WaterJet/M_SP_Decal, which Nanite ignores per section). On SM5 (the dev Mac's Metal) Nanite meshes draw their fallback mesh, so keep 'Fallback Relative Error' low or use auto-LOD there.\n\n**Previews** (EEVEE, 1600x900; preview only, nothing below is exported): `preview/contact_sheet.png`; `preview/street_night.png` (driving camera 1.5 m, 17 mm, down a dressed wet 4-lane street - lane paint, kerbs, sidewalks, puddle/crack decals, environment/facades buildings, environment/props streetlights, props and traffic, environment/street trees, environment/rooftops lantern and cable spans, steam plumes - under the metro viaduct and the 3-car train on the near track, toward the overpass ramp); `preview/hero_setpieces.png` (car on the computed jump arc 0.62 s after the overpass lip at 30 m/s, with motion blur and light trails: collapsed overpass, metro viaduct + train and the Lumen Ring plaza in one frame); `preview/rooftop_hero.png` (chase view on the kicker arc); `<piece>.png` / `<piece>_b.png` (driving camera) / `_c`, `_d` shots per piece, each on a context road with facades and traffic, `containers.png` (6 liveries), `metro_c.png` (platform tunnel interior), `metro_d.png` (train close-up), `metro_e.png` (bottom of the open cut and the portal), `construction_c.png` (full 82 m tower crane, low angle, aviation lights lit), `construction_d.png` (inside the double-height drive storey, dressed working floor), `rooftop_d.png` (runout sky deck from B), `plaza_arch_c/_d.png` (crowd cards + fountain close-up), `container_runout_hero.png` (chase view: car 0.9 s after the yard lip on the 12 deg / 300 km/h arc, runout and portal cranes ahead), `container_runout_land.png` (driving camera 1.5 m, 18 mm, just after touchdown on the runout), `container_runout_top.png` (overview of yard + runout), `container_runout_lip.png` (3/4 hero from behind / beside the kicker: tipped containers, a car just off the lip on the 12 deg / 250 km/h arc with the rest of the arc dashed down to its touchdown, both runout cranes ahead), `billboard_chunks.png` (the 34 split chunk FBXs, assembled from chunks.json and exploded with hulls). City towers in the previews are environment/city meshes used for context only.\n\n**Rebuild.** `python3 -I src/make_textures.py` with Blender's bundled python (textures), then for each piece `Blender -b --factory-startup --python src/build_<piece>.py` (writes FBX + work/<piece>.blend + stats), `src/render_piece.py -- <piece> [a|b|c]`, `src/render_scene.py -- hero|street|skyline`, `src/make_contact_sheet.sh`, `src/validate_fbx.py`, `src/drive_check.py` (speed windows), after build_billboard.py `src/export_billboard_chunks.py` (split chunk FBXs + chunks.json, self-checking) and `src/render_chunks.py`, the game-setting checks `src/drive_check.py -- rooftop --g 0.85 --launch 10,12,14 --kmh 115:324:5` and `-- container_yard --g 0.85 --launch 10,11,12,13,14 --kmh 115:324:1` then `python3 src/jump_tables.py`, then `python3 src/gen_manifest.py`. Runout: `src/build_container_runout.py` (LOD0-3 + LodGroup FBX, self-checking), `src/render_runout.py -- hero|land|top|lip`, `src/check_runout_overlap.py` (yard / runout seam), `src/validate_fbx.py -- ContainerYard_Runout` (merge), and the yard check is now `-- container_yard --g 0.85 --launch 10,11,12,13,14 --kmh 115:324:1`.\n\n### Third-party sources\n\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Hazard Amber #FFB000, Gravel White #E9ECF2, Nitro Blue #1E5BFF, Rift Magenta #E8128F, Toxic Lime #8FD61A, Night Stage #141B33.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Sparrow_Body and SK_Sparrow (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Sparrow_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 6.5 cm (arch gaps 7.0/7.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/sparrow/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.42 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3938 cage vertices, 0 outside, closest 16.4 cm to the glass).\nPaint islands (build check, ok): 16 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class D compact rally hot hatch (original). Raised gravel ride height, boxy bolt-on M_Trim fender flares with chrome rivets, roof-front light pod with four round aux lamps, roof scoop, big painted roof-edge spoiler with carbon endplates + high brake light, mudflaps with accent bands, accent tow eyes, steel skid plate, matte-black hood with louvered vents and hood pins, diagonal double livery stripe (M_PaintAccent painted into the body), vertical taillights, black plastic bumpers, racing fuel filler (right rear quarter).\nWheels: white deep-dish crossing-mesh rims (17 in) on block-tread gravel tires (raised blocks built by src/build.py around the carkit wheel), drilled discs, separate non-spinning calipers.\nExhaust: one 10.8 cm large-bore tip (left, exhaust_l) and an 8 cm pipe (right, exhaust_r) under the rear bumper, both with titanium heat-tint inner walls, plumbed to a transverse silencer.\nInterior: bucket seats with harnesses, dash, wheel, carbon roll cage fitted under the roof plus X door bars.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.6 mm at intensity 0.3 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Crimson Bite #B0101E, Junkyard Black #0C0D11, Big Block Blue #1747C8, Hazard Amber #FFAA00, Kennel Green #0E4A2C, Pit Gunmetal #4A4F5A.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Bulldog_Body and SK_Bulldog (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Bulldog_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/bulldog/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 0 cage vertices, 0 outside, closest 0 cm to the glass).\nPaint islands (build check, ok): 11 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class C muscle fastback. Long hood with a polished supercharger case (chrome ribs, ribbed drive pulley, black belt dropping into the hood) and a painted bug-catcher scoop with a chrome-framed mouth through a hood opening, full-width recessed grille with twin-bar LED headlight pods and a chrome blade, chin spoiler + splitter strakes, flared haunches, louvered fastback glass (16 conformal M_Paint shingles in a railed frame), ducktail kick in the deck, quad round tail lamps (M_Taillight ring + M_Brakelight centre) in a black tail panel, side pipes along the sills with dual stacked tips exiting outward-back just ahead of the rear wheels.\nRacing stripes: twin M_PaintAccent stripes + pinstripes over nose, hood, roof, louvers and deck plus a side strobe on the doors, painted into the paint faces along exact iso-lines (variant accent colour; no texture).\nInterior (custom, oxblood M_Interior + chrome): pleated low-back buckets with a centre arm rest (split-bench feel), rear bench, dash with a padded roll and a chrome strip, chrome-ringed binnacle tilted toward the driver with 2 large + 2 small alloy-faced gauges (chrome bezels, red M_Taillight needles) and a 3-gauge centre stack, 39 cm thin-rim steering wheel with three drilled chrome spokes on a chrome hub, tall chrome shifter, door cards. Extra previews: cockpit_dash.png, cockpit_ws.png.\nWheels: chrome split 5-spoke deep dish, 20 in front / 21 in rear, spoke face 4.4 / 6.6 cm inboard behind a stepped polished lip; rear tires 34.5 cm wide on a 158 cm track inside the haunch flares.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Cyan Surge #19E6FF, Neon Magenta #FF2BD6, Hazard Amber #FFB000, Rift Violet #6A1EF2, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Kestrel_Body and SK_Kestrel (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Kestrel_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/kestrel/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.15 % (limit 1.0 %).\nPaint islands (build check, ok): 13 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B open wedge speedster. Flat spade nose (28 cm tall leading edge) between high fender blades with three-projector headlight clusters + LED brows, fender louvers, twin NACA ducts, nose slot intake, carbon dive planes; low wraparound aeroscreen, open cockpit (carbon tub, coaming, harnesses, steering wheel display, pedal box), chrome roll hoops with streamlined headrest fairings (magenta crest stripes) running back into the pedestal wing mounts; twin centre-high slash-cut titanium tips with chrome collars and boots rising through a raised, louvred carbon heat-shield plate; side pods with mesh intakes; carbon lower body to just under the character line with a magenta pinstripe on the boundary.\nLights: 3 projectors per side (M_Headlight dome, chrome barrel + bezel) and an LED brow (M_Headlight); tri-bar taillights at the outer corners (M_Taillight); inboard brake bars + centre rain light on the rear valance (M_Brakelight); cyan underglow strip under the 10 cm floor.\nWheels: cross-spoke lattice rims (16 spoke pairs crossing at mid-radius, hex nodes at every crossing and rim joint, concave face, over/under spoke depths), 19\" front / 20\" rear, gunmetal M_Rim, drilled discs, magenta calipers (separate meshes).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.4 (emission #FF1030); M_Brakelight 1.4 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Acid Lime #A6FF00, Hex Magenta #FF2BD6, Static Cyan #19E6FF, Burnout Orange #FF6A00, Asphalt Satin #1A1C22, Drift White #EEF1F5.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Hexrunner_Body and SK_Hexrunner (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Hexrunner_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/hexrunner/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.03 %, LOD2 0.1 %, LOD3 0.39 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3922 cage vertices, 0 outside, closest 19.7 cm to the glass).\nPaint islands (build check, ok): 29 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B widebody drift hatch. Boxy two-door hatch body (4.35 m, 2.55 m wheelbase), bolt-on overfenders with chrome bolt heads, carbon roof + pillars, hex-mesh upper grille and big lower intake, hexagon brake ducts / hood extractors / quarter vents / rear corner vents, carbon canards, magenta tow straps, GT wing on tall uprights, roof vortex generators, 6-fin diffuser, twin titanium tips angled out of the right rear corner.\nLights: hexagon DRL rings + projector domes + LED blade (M_Headlight); hexagon tail rings + full-width light bar (M_Taillight), inner hexagons in M_Brakelight.\nWheels: 10-pair multi-spoke deep-dish rims, stretched tires, negative camber (SK/GLB: front 5 deg, rear 3 deg, rotated about the hub; SM wheels upright, see car.json camber_deg).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_LightBar, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FFB000).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.04. Variants: Gunmetal Hazard #3A3F4A, Hazard Orange #FF6A00, Riot Black #121318, Desert Plate #8C7A58, Arctic Bastion #C9CFD8, Breach Violet #2A1F45.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Ironclad_Body and SK_Ironclad (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Ironclad_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/ironclad/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.38 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3978 cage vertices, 0 outside, closest 10.9 cm to the glass).\nPaint islands (build check, ok): 14 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A armored heavy GT (takedown king). Slab sides (constant character line + shoulder between the arches) with hard faceted creases, flat hood centre plate between hard fender-blade breaks, short nose chamfer, flat armored roof with crisp headers, armored cabin: painted rear quarters behind a wide B pillar so the only side glass is a slit door window, faceted wheel-arch recesses with bolted armor flare plates, plate seams with bolt rows (doors, rear quarters, hood, tail), heavy ram bar about 14 cm proud of the fascia (11 x 13 cm main bar, lower bar, two push uprights to headlight height on bolted fascia flanges, hazard-orange caps + stripe plates, rubber push pads) over a barred centre intake, slit headlights with 4 projector modules + LED blade, armored bolted side skirts with a hazard stripe, rear window under a full-width painted louver pack in a bolted perimeter frame, amber roof light bar (M_LightBar, extra emissive slot), faceted wedge mirrors on bolted base plates, quad side-exit exhausts in bolted bays behind the rear wheels, rear armored bumper bar with hazard-orange tow hook, deep-dish 8-spoke rims with beadlock bolt rings.\nCustom geometry (cars/ironclad/src/build.py, carkit custom parts): ram_bar, light_bar, rear_louvers (opening measured on the finished canopy by ray-cast material lookup; blades span the exact glass width and end under the frame), armor_mirror (faceted wedge housing, carbon stalk, M_Mirror face), armor_skirt, arch_armor, exhaust_shroud, rear_bar, rear_vent, projectors, bolt_rows; build_canopy_armored wraps carkit.build_canopy (paints the rear-quarter glass, re-fairs it, tags the roof-edge crease); the beadlock ring + chrome dish wall wrap carkit.build_wheel (also for wheel LODs).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_PaintLivery, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.25 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Zero Point #F2F5FF, Endurance Violet #5A1EE0, Night Shift #0E0F16, Hazard Prototype #FFB000, Cyan Pulse #12C8F0, Magenta Apex #FF2BD6.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_NovaZero_Body and SK_NovaZero (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_NovaZero_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/novazero/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3542 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 10 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S Le Mans-prototype-style road racer. Central bubble canopy (painted roof + solid rear flanks, roof intake), tall front fender pods with louvered tops and stacked LED light blades in their fronts, deep channels between pods and nose (violet inner walls, cyan crease line), NACA ducts, stacked dive planes, wide carbon splitter + carbon nose lip; huge violet shark fin (cyan leading/top edge) rising off the canopy crown behind the roof intake at roof height (1.04 m) and running 25-30 cm over the engine deck into the leading edge of a two-element carbon wing at roof height (continuing under it as a central pylon) on swan necks with fender-mounted endplates (LED trailing edges); rear wheel fairings over the top of the rear tires; recessed carbon rear fascia behind a painted tail frame, twin central high titanium exhausts in a carbon-framed surround (frame kicked rearward), deep mesh rear vents, raised 7-fin diffuser, rain light.\nLivery: white #F2F5FF M_Paint, violet M_PaintLivery panels (extra slot, per-variant livery_hex; the rear flank's front edge is raked like the side intake, with a cyan slash on the split), cyan M_PaintAccent pinstripes/caliper/centre-lock ring/fin edge. Carbon floor, sills, skirts, splitter, nose lip, rear fascia, wing, endplates.\ncarkit gaps handled in src/build.py (carkit untouched): vented aero-disc rim style 'aerovent' wraps K.build_wheel; second livery colour via M_PaintLivery + wrapped K.set_variant; custom endplates (carkit's endplate kicks ~7 cm above the wing). Zebra QA strips only M_Paint/M_PaintAccent: run with NZ_QA_LIVERY_AS_PAINT=1 --views zebra to check the panels under the livery (work/qa_livery_as_paint/).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 9.0 (emission #19E6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF7A1F = Kingfisher default underglow; each variant's underglow_hex sets it).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants (6): **Kingfisher #08607E (default)**, Ghost Pearl #E8ECF5, Eclipse Black #0C0D12, Liquid Silver #B9BFC9, Ion Violet #6A1EF2, Rift Magenta #FF2BD6.\nDefault paint change (2026-12-16): the old default Ghost Pearl read as a twin of Nova Zero's near-white Zero Point, so the default is now **Kingfisher** (after the halcyon / kingfisher): base #08607E deep metallic teal-blue, metallic 0.85, roughness 0.22, coat 1.0; accent #D9742E copper on M_PaintAccent (calipers, wheel hub caps, cabin marks; materials M_PaintAccent metallic 0.6, roughness 0.28); underglow #FF7A1F orange (the kingfisher's orange belly). It differs from every other car's default (Vanta violet, Sparrow amber, Bulldog crimson, Kestrel bright cyan #19E6FF, Hexrunner lime, Ironclad gunmetal, Nova Zero white, Aurora rose, Umbra black). Plasma Teal #0B86A8 was dropped (too close to Kingfisher); Ghost Pearl stays as variant 2. car.json: only values changed (default_variant, paint_variants, paint_setup base values, materials M_Paint / M_PaintAccent / M_NeonUnderglow, one added notes line); keys unchanged. **FBX/GLB not re-exported** (no geometry change): the base colours embedded in their M_Paint / M_PaintAccent / M_NeonUnderglow materials are still Ghost Pearl / cyan, so set the paint from car.json (paint_variants / default_variant), as for any variant. Previews hero, rear, side, front, top, nose, cockpit, wheel, night, variants and icon re-rendered with Kingfisher (build.py -- --preview --views ...; textures regenerated pixel-identical and left as committed).\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_PhantomX_Body and SK_PhantomX (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_PhantomX_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/phantomx/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.13 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.1 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3702 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 2 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S EV hypercar. Smooth teardrop body with boat-tail plan (tail 128 cm wide) ending in a ducktail kick modelled into the paint loft (crisp lip, no separate plate), covered rear wheels (spats), jet-fighter bubble canopy in dark tinted glass (alpha 0.80) with a raised chrome bow and a black carbon roof crown, carbon dorsal spine with a cyan crest seam between twin service hatches, full-width cyan light bar + projector eyes, razor light seams along the front fender creases and rear haunches, glowing carbon side blades, carbon door scallops into battery-cooling side intakes, fender/haunch louvered extractors, tapered canards rooted outboard of the corner intakes, splitter, 6-fin diffuser.\nNitro / plasma thrusters: two round hollow nozzles standing out of a 5 cm recessed carbon rear band (hex grille, two satin-silver strakes either side of the badge); carkit `exhaust` tips + a build.py `custom` part (shroud, stator vanes, emissive ring, centre spike). Heat tint ramp overridden per car (car.json exhaust_heat_tint: short gold band, violet/blue deeper).\nRear lights: full-width M_Taillight bar with a separate centre M_Brakelight segment; front: full-width M_Headlight bar + LED eye strip + 3 projector modules per side.\nWheels: aerodisc built in build.py (aero_disc): smooth swept windows (16 samples per side on LOD0, cosine spaced), M_Chrome walls + 3.5 mm chamfer, two-tone face (M_Rim #A9AFB8 dish, M_Chrome band), light ring; tire 40 segments and no inboard drill caps to stay under 6k tris.\nBody LODs (build.py decimated wrapper): LOD2/LOD3 keep the M_Brakelight, M_Taillight and M_Mirror outlines; LOD3 pins only the nose-cap pocket outline (M_Trim at x > 2.0, the free collapse slid a nose-cap vertex below the floor); LOD2/LOD3 vertices the collapse pushed outside the LOD0 surface are pulled back onto it (no LOD exceeds LOD0's bounds). LOD3 ratio 0.105.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_InteriorAccent, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.45 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Sunset Rose #FF4F8B, Champagne Dusk #C9AE86, Midnight Orchid #3B1456, Pearl Aurora #ECE6EE, Lagoon Teal #0FA8A8, Noir Rose #141016.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Aurora_Body and SK_Aurora (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Aurora_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/aurora/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 168 cage vertices, 0 outside, closest 13.3 cm to the glass).\nPaint islands (build check, ok): 17 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A teardrop grand tourer. Front-mid-engine proportions: 0.90 m front overhang, 1.64 m hood between muscular rounded front fenders (13 cm above the hood centre), cab set back (windscreen base 0.64 m ahead of the wheelbase centre, 0.74 m behind the front axle; roof peak 0.20 m behind the centre), teardrop greenhouse narrowing in plan into a fastback, 1.04 m tail tapering to 1.08 m wide, small active lip spoiler with a champagne trailing edge.\nLights: split headlights (LED blade + chrome reflector in a long almond slit over a thinner almond that tapers into the fender line: chrome eyelid over three slim rectangular projector modules, M_Headlight); slim tail brow wrapping the rounded corners (M_Taillight) with inboard M_Brakelight segments, centre rain light in the diffuser band; magenta underglow.\nDetail: oval wide grille with champagne blade, hood heat extractors with louvers, side gills with three champagne strakes, champagne beltline, flush chrome door pulls, GT door mirrors (flat 21 x 11 cm housing tapering to an inboard-swept nose, carbon bezel, 18 x 9 cm M_Mirror face, broad painted blade rising out of the door top), chrome NR nose badge in a raised champagne oval rim, carbon rocker band arch to arch with a champagne sill hairline + carbon skirts, quad oval titanium tips (lips 1.5 cm proud of a hex-mesh panel that sits 1 cm in front of the 7 cm deep carbon surround floor; the floor is cut open at each tip, so the 28 cm heat-tinted bores read down to their dark end caps) over a full-width diffuser ramp with 4 fins between the tips, carbon chin lip hugging the nose underside (1.3 cm overhang, no gap), two-tone leather cabin (swept bolstered seats with blended headrests, quilted light inserts with stitched pleats and piping, light console top, padded dash brow).\nWheels: 21 in, 24 thin polished spokes (12 pairs, 6 deg sweep), 5 lug bolts, drilled discs, champagne calipers (separate meshes); tire 48 segments to stay under the 6k wheel budget.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #7A3CFF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Void Regent #0A0A10, Eclipse Violet #5A1290, Molten Gold #B8892A, Wraith Silver #AEB3BE, Blood Moon #6A0A1C, Abyss Teal #0C5A66.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Spectre_Body and SK_Spectre (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Spectre_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/spectre/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 4002 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 7 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S long-tail, 5.05 m. Centre-seat bubble canopy (driver centre, two passenger seats set back) with a painted spine and bow; painted flying buttresses (gold inlay) grow out of the rear canopy and fly over two louvred deck tunnels to the tops of twin tail booms; open channel between the booms with a carbon bridge wing (gold Gurney) on the boom tops; tunnelled hood with a central keel between tall fender pods.\nLights: two slim LED slits per side (M_Headlight); arched taillight slits that follow each boom crest (M_Taillight); brake light bar on the channel's front wall (M_Brakelight); violet underglow.\nExhausts: quad top-exit titanium pipes (heat-tint UV ramp) rising up and back out of a carbon exhaust deck, carbon heat-shield collars; exhaust_l/_r direction (-0.5, 0, 0.866).\nWheels: gold split five-spoke rims (M_Rim gold, constant over all paint variants), drilled discs, separate calipers in the accent colour; 20 in front / 22 in rear.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---\n\n\nMaterial slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Rift Violet #6A1EF2, Neon Magenta #FF2BD6, Cyan Surge #12C8F0, Hazard Amber #FFB000, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Vanta_Body and SK_Vanta (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Vanta_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/vanta/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.01 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3766 cage vertices, 0 outside, closest 1.8 cm to the glass).\nPaint islands (build check, ok): 4 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A stealth wedge. Razor nose (30 cm tall leading edge; front overhang 96 cm to the splitter tip, 93 cm body, vs 88 cm rear; 8 cm shorter than before), fender blades over 5 cm arch gaps, painted A/C pillars flush in the canopy, carbon door scallops into big side intakes, flowing down into a carbon rocker band (to the sill crease) and side skirts, swan-neck two-element wing, quad titanium tips in a carbon surround, C-shaped taillight brow with inboard M_Brakelight segments.\nLights: two LED blades per headlight slot (M_Headlight); outer taillight blades + C (M_Taillight); two inboard brake segments (M_Brakelight); cyan underglow strip 1 cm below the 10 cm floor.\nPaint fairing: wide, shallow arch flares (1 cm over 24/30 cm bands) keep the rear-quarter and front-fender reflections continuous (zebra close QA); carbon roll cage follows the roof line inside the glass.\nCut remnants: door scallop and centre intake leave no M_Paint inside (surface-following pocket floors, body mirrored from its left half); low side shots from both doors (camera 0.35 m high, 1.3 m off) match. Fleet QA (Dec 2026): carkit.check_paint_islands run read-only on all 10 shipped SM_*_Body.fbx (report cars/vanta/work/fleet_islands.json, not shipped): no car has a one-sided exterior paint island; the only one-sided island on every car is the 16 cm2 M_PaintAccent 12 o'clock mark on the steering wheel (by design).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
     },
     "environment_signage": {
       "folder": "environment/signage/",

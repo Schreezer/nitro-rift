@@ -30,8 +30,10 @@ What it does
    combine meshes (except where the manifest says otherwise), import materials, import textures only when the
    FBX references images that the manifest does not ship as separate texture rows, auto-generate collision OFF
    when the FBX contains UCX_ hulls (or the manifest says complex-as-simple / no collision), collision
-   complexity = UseComplexAsSimple when the manifest says complex-as-simple, Nanite for LOD0 > 20000 tris and
-   for the environment/city buildings + Rift Spire, LOD group from the manifest's auto-LOD notes.
+   complexity = UseComplexAsSimple when the manifest says complex-as-simple, Nanite for LOD0 > 5000 tris and
+   for the Rift Spire, except meshes that ship a hand-built _LOD1.._LOD3 chain (Nanite off: this Mac's Metal is
+   SM5, where Nanite draws an auto-reduced fallback and ignores the chain; APEX_IMPORT_LOD_NANITE=1 keeps Nanite with
+   a 100 % fallback instead), LOD group from the manifest's auto-LOD notes. "_NN" in a manifest path = 2-digit index.
    Sockets that a data JSON lists but the FBX does not carry (rooftops.json sockets_ue_cm: pole wire_top_* /
    sign_face / end ..., props.json sockets_cm) are added as mesh sockets after import (UE cm, relative to the pivot,
    "dir" -> socket X axis). Sockets are read back with GetSocketsByTag/FindSocket (StaticMesh.Sockets is protected
@@ -165,6 +167,14 @@ NANITE_TRIS = 5000
 # Low-poly city towers (98-1.3k tris) keep their hand-made LOD chains; Nanite would drop them. Only heavy meshes
 # (facade buildings, set pieces, grandstands) and the Rift Spire landmark build Nanite.
 NANITE_PATTERNS = ["environment/city/landmark/SM_Env_RiftSpire.fbx"]
+# Meshes that ship a hand-built _LOD1.._LOD3 chain import without Nanite (see mesh_settings). APEX_IMPORT_LOD_NANITE=1
+# keeps Nanite on them instead (fallback = 100 % of LOD0, the chain stays in the LOD slots) for A/B tests.
+LOD_CHAIN_NANITE = os.environ.get("APEX_IMPORT_LOD_NANITE", "") not in ("", "0")
+# LOD screen sizes that override the manifest's start values. OfficeBlock: the LOD0 alu mullion grid -> flat LOD1 panes
+# reads as a brighter pop at 0.35, so LOD1 waits until the block is smaller on screen.
+SCREEN_SIZE_OVERRIDES = {
+    "SM_Env_FacBld_OfficeBlock": [1.0, 0.25, 0.12, 0.04],
+}
 # Meshes without UCX that must not get auto-generated box collision (sky, backdrops, holograms, cards, wheels).
 NO_COLLISION_PATTERNS = ["SM_Env_SkyDome", "SM_Env_Skyline*", "SM_Env_Mountain*", "*HoloRing*", "*_Beam",
                          "*CrowdCard*", "*GrandstandCrowd*", "SM_Env_HarborWater", "*_Wheel", "SM_VFX_*",
@@ -485,6 +495,8 @@ def parse_manifest(text):
 
 RANGE_RE = re.compile(r"(\d+)\.\.([A-Za-z_]*?)(\d+)")
 OPT_RE = re.compile(r"\[([A-Za-z0-9_]+)\]")
+# Index placeholder in a file name: "..._Chunk_NN.fbx" (only as a whole _NN / _NNN token before the extension).
+NN_RE = re.compile(r"(?<=_)N{2,3}(?=\.[A-Za-z0-9]+$)")
 
 
 def split_top_level(text, sep=","):
@@ -558,11 +570,12 @@ def resolve_path_cell(path_cell, asset_cell, assets_src):
             base_dir = item.rstrip("/") if item.endswith("/") else item.rsplit("/", 1)[0]
         elif item.endswith("/"):
             base_dir = item.rstrip("/")
-        candidates = expand_pattern(item)
+        # "SM_SP_BreakBillboard_Chunk_NN.fbx (34 files)": NN / NNN stand for a zero-padded index.
+        candidates = [NN_RE.sub(lambda m: "[0-9]" * len(m.group(0)), c) for c in expand_pattern(item)]
         item_files = []
         for cand in candidates:
             full = os.path.normpath(os.path.join(assets_src, cand))
-            if any(ch in cand for ch in "*?"):
+            if any(ch in cand for ch in "*?["):
                 item_files.extend(sorted(p for p in glob.glob(full) if os.path.isfile(p)))
             elif cand.endswith("/") or os.path.isdir(full):
                 if not os.path.isdir(full):
@@ -821,7 +834,8 @@ def collect(assets_src, opts):
         if e.kind == "mesh" and e.car_role == "body":
             e.data_sockets = car_body_sockets(plan, e)
         if e.kind == "mesh" and e.lods:
-            e.screen_sizes = sizes_by_name.get(e.name) or sizes_by_group.get(e.group)
+            e.screen_sizes = SCREEN_SIZE_OVERRIDES.get(e.name) or sizes_by_name.get(e.name) or \
+                sizes_by_group.get(e.group)
     return plan
 
 
@@ -1058,6 +1072,11 @@ def mesh_settings(e, plan):
     nanite = (tris is not None and tris > NANITE_TRIS) or any(fnmatch.fnmatchcase(e.rel, p) for p in NANITE_PATTERNS)
     if e.rel.startswith("cars/"):
         nanite = False  # car bodies carry translucent glass (Nanite can't draw it) and keep their hand-made LODs
+    if nanite and e.lods and not LOD_CHAIN_NANITE:
+        # Hand-built non-Nanite LOD chain (facades, rooftop clusters, lantern strings, street clusters, yard runout):
+        # this Mac's Metal runs SM5, where a Nanite mesh draws its auto-reduced fallback and ignores the chain.
+        # Nanite off -> the authored LOD0..LOD3 draw at the manifest screen sizes.
+        nanite = False
 
     combine = True
     pattern = r'combine meshes"?\s+on for everything except\s+`?([A-Za-z0-9_]+)`?'
@@ -1601,22 +1620,42 @@ def apply_complex_as_simple(mesh, e):
     return ok
 
 
-def ensure_nanite(mesh, e):
+def set_nanite(mesh, e, enabled, full_fallback=False):
+    """Make the mesh's Nanite flag match the plan (a re-import onto an existing asset keeps its old NaniteSettings, so
+    a mesh that used to be Nanite must be switched off explicitly). With full_fallback (Nanite kept on a mesh with a
+    hand-built LOD chain) the SM5 fallback is 100 % of LOD0. Returns True when the mesh changed."""
     settings = get_prop(mesh, "nanite_settings")
     if settings is None:
-        warn("{}: no nanite_settings on StaticMesh".format(e.name))
+        if enabled:
+            warn("{}: no nanite_settings on StaticMesh".format(e.name))
         return False
-    if get_prop(settings, "enabled", False):
-        return True
-    set_prop(settings, "enabled", True, e.name)
+    changed = bool(get_prop(settings, "enabled", False)) != bool(enabled)
+    if changed:
+        set_prop(settings, "enabled", bool(enabled), e.name)
+    if enabled and full_fallback:
+        target = uenum("NaniteFallbackTarget", "PERCENT_TRIANGLES")
+        if target is not None and get_prop(settings, "fallback_target") != target:
+            set_prop(settings, "fallback_target", target, e.name)
+            set_prop(settings, "fallback_percent_triangles", 1.0, e.name)
+            changed = True
+    if not changed:
+        return False
     sub = mesh_subsystem()
     if sub is not None and hasattr(sub, "set_nanite_settings"):
         try:
             sub.set_nanite_settings(mesh, settings, True)
+            log("    nanite {}".format("on" + (" (fallback 100 %)" if full_fallback else "") if enabled else "off"))
             return True
         except Exception:  # noqa: BLE001
             pass
-    return set_prop(mesh, "nanite_settings", settings, e.name)
+    ok = set_prop(mesh, "nanite_settings", settings, e.name)
+    if ok:
+        try:
+            mesh.build()   # set_prop bypasses PostEditChange: rebuild so the render data matches the flag
+        except Exception:  # noqa: BLE001
+            pass
+        log("    nanite {}".format("on" if enabled else "off"))
+    return ok
 
 
 def mesh_sockets(mesh, expected=()):
@@ -1869,14 +1908,15 @@ def finish_mesh(meshes, e, opts, staging, fresh):
         apply_complex_as_simple(mesh, e)
     kept = snapshot_sockets(mesh)
     lods_before = lod_count(mesh)
+    # Nanite first: every ImportLOD rebuilds the mesh, and a re-import onto a formerly Nanite asset would otherwise
+    # rebuild Nanite data once per LOD before the flag is switched off.
+    nanite_changed = set_nanite(mesh, e, st["nanite"], full_fallback=bool(e.lods))
     lods = import_lods(mesh, e, opts, staging, fresh)
     lods_changed = fresh or lod_count(mesh) != lods_before
     restored = restore_sockets(mesh, e, kept) if lods else []
     sized = apply_screen_sizes(mesh, e)
-    if st["nanite"]:
-        ensure_nanite(mesh, e)
     added = apply_data_sockets(mesh, e) if e.data_sockets else []
-    added = added + restored + (["(screen sizes)"] if sized else [])
+    added = added + restored + (["(screen sizes)"] if sized else []) + (["(nanite)"] if nanite_changed else [])
     sockets, slots = mesh_facts(mesh, list(st["sockets"]) + sorted(e.data_sockets))
     if lods_changed or added:
         for m in meshes:

@@ -20,6 +20,8 @@
 #include "ApexTrackPieces.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 
 namespace ApexSetPiecesCanyon
 {
@@ -151,6 +153,44 @@ namespace ApexSetPiecesCanyon
 	 * smashes (shards burst along its velocity, the panel comes back 7 s later). Cars on the road pass under the
 	 * frame's bottom beam (2.4 m). False when the meshes are missing.
 	 */
+	/**
+	 * Rest transforms of the split billboard chunks (environment/setpieces/billboard/chunks/chunks.json): each
+	 * SM_SP_BreakBillboard_Chunk_NN pivot (its volume centroid) relative to the Frame pivot, UE cm / deg.
+	 */
+	TMap<FString, FTransform> ChunkRestTransforms(FB& B)
+	{
+		TMap<FString, FTransform> Out;
+		const TSharedPtr<FJsonObject> Root = B.Registry ? B.Registry->GetDataFile(TEXT("chunks.json")) : nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Chunks = nullptr;
+		if (!Root.IsValid() || !Root->TryGetArrayField(TEXT("chunks"), Chunks) || !Chunks)
+		{
+			return Out;
+		}
+		for (const TSharedPtr<FJsonValue>& V : *Chunks)
+		{
+			const TSharedPtr<FJsonObject> C = V.IsValid() ? V->AsObject() : nullptr;
+			FString Name;
+			const TArray<TSharedPtr<FJsonValue>>* Loc = nullptr;
+			if (!C.IsValid() || !C->TryGetStringField(TEXT("name"), Name) || !C->TryGetArrayField(TEXT("location_cm"), Loc) || !Loc || Loc->Num() < 3)
+			{
+				continue;
+			}
+			FRotator Rot = FRotator::ZeroRotator;
+			const TSharedPtr<FJsonObject>* RotObj = nullptr;
+			if (C->TryGetObjectField(TEXT("rotation_deg"), RotObj) && RotObj && RotObj->IsValid())
+			{
+				double P = 0.0, Y = 0.0, R = 0.0;
+				(*RotObj)->TryGetNumberField(TEXT("pitch"), P);
+				(*RotObj)->TryGetNumberField(TEXT("yaw"), Y);
+				(*RotObj)->TryGetNumberField(TEXT("roll"), R);
+				Rot = FRotator(P, Y, R);
+			}
+			const FVector L((*Loc)[0]->AsNumber(), (*Loc)[1]->AsNumber(), (*Loc)[2]->AsNumber());
+			Out.Add(Name, FTransform(Rot, L));
+		}
+		return Out;
+	}
+
 	bool Breakthrough(FB& B, float DR, float KLat)
 	{
 		UStaticMesh* RampM = B.NamedMesh(FName(TEXT("SM_SP_BreakBillboard_LaunchRamp")));
@@ -195,12 +235,17 @@ namespace ApexSetPiecesCanyon
 		TArray<UStaticMesh*> ShardMeshes;
 		TArray<FTransform> ShardLocal;
 		int32 NumChunkMeshes = 0;
+		const TMap<FString, FTransform> ChunkRest = ChunkRestTransforms(B);
 		for (int32 i = 0; i < 34; ++i)
 		{
-			if (UStaticMesh* Chunk = B.NamedMesh(FName(*FString::Printf(TEXT("SM_SP_BreakBillboard_Chunk_%02d"), i))))
+			const FString ChunkName = FString::Printf(TEXT("SM_SP_BreakBillboard_Chunk_%02d"), i);
+			UStaticMesh* Chunk = B.NamedMesh(FName(*ChunkName));
+			const FTransform* Rest = ChunkRest.Find(ChunkName);
+			if (Chunk && Rest)
 			{
+				// Split chunk (pivot at its own centroid) at its rest transform relative to the Frame pivot.
 				ShardMeshes.Add(Chunk);
-				ShardLocal.Add(FTransform::Identity);
+				ShardLocal.Add(*Rest);
 				++NumChunkMeshes;
 				continue;
 			}

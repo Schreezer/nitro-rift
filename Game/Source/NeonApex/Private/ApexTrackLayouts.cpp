@@ -150,9 +150,16 @@ namespace
 		P( -165.0,     0.0,   2.5, 22.0,  0.0, 0),
 		};
 
-		// Container-yard shortcut: left fork, ~1130 m vs 1224 m of main road (saves ~95 m). SC1..SC3 narrow to 9.6 m
+		// Container-yard shortcut: left fork, ~1130 m vs 1224 m of main road (saves ~95 m). SC1..SC2 narrow to 9.6 m
 		// through the imported SM_SP_ContainerYard channel, whose tipped-container kicker (lip 5.35 m, 14 deg, 7.6 m
 		// wide on the centre line) replaces the old procedural kicker + container obstacle at SC2.
+		// SC1..SC6 are one straight line at a constant 0.29 % fall: the yard (pivot 5 m past SC1, fitted to that chord)
+		// and its 450 m SM_SP_ContainerYard_Runout (yard X 160..610 m, level in the yard's frame) lie in the ribbon's
+		// own plane, so the runout deck sits on the road and its exit (yard X 610 m, ~X -395 m) meets the 16 m road at
+		// SC6. No walls from SC2 to SC6: the runout carries its own catch fences, stacks and exit funnel. The line runs at
+		// Y 1148 (SC0 too), 8 m off the parallel anchors at both ends: at Y 1160 the 20 m S-bend from SC6 into the rejoin
+		// anchor tightened to a ~70 m radius in its last metres and a 200 km/h car ran wide into the wall at the merge
+		// (run rvr: MIRAGE at 3005 m).
 		FApexShortcutLayout S;
 		S.BranchPoint = FindFlag(L.Points, F_ShortcutStart);
 		S.RejoinPoint = FindFlag(L.Points, F_ShortcutEnd);
@@ -160,13 +167,13 @@ namespace
 		S.Width = 1200.f;
 		S.ParallelLength = 5000.f;
 		S.Points = {
-			P( 340.0, 1148.0,  6.0, 12.0, 0.0, 0),
-			P( 220.0, 1158.0,  5.0,  9.6, 0.0, 0),
-			P(  90.0, 1163.0,  4.0,  9.6, 0.0, 0),
-			P( -40.0, 1163.0,  3.5,  9.6, 0.0, 0),
-			P(-170.0, 1158.0,  3.0, 12.0, 0.0, 0),
-			P(-300.0, 1150.0,  3.0, 12.0, 0.0, 0),
-			P(-430.0, 1144.0,  2.8, 12.0, 0.0, 0),
+			P( 340.0, 1148.0, 5.348, 12.0, 0.0, 0),
+			P( 220.0, 1148.0, 5.000,  9.6, 0.0, 0),
+			P(  90.0, 1148.0, 4.623,  9.6, 0.0, F_NoWall),
+			P( -40.0, 1148.0, 4.245, 12.0, 0.0, F_NoWall),
+			P(-170.0, 1148.0, 3.868, 12.0, 0.0, F_NoWall),
+			P(-300.0, 1148.0, 3.490, 12.0, 0.0, F_NoWall),
+			P(-400.0, 1148.0, 3.200, 16.0, 0.0, F_NoWall),
 		};
 		L.Shortcuts.Add(S);
 

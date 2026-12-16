@@ -1318,11 +1318,16 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 
 			FApexMeshBuilder Top, Under, Edge, Dash;
 			const int32 NF = Frames.Num();
+			// Rebase V per chunk by whole ribbon periods: mesh UVs are stored at half precision, so raw
+			// lap metres (several km) round to multi-metre steps and smear the road texture into streaks.
+			// The road material repeats exactly every RibbonUVPeriodCm, so the rebase leaves no seams.
+			const float UVPeriodCm = ApexRoadDecals::RibbonUVPeriodCm(*this, RoadIndex);
+			const float UVBaseCm = NF > 0 ? FMath::FloorToFloat(Frames[0].Distance / UVPeriodCm) * UVPeriodCm : 0.f;
 			for (int32 k = 0; k < NF; ++k)
 			{
 				const FApexTrackFrame& F = Frames[k];
 				const float Hw = F.HalfWidth;
-				const float V = F.Distance / 100.f;
+				const float V = (F.Distance - UVBaseCm) / 100.f;
 				// Road surface: 9 columns with a slight crown.
 				for (int32 j = 0; j < Cols; ++j)
 				{

@@ -39,6 +39,45 @@ namespace ApexSetPiecesHarbor
 
 	inline float YawX(const FVector2D& D) { return ApexWorldMath::YawForLocalX(D); }
 
+	/**
+	 * 16:9 hologram ad (environment/signage): SM_Holo_Projector + SM_Holo_Beam_16x9 + SM_Holo_Card_16x9 (or the _S
+	 * pair) on one ground pivot. The card spans local X, so View (its local Y) is the direction it reads toward; the
+	 * card is two-sided. Additive, no shadows, no collision except the projector housing. False when the kit is
+	 * missing or the spot is taken.
+	 */
+	bool HoloCard(FB& B, const FVector2D& P, const FVector2D& View, bool bSmall, float Z = -1.e9f)
+	{
+		const FName Projector(TEXT("SM_Holo_Projector"));
+		const FName Beam(bSmall ? TEXT("SM_Holo_Beam_16x9_S") : TEXT("SM_Holo_Beam_16x9"));
+		const FName Card(bSmall ? TEXT("SM_Holo_Card_16x9_S") : TEXT("SM_Holo_Card_16x9"));
+		const FVector2D Along(-View.Y, View.X);
+		const float HalfW = bSmall ? 200.f : 450.f;
+		if (!B.HasNamed(Projector) || !B.HasNamed(Card))
+		{
+			return false;
+		}
+		if (!B.Clear(P, Along, HalfW, 150.f, 50.f) || !B.Claim(P, 200.f))
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexSetPieces: holo card (%s) at (%.0f, %.0f) skipped: spot taken"), bSmall ? TEXT("small") : TEXT("large"), P.X, P.Y);
+			return false;
+		}
+		const FTransform X(FRotator(0.f, ApexWorldMath::YawForLocalY(View), 0.f), To3(P, Z > -1.e8f ? Z : B.Ground(P)));
+		UE_LOG(LogApex, Log, TEXT("ApexSetPieces: holo card (%s) at (%.0f, %.0f, %.0f) yaw %.0f"), bSmall ? TEXT("small") : TEXT("large"),
+			X.GetLocation().X, X.GetLocation().Y, X.GetLocation().Z, X.Rotator().Yaw);
+		FApexSetPieceOpts O;
+		O.bCollision = true;
+		B.Named(Projector, X, O);
+		FApexSetPieceOpts H;
+		H.bShadow = false;
+		H.bLumen = false;
+		H.Phase = B.Rng.FRandRange(0.f, 10.f);
+		H.Variant = (float)B.Rng.RandRange(0, 9);
+		B.Named(Beam, X, H);
+		B.Named(Card, X, H);
+		++B.NumHoloCards;
+		return true;
+	}
+
 	/** Side (+1 right, -1 left) on the OUTSIDE of the road's turn between two distances. */
 	float OutsideOfTurn(FB& B, float D0, float D1)
 	{
@@ -258,6 +297,13 @@ namespace ApexSetPiecesHarbor
 		const FVector Up = UpV();
 		const FFrame F0 = B.MainFrame(0.f);
 		const float Edge = F0.HalfWidth + B.Wall;
+		// 16:9 hologram ads over the plaza 40 m past the line (before the plaza claims below take the ground), toed 30
+		// degrees toward the grid; they read from the start and from the boulevard behind.
+		for (int32 S = -1; S <= 1; S += 2)
+		{
+			const FFrame Fh = B.MainFrame(4000.f + (S > 0 ? 0.f : 1200.f));
+			HoloCard(B, Fh.At2D(S * (Edge + 1500.f)), FacingTraffic(Fh, (float)S, 30.f), false);
+		}
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			for (float D = -15000.f; D <= 6000.f; D += 2000.f)
@@ -440,9 +486,11 @@ namespace ApexSetPiecesHarbor
 				Pad->MaxExitSpeedKmh = 0.f;
 			}
 			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
-			// Review: 8 -> 6.5 deg (spc_h5: 3 of 16 wrecked at 8 deg, the player after rolling near the sign at 1.5 s air).
-			// 6.5 deg keeps ~3 m more under the sign and lands ~30 m earlier; 165 km/h still clears B's 2.5 m landing ramp.
-			B.Governor(TEXT("rooftop"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 6.5f, 300.f);
+			// 8.5 deg / 300 km/h (was 6.5 deg): the hotel sign's hull now sits 33 m above B's deck (was 22 m), so the sign
+			// no longer limits the climb (rooftop_jump.json: 10 deg arcs clear it by >= 11.8 m). The runout's EXIT gantry
+			// (B-local X 306 m, ~348 m past the lip) does: in game 10 deg / 320 km/h carried 354-373 m and one car flew
+			// into the gantry (run rimp_hb). 8.5 deg / 300 km/h lands ~280 m past the lip, ~65 m short of it.
+			B.Governor(TEXT("rooftop"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 8.5f, 300.f);
 		}
 
 		// Checkpoint ring over the gap, 21 m past the lip, 4 m above it (the 165-324 km/h arcs pass 2.5-3.4 m up).
@@ -617,6 +665,7 @@ namespace ApexSetPiecesHarbor
 		// gantry crane at its socket straddling the channel. Its tipped-container kicker (lip 5.35 m, 14 deg, centred:
 		// the shortcut AI's line) is the shortcut's jump; 150 m of open shortcut follow it.
 		float YardD0 = -1.f;
+		float YardEndX = 15000.f;   // yard-local X the yard's own dressing reaches (61000 with the runout)
 		if (B.HasPiece(EApexPiece::SP_ContainerYard) && SL.Points.IsValidIndex(3))
 		{
 			YardD0 = B.ShortcutD(0, 1) + 500.f;
@@ -635,11 +684,63 @@ namespace ApexSetPiecesHarbor
 				ClaimRect(B, Y0 + AxY * 4000.f, AxY, 3200.f, 2200.f);
 				B.Light(XY.TransformPosition(FVector(4000.f, 0.f, 1800.f)), Magenta, 5000.f, 3500.f);
 			}
-			// Chevron pad in the channel (25 m in, nitro top-up only) and a launch governor over the kicker lip: the kicker
-			// threw cars at ~2x its 14 deg (suspension rebound) and nitro took them to 330-350 km/h, so they flew ~550 m
-			// into the rejoin walls (run spc_h4: wrecks 4.5-6 s after the lip). Airborne cars are held to a shallow climb,
-			// a speed ceiling and the channel's heading (see below). The pad's old 300 km/h trim is gone
-			// (it slowed the player on the ground; the governor alone bounds the flight).
+			// The 450 m ground-level quay runout (yard X 160..610 m, SM_SP_ContainerYard_Runout pivot at yard (16000, 0, 0),
+			// yaw 0): its 30 m lane deck lies in the shortcut ribbon's plane (SC1..SC6 are one straight constant-grade
+			// line), the exit funnel at yard X 610 m meets the 16 m road at SC6. The mesh only carries the lane deck, so a
+			// level concrete quay slab (top 3 cm under the deck, down to the harbor ground) fills the 450 x 82 m footprint
+			// under its stacks, masts, cranes and funnel.
+			if (B.HasNamed(FName(TEXT("SM_SP_ContainerYard_Runout"))))
+			{
+				FTransform XR(XY.GetRotation(), XY.TransformPosition(FVector(16000.f, 0.f, 0.f)));
+				// The ribbon lies in the yard's plane by layout; lift the deck by whatever the spline still bows above it
+				// (the ends of a Catmull-Rom line pick up a few cm from their off-line neighbours) so no road pokes through.
+				float RunLift = 0.f;
+				for (float D = YardD0 + 16000.f; D <= FMath::Min(YardD0 + 61000.f, Road.Length); D += 250.f)
+				{
+					const float Hw = B.Frame(SR, D).HalfWidth;
+					for (int32 k = -1; k <= 1; ++k)
+					{
+						const FVector S = B.Track->GetRoadTransform(SR, D, k * Hw).GetLocation();
+						RunLift = FMath::Max(RunLift, (float)XR.InverseTransformPosition(S).Z + 1.f);
+					}
+				}
+				XR.AddToTranslation(XY.GetRotation().GetUpVector() * RunLift);
+				FApexSetPieceOpts RO;
+				RO.bCollision = true;
+				RO.bDrivable = true;
+				if (B.Named(FName(TEXT("SM_SP_ContainerYard_Runout")), XR, RO))
+				{
+					YardEndX = 61000.f;
+					const FVector AxX = XY.GetRotation().GetForwardVector();
+					const FVector AxZ = XY.GetRotation().GetUpVector();
+					float Depth = 300.f;
+					for (float X = 16000.f; X <= 61000.f; X += 7500.f)
+					{
+						for (int32 S = -1; S <= 1; ++S)
+						{
+							const FVector Top = XY.TransformPosition(FVector(X, S * 4100.f, 0.f));
+							Depth = FMath::Max(Depth, (float)Top.Z - B.Ground(FVector2D(Top.X, Top.Y)) + 200.f);
+						}
+					}
+					B.Box(SPM::Concrete, XR.TransformPosition(FVector(22500.f, 0.f, -3.f - 0.5f * Depth)), AxX, AxZ, FVector(45000.f, 8206.f, Depth), true);
+					ClaimRect(B, Y0 + AxY * 38500.f, AxY, 23000.f, 4600.f);
+					for (float X = 22000.f; X < 61000.f; X += 15000.f)
+					{
+						B.Light(XY.TransformPosition(FVector(X, 0.f, 1400.f)), X < 40000.f ? Magenta : L.Theme.GlowAccent, 4000.f, 3500.f);
+					}
+					B.Probe(TEXT("yard.runout"), FTransform(XY.GetRotation(), XY.TransformPosition(FVector(40000.f, 0.f, 500.f))), FVector(150.f, 1600.f, 500.f));
+					RoadProbe(B, TEXT("yard.exit"), SR, YardD0 + 62500.f, 500.f);
+					UE_LOG(LogApex, Log, TEXT("ApexSetPieces: container yard runout at yard X 160..610 m (deck lifted %.1f cm over the ribbon), quay slab %.1f m deep"),
+						RunLift, Depth / 100.f);
+				}
+			}
+			// Chevron pad in the channel (25 m in, nitro top-up only) and a launch governor over the kicker lip. The
+			// kicker used to throw cars at ~2x its 14 deg (suspension rebound) into the rejoin walls; the vehicle's air fix
+			// brought the climb back to 11-14 deg. With the runout the governor holds 13 deg / 300 km/h (horizontal) and the
+			// runout's heading. container_yard_jump.json calls 14 deg / 324 km/h clean (476 m), but in game the arcs carry
+			// further than its model (run rvr: 321 km/h at 14.6 deg landed 504 m past the lip, 6 m short of the exit; a car
+			// held to 324 km/h at 14.3 deg hit the exit structure 10 m up, 5.4 s out). 13 deg / 300 km/h lands ~400 m out,
+			// ~80 m before the exit funnel. Without the runout: 6 deg / 270 km/h, aimed at the shortcut ~180 m past the lip.
 			{
 				const FTransform XP = B.Track->GetRoadTransform(SR, YardD0 + 2500.f);
 				const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);
@@ -654,10 +755,17 @@ namespace ApexSetPiecesHarbor
 				// so aim it at the shortcut ~180 m past the lip, not along the channel: the shortcut bends right after the
 				// yard and the channel heading landed every jumper outside its left wall, where they slid along it to the
 				// rejoin and wrecked behind the main road's wall (run trk_h3: 4 wrecks at 3096-3133 m).
-				const FVector LandP = B.Track->GetRoadTransform(SR, FMath::Min(YardD0 + 9980.f + 18000.f, Road.Length - 100.f)).GetLocation();
-				const FVector2D AimY = FVector2D(LandP.X - GL.X, LandP.Y - GL.Y).GetSafeNormal();
-				const FVector2D GovAx = AimY.IsNearlyZero() ? AxY : AimY;
-				B.Governor(TEXT("yard"), FTransform(FRotator(0.f, YawX(GovAx), 0.f), GL), FVector(450.f, 500.f, 450.f), 6.f, 270.f);
+				if (YardEndX > 20000.f)
+				{
+					B.Governor(TEXT("yard"), FTransform(FRotator(0.f, YawX(AxY), 0.f), GL), FVector(450.f, 500.f, 450.f), 13.f, 300.f);
+				}
+				else
+				{
+					const FVector LandP = B.Track->GetRoadTransform(SR, FMath::Min(YardD0 + 9980.f + 18000.f, Road.Length - 100.f)).GetLocation();
+					const FVector2D AimY = FVector2D(LandP.X - GL.X, LandP.Y - GL.Y).GetSafeNormal();
+					const FVector2D GovAx = AimY.IsNearlyZero() ? AxY : AimY;
+					B.Governor(TEXT("yard"), FTransform(FRotator(0.f, YawX(GovAx), 0.f), GL), FVector(450.f, 500.f, 450.f), 6.f, 270.f);
+				}
 			}
 			B.Light(XY.TransformPosition(FVector(1500.f, 0.f, 900.f)), FLinearColor(1.f, 0.85f, 0.65f), 3500.f, 2800.f);
 			B.Light(XY.TransformPosition(FVector(9000.f, 0.f, 900.f)), L.Theme.GlowAccent, 3500.f, 2800.f);
@@ -743,7 +851,7 @@ namespace ApexSetPiecesHarbor
 			{
 				bNearCrane |= FMath::Abs(D - Cd) < 1800.f;
 			}
-			if (bNearCrane || (YardD0 >= 0.f && D > YardD0 - 1500.f && D < YardD0 + 16500.f))
+			if (bNearCrane || (YardD0 >= 0.f && D > YardD0 - 1500.f && D < YardD0 + YardEndX + 1500.f))
 			{
 				continue;   // the yard mesh has its own container walls (and needs the landing zone open)
 			}
@@ -783,7 +891,7 @@ namespace ApexSetPiecesHarbor
 		for (int32 k = 0; k < 4; ++k)
 		{
 			const float DM = DA + (DEnd - DA) * (0.12f + 0.25f * k);
-			if (YardD0 >= 0.f && DM > YardD0 - 1500.f && DM < YardD0 + 17000.f)
+			if (YardD0 >= 0.f && DM > YardD0 - 1500.f && DM < YardD0 + YardEndX + 2000.f)
 			{
 				continue;
 			}
@@ -1154,6 +1262,20 @@ namespace ApexSetPiecesHarbor
 		const FVector ArcBase = B.Roadside(FAr, KSide, 250.f);
 		B.TrafficSign(EApexPiece::ArcadeSign, ArcBase, FAr.Fwd2D, 3.f, SPM::GlowSecondary, (int32)(-KSide));
 		B.Light(ArcBase + Up * 300.f, L.Theme.GlowSecondary, 2500.f, 1800.f);
+
+		// Hologram ads on the boulevard: a large card opposite the kicker 90 m before it, and a small pair 35 m before
+		// the arch (inside its plinths' 16 m), all toed toward the traffic.
+		{
+			const FFrame Fk = B.MainFrame(DR - 9000.f);
+			const float Ek = Fk.HalfWidth + B.Wall;
+			HoloCard(B, Fk.At2D(-KSide * (Ek + 1000.f)), FacingTraffic(Fk, -KSide, 30.f), false);
+			const FFrame Fa = B.MainFrame(DR + 11500.f);
+			const float Ea = Fa.HalfWidth + B.Wall;
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				HoloCard(B, Fa.At2D(S * (Ea + 500.f)), FacingTraffic(Fa, (float)S, 35.f), true);
+			}
+		}
 
 		// Neon arch over the boulevard 150 m after the kicker, at least 12 m clear.
 		const FFrame FA = B.MainFrame(DR + 15000.f);

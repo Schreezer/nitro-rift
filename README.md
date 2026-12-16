@@ -157,7 +157,30 @@ scripts/run_game.sh --log -windowed -ResX=1600 -ResY=900   # run in the terminal
 ```
 
 Packaging runs UAT `BuildCookRun` (build, cook, stage, pak, IoStore, archive) into `Packaged/Mac/`. It
-builds the editor first if it is out of date, because cooking needs it.
+builds the editor first if it is out of date, because cooking needs it. A first package takes about 25 minutes
+on an M1 Max (most of it shader compiles); later ones take 3 to 5 minutes. The Development app is about 1.5 GB.
+
+- `--prune` (for example `scripts/package_mac.sh Development --prune`) deletes the cook and stage output
+  (`Game/Saved/Cooked/Mac`, `Game/Saved/StagedBuilds`, about 3.5 GB) after a successful package. The app in
+  `Packaged/Mac` is kept.
+- UE 5.9 archives the bare executable app from `Game/Binaries/Mac`, which has no cooked content. The script
+  replaces it with the staged app, `Game/Saved/StagedBuilds/Mac/NeonApex.app`, whose `Contents/UE` holds the
+  paks. It stops with an error if the archived app has no `Contents/UE`.
+- `bSharedMaterialNativeLibraries` is `False` in `DefaultGame.ini`. With native Metal shader libraries, the
+  packaged app crashed at startup: `Assertion failed: NumSpecializationConstants == 0 || SpecConstants.Num() ==
+  NumSpecializationConstants` while precaching global compute shaders.
+
+A Development build takes the same `-Apex*` test flags as the editor. Run it from the repo root:
+
+```bash
+Packaged/Mac/NeonApex.app/Contents/MacOS/NeonApex -windowed -ResX=1920 -ResY=1080 \
+    -ApexQuickRace -ApexTrack=neon_harbor -ApexAutoplay -ApexShotEvery=10 -ApexQuitAfter=60 -ApexPerfLog \
+    -nosplash -stdout -FullStdOutLogOutput
+```
+
+The packaged app is sandboxed. Its saves, config and screenshots go to
+`~/Library/Containers/com.YourCompany.NeonApex/Data/Library/Application Support/Epic/NeonApex/Saved/`
+(screenshots under `Screenshots/Mac/`), not `Game/Saved`. Crash reports go to `~/Library/Logs/DiagnosticReports/NeonApex-*.ips`.
 
 The build scripts cap Unreal Build Tool at 6 parallel compile actions so a shared Mac stays usable. Set
 `APEX_MAX_ACTIONS=<n>` to change that.
