@@ -8,6 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -55,6 +56,24 @@ namespace
 	const FName GParamFlickerAmount(TEXT("FlickerAmount"));
 	const FName GParamScrollSpeed(TEXT("ScrollSpeed"));
 	const FName GParamEdgeSoftness(TEXT("EdgeSoftness"));
+
+	// Speed-sensation assets (assets-src vfx group; materials from apex_vfx_materials.py / apex_speedfx_materials.py).
+	const TCHAR* GSpeedTunnelMesh = TEXT("/Game/NeonApex/Imported/vfx/meshes/SM_VFX_SpeedTunnel.SM_VFX_SpeedTunnel");
+	const TCHAR* GNitroConeMesh = TEXT("/Game/NeonApex/Imported/vfx/meshes/SM_VFX_NitroCone.SM_VFX_NitroCone");
+	const TCHAR* GShockRingMesh = TEXT("/Game/NeonApex/Imported/vfx/meshes/SM_VFX_ShockwaveRing.SM_VFX_ShockwaveRing");
+	const TCHAR* GSpeedLinesMI = TEXT("/Game/NeonApex/Materials/World/MI_W_vfx__VFX_SpeedLines.MI_W_vfx__VFX_SpeedLines");
+	const TCHAR* GNitroOuterMI = TEXT("/Game/NeonApex/Materials/World/MI_W_vfx__VFX_NitroOuter.MI_W_vfx__VFX_NitroOuter");
+	const TCHAR* GNitroCoreMI = TEXT("/Game/NeonApex/Materials/World/MI_W_vfx__VFX_NitroCore.MI_W_vfx__VFX_NitroCore");
+	const TCHAR* GShockwaveMI = TEXT("/Game/NeonApex/Materials/World/MI_W_vfx__VFX_Shockwave.MI_W_vfx__VFX_Shockwave");
+	const TCHAR* GSpeedFXAddMaterial = TEXT("/Game/NeonApex/Materials/M_Apex_SpeedFXAdd.M_Apex_SpeedFXAdd");
+	// M_Apex_VFXMeshAdd parameters.
+	const FName GParamFade(TEXT("Fade"));
+	const FName GParamTint(TEXT("Tint"));
+	const FName GParamStrength(TEXT("Strength"));
+	const FName GParamRampRow(TEXT("RampRow"));
+	const FName GParamLineIntensity(TEXT("LineIntensity"));
+	const FLinearColor GTunnelBase(0.52f, 0.86f, 1.0f);   // #BFEFFF
+	const FLinearColor GTrailColor(1.0f, 0.04f, 0.03f);
 
 	constexpr float GPunchStiffness = 45.f;
 	constexpr float GPunchDamping = 6.5f;
@@ -345,7 +364,22 @@ void UApexVehicleFXComponent::Build()
 	// own colour. Without the authored material the pool colour is all there is: tint it per tier instead.
 	UMaterialInstanceDynamic* EmberMID = ApexAssets::MakeGlow(this, bEmissiveAuthored ? FLinearColor::White : GFlameNormal, 70.f);
 	UMaterialInstanceDynamic* SparkMID = ApexAssets::MakeGlow(this, GSparkColor, 80.f);
-	UMaterialInstanceDynamic* StreakMID = ApexAssets::MakeGlow(this, Accent * 1.2f + FLinearColor(0.15f, 0.15f, 0.15f, 0.f), 35.f);
+	// Speed streaks and light trails: soft additive tubes (M_Apex_SpeedFXAdd, a sphere stretched along X, faded per
+	// instance) when apex_speedfx_materials.py has run; the opaque glow sticks otherwise.
+	bSpeedFXMaterial = ApexAssets::HasAuthoredMaterial(GSpeedFXAddMaterial);
+	auto MakeSpeedFXMID = [this](float Strength, float EdgePower) -> UMaterialInstanceDynamic*
+	{
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GSpeedFXAddMaterial), this);
+		if (M)
+		{
+			M->SetVectorParameterValue(ApexConst::ParamColor, FLinearColor::White);
+			M->SetScalarParameterValue(ApexConst::ParamEmissive, Strength);
+			M->SetScalarParameterValue(TEXT("EdgePower"), EdgePower);
+		}
+		return M;
+	};
+	UMaterialInstanceDynamic* StreakMID = bSpeedFXMaterial ? MakeSpeedFXMID(9.f, 1.4f)
+		: ApexAssets::MakeGlow(this, Accent * 1.2f + FLinearColor(0.15f, 0.15f, 0.15f, 0.f), 35.f);
 	UMaterialInstanceDynamic* DebrisMID = ApexAssets::MakePaint(this, BuiltPaint, 0.6f, 0.35f);
 	// Without the authored translucent smoke material there is no smoke: an opaque fallback turns 2-5 m puffs
 	// into solid grey balls that hide the road and the car. Every smoke spawn site null-checks SmokePool.
@@ -376,7 +410,7 @@ void UApexVehicleFXComponent::Build()
 	SmokePool  = SmokeMat ? MakePool(Sphere, SmokeMat, bPlayer ? 160 : 64, true, TEXT("FX_Smoke")) : nullptr;
 	SparkPool  = MakePool(Cube,   SparkMID,  bPlayer ? 160 : 64, false,     TEXT("FX_Sparks"));
 	DebrisPool = MakePool(Cube,   DebrisMID, bPlayer ? 48 : 24,  false,     TEXT("FX_Debris"));
-	StreakPool = MakePool(Cube,   StreakMID, bPlayer ? 160 : 72, false,     TEXT("FX_Streaks")); // AI: shockwave rings only
+	StreakPool = MakePool(bSpeedFXMaterial ? Sphere : Cube, StreakMID, bPlayer ? 160 : 72, bSpeedFXMaterial, TEXT("FX_Streaks")); // AI: shockwave rings only
 	SkidPool   = MakePool(Plane,  SkidMat,   bPlayer ? 480 : 160, bSmokeMat, TEXT("FX_Skids"));
 
 	// ---- lights ----
@@ -420,6 +454,44 @@ void UApexVehicleFXComponent::Build()
 		}
 	}
 	const bool bAILights = bNightTrack;
+	bNightTrackFX = bNightTrack;
+
+	// ---- taillight light trails: the player always (day: on nitro only), AI cars at night ----
+	NumTrails = 0;
+	bTrailActive = false;
+	if (bPlayer || bNightTrack)
+	{
+		UMaterialInterface* TrailMat = bSpeedFXMaterial ? static_cast<UMaterialInterface*>(MakeSpeedFXMID(bPlayer ? 9.f : 14.f, 1.2f))
+			: static_cast<UMaterialInterface*>(ApexAssets::MakeGlow(this, FLinearColor::White, 18.f));
+		TrailPool = MakePool(bSpeedFXMaterial ? Sphere : Cube, TrailMat, bPlayer ? 48 : 44, bSpeedFXMaterial, TEXT("FX_Trails"));
+		const float TailZ = BottomZ + HalfH * 0.95f;
+		TrailLocal[0] = FVector(-HalfL + 4.f, -HalfW * 0.62f, TailZ);
+		TrailLocal[1] = FVector(-HalfL + 4.f, HalfW * 0.62f, TailZ);
+		NumTrails = 2;
+		if (BuiltImport)
+		{
+			const TArray<FVector>& Lamps = BuiltImport->Taillights.Num() > 0 ? BuiltImport->Taillights : BuiltImport->Brakelights;
+			if (Lamps.Num() > 0)
+			{
+				// The outermost lamp on each side (car.json points can be many LED clusters).
+				FVector L = Vehicle->CarToLocal(Lamps[0]);
+				FVector R = L;
+				for (const FVector& P : Lamps)
+				{
+					const FVector Q = Vehicle->CarToLocal(P);
+					if (Q.Y < L.Y) { L = Q; }
+					if (Q.Y > R.Y) { R = Q; }
+				}
+				TrailLocal[0] = L;
+				TrailLocal[1] = R;
+				NumTrails = FMath::Abs(R.Y - L.Y) < 30.f ? 1 : 2;
+				if (NumTrails == 1)
+				{
+					TrailLocal[0] = (L + R) * 0.5f;
+				}
+			}
+		}
+	}
 	auto LimitAILight = [bPlayer](ULocalLightComponent* L)
 	{
 		if (!bPlayer)
@@ -528,7 +600,7 @@ void UApexVehicleFXComponent::Build()
 		TailLight->SetIntensity(TailIdleCandela);
 		TailLight->SetSourceRadius(HalfW * 0.5f);
 		TailLight->SetVolumetricScatteringIntensity(0.5f);
-		SetupLight(TailLight, TailLoc, FRotator::ZeroRotator, 900.f);
+		SetupLight(TailLight, TailLoc, FRotator::ZeroRotator, 700.f); // smaller red pool: the light trails carry the speed read
 
 		ReverseLight = NewObject<UPointLightComponent>(Owner, MakeUniqueObjectName(Owner, UPointLightComponent::StaticClass(), TEXT("FX_ReverseLight")));
 		ReverseLight->SetLightColor(GReverseColor);
@@ -685,6 +757,107 @@ void UApexVehicleFXComponent::Build()
 		}
 	}
 
+	// ---- speed tunnel (player): SM_VFX_SpeedTunnel parented to the camera, faded in by top speed and nitro ----
+	bTunnelVisible = false;
+	LastTunnelFade = -1.f;
+	LastTunnelTier = EApexNitroTier::Off;
+	TunnelBlend = 0.f;
+	if (bPlayer && Camera && ApexAssets::HasAuthoredMaterial(GSpeedLinesMI))
+	{
+		UStaticMesh* TunnelMesh = ApexAssets::LoadMesh(GSpeedTunnelMesh);
+		TunnelMID = TunnelMesh ? UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GSpeedLinesMI), this) : nullptr;
+		if (TunnelMID)
+		{
+			SpeedTunnel = MakeMeshPart(TunnelMesh, TunnelMID, TEXT("FX_SpeedTunnel"), Camera);
+			if (SpeedTunnel)
+			{
+				// Cylinder x -10..+10 m, r 4 m, normals inward. Pushed forward so it spans 3.5 m behind to 16.5 m ahead of
+				// the lens: the walls fill the edges of the frame (~14-55 deg off axis) and leave the car and the road
+				// ahead clear. Its floor is below the road, so the road hides it; only the sides and the top show.
+				SpeedTunnel->SetRelativeLocationAndRotation(FVector(650.f, 0.f, 60.f), FRotator::ZeroRotator);
+				SpeedTunnel->SetRelativeScale3D(FVector(1.f, 1.15f, 1.f));
+				SpeedTunnel->SetTranslucentSortPriority(10);
+				SpeedTunnel->SetVisibility(false);
+				TunnelMID->SetScalarParameterValue(GParamFade, 0.f);
+				TunnelMID->SetScalarParameterValue(GParamStrength, TunnelStrength);
+			}
+		}
+	}
+
+	// ---- nitro jet sheath: SM_VFX_NitroCone on the exhausts (player: every tip, AI: the two outermost) ----
+	bSheathsVisible = false;
+	LastSheathTier = EApexNitroTier::Off;
+	if (ApexAssets::HasAuthoredMaterial(GNitroOuterMI) && ApexAssets::HasAuthoredMaterial(GNitroCoreMI))
+	{
+		if (UStaticMesh* ConeMesh = ApexAssets::LoadMesh(GNitroConeMesh))
+		{
+			SheathOuterMID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GNitroOuterMI), this);
+			SheathCoreMID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GNitroCoreMI), this);
+			USceneComponent* Shell = Vehicle->GetLeanRoot() ? Vehicle->GetLeanRoot() : Root;
+			TArray<int32, TInlineAllocator<MaxExhausts>> Tips;
+			if (bPlayer || NumExhausts <= 2)
+			{
+				for (int32 e = 0; e < NumExhausts; ++e) { Tips.Add(e); }
+			}
+			else
+			{
+				int32 Lo = 0, Hi = 0;
+				for (int32 e = 1; e < NumExhausts; ++e)
+				{
+					if (ExhaustLocal[e].Y < ExhaustLocal[Lo].Y) { Lo = e; }
+					if (ExhaustLocal[e].Y > ExhaustLocal[Hi].Y) { Hi = e; }
+				}
+				Tips.Add(Lo);
+				if (Hi != Lo) { Tips.Add(Hi); }
+			}
+			for (int32 e : Tips)
+			{
+				UStaticMeshComponent* C = MakeMeshPart(ConeMesh, SheathOuterMID, TEXT("FX_NitroSheath"), Shell);
+				if (!C)
+				{
+					continue;
+				}
+				const int32 CoreSlot = C->GetMaterialIndex(TEXT("M_VFX_NitroCore"));
+				C->SetMaterial(CoreSlot != INDEX_NONE ? CoreSlot : 1, SheathCoreMID);
+				const int32 OuterSlot = C->GetMaterialIndex(TEXT("M_VFX_NitroOuter"));
+				C->SetMaterial(OuterSlot != INDEX_NONE ? OuterSlot : 0, SheathOuterMID);
+				// Flame along the mesh's -X: point -X down the exhaust direction.
+				C->SetRelativeLocationAndRotation(ExhaustLocal[e], FRotationMatrix::MakeFromX(-ExhaustDirLocal[e]).ToQuat());
+				C->SetVisibility(false);
+				if (!bPlayer)
+				{
+					C->SetCullDistance(AIDetailDistance * 1.5f);
+				}
+				NitroSheaths.Add(C);
+				SheathExhaust.Add(e);
+			}
+		}
+	}
+
+	// ---- pooled shockwave rings (player 4, AI 1) ----
+	Rings.Reset();
+	NextRing = 0;
+	if (ApexAssets::HasAuthoredMaterial(GShockwaveMI))
+	{
+		if (UStaticMesh* RingMesh = ApexAssets::LoadMesh(GShockRingMesh))
+		{
+			const int32 NumRings = bPlayer ? 4 : 1;
+			for (int32 k = 0; k < NumRings; ++k)
+			{
+				UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GShockwaveMI), this);
+				UStaticMeshComponent* C = M ? MakeMeshPart(RingMesh, M, TEXT("FX_ShockRing")) : nullptr;
+				if (!C)
+				{
+					continue;
+				}
+				C->SetVisibility(false);
+				RingMeshes.Add(C);
+				RingMIDs.Add(M);
+				Rings.AddDefaulted();
+			}
+		}
+	}
+
 	LastBrakeGlow = LastTailIntensity = LastUnderglowIntensity = LastHeadlightIntensity = -1.f;
 	LastSpeedPP = LastNitroPP = -1.f;
 	LastExhaustLightI = LastReverseI = LastShimmer = -1.f;
@@ -710,6 +883,7 @@ void UApexVehicleFXComponent::Teardown()
 	ReleasePool(DebrisPool);
 	ReleasePool(StreakPool);
 	ReleasePool(SkidPool);
+	ReleasePool(TrailPool);
 
 	for (USpotLightComponent* L : Headlights)
 	{
@@ -738,6 +912,21 @@ void UApexVehicleFXComponent::Teardown()
 	DestroyAll(ShockDiamonds);
 	DestroyAll(PlasmaHalos);
 	PlasmaHaloMID = nullptr;
+	DestroyAll(NitroSheaths);
+	SheathExhaust.Reset();
+	SheathOuterMID = nullptr;
+	SheathCoreMID = nullptr;
+	DestroyAll(RingMeshes);
+	RingMIDs.Reset();
+	Rings.Reset();
+	if (IsValid(SpeedTunnel)) { SpeedTunnel->DestroyComponent(); }
+	SpeedTunnel = nullptr;
+	TunnelMID = nullptr;
+	bTunnelVisible = false;
+	bSheathsVisible = false;
+	bTrailActive = false;
+	NumTrails = 0;
+	ScrapeTimer = 0.f;
 	if (IsValid(ExhaustLight)) { ExhaustLight->DestroyComponent(); }
 	ExhaustLight = nullptr;
 	if (IsValid(ReverseLight)) { ReverseLight->DestroyComponent(); }
@@ -885,9 +1074,13 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	UpdateExhaustPops(Dt);
 	UpdateExhaustLightAndShimmer(Dt);
 	UpdateBrakeHeat(Dt);
+	UpdateSheaths(Dt);
+	UpdateRings(Dt);
 	if (!F.bPreview)
 	{
 		UpdateTires(Dt);
+		UpdateTrails(Dt);
+		UpdateScrape(Dt);
 		if (bBuiltAsPlayer)
 		{
 			UpdateStreaks(Dt);
@@ -897,6 +1090,7 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	{
 		UpdateCamera(Dt);
 		UpdatePostProcess(Dt);
+		UpdateSpeedTunnel(Dt);
 	}
 
 	// ---- simulate pools ----
@@ -907,6 +1101,7 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	if (DebrisPool) { DebrisPool->Tick(Dt, Park); }
 	if (StreakPool) { StreakPool->Tick(Dt, Park); }
 	if (SkidPool)   { SkidPool->Tick(Dt, Park); }
+	if (TrailPool)  { TrailPool->Tick(Dt, Park); }
 }
 
 void UApexVehicleFXComponent::GatherFrameState(float Dt)
@@ -1599,7 +1794,7 @@ void UApexVehicleFXComponent::UpdateStreaks(float Dt)
 	const FVector Side = FVector::CrossProduct(Dir, F.Up).GetSafeNormal(UE_SMALL_NUMBER, F.Right);
 	const FVector Up2 = FVector::CrossProduct(Side, Dir);
 	const FQuat Orient = FQuat::FindBetweenNormals(FVector::ForwardVector, Dir);
-	FLinearColor Color = Accent * 1.3f;
+	FLinearColor Color = (F.bBurning ? FMath::Lerp(Accent, GetFlameColor(F.Tier, false), 0.6f) : Accent) * 1.3f;
 	Color.A = 0.8f * Intensity;
 
 	while (StreakAccum >= 1.f)
@@ -1619,8 +1814,10 @@ void UApexVehicleFXComponent::UpdateStreaks(float Dt)
 		S.Location = F.Location + Dir * Ahead + Offset;
 		S.Velocity = FVector::ZeroVector; // world-static: the car's own speed makes them whip past
 		S.Life = 0.4f;
-		S.Size0 = S.Size1 = Rand.FRandRange(2.5f, 4.5f);
-		S.Aspect = Rand.FRandRange(60.f, 120.f) * (0.6f + 0.4f * Intensity);
+		// Soft additive tubes lose their edges to the fresnel falloff: draw them twice as thick (same length).
+		const float StreakW = Rand.FRandRange(2.5f, 4.5f) * (bSpeedFXMaterial ? 2.f : 1.f);
+		S.Size0 = S.Size1 = StreakW;
+		S.Aspect = Rand.FRandRange(60.f, 120.f) * (0.6f + 0.4f * Intensity) * (bSpeedFXMaterial ? 0.5f : 1.f);
 		S.Align = EApexParticleAlign::Fixed;
 		S.Rotation = Orient;
 		S.Color = Color;
@@ -1661,16 +1858,24 @@ void UApexVehicleFXComponent::UpdateCamera(float Dt)
 	const float KickScale = FMath::GetMappedRangeValueClamped(FVector2D(0.f, 300.f), FVector2D(0.15f, 1.f), ArmLength);
 	const float FovArmScale = FMath::GetMappedRangeValueClamped(FVector2D(0.f, 300.f), FVector2D(0.6f, 1.f), ArmLength);
 
-	// GDD: 90 -> 110 with speed, +12 on nitro. Stronger tiers sell themselves through punch, shake and PP
-	// (which scale with NitroBlend up to 1.6), not by widening the FOV past the spec.
+	// 90 -> 108 with speed, then a tiered nitro kick: +10 Normal, +14 Perfect, +18 Shockwave. NitroBlend eases to
+	// 1 / 1.25 / 1.6 per tier, so the kick follows it piecewise and every tier change is a visible widening.
+	const float Nb = FMath::Max(NitroBlend, 0.f);
+	float NitroKick = NitroFovKick * FMath::Min(Nb, 1.f);
+	if (Nb > 1.f)
+	{
+		NitroKick = Nb <= 1.25f
+			? FMath::Lerp(NitroFovKick, NitroFovKickPerfect, (Nb - 1.f) / 0.25f)
+			: FMath::Lerp(NitroFovKickPerfect, NitroFovKickShockwave, FMath::Min((Nb - 1.25f) / 0.35f, 1.f));
+	}
 	const float TargetAdd = F.bPreview ? 0.f
-		: (SpeedFovAdd * SmoothStepF(0.08f, 1.05f, F.SpeedFrac) + NitroFovKick * FMath::Min(NitroBlend, 1.f)) * FovArmScale;
+		: (SpeedFovAdd * SmoothStepF(0.08f, 1.05f, F.SpeedFrac) + NitroKick) * FovArmScale;
 	FovAdd = FMath::FInterpTo(FovAdd, TargetAdd, Dt, TargetAdd > FovAdd ? 4.5f : 2.2f);
 	FovPunchVel += (-FovPunch * GPunchStiffness - FovPunchVel * GPunchDamping) * Dt;
 	FovPunch += FovPunchVel * Dt;
 	// +6 headroom so transient punches (takedowns, near misses) still read at top speed on nitro instead of
 	// being clipped flat against the cap.
-	const float MaxFov = FMath::Max(50.f, FMath::Min(FovBase + SpeedFovAdd + NitroFovKick + 6.f, 128.f));
+	const float MaxFov = FMath::Max(50.f, FMath::Min(FovBase + SpeedFovAdd + FMath::Max(NitroFovKick, NitroFovKickShockwave) + 6.f, 130.f));
 	const float NewFov = FMath::Clamp(FovBase + FovAdd + FovPunch, 50.f, MaxFov);
 	Camera->SetFieldOfView(NewFov);
 	LastWrittenFov = Camera->FieldOfView;
@@ -1686,10 +1891,23 @@ void UApexVehicleFXComponent::UpdateCamera(float Dt)
 	const float NitroAmp = NitroShakeCm * FMath::Min(NitroBlend, 1.6f);
 	const float T2 = Trauma * Trauma;
 	const float TraumaAmp = TraumaShakeCm * T2;
+	// Frequencies stay at 11-19 Hz: a 25-30 Hz buzz moves the car several pixels a frame relative to the lens, and
+	// per-object motion blur then smears the car itself. The high-speed feel comes from the seam thumps below
+	// (slow springs) and the FOV / tunnel / streaks instead.
 	FVector Shake;
-	Shake.X = TraumaAmp * 0.5f * Noise1D(Time * 13.f, 6.f);
-	Shake.Y = Rumble * Noise1D(Time * 21.f, 0.f) + NitroAmp * Noise1D(Time * 29.f, 1.f) + TraumaAmp * Noise1D(Time * 17.f, 2.f);
-	Shake.Z = Rumble * Noise1D(Time * 23.f, 3.f) + NitroAmp * Noise1D(Time * 31.f, 4.f) + TraumaAmp * Noise1D(Time * 19.f, 5.f);
+	Shake.X = TraumaAmp * 0.5f * Noise1D(Time * 11.f, 6.f);
+	Shake.Y = Rumble * Noise1D(Time * 13.f, 0.f) + NitroAmp * Noise1D(Time * 17.f, 1.f) + TraumaAmp * Noise1D(Time * 15.f, 2.f);
+	Shake.Z = Rumble * Noise1D(Time * 15.f, 3.f) + NitroAmp * Noise1D(Time * 19.f, 4.f) + TraumaAmp * Noise1D(Time * 17.f, 5.f);
+
+	// Road-seam thumps near top speed (and on nitro): a small downward spring kick every 0.25-0.7 s, more often
+	// the faster we go. The kick spring is ~2 Hz, so it reads as the chassis hitting expansion joints, not jitter.
+	const float SeamK = F.bPreview || F.bAirborne || F.bWrecked ? 0.f : FMath::Max(SmoothStepF(0.78f, 1.05f, F.SpeedFrac), 0.6f * FMath::Min(NitroBlend, 1.f));
+	if (SeamK > 0.01f && Time >= NextSeamThump)
+	{
+		KickVel.Z -= SeamThumpImpulse * SeamK * Rand.FRandRange(0.6f, 1.2f);
+		KickVel.Y += SeamThumpImpulse * 0.35f * SeamK * Rand.FRandRange(-1.f, 1.f);
+		NextSeamThump = Time + FMath::Lerp(0.7f, 0.25f, SeamK) * Rand.FRandRange(0.7f, 1.3f);
+	}
 
 	// Nitro "pull-in": move the camera along the arm toward the car (same as a shorter arm, without fighting
 	// whatever arm length the vehicle's camera mode sets).
@@ -1707,9 +1925,9 @@ void UApexVehicleFXComponent::UpdateCamera(float Dt)
 	}
 	const FVector LocOffset = ScaledKick + FVector(PullIn, 0.f, 0.f);
 	const FRotator RotOffset(
-		1.5f * T2 * Noise1D(Time * 12.f, 9.f) + 0.25f * FMath::Min(NitroBlend, 1.f) * Noise1D(Time * 27.f, 10.f),
+		1.5f * T2 * Noise1D(Time * 12.f, 9.f) + 0.2f * FMath::Min(NitroBlend, 1.6f) * Noise1D(Time * 9.f, 10.f),
 		0.f,
-		TraumaRollDeg * T2 * Noise1D(Time * 11.f, 7.f) + 0.35f * FMath::Min(NitroBlend, 1.f) * Noise1D(Time * 25.f, 8.f) + SteerLean);
+		TraumaRollDeg * T2 * Noise1D(Time * 11.f, 7.f) + 0.4f * FMath::Min(NitroBlend, 1.6f) * Noise1D(Time * 7.f, 8.f) + SteerLean);
 
 	// Apply as a delta on top of the camera's own relative transform (re-based if the vehicle changes it).
 	const FVector CurLoc = Camera->GetRelativeLocation();
@@ -1737,13 +1955,19 @@ void UApexVehicleFXComponent::UpdatePostProcess(float Dt)
 	const float S = FMath::Clamp(F.SpeedFrac, 0.f, 1.f);
 	const float N01 = FMath::Clamp(NitroBlend, 0.f, 1.f);
 
+	// Motion blur grows with speed (the world streaks past) but stays capped: the car rides with the lens, so it
+	// only blurs by its motion relative to the camera (lag, shake, yaw), and a high cap turned every shake into a
+	// smeared car. The radial SpeedPP blur carries the rest at the frame edges, where the car never is.
+	// FOV punches and camera kicks move the car on screen fast (a zoom is radial motion, strongest at the car near
+	// the bottom centre), so blur backs off while the camera is jolting instead of smearing the car into a ghost.
+	const float CamJolt = FMath::Abs(FovPunchVel) / 80.f + (float)KickVel.Size() / 400.f;
 	PP.bOverride_MotionBlurAmount = true;
-	PP.MotionBlurAmount = FMath::Clamp(FMath::Lerp(0.12f, 0.6f, FMath::Pow(S, 1.5f)) + 0.25f * N01, 0.f, 1.f);
+	PP.MotionBlurAmount = FMath::Clamp(FMath::Lerp(0.1f, 0.5f, FMath::Pow(S, 1.5f)) + 0.2f * N01, 0.f, 0.75f) / (1.f + CamJolt);
 	PP.bOverride_MotionBlurMax = true;
-	PP.MotionBlurMax = FMath::Lerp(3.f, 9.f, S) + 5.f * N01;
+	PP.MotionBlurMax = FMath::Lerp(2.5f, 7.f, S) + 3.f * N01;
 
 	PP.bOverride_SceneFringeIntensity = true;
-	PP.SceneFringeIntensity = 0.25f * S + 2.2f * N01 + 4.5f * ShockFlash + 2.5f * PerfectFlash;
+	PP.SceneFringeIntensity = 0.25f * S + 1.5f * N01 + 3.5f * ShockFlash + 2.f * PerfectFlash;
 
 	PP.bOverride_VignetteIntensity = true;
 	PP.VignetteIntensity = 0.32f + 0.38f * N01 + 0.3f * WreckDesat + 0.2f * ShockFlash;
@@ -1755,8 +1979,8 @@ void UApexVehicleFXComponent::UpdatePostProcess(float Dt)
 	// Perfect: cool flash. Shockwave: hot-white flash.
 	const FLinearColor Cool(0.82f, 0.95f, 1.25f);
 	const FLinearColor Hot(1.25f, 1.05f, 1.2f);
-	FLinearColor Tint = FMath::Lerp(FLinearColor::White, Cool, PerfectFlash * 0.6f);
-	Tint = FMath::Lerp(Tint, Hot, ShockFlash * 0.5f);
+	FLinearColor Tint = FMath::Lerp(FLinearColor::White, Cool, PerfectFlash * 0.35f);
+	Tint = FMath::Lerp(Tint, Hot, ShockFlash * 0.4f);
 	PP.bOverride_SceneColorTint = true;
 	PP.SceneColorTint = Tint;
 
@@ -1782,8 +2006,305 @@ void UApexVehicleFXComponent::UpdatePostProcess(float Dt)
 		if (FMath::Abs(NitroAmt - LastNitroPP) > 0.004f)
 		{
 			SpeedPPMID->SetScalarParameterValue(ApexConst::ParamNitro, NitroAmt);
+			// Screen-space lines: lighter at plain top speed (they read as white sticks over a bright sky), full on
+			// nitro, where the speed tunnel joins them.
+			SpeedPPMID->SetScalarParameterValue(GParamLineIntensity, 0.32f + 0.3f * FMath::Clamp(NitroAmt, 0.f, 1.f));
 			LastNitroPP = NitroAmt;
 		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Speed sensation: tunnel, nitro sheath, shockwave rings, light trails, wall scrapes
+// ---------------------------------------------------------------------------------------------
+
+void UApexVehicleFXComponent::UpdateSpeedTunnel(float Dt)
+{
+	if (!SpeedTunnel || !TunnelMID)
+	{
+		return;
+	}
+	// Only through the vehicle camera: the intro orbit, beauty cams and the wreck cam must never see the cylinder.
+	bool bOurView = Camera && Camera->IsActive() && !F.bPreview && !F.bWrecked;
+	if (bOurView)
+	{
+		const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+		bOurView = PC && PC->GetViewTarget() == GetOwner();
+	}
+	// A whisper of lines near top speed, the full tunnel on nitro, brighter per tier, flaring on Perfect / Shockwave.
+	// (First pass at 0.75 per nitro unit, strength 2.4 buried the whole city under lines: keep it a frame-edge effect.)
+	const float SpeedPart = 0.22f * SmoothStepF(0.8f, 1.08f, F.SpeedFrac);
+	const float NitroPart = 0.5f * FMath::Min(NitroBlend, 1.6f) * FMath::Clamp(F.SpeedFrac * 1.6f, 0.f, 1.f);
+	const float Target = bOurView ? FMath::Clamp(SpeedPart + NitroPart + 0.35f * ShockFlash + 0.2f * PerfectFlash, 0.f, 1.1f) : 0.f;
+	TunnelBlend = bOurView ? FMath::FInterpTo(TunnelBlend, Target, Dt, Target > TunnelBlend ? 8.f : 3.f) : 0.f;
+
+	const bool bShow = TunnelBlend > 0.01f;
+	if (bShow != bTunnelVisible)
+	{
+		SpeedTunnel->SetVisibility(bShow);
+		bTunnelVisible = bShow;
+	}
+	if (!bShow)
+	{
+		LastTunnelFade = -1.f;
+		return;
+	}
+	// The hood cam sits inside the car: the same walls fill much more of a wide frame there, so tone them down.
+	const float ArmLength = SpringArm ? SpringArm->TargetArmLength : 300.f;
+	const float Fade = TunnelBlend * FMath::GetMappedRangeValueClamped(FVector2D(0.f, 300.f), FVector2D(0.6f, 1.f), ArmLength);
+	if (FMath::Abs(Fade - LastTunnelFade) > 0.01f)
+	{
+		TunnelMID->SetScalarParameterValue(GParamFade, Fade);
+		LastTunnelFade = Fade;
+	}
+	const EApexNitroTier Tier = F.bBurning ? F.Tier : EApexNitroTier::Off;
+	if (Tier != LastTunnelTier)
+	{
+		// Pale ice blue at speed; nitro tints it toward the flame colour of the tier and speeds the lines up.
+		const FLinearColor Tint = Tier == EApexNitroTier::Off ? GTunnelBase : FMath::Lerp(GTunnelBase, GetFlameColor(Tier, false), Tier == EApexNitroTier::Shockwave ? 0.7f : 0.5f);
+		TunnelMID->SetVectorParameterValue(GParamTint, Tint);
+		LastTunnelTier = Tier;
+	}
+}
+
+void UApexVehicleFXComponent::UpdateSheaths(float Dt)
+{
+	if (NitroSheaths.Num() == 0)
+	{
+		return;
+	}
+	const bool bShow = F.bBurning && !F.bPreview;
+	if (bShow != bSheathsVisible)
+	{
+		for (UStaticMeshComponent* C : NitroSheaths) { C->SetVisibility(bShow); }
+		bSheathsVisible = bShow;
+	}
+	if (!bShow)
+	{
+		return;
+	}
+	if (F.Tier != LastSheathTier)
+	{
+		// Ramp row 0 = nitro blue, row 1 = overdrive (Shockwave); the tint pushes Perfect toward violet.
+		const FLinearColor Edge = GetFlameColor(F.Tier, false);
+		const float Row = F.Tier == EApexNitroTier::Shockwave ? 1.f : 0.f;
+		for (UMaterialInstanceDynamic* M : { SheathOuterMID.Get(), SheathCoreMID.Get() })
+		{
+			if (!M)
+			{
+				continue;
+			}
+			M->SetScalarParameterValue(GParamRampRow, bPlasma ? 0.f : Row);
+			M->SetVectorParameterValue(GParamTint, F.Tier == EApexNitroTier::Normal && !bPlasma ? FLinearColor::White
+				: FMath::Lerp(FLinearColor::White, Edge * 1.6f, 0.55f));
+		}
+		if (SheathOuterMID)
+		{
+			SheathOuterMID->SetScalarParameterValue(GParamFade, F.Tier == EApexNitroTier::Shockwave ? 1.5f : (F.Tier == EApexNitroTier::Perfect ? 1.25f : 1.f));
+		}
+		LastSheathTier = F.Tier;
+	}
+	if (!bBuiltAsPlayer && !F.bNear)
+	{
+		return; // far AI: keep the shape it had
+	}
+	// A long jet that stretches with speed and tier: ~1.4 m parked, ~3 m flat out on a Shockwave (for a 5 cm tip).
+	const float Boost = TierBoost(F.Tier);
+	const float SpeedK = 0.8f + 0.7f * FMath::Clamp(F.SpeedFrac, 0.f, 1.2f);
+	for (int32 k = 0; k < NitroSheaths.Num(); ++k)
+	{
+		const int32 e = SheathExhaust[k];
+		const float R = ExhaustRadius[e];
+		const float SizeK = FMath::Sqrt(R / 5.f);
+		const float Flick = 0.9f + 0.1f * Noise1D(Time * 19.f, 40.f + (float)e) + 0.06f * Noise1D(Time * 53.f, 41.f + (float)e);
+		const float Len = 140.f * SizeK * Boost * SpeedK * Flick * (bPlasma ? 1.3f : 1.f);
+		// The mesh is 13.5 cm in radius at its widest: ~2.2x the tip radius (wider on a Shockwave).
+		const float Rad = R * (bPlasma ? 1.7f : 2.2f) * (F.Tier == EApexNitroTier::Shockwave ? 1.25f : 1.f) * (0.95f + 0.05f * Flick);
+		NitroSheaths[k]->SetRelativeScale3D(FVector(Len * 0.01f, Rad / 13.5f, Rad / 13.5f));
+	}
+}
+
+void UApexVehicleFXComponent::SpawnMeshRing(bool bVertical, float RadiusFrom, float RadiusTo, float Life, const FLinearColor& Tint, float Strength)
+{
+	if (Rings.Num() == 0 || RingMeshes.Num() != Rings.Num() || (!bBuiltAsPlayer && !F.bNear))
+	{
+		return;
+	}
+	const int32 Index = NextRing;
+	NextRing = (NextRing + 1) % Rings.Num();
+	FRingFX& R = Rings[Index];
+	R.Age = 0.f;
+	R.Life = FMath::Max(Life, 0.05f);
+	R.R0 = RadiusFrom;
+	R.R1 = RadiusTo;
+	R.Strength = Strength;
+	R.LastFade = -1.f;
+	R.bVertical = bVertical;
+	R.bActive = true;
+	UStaticMeshComponent* C = RingMeshes[Index];
+	if (bVertical)
+	{
+		// A disc standing just behind the car, facing back down the road (the chase cam looks through it).
+		const FVector Loc = ExhaustCentroid + ExhaustAvgDir * 30.f;
+		C->SetRelativeLocationAndRotation(FVector(Loc.X, 0.f, FMath::Max((float)Loc.Z, BottomZ + HalfH * 0.5f)),
+			FRotationMatrix::MakeFromZ(FVector(-1.f, 0.f, 0.f)).ToQuat());
+	}
+	else
+	{
+		C->SetRelativeLocationAndRotation(FVector(0.f, 0.f, BottomZ + 12.f), FQuat::Identity);
+	}
+	C->SetRelativeScale3D(FVector(RadiusFrom * 0.01f, RadiusFrom * 0.01f, 1.f));
+	if (UMaterialInstanceDynamic* M = RingMIDs[Index])
+	{
+		M->SetVectorParameterValue(GParamTint, Tint);
+		M->SetScalarParameterValue(GParamStrength, Strength);
+		M->SetScalarParameterValue(GParamFade, 1.f);
+	}
+	C->SetVisibility(true);
+}
+
+void UApexVehicleFXComponent::UpdateRings(float Dt)
+{
+	for (int32 i = 0; i < Rings.Num() && i < RingMeshes.Num(); ++i)
+	{
+		FRingFX& R = Rings[i];
+		if (!R.bActive)
+		{
+			continue;
+		}
+		R.Age += Dt;
+		const float U = R.Age / R.Life;
+		if (U >= 1.f)
+		{
+			R.bActive = false;
+			RingMeshes[i]->SetVisibility(false);
+			continue;
+		}
+		// Fast out, slow settle; the lip fades as it spreads.
+		const float Grow = 1.f - FMath::Pow(1.f - U, 2.6f);
+		const float Radius = FMath::Lerp(R.R0, R.R1, Grow);
+		RingMeshes[i]->SetRelativeScale3D(FVector(Radius * 0.01f, Radius * 0.01f, 1.f));
+		const float Fade = FMath::Pow(1.f - U, 1.4f);
+		if (FMath::Abs(Fade - R.LastFade) > 0.02f && RingMIDs.IsValidIndex(i) && RingMIDs[i])
+		{
+			RingMIDs[i]->SetScalarParameterValue(GParamFade, Fade);
+			R.LastFade = Fade;
+		}
+	}
+}
+
+void UApexVehicleFXComponent::UpdateTrails(float Dt)
+{
+	if (!TrailPool || NumTrails == 0)
+	{
+		return;
+	}
+	// Long-exposure red ribbons off the taillights at speed. Player: any track at night, nitro only by day (red
+	// lines in sunlight read as a glitch). AI (night only): only near the camera.
+	const float SpeedK = SmoothStepF(0.55f, 0.85f, F.SpeedFrac);
+	float Intensity = FMath::Max(SpeedK, F.bBurning ? FMath::Clamp(F.SpeedFrac * 2.f, 0.f, 1.f) : 0.f);
+	if (bBuiltAsPlayer && !bNightTrackFX)
+	{
+		Intensity = F.bBurning ? 0.6f * Intensity : 0.f;
+	}
+	if (F.bWrecked || F.bGhosted || (F.bAirborne && F.SpeedFrac < 0.5f) || (!bBuiltAsPlayer && !F.bNear) || Intensity < 0.02f)
+	{
+		bTrailActive = false;
+		return;
+	}
+	FVector Now[2];
+	for (int32 t = 0; t < NumTrails; ++t)
+	{
+		Now[t] = F.ActorXf.TransformPosition(F.LeanXf.TransformPosition(TrailLocal[t]));
+	}
+	if (!bTrailActive)
+	{
+		for (int32 t = 0; t < NumTrails; ++t) { TrailLast[t] = Now[t]; }
+		bTrailActive = true;
+		return;
+	}
+	// Player: thin and short (the trail runs back under the lens, so its near end reads wide); AI: the classic long
+	// red ribbons seen from behind.
+	const float Width = bBuiltAsPlayer ? 4.5f : 9.f;
+	const float MinSeg = bBuiltAsPlayer ? 35.f : 70.f;
+	FLinearColor C = FMath::Lerp(GTrailColor, FLinearColor(1.f, 0.25f, 0.2f), BrakeLevel * 0.4f);
+	C.A = Intensity * (bBuiltAsPlayer ? 0.55f : 1.f);
+	for (int32 t = 0; t < NumTrails; ++t)
+	{
+		const FVector Delta = Now[t] - TrailLast[t];
+		const float Len = Delta.Size();
+		if (Len > 2500.f)
+		{
+			TrailLast[t] = Now[t]; // respawn / teleport
+			continue;
+		}
+		if (Len < MinSeg)
+		{
+			continue;
+		}
+		FApexParticleSpawn S;
+		// Each segment is 2.1x the frame's travel and ends at the lamp, so consecutive soft tubes overlap into one
+		// ribbon and none pokes forward through the bodywork.
+		const FVector Dir = Delta / Len;
+		S.Location = Now[t] - Dir * (Len * 1.3f);
+		S.Life = bBuiltAsPlayer ? TrailLife : AITrailLife;
+		// Tapers to 55% as it fades; 2.6x overlap keeps the shrinking tubes touching.
+		S.Size0 = Width;
+		S.Size1 = Width * 0.55f;
+		S.Aspect = (Len * 2.6f) / Width;
+		S.Align = EApexParticleAlign::Fixed;
+		S.Rotation = FQuat::FindBetweenNormals(FVector::ForwardVector, Dir);
+		S.Color = C;
+		S.FadeIn = 0.f;
+		S.FadeOut = 1.f; // fades over its whole life: the ribbon tapers away behind the car
+		TrailPool->Spawn(S);
+		TrailLast[t] = Now[t];
+	}
+}
+
+void UApexVehicleFXComponent::UpdateScrape(float Dt)
+{
+	if (ScrapeTimer <= 0.f)
+	{
+		ScrapeAccum = 0.f;
+		return;
+	}
+	ScrapeTimer -= Dt;
+	if (F.bWrecked || !SparkPool || (!bBuiltAsPlayer && !F.bNear))
+	{
+		return;
+	}
+	// A rooster tail of sparks streaming back off the contact patch while the car grinds along a wall.
+	const FVector P = F.ActorXf.TransformPosition(ScrapeLocal);
+	const FVector N = F.ActorXf.TransformVectorNoScale(ScrapeNormalLocal);
+	ScrapeAccum += (bBuiltAsPlayer ? 160.f : 60.f) * ScrapeStrength * Dt;
+	const int32 Count = FMath::Min(FMath::FloorToInt(ScrapeAccum), FMath::FloorToInt(SparkBudget));
+	ScrapeAccum -= (float)FMath::FloorToInt(ScrapeAccum);
+	SparkBudget -= (float)FMath::Max(Count, 0);
+	for (int32 k = 0; k < Count; ++k)
+	{
+		FApexParticleSpawn S;
+		S.Location = P + Rand.GetUnitVector() * 8.f + F.Fwd * Rand.FRandRange(-40.f, 20.f);
+		S.Velocity = F.Velocity * Rand.FRandRange(0.4f, 0.7f) + N * Rand.FRandRange(80.f, 380.f)
+			+ F.Up * Rand.FRandRange(60.f, 380.f) + Rand.GetUnitVector() * 160.f;
+		S.Life = Rand.FRandRange(0.18f, 0.42f);
+		S.Size0 = Rand.FRandRange(2.5f, 4.5f);
+		S.Size1 = 1.f;
+		S.Aspect = 3.f;
+		S.StretchPerSpeed = 0.014f;
+		S.Color = (k & 3) == 0 ? FLinearColor(1.f, 0.9f, 0.6f) : GSparkColor;
+		S.GravityZ = -1500.f;
+		S.Drag = 1.1f;
+		S.GroundZ = F.GroundZ;
+		S.Bounce = 0.3f;
+		S.Align = EApexParticleAlign::Velocity;
+		S.FadeIn = 0.f;
+		S.FadeOut = 0.4f;
+		SparkPool->Spawn(S);
+	}
+	if (bBuiltAsPlayer)
+	{
+		Trauma = FMath::Max(Trauma, 0.32f * ScrapeStrength); // grinding buzz (decays once the scrape ends)
 	}
 }
 
@@ -1913,6 +2434,14 @@ void UApexVehicleFXComponent::TriggerShockwaveFX()
 	}
 	LastShockwaveFXTime = Now;
 	ShockFlash = 1.f;
+	{
+		const FLinearColor ShockTint = FMath::Lerp(FLinearColor(1.f, 0.025f, 0.67f), GetFlameColor(EApexNitroTier::Shockwave, false), 0.3f) * 1.3f;
+		// The ground ring goes last: AI cars pool a single ring, so the last spawn is the one they keep, and the wide
+		// ring across the road is what reads from a distance.
+		SpawnMeshRing(true, 30.f, 320.f, 0.36f, FLinearColor::White, 2.5f); // white-hot inner lip
+		SpawnMeshRing(true, 60.f, 650.f, 0.5f, ShockTint, 5.f);
+		SpawnMeshRing(false, 150.f, 1800.f, 0.6f, ShockTint, 4.f);
+	}
 
 	if (bBuiltAsPlayer || F.bNear)
 	{
@@ -1954,7 +2483,7 @@ void UApexVehicleFXComponent::TriggerShockwaveFX()
 		BloomBurst = 1.f;
 		AddCameraTrauma(0.65f);
 		AddFovPunch(9.f);
-		KickVel.X -= 300.f; // blast shoves the camera back, the spring snaps it home
+		KickVel.X -= 170.f; // blast shoves the camera back, the spring snaps it home (bigger shoves smear the car under motion blur)
 	}
 }
 
@@ -1968,11 +2497,15 @@ void UApexVehicleFXComponent::TriggerPerfectFX()
 	LastPerfectFXTime = Now;
 	PerfectFlash = 1.f;
 	SpawnFlameBurst(bBuiltAsPlayer ? 14 : 6, 1.3f);
+	// Shockwave burst: a ring blown back off the tail plus a flat one racing out across the road.
+	const FLinearColor PerfectTint = FMath::Lerp(GetFlameColor(EApexNitroTier::Perfect, false), FLinearColor::White, 0.25f);
+	SpawnMeshRing(true, 50.f, 400.f, 0.42f, PerfectTint, 2.5f);
+	SpawnMeshRing(false, 120.f, 1000.f, 0.5f, PerfectTint, 3.f);
 	if (bBuiltAsPlayer)
 	{
 		AddFovPunch(5.f);
 		AddCameraTrauma(0.2f);
-		KickVel.X -= 120.f;
+		KickVel.X -= 70.f;
 	}
 }
 
@@ -2072,12 +2605,14 @@ void UApexVehicleFXComponent::OnLanded(float AirTime)
 	}
 	if (Sev > 0.45f)
 	{
-		// Bottoming out: sparks from under the chassis.
+		// Bottoming out: sparks from under the chassis, and a faint impact ring across the road.
 		SpawnSparks(FVector(F.Location.X, F.Location.Y, GroundZ + 5.f), F.Up, Sev);
+		SpawnSparks(F.Location + F.Fwd * HalfL * 0.6f + F.Up * BottomZ, F.Up, Sev * 0.7f);
+		SpawnMeshRing(false, 120.f, 500.f + 700.f * Sev, 0.4f, FMath::Lerp(Accent, FLinearColor::White, 0.3f), 2.f + 2.f * Sev);
 	}
 	if (bBuiltAsPlayer)
 	{
-		KickVel.Z -= 220.f + 650.f * Sev;
+		KickVel.Z -= 200.f + 420.f * Sev;
 		AddCameraTrauma(0.2f + 0.45f * Sev);
 		AddFovPunch(-2.f - 3.f * Sev);
 	}
@@ -2094,11 +2629,12 @@ void UApexVehicleFXComponent::OnNitroTierChanged(EApexNitroTier OldTier, EApexNi
 	{
 		PlaySfx(EApexSfx::NitroStart, bBuiltAsPlayer ? 0.8f : 0.6f);
 		SpawnFlameBurst(bBuiltAsPlayer ? 10 : 5, 1.f);
+		SpawnMeshRing(true, 30.f, 210.f, 0.28f, GetFlameColor(EApexNitroTier::Normal, false), 2.f); // ignition puff
 		if (bBuiltAsPlayer)
 		{
 			AddFovPunch(3.f);
 			AddCameraTrauma(0.1f);
-			KickVel.X -= 90.f;
+			KickVel.X -= 50.f;
 		}
 	}
 	else if (NewTier == EApexNitroTier::Perfect)
@@ -2216,11 +2752,12 @@ void UApexVehicleFXComponent::HandleScoreEvent(EApexScoreEvent Event, float Valu
 	case EApexScoreEvent::BoostPad:
 		PlaySfx(EApexSfx::Whoosh, bP ? 0.8f : 0.5f);
 		SpawnFlameBurst(bP ? 8 : 4, 1.2f);
+		SpawnMeshRing(true, 30.f, 230.f, 0.3f, FMath::Lerp(Accent, FLinearColor::White, 0.3f), 2.f);
 		if (bP)
 		{
-			AddFovPunch(6.f);
+			AddFovPunch(4.5f);
 			AddCameraTrauma(0.15f);
-			KickVel.X -= 150.f;
+			KickVel.X -= 80.f;
 		}
 		break;
 
@@ -2253,6 +2790,8 @@ void UApexVehicleFXComponent::HandleRespawned()
 {
 	for (bool& b : bSkidActive) { b = false; }
 	for (float& A : SmokeAccum) { A = 0.f; }
+	bTrailActive = false;
+	ScrapeTimer = 0.f;
 	MaxAirTime = 0.f;
 	bWasAirborne = false;
 	KickOffset = KickVel = FVector::ZeroVector;
@@ -2300,7 +2839,20 @@ void UApexVehicleFXComponent::HandleBodyHit(UPrimitiveComponent* HitComponent, A
 	const float Strength = FMath::Clamp(Dv / 900.f + (ScrapeKmh > 40.f ? ScrapeKmh / 400.f : 0.f), 0.f, 1.f);
 	if (Dv > 25.f || ScrapeKmh > 40.f)
 	{
-		SpawnSparks(FVector(Hit.ImpactPoint), N, Strength);
+		// A fresh contact bursts; a grind that is already going is carried by the continuous scrape stream.
+		if (ScrapeTimer <= 0.f || Dv > 200.f)
+		{
+			SpawnSparks(FVector(Hit.ImpactPoint), N, Strength);
+		}
+	}
+	if (ScrapeKmh > 30.f && Dv < 900.f && !F.bWrecked)
+	{
+		// Grinding along a wall or a car: keep a spark stream on the contact for a moment after every hit (the
+		// physics reports the contact intermittently while the arcade wall deflection nudges us off it).
+		ScrapeTimer = 0.16f;
+		ScrapeLocal = F.ActorXf.InverseTransformPosition(FVector(Hit.ImpactPoint));
+		ScrapeNormalLocal = F.ActorXf.InverseTransformVectorNoScale(N);
+		ScrapeStrength = FMath::Clamp(ScrapeKmh / 220.f, 0.3f, 1.f);
 	}
 
 	if (Dv > 350.f)

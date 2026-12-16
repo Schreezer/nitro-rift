@@ -30,6 +30,7 @@
 #include "UObject/UObjectIterator.h"
 #include "ApexTrafficCar.h"
 #include "ApexWorldLife.h"
+#include "ApexScenery.h"
 #include "ShaderCompiler.h"
 #include "CoreGlobals.h"
 #include "Engine/Engine.h"
@@ -85,8 +86,10 @@ namespace
 	// frame or more, slightly below the car looking up, with a layered background and nothing between lens and car. The
 	// log line "beauty <cam>: car X m from the camera, frame x a..b y c..d" gives the car's screen box for each shot.
 	const FBeautyCam HarborCams[] = {
-		// Low behind-left of the car on the grid, START gantry over it.
-		{ TEXT("grid"),       0,  0, 62.f, { -30.f,  -5.f,   0.55f }, {  25.f,  -1.f,  4.f }, { true, -21.f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
+		// Behind-left of the car on the grid at bumper height, a 3/4 rear view with the START gantry over it and the
+		// boulevard running away to the right of it. (At 0.55 m looking straight down the lane the wet road filled the
+		// lower half of the frame with the gantry's cyan; the look target sits 4.5 m up so the whole START panel fits.)
+		{ TEXT("grid"),       0,  0, 56.f, { -30.f,  -6.f,   1.1f  }, {  20.f,   5.f,  4.5f }, { true, -21.f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
 		// Long lens down the neon boulevard toward the start gantry, car in the foreground (15 m: a third of the frame).
 		{ TEXT("boulevard"),  0, 62, 32.f, {   0.f,   3.f,   0.7f }, { 570.f,   1.f,  6.f }, { true,  15.f,  1.2f, 0.f,  -3.f,  0.f,   0.f } },
 		{ TEXT("expressway"), 0,  5, 70.f, {  -6.f,  -5.f,   0.5f }, { 100.f,  -1.f,  8.f }, { true,  1.5f, -2.5f, 0.f,   0.f,  0.f,   0.f } },
@@ -98,20 +101,28 @@ namespace
 		// ring (21 m on) and its light stay at the left edge. (From the gap 33 m out the ring light's fog filled the frame.)
 		{ TEXT("midair"),     0,  9, 52.f, {   8.f, -10.5f,  1.5f }, {  9.5f,  1.5f, 4.f  }, { true,  9.f,  0.f,  3.5f, -6.f,  5.f,   0.f } },
 		{ TEXT("fork"),       0, 17, 60.f, { -52.f,  -3.f,   0.5f }, {  40.f,  -5.f,  3.f }, { true, -44.5f, -2.5f, 0.f, -4.f,  0.f,   0.f } },
-		// Container yard (SM_SP_ContainerYard from 5 m past SC1, tipped-container lip ~10 m before point 4): low in the
-		// open shortcut past the yard, looking back; the car ~14 m out, just clear of the kicker and flying at the lens,
-		// the tipped containers, gantry crane and stacks behind it. (Car at -11: 19 m, small; at -3: 10.7 m, cropped.)
-		{ TEXT("yard"),       1,  4, 55.f, {   8.f,   3.5f,  2.2f }, { -30.f,   0.f,  5.f }, { true,  -6.f,  1.f,  4.2f,  0.f, -2.f,   0.f } },
-		// Low across the road, under the car mid-roll off the twisted ramp, the holo ring over it.
-		{ TEXT("roll"),       0, 24, 62.f, {   2.f,  -6.f,   0.5f }, {  12.f,   3.f,  4.5f }, { true,  11.f,  5.f,  4.2f,  0.f,  4.f, 115.f } },
+		// Container yard (SM_SP_ContainerYard from 5 m past SC1: tipped-container lip ~25 m before point 4, gantry crane
+		// ~85 m before it; the 450 m runout dock starts ~35 m after it). From the runout deck 40 m past point 4, lens at
+		// the car's height, looking back up the shortcut: the car 12 m out, coming down off the kicker in a 3/4 front
+		// view, the tipped containers and the crane behind it, the runout lanes in front. (From inside the channel the
+		// kicker blocked the view at 33 m and the car sat small and high over it, its underside to the lens.)
+		{ TEXT("yard"),       1,  4, 45.f, {  40.f,  -1.5f,  4.0f }, { -60.f,   1.f,  6.f }, { true,  28.f,  0.5f, 4.0f, 22.f, -4.f,   0.f } },
+		// Ahead of the car on the ramp side, at its height, looking back: the car 9 m out a quarter of the way through the
+		// roll with its roof and livery to the lens, the twisted ramp and the crane leg behind it. Looking west (the
+		// way the car flies) put the holo ring's cyan light and fog behind the car; from below the lens saw its underside.
+		{ TEXT("roll"),       0, 24, 55.f, {  19.f,   7.5f,  4.0f }, {   8.f,   3.f,  5.2f }, { true,  11.f,  4.f,  4.2f,  0.f,  4.f,  65.f } },
 		{ TEXT("tunnel"),     0, 38, 60.f, { -40.f,   6.f,   0.7f }, {  60.f,   0.f,  1.f }, { true, -29.f,  2.5f, 0.f,   0.f,  0.f,   0.f } },
-		// From outside the hairpin apex, raised: the car drifting past the neon market.
-		{ TEXT("hairpin"),    0, 52, 60.f, {   5.f, -15.f,   3.f  }, {  -6.f,   4.f,  2.f }, { true,  -2.f, -5.f,  0.f,  30.f,  0.f,  -2.f } },
+		// From outside the hairpin apex, 3.5 m up: the car drifting past the neon market and the crowd. (At 2.2-3 m the
+		// tyre stack on the outside wall sat in the bottom-right corner; at 58 deg looking straight at (-9, 0) a sliver of
+		// it stayed there, so the lens is a little tighter and turned ~2 deg left.)
+		{ TEXT("hairpin"),    0, 52, 53.f, {   4.f, -13.f,   3.5f }, { -8.6f,  0.45f, 0.8f }, { true,  -2.f, -5.f,  0.f,  30.f,  0.f,  -2.f } },
 		// Low at the right kerb looking across the boulevard: the car close in front, the storefronts, neon plaza and the
 		// arch down the street behind it.
 		{ TEXT("sidewalk"),   0, 63, 55.f, {   0.f,   9.f,   0.6f }, {  40.f,  -6.f,  3.f }, { true,  9.5f,  3.5f, 0.f,  -6.f,  0.f,   0.f } },
-		// Over the east bay: the jump bridge in front, the layered downtown across the water.
-		{ TEXT("aerial"),    -2,  0, 60.f, { 1100.f, 600.f, 200.f }, { 150.f, 150.f,  0.f }, NoCar },
+		// Establishing shot: 9 m over the expressway sweeper where it climbs out over the east bay, the car on the ribbon
+		// below, the water, the skyline, the Rift Spire and the drone show (its stage hangs ~220 m over the rooftop leap).
+		// (The old wide from 1.1 km out over the bay was a flat wall of towers over empty water, with no car.)
+		{ TEXT("aerial"),     0,  5, 80.f, { -25.f,  -8.f,   9.f  }, { 150.f, -14.f,  3.f }, { true,   0.f,  2.5f, 0.f,   0.f,  0.f,   0.f } },
 	};
 	const FBeautyCam CanyonCams[] = {
 		// Ahead of the grid looking back into the low sun: the car backlit under the start gantry.
@@ -126,12 +137,16 @@ namespace
 		// Construction site on the cliffside shortcut (plank ramp from 5 m past SC2, the road through the tower's ground
 		// floor, the plank kicker off the level-1 slab): out past the tower looking back, the car leaving the ground floor.
 		{ TEXT("quarry"),      1,  6, 58.f, {    2.f,   3.5f, 1.5f }, {  -50.f,  0.f, 6.f }, { true, -10.f,  2.f,  0.f,  0.f,  0.f,    0.f } },
-		// Into the sun: the car silhouetted mid-roll.
-		{ TEXT("roll"),        0, 29, 62.f, {    0.f,  -6.f,  0.5f }, {   12.f,  4.f, 4.5f }, { true,  11.f,  6.f,  4.2f, 0.f,  4.f,  115.f } },
+		// Ahead of the car at its height with the low sun behind the lens, looking back east: the car 10 m out, rolled
+		// 60 deg with its sunlit roof to the lens, the twisted ramp and the mesas behind it. (Looking west from below,
+		// the lens saw the car's underside silhouetted against the sun.)
+		{ TEXT("roll"),        0, 29, 55.f, {   18.f,  -1.5f, 4.0f }, {    8.f,  6.3f, 4.6f }, { true,  11.f,  5.f,  4.2f, 0.f,  4.f,  -60.f } },
 		// Reverse angle from the landing ramp (55 m on, 1.8 m tall at its leading edge, falling over 42 m; the lens sits
 		// 0.85 m over its surface): the car coming down at the camera over the edge, lit by the sun behind it.
 		{ TEXT("jump2_appr"),  0, 39, 50.f, {   66.f,   4.5f, 1.8f }, {   40.f,  0.f, 6.f }, { true,  54.f,  0.f,  3.5f, 0.f, -2.f,    0.f } },
-		{ TEXT("rim_roll"),    0, 48, 62.f, {    2.f,   6.f,  0.5f }, {   14.f, -4.f, 4.5f }, { true,  12.f, -6.f,  4.2f, 0.f,  4.f, -115.f } },
+		// Ahead of the car on the ramp (west) side at its height, sun behind the lens, looking back south-east: the car
+		// 9 m out mid-roll with its roof to the lens, the ramp and the sunlit mesas behind it.
+		{ TEXT("rim_roll"),    0, 48, 55.f, {   19.f, -10.f,  4.0f }, {    9.f, -4.f, 5.0f }, { true,  12.f, -5.f,  4.2f, 0.f,  4.f,  -60.f } },
 		{ TEXT("rim_sweeper"), 0, 54, 65.f, {    0.f,  -5.f,  0.5f }, {   90.f,  0.f, 3.f }, { true,  9.f,  -2.f,  0.f,  0.f,  0.f,    0.f } },
 		// The downhill finish straight, just past the breakthrough billboard (launch ramp lip at point 57; panel 24 m on,
 		// facing uphill, so its unlit back and the low sun are all a reverse angle gets): low behind the car looking down
@@ -753,6 +768,15 @@ void AApexDirector::TickBeauty(float RealDt)
 		}
 		// Engine warnings (e.g. the sky-dome coverage notice) are drawn on screen; keep them out of the shots.
 		PC->ConsoleCommand(TEXT("DisableAllScreenMessages"));
+		if (FParse::Param(FCommandLine::Get(), TEXT("ApexBeautyProbe")))
+		{
+			for (TActorIterator<AApexScenery> It(World); It; ++It)
+			{
+				const FApexWorldAnchors& A = It->GetAnchors();
+				UE_LOG(LogApex, Display, TEXT("ApexDirector: probe anchors: landmark %s (height %.0f m), sky stage %s .. %s"), *A.LandmarkLocation.ToString(),
+					A.LandmarkHeight / 100.f, *A.SkyStageBox.Min.ToString(), *A.SkyStageBox.Max.ToString());
+			}
+		}
 		BeautyIndex = -1;
 		BeautyTimer = 0.f;
 		GBeautyCar = FBeautyCarState();

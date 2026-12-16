@@ -9,6 +9,8 @@
 #include "Rendering/SlateRenderTransform.h"
 #include "ApexTypes.h"
 
+class UTexture2D;
+
 /** Imported car art (assets-src ui/icons/cars): T_UI_CarCard_<Name> (full select card, 704x864 @2x),
  *  T_UI_CarThumb_<Name> (render only, 512x256) and T_UI_CarIcon_<Name> (render only, 552x360 @2x). */
 enum class EApexCarArt : uint8
@@ -49,6 +51,15 @@ namespace ApexUI
 	inline const FLinearColor PanelDeep(0.002f, 0.004f, 0.018f, 0.93f);
 	inline const FLinearColor Shadow(0.f, 0.f, 0.015f, 0.8f);
 
+	// --- HUD kit palette (assets-src ui/hud: night #0B0E1A, cyan #19E6FF, magenta #FF2BD6, violet #7A3CFF,
+	//     amber #FFB000, nitro #3FA9FF), as linear colours for the Canvas HUD. ---
+	inline const FLinearColor HudNight(0.0034f, 0.0044f, 0.0103f, 1.f);
+	inline const FLinearColor HudCyan(0.0097f, 0.791f, 1.0f, 1.f);
+	inline const FLinearColor HudMagenta(1.0f, 0.0242f, 0.672f, 1.f);
+	inline const FLinearColor HudViolet(0.195f, 0.0452f, 1.0f, 1.f);
+	inline const FLinearColor HudAmber(1.0f, 0.434f, 0.f, 1.f);
+	inline const FLinearColor HudNitro(0.0497f, 0.397f, 1.0f, 1.f);
+
 	// --- Fonts ---
 	NEONAPEX_API FSlateFontInfo Font(EApexFont Style, int32 Size);
 	/** Same as Font() with letter spacing (1/1000 em) and an optional coloured outline. */
@@ -69,6 +80,9 @@ namespace ApexUI
 	NEONAPEX_API const FSlateBrush* CarArtBrush(const FApexCarSpec& Car, EApexCarArt Kind);
 	/** Class badge (T_UI_ClassBadge_<D|C|B|A|S>, 320x320 @2x), or null if not imported. */
 	NEONAPEX_API const FSlateBrush* ClassBadgeBrush(EApexCarClass Class);
+	/** HUD kit texture under /Game/NeonApex/Imported/ui/hud/ (e.g. "speedometer/T_UI_HUD_Speedo_Ring"); cached and rooted.
+	 *  Null when it was not imported: the Canvas HUD then draws its procedural fallback. */
+	NEONAPEX_API UTexture2D* HudTexture(const TCHAR* RelPath);
 	/** Button style with no visuals: we draw our own highlight around the content. */
 	NEONAPEX_API const FButtonStyle& InvisibleButtonStyle();
 

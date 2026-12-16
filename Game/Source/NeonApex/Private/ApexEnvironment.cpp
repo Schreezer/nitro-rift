@@ -26,6 +26,7 @@
 #include "HAL/IConsoleManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/SoftObjectPath.h"
+#include "Math/SHMath.h"
 // ASkyAtmosphere is declared in Components/SkyAtmosphereComponent.h (included above). UE-API-CHECK
 
 namespace ApexEnvLocal
@@ -53,6 +54,29 @@ namespace ApexEnvLocal
 	TAutoConsoleVariable<int32> CVarNightVolumetricFog(
 		TEXT("apex.World.NightVolumetricFog"), 1,
 		TEXT("Night themes: 1 = volumetric fog on (default), 0 = off."),
+		ECVF_Default);
+
+	// Day sunset dome (assets-src/environment/canyon/sky, sky.json). The painted sun sits at azimuth -38 deg (from +X
+	// toward +Y), elevation 5 deg in the dome's own frame; the dome is yawed so that sun lands on the directional light.
+	const FName DayDomeMeshName(TEXT("SM_Canyon_SkyDome"));
+	const FName DayDomeSlot(TEXT("M_Canyon_Sky"));
+	const FName DayDomeGroup(TEXT("environment_canyon_sky"));
+	constexpr float DayDomeSunAzimuthDeg = -38.f;
+	// The mesh is a 10 km hemisphere; x5 puts it beyond the 40 km ground ring, so the ring meets its painted horizon
+	// and the camera's offset from the dome centre (<= 2 km on the canyon) moves the sun by under 2.5 deg.
+	constexpr float DayDomeScale = 5.f;
+	// Height fog stops before the dome (an IsSky material still receives height fog, which would bury the baked
+	// clouds in haze); everything up to the 40 km ground ring is fogged as before.
+	constexpr float DayDomeFogCutoff = 4500000.f;
+	// Day fog colours in the themes are luminances matched to the dome's horizon (~x20 the old SkyAtmosphere-era values).
+	// Without the dome (apex.World.DaySkyDome 0, or the sky group not imported) they are scaled back to that range,
+	// or the fog would be a glowing orange wall in front of the much darker atmosphere sky.
+	constexpr float DayAtmosphereFogScale = 0.05f;
+
+	TAutoConsoleVariable<int32> CVarDaySkyDome(
+		TEXT("apex.World.DaySkyDome"), 1,
+		TEXT("Day themes: 1 = the imported sunset sky dome replaces the SkyAtmosphere and volumetric clouds (default, every preset), ")
+		TEXT("0 = SkyAtmosphere (+ volumetric clouds where r.VolumetricCloud allows). Applied on the next theme."),
 		ECVF_Default);
 
 	TAutoConsoleVariable<int32> CVarStaticSkyCapture(
@@ -180,6 +204,7 @@ void AApexEnvironment::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(SkyFreezeTimer);
+		World->GetTimerManager().ClearTimer(SkyVerifyTimer);
 	}
 	bBeganPlay = false;
 	Super::EndPlay(EndPlayReason);
@@ -239,6 +264,11 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 {
 	Applied = Theme;
 	bHasTheme = true;
+	{
+		UStaticMesh* DomeMesh = nullptr;
+		UMaterialInterface* DomeMat = nullptr;
+		bDayDome = ResolveDayDome(Theme, DomeMesh, DomeMat);
+	}
 
 	if (!bMapHasSun)
 	{
@@ -263,6 +293,13 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 	if (SkyLight && !bMapHasSkyLight)
 	{
 		SkyLight->SetIntensity(Theme.SkyLightIntensity);
+		// The day dome ends at the horizon: below it the sky light uses the theme's dusk-ground colour (sky.json
+		// lower_hemisphere) instead of whatever the capture found there (black under a dome).
+		if (SkyLight->bLowerHemisphereIsBlack != bDayDome)
+		{
+			SkyLight->bLowerHemisphereIsBlack = bDayDome;   // UE-API-CHECK: public UPROPERTY, no setter
+			SkyLight->MarkRenderStateDirty();
+		}
 		SkyLight->SetLowerHemisphereColor(Theme.SkyLowerHemisphere);
 		SkyLight->SetVolumetricScatteringIntensity(Theme.bNight ? 0.5f : 1.f);
 		if (SkyLight->IsRegistered())
@@ -282,6 +319,7 @@ void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
 		return;
 	}
 	World->GetTimerManager().ClearTimer(SkyFreezeTimer);
+	World->GetTimerManager().ClearTimer(SkyVerifyTimer);
 	// Day tracks have a fixed sun, so a real-time capture every frame (~3 ms of sky + cloud rendering on the M1 Max)
 	// buys nothing. Keep it on while the world finishes spawning, then capture once and stop. Night tracks keep
 	// real-time capture (or the cubemap): their dome mesh sits inside the classic capture's sky distance.
@@ -299,9 +337,41 @@ void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
 		{
 			SkyLight->SetRealTimeCapture(false);
 			SkyLight->RecaptureSky();
-			UE_LOG(LogApex, Log, TEXT("ApexEnvironment: day sky light captured once (real-time capture off)."));
+			UE_LOG(LogApex, Log, TEXT("ApexEnvironment: day sky light captured once (real-time capture off%s)."),
+				bDayDome ? TEXT(", sunset dome") : TEXT(""));
+			if (UWorld* W = GetWorld())
+			{
+				W->GetTimerManager().SetTimer(SkyVerifyTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { VerifyStaticSkyCapture(); }),
+					1.5f, false);
+			}
 		}
 	}), 2.5f, false);
+}
+
+void AApexEnvironment::VerifyStaticSkyCapture()
+{
+	if (!SkyLight || bSkyLightFromCubemap || SkyLight->bRealTimeCapture)
+	{
+		return;
+	}
+	// The classic capture writes its diffuse SH back to the component. A sky that came back black (the capture did
+	// not draw the IsSky dome) would leave the canyon lit by the sun alone: capture in real time instead (no clouds
+	// with the dome, so it is far cheaper than the atmosphere + cloud capture this freeze was written for).
+	const FSHVectorRGB3 SH = SkyLight->GetIrradianceEnvironmentMap();
+	const FLinearColor Ambient(SH.R.V[0], SH.G.V[0], SH.B.V[0]);
+	const float Level = FMath::Max3(Ambient.R, Ambient.G, Ambient.B);   // not GetMax(): it includes alpha (1)
+	// A solid-colour lower hemisphere is baked into the capture before the SH projection, so it alone gives an SH0 of
+	// about 2*pi*Y00 (1.77) x its colour even when the sky drew nothing: compare against 1.5x that floor.
+	const FLinearColor& Lower = SkyLight->LowerHemisphereColor;
+	const float Floor = SkyLight->bLowerHemisphereIsBlack ? 1.5f * 1.77f * FMath::Max3(Lower.R, Lower.G, Lower.B) : 0.f;
+	UE_LOG(LogApex, Log, TEXT("ApexEnvironment: static sky capture ambient SH0 = (%.4f, %.4f, %.4f), empty below %.4f%s."),
+		Ambient.R, Ambient.G, Ambient.B, Floor + 1e-4f, bDayDome ? TEXT(" [sunset dome]") : TEXT(""));
+	if (Level < Floor + 1e-4f)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexEnvironment: the static sky capture is empty; the sky light goes back to real-time capture."));
+		SkyLight->SetRealTimeCapture(true);
+		SkyLight->RecaptureSky();
+	}
 }
 
 void AApexEnvironment::ApplyLight(const FApexTrackTheme& T)
@@ -355,9 +425,12 @@ void AApexEnvironment::ApplyFog(const FApexTrackTheme& T)
 	HeightFog->SetStartDistance(T.FogStartDistance);
 	HeightFog->SetFogMaxOpacity(T.bNight ? 0.92f : 0.85f);
 	// UE-API-CHECK: 5.1+ renamed the colours to *Luminance; the Set*Color setters were kept as the public API.
-	HeightFog->SetFogInscatteringColor(T.FogColor);
-	HeightFog->SetDirectionalInscatteringColor(T.FogDirectionalColor);
-	HeightFog->SetDirectionalInscatteringExponent(T.bNight ? 6.f : 4.f);
+	const float FogScale = (T.bNight || bDayDome) ? 1.f : DayAtmosphereFogScale;
+	HeightFog->SetFogInscatteringColor(T.FogColor * FogScale);
+	HeightFog->SetDirectionalInscatteringColor(T.FogDirectionalColor * FogScale);
+	// sky.json: exponent 6 keeps the sun-side glow tight around the dome's sun.
+	HeightFog->SetDirectionalInscatteringExponent((T.bNight || bDayDome) ? 6.f : 4.f);
+	HeightFog->SetFogCutoffDistance(bDayDome ? DayDomeFogCutoff : 0.f);   // UE-API-CHECK: setter in 5.x
 	HeightFog->SetDirectionalInscatteringStartDistance(T.FogStartDistance * 2.f);
 
 	// Volumetric fog: neon and the gantry point lights scatter into visible halos; the low sun makes shafts.
@@ -372,7 +445,8 @@ void AApexEnvironment::ApplyFog(const FApexTrackTheme& T)
 
 void AApexEnvironment::ApplyClouds(const FApexTrackTheme& T)
 {
-	if (!T.bVolumetricClouds)
+	// The day dome has its clouds baked in (three decks): volumetric clouds over it would double them and cost 3-5 ms.
+	if (!T.bVolumetricClouds || bDayDome)
 	{
 		if (Clouds)
 		{
@@ -498,7 +572,22 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.bOverride_ColorSaturation = true;
 	S.ColorSaturation = FVector4(T.Saturation, T.Saturation, T.Saturation, 1.f);
 	S.bOverride_ColorContrast = true;
-	S.ColorContrast = FVector4(1.05f, 1.05f, 1.05f, 1.f);
+	S.ColorContrast = T.bNight ? FVector4(1.05f, 1.05f, 1.05f, 1.f) : FVector4(1.1f, 1.1f, 1.1f, 1.f);
+
+	// Day golden hour, per range: shadows lean purple-blue (the dome's sky fill) and get a small lift so the dark road
+	// stays readable; highlights lean warm and keep their saturation (sun-side haze, specular on the asphalt).
+	// Night leaves every range at the engine default (harbor's look is graded by its theme values above).
+	const bool bDayGrade = !T.bNight;
+	S.bOverride_ColorSaturationShadows = bDayGrade;
+	S.ColorSaturationShadows = FVector4(1.f, 1.f, 1.f, 1.1f);
+	S.bOverride_ColorGainShadows = bDayGrade;
+	S.ColorGainShadows = FVector4(0.96f, 0.97f, 1.06f, 1.f);
+	S.bOverride_ColorOffsetShadows = bDayGrade;
+	S.ColorOffsetShadows = FVector4(0.002f, 0.002f, 0.006f, 0.f);
+	S.bOverride_ColorGainHighlights = bDayGrade;
+	S.ColorGainHighlights = FVector4(1.04f, 1.f, 0.94f, 1.f);
+	S.bOverride_ColorSaturationHighlights = bDayGrade;
+	S.ColorSaturationHighlights = FVector4(1.f, 1.f, 1.f, 1.05f);
 
 	// Lumen bounces the neon onto the road and walls.
 	S.bOverride_DynamicGlobalIlluminationMethod = true;
@@ -571,9 +660,17 @@ void AApexEnvironment::ApplyWorldSky(const FApexTrackTheme& T)
 		}
 	}
 
-	// 1. Sky dome (night only, and only with both the mesh and its unlit IsSky material).
+	// 1. Sky dome: the night city dome, or the day sunset dome (only with both the mesh and its unlit IsSky material).
 	UStaticMesh* DomeMesh = (T.bNight && Registry) ? Registry->GetPiece(EApexPiece::SkyDome) : nullptr;
 	UMaterialInterface* DomeMat = DomeMesh ? Registry->GetSlotMaterial(FName(TEXT("SkyDome")), NAME_None) : nullptr;
+	float DomeScale = 1.f;
+	if (!T.bNight && bDayDome && ResolveDayDome(T, DomeMesh, DomeMat))
+	{
+		// The painted sun (dome azimuth -38 deg) goes where the light comes from: the light travels toward the theme
+		// azimuth, so the sun sits at azimuth + 180. Elevation: the theme matches the painted 5 deg.
+		DomeYaw = FMath::Fmod(T.SunAzimuthDeg + 180.f - DayDomeSunAzimuthDeg + 720.f, 360.f);
+		DomeScale = DayDomeScale;
+	}
 	const bool bDome = DomeMesh && DomeMat;
 	if (bDome)
 	{
@@ -601,6 +698,7 @@ void AApexEnvironment::ApplyWorldSky(const FApexTrackTheme& T)
 			SkyDome->SetStaticMesh(DomeMesh);
 			SkyDome->SetMaterial(0, DomeMat);
 			SkyDome->SetWorldLocationAndRotation(Center, FRotator(0.f, DomeYaw, 0.f));
+			SkyDome->SetWorldScale3D(FVector(DomeScale));
 			SkyDome->SetVisibility(true);
 		}
 	}
@@ -610,7 +708,8 @@ void AApexEnvironment::ApplyWorldSky(const FApexTrackTheme& T)
 	}
 	const bool bDomeShown = bDome && SkyDome;
 
-	// 2. The SkyAtmosphere is off only while the dome replaces it (the canyon keeps atmosphere and clouds).
+	// 2. The SkyAtmosphere is off while a dome replaces it: its own sun disc would be a second sun (night: its moon-lit
+	//    sky would sit behind the city glow).
 	if (SkyAtmosphere && !bMapHasAtmosphere)
 	{
 		if (bDomeShown)
@@ -653,6 +752,14 @@ void AApexEnvironment::ApplyWorldSky(const FApexTrackTheme& T)
 		}
 	}
 
+	static bool bLoggedDay = false;
+	if (!bLoggedDay && !T.bNight)
+	{
+		bLoggedDay = true;
+		UE_LOG(LogApex, Log, TEXT("ApexEnvironment: day sky %s (yaw %.1f, scale %.0f, sun az %.1f el %.1f), volumetric clouds %s."),
+			bDomeShown ? TEXT("sunset dome") : (bDayDome ? TEXT("dome failed, SkyAtmosphere") : TEXT("SkyAtmosphere (dome off or not imported)")),
+			DomeYaw, DomeScale, T.SunAzimuthDeg, T.SunElevationDeg, Clouds ? TEXT("on") : TEXT("off"));
+	}
 	static bool bLogged = false;
 	if (!bLogged && T.bNight)
 	{
@@ -661,4 +768,28 @@ void AApexEnvironment::ApplyWorldSky(const FApexTrackTheme& T)
 			bDomeShown ? TEXT("on") : TEXT("off (mesh or MI_W_SkyDome missing)"), bSkyLightFromCubemap ? TEXT("on") : TEXT("off"),
 			CVarMoonShadows.GetValueOnGameThread());
 	}
+}
+
+bool AApexEnvironment::ResolveDayDome(const FApexTrackTheme& T, UStaticMesh*& OutMesh, UMaterialInterface*& OutMaterial) const
+{
+	OutMesh = nullptr;
+	OutMaterial = nullptr;
+	if (T.bNight || CVarDaySkyDome.GetValueOnGameThread() == 0 || bMapHasAtmosphere)
+	{
+		return false;
+	}
+	UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this);
+	if (!Registry || !Registry->HasGroup(DayDomeGroup))
+	{
+		return false;
+	}
+	OutMesh = Registry->GetMesh(DayDomeMeshName);
+	OutMaterial = OutMesh ? Registry->GetSlotMaterial(DayDomeSlot, DayDomeGroup) : nullptr;
+	if (!OutMesh || !OutMaterial)
+	{
+		OutMesh = nullptr;
+		OutMaterial = nullptr;
+		return false;
+	}
+	return true;
 }

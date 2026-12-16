@@ -92,6 +92,13 @@ namespace
 		return Brush.Get();
 	}
 
+	/** Rooted HUD kit textures by relative path (null entries remember a missing import). */
+	TMap<FString, UTexture2D*>& HudTextureCache()
+	{
+		static TMap<FString, UTexture2D*> Cache;
+		return Cache;
+	}
+
 	/** car.json "name" of a garage car ("NovaZero"): from its import, else the id with word starts capitalised. */
 	FString CarArtName(const FApexCarSpec& Car)
 	{
@@ -129,6 +136,29 @@ const FSlateBrush* ApexUI::ClassBadgeBrush(EApexCarClass Class)
 {
 	const FString Letter = ClassLetter(Class).ToString();
 	return Letter.IsEmpty() ? nullptr : TextureBrush(TEXT("T_UI_ClassBadge_") + Letter, TEXT("ui/hud/badges"), 0.5f);
+}
+
+UTexture2D* ApexUI::HudTexture(const TCHAR* RelPath)
+{
+	TMap<FString, UTexture2D*>& Cache = HudTextureCache();
+	const FString Key(RelPath);
+	if (UTexture2D* const* Found = Cache.Find(Key))
+	{
+		return *Found;
+	}
+	FString Name;
+	if (!Key.Split(TEXT("/"), nullptr, &Name, ESearchCase::CaseSensitive, ESearchDir::FromEnd))
+	{
+		Name = Key;
+	}
+	const FString Path = FString::Printf(TEXT("/Game/NeonApex/Imported/ui/hud/%s.%s"), *Key, *Name);
+	UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (Tex)
+	{
+		Tex->AddToRoot();
+	}
+	Cache.Add(Key, Tex);
+	return Tex;
 }
 
 const FButtonStyle& ApexUI::InvisibleButtonStyle()

@@ -16,6 +16,11 @@
 //     (blue-white core cone inside a violet-blue plume, flickering), shock diamonds in the Perfect / Shockwave
 //     tiers, lift-off pops with sparks, a tip light (player) and an optional heat-shimmer quad;
 //   - brake disc heat (imported cars): glows the discs orange after hard braking, then cools;
+//   - speed sensation (round 4): tiered nitro FOV kick (Normal / Perfect / Shockwave), low-frequency road-seam
+//     thumps at top speed (springy, so motion blur does not smear the car), a camera-parented speed tunnel
+//     (SM_VFX_SpeedTunnel) faded in by top speed and nitro, a SM_VFX_NitroCone jet sheath per exhaust in the tier
+//     colour, SM_VFX_ShockwaveRing bursts on nitro ignition / Perfect / Shockwave / big landings, taillight light
+//     trails at speed (additive M_Apex_SpeedFXAdd tubes; AI cars at night), and continuous wall-scrape sparks;
 //   - one-shot sounds via ApexSfx for every score event, nitro ignition, landings, crashes.
 // AI cars get lights and (cheaper, distance-culled) particles only.
 #pragma once
@@ -96,10 +101,15 @@ public:
 	void SpawnSparks(const FVector& Location, const FVector& Normal, float Strength01);
 
 	// ---- Camera tuning ----
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SpeedFovAdd = 20.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroFovKick = 12.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SpeedRumbleCm = 1.3f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroShakeCm = 2.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SpeedFovAdd = 18.f;
+	/** Nitro FOV kick per tier (degrees on top of the speed FOV). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroFovKick = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroFovKickPerfect = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroFovKickShockwave = 18.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SpeedRumbleCm = 1.1f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float NitroShakeCm = 1.8f;
+	/** Road-seam thumps above ~80% of top speed: spring kicks (cm/s impulse) a few times a second. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float SeamThumpImpulse = 70.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float TraumaShakeCm = 13.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float TraumaRollDeg = 3.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Camera") float TraumaDecayPerSec = 1.5f;
@@ -116,8 +126,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float HeadlightRadius = 5000.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowCandela = 60.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowRadius = 420.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleCandela = 6.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeCandela = 45.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleCandela = 3.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeCandela = 32.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleGlow = 6.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeGlow = 50.f;
 
@@ -127,6 +137,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float StreakRate = 70.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float SkidMarkLife = 9.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float SkidMarkWidth = 26.f;
+	/** Taillight light trails: seconds a trail segment lives (player / AI). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float TrailLife = 0.1f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float AITrailLife = 0.3f;
+	/** Speed tunnel strength at full nitro (MI_W_vfx__VFX_SpeedLines "Strength"). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float TunnelStrength = 1.3f;
 	/** AI cars farther than this from the active camera skip continuous particle emission. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Particles") float AIDetailDistance = 9000.f;
 	/** AI one-shot sounds farther than this are not played. */
@@ -152,6 +167,13 @@ private:
 	void UpdateStreaks(float Dt);
 	void UpdateCamera(float Dt);
 	void UpdatePostProcess(float Dt);
+	void UpdateSpeedTunnel(float Dt);
+	void UpdateSheaths(float Dt);
+	void UpdateRings(float Dt);
+	void UpdateTrails(float Dt);
+	void UpdateScrape(float Dt);
+	/** SM_VFX_ShockwaveRing burst on the car: bVertical = a disc behind the car facing back, else flat on the ground. */
+	void SpawnMeshRing(bool bVertical, float RadiusFrom, float RadiusTo, float Life, const FLinearColor& Tint, float Strength);
 
 	void OnLanded(float AirTime);
 	void OnNitroTierChanged(EApexNitroTier OldTier, EApexNitroTier NewTier);
@@ -184,6 +206,17 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> DebrisPool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> StreakPool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SkidPool;
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> TrailPool;
+
+	// ---- speed-sensation meshes (assets-src vfx group) ----
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SpeedTunnel;           // player: parented to the camera
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> TunnelMID;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> NitroSheaths;  // SM_VFX_NitroCone per exhaust
+	UPROPERTY(Transient) TArray<int32> SheathExhaust;                            // exhaust index of each sheath
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SheathOuterMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SheathCoreMID;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> RingMeshes;    // pooled SM_VFX_ShockwaveRing
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RingMIDs;
 
 	// ---- lights / meshes ----
 	UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> Headlights;
@@ -303,6 +336,39 @@ private:
 	float LastShimmer = -1.f;
 	float DiscHeat[2] = { 0.f, 0.f };
 	float PipeHeat = 0.f;
+
+	// speed sensation
+	struct FRingFX
+	{
+		float Age = 0.f;
+		float Life = 0.f;
+		float R0 = 0.f;
+		float R1 = 0.f;
+		float Strength = 0.f;
+		float LastFade = -1.f;
+		bool bVertical = false;
+		bool bActive = false;
+	};
+	TArray<FRingFX> Rings;
+	int32 NextRing = 0;
+	bool bTunnelVisible = false;
+	float LastTunnelFade = -1.f;
+	EApexNitroTier LastTunnelTier = EApexNitroTier::Off;
+	float TunnelBlend = 0.f;
+	bool bSheathsVisible = false;
+	EApexNitroTier LastSheathTier = EApexNitroTier::Off;
+	bool bNightTrackFX = true;
+	bool bSpeedFXMaterial = false;    // M_Apex_SpeedFXAdd exists (additive soft streaks / trails)
+	int32 NumTrails = 0;
+	FVector TrailLocal[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector TrailLast[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	bool bTrailActive = false;
+	float NextSeamThump = 0.f;
+	float ScrapeTimer = 0.f;
+	float ScrapeStrength = 0.f;
+	float ScrapeAccum = 0.f;
+	FVector ScrapeLocal = FVector::ZeroVector;   // contact point in actor space
+	FVector ScrapeNormalLocal = FVector::ZeroVector;
 
 	FRandomStream Rand;
 };

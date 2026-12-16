@@ -67,6 +67,16 @@ static TAutoConsoleVariable<int32> CVarApexWorldSearchlights(
 	TEXT("Harbor night searchlight beams on the landmark spire. 0 skips them. Read at world build."),
 	ECVF_Default);
 
+static TAutoConsoleVariable<int32> CVarApexWorldSteam(
+	TEXT("apex.World.Steam"), 1,
+	TEXT("Steam plumes over the street vents. 0 hides them (runtime)."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<int32> CVarApexWorldSteamDebug(
+	TEXT("apex.World.SteamDebug"), 0,
+	TEXT("Diagnostic: 1 at world build adds one steam plume that stays 12 m in front of the camera (tells material from placement)."),
+	ECVF_Default);
+
 namespace ApexLifeTuning
 {
 	inline const TCHAR* MPCPath = TEXT("/Game/NeonApex/Materials/World/MPC_ApexWorld.MPC_ApexWorld");
@@ -83,6 +93,9 @@ namespace ApexLifeTuning
 	constexpr float RainHeight = 2000.f;           // 20 m
 	constexpr int32 RainCount = 4000;
 	constexpr int32 SteamMaxVents = 300;
+	constexpr float SteamCullCm = 22000.f;         // a 4-5 m plume is ~20 px tall at 220 m (1080p, 67% TSR)
+	constexpr float SteamTintRange = 2500.f;       // light anchors within 25 m tint a plume
+	constexpr int32 SteamCDFloats = ApexWorldCD::Num + 3;   // + plume centre (world X, Y, Z)
 
 	inline float Smooth01(float X)
 	{
@@ -245,7 +258,10 @@ void AApexWorldLife::Init(const AApexTrack* Track, const FApexWorldAnchors& InAn
 	HeliRoot = nullptr;
 	HeliBeamPivot = nullptr;
 	bHeliPlaced = false;
-	ShowBatch = RainBatch = TrafficLightBatch = FlightGlowBatch = INDEX_NONE;
+	ShowBatch = RainBatch = TrafficLightBatch = FlightGlowBatch = SteamBatch = INDEX_NONE;
+	SteamDebugBatches.Reset();
+	bSteamVisible = true;
+	bSteamDebugLogged = false;
 	ShowFormation = -1;
 	NumCars = NumTrailCars = NumTrailLanes = NumDrones = NumFlights = NumCrowd = NumSteam = NumRain = NumSearchlights = 0;
 	LaneCursor = 0;
@@ -441,6 +457,28 @@ int32 AApexWorldLife::NamedBatch(FName Key, UStaticMesh* Mesh, TFunctionRef<UMat
 	return B;
 }
 
+void AApexWorldLife::SetPlumeShape(int32 Batch, int32 Inst, float HalfWidthCm, float HeightCm, const FVector& Center)
+{
+	if (!Batches.IsValidIndex(Batch) || Inst < 0)
+	{
+		return;
+	}
+	ApexLife::FBatch& B = Batches[Batch];
+	const int32 Base = Inst * B.NumCD;
+	if (Base + B.NumCD > B.CD.Num())
+	{
+		return;
+	}
+	B.CD[Base + ApexWorldCD::LitFraction] = HalfWidthCm;
+	B.CD[Base + ApexWorldCD::Extra] = HeightCm;
+	if (B.NumCD >= ApexWorldCD::Num + 3)
+	{
+		B.CD[Base + ApexWorldCD::Num + 0] = (float)Center.X;
+		B.CD[Base + ApexWorldCD::Num + 1] = (float)Center.Y;
+		B.CD[Base + ApexWorldCD::Num + 2] = (float)Center.Z;
+	}
+}
+
 int32 AApexWorldLife::AddInstance(int32 Batch, const FTransform& Xform, const FLinearColor& Tint, float Intensity, float Variant, float Phase)
 {
 	if (!Batches.IsValidIndex(Batch))
@@ -451,6 +489,7 @@ int32 AApexWorldLife::AddInstance(int32 Batch, const FTransform& Xform, const FL
 	B.Xforms.Add(Xform);
 	const float CD[ApexWorldCD::Num] = { Tint.R, Tint.G, Tint.B, Intensity, Variant, Phase, 0.3f, 0.f };
 	B.CD.Append(CD, ApexWorldCD::Num);
+	B.CD.AddZeroed(FMath::Max(0, B.NumCD - ApexWorldCD::Num));
 	return B.Xforms.Num() - 1;
 }
 
@@ -471,7 +510,7 @@ void AApexWorldLife::FinishBatches()
 		const int32 N = B.Xforms.Num();
 		for (int32 i = 0; i < N; ++i)
 		{
-			B.ISM->SetCustomData(i, TArrayView<const float>(B.CD.GetData() + i * ApexWorldCD::Num, ApexWorldCD::Num), false);
+			B.ISM->SetCustomData(i, TArrayView<const float>(B.CD.GetData() + i * B.NumCD, B.NumCD), false);
 		}
 		B.ISM->MarkRenderStateDirty();
 		B.CD.Empty();
@@ -922,10 +961,54 @@ void AApexWorldLife::BuildCrowds()
 	}
 }
 
+FLinearColor AApexWorldLife::SteamTint(const FVector& P) const
+{
+	using namespace ApexLifeTuning;
+	if (!bNight)
+	{
+		// Daylight: unlit steam has to carry the sun itself (the canyon exposure maps ~1.2 to mid grey).
+		return FLinearColor(2.4f, 2.35f, 2.3f);
+	}
+	// Night: the street below lights the plume. Weighted average of the nearby light colours (each normalised to a
+	// max channel of 1), and how much of it shows depends on how much light is around.
+	FLinearColor Sum(0.f, 0.f, 0.f, 0.f);
+	float SumW = 0.f;
+	const float R2 = SteamTintRange * SteamTintRange;
+	for (const FApexLightAnchor& L : WorldAnchors.Lights)
+	{
+		const float D2 = (float)FVector::DistSquared(L.Location, P);
+		if (D2 > R2)
+		{
+			continue;
+		}
+		const float MaxC = FMath::Max3(L.Color.R, L.Color.G, L.Color.B);
+		if (MaxC <= 1.e-3f)
+		{
+			continue;
+		}
+		const float W = FMath::Clamp(L.Intensity / 2000.f, 0.2f, 4.f) / (1.f + D2 / FMath::Square(700.f));
+		Sum += L.Color * (W / MaxC);
+		SumW += W;
+	}
+	const FLinearColor Ambient(0.32f, 0.38f, 0.55f);   // moonlit haze when no neon is near
+	if (SumW <= 1.e-4f)
+	{
+		return Ambient;
+	}
+	FLinearColor Neon = Sum / SumW;
+	const float MaxN = FMath::Max3(Neon.R, Neon.G, Neon.B);
+	Neon = MaxN > 1.e-3f ? Neon / MaxN : Ambient;
+	const float Strength = SumW / (SumW + 0.5f);
+	FLinearColor Out = FMath::Lerp(Ambient, Neon * 1.1f, Strength);
+	Out.A = 1.f;
+	return Out;
+}
+
 void AApexWorldLife::BuildSteam()
 {
 	using namespace ApexLifeTuning;
-	if (WorldAnchors.SteamVents.Num() == 0 || !PlaneMesh)
+	const bool bDebug = CVarApexWorldSteamDebug.GetValueOnGameThread() != 0;
+	if ((WorldAnchors.SteamVents.Num() == 0 && !bDebug) || !PlaneMesh)
 	{
 		return;
 	}
@@ -944,30 +1027,164 @@ void AApexWorldLife::BuildSteam()
 		UE_LOG(LogApex, Log, TEXT("ApexLife: no steam material, %d vents skipped"), WorldAnchors.SteamVents.Num());
 		return;
 	}
-	const int32 Batch = NewBatch(PlaneMesh, Mat, NAME_None, false, 35000.f, TEXT("LifeSteam"));
-	if (Batch == INDEX_NONE)
+	// The authored M_Apex_Steam turns each quad to face the camera about Z (WPO) and shapes the plume from the
+	// instance origin, half width (custom data 6) and height (custom data 7): one quad per vent, so the overdraw is
+	// one layer of a small soft column. The smoke fallback is one-sided and flat: 2 planes back to back, crossed.
+	const int32 QuadsPerVent = bAuthored ? 1 : 4;
+	const float YawStep = 90.f;
+	auto AddPlume = [&](int32 Batch, const FVector& Vent, float Yaw0, float Phase, float HalfW, float H, const FLinearColor& Tint) -> int32
+	{
+		int32 First = INDEX_NONE;
+		for (int32 q = 0; q < QuadsPerVent; ++q)
+		{
+			// Plane: 100 cm in XY facing +Z. Roll 90 stands it up (local Y -> Z).
+			const FTransform X(FRotator(0.f, Yaw0 + q * YawStep, 90.f), Vent + FVector(0.f, 0.f, H * 0.5f), FVector(HalfW / 50.f, H / 100.f, 1.f));
+			const int32 Inst = AddInstance(Batch, X, Tint, 1.f, float(q), Phase);
+			SetPlumeShape(Batch, Inst, HalfW, H, X.GetLocation());
+			First = First == INDEX_NONE ? Inst : First;
+		}
+		return First;
+	};
+
+	if (WorldAnchors.SteamVents.Num() > 0)
+	{
+		SteamBatch = NewBatch(PlaneMesh, Mat, NAME_None, false, SteamCullCm, TEXT("LifeSteam"));
+		if (Batches.IsValidIndex(SteamBatch))
+		{
+			Batches[SteamBatch].NumCD = SteamCDFloats;
+			Batches[SteamBatch].ISM->SetNumCustomDataFloats(SteamCDFloats);
+		}
+	}
+	if (Batches.IsValidIndex(SteamBatch))
+	{
+		Batches[SteamBatch].ISM->SetBoundsScale(3.f);   // the camera-facing turn and the sway are WPO
+		Batches[SteamBatch].ISM->SetTranslucentSortPriority(-1);   // behind holo cards and rain
+		const int32 MaxVents = FMath::Max(1, FMath::RoundToInt(SteamMaxVents * Density));
+		const int32 Stride = FMath::Max(1, FMath::DivideAndRoundUp(WorldAnchors.SteamVents.Num(), MaxVents));
+		FRandomStream Rng(int32(Seed ^ 0x57EAu));
+		for (int32 v = 0; v < WorldAnchors.SteamVents.Num(); v += Stride)
+		{
+			const FVector Vent = WorldAnchors.SteamVents[v];
+			const float Yaw0 = Rng.FRandRange(0.f, 90.f);
+			const float Phase = Rng.FRandRange(0.f, 2.f * UE_PI);
+			const float H = Rng.FRandRange(380.f, 560.f);
+			const float HalfW = Rng.FRandRange(90.f, 130.f);
+			AddPlume(SteamBatch, Vent, Yaw0, Phase, HalfW, H, SteamTint(Vent + FVector(0.f, 0.f, 150.f)));
+			NumSteam += QuadsPerVent;
+		}
+	}
+
+	if (bDebug)
+	{
+		// Four quads side by side 12 m ahead of the camera (TickSteam): an opaque glow card (placement), the plume
+		// coordinates drawn solid with and without the camera-facing turn (MI_W_Steam_Debug / _DebugFlat), and the
+		// real plume material. Tells a material problem from a placement problem in one shot.
+		UMaterialInterface* DebugMats[4] = { Glow(FLinearColor(1.f, 0.9f, 0.6f), 3.f), LoadWorldMaterial(TEXT("MI_W_Steam_Debug")),
+			LoadWorldMaterial(TEXT("MI_W_Steam_DebugFlat")), Mat };
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const int32 DB = DebugMats[i] ? NewBatch(PlaneMesh, DebugMats[i], NAME_None, true, 0.f, TEXT("LifeSteamDebug")) : INDEX_NONE;
+			if (DB == INDEX_NONE)
+			{
+				continue;
+			}
+			Batches[DB].NumCD = SteamCDFloats;
+			Batches[DB].ISM->SetNumCustomDataFloats(SteamCDFloats);
+			Batches[DB].ISM->SetBoundsScale(3.f);
+			const FVector P = GetActorLocation();
+			AddPlume(DB, P, 0.f, 0.f, 120.f, 500.f, SteamTint(P));
+			SteamDebugBatches.Add(DB);
+		}
+		UE_LOG(LogApex, Display, TEXT("ApexLife: apex.World.SteamDebug: %d test quads follow 12 m in front of the camera (%s plume material, debug MIs %s)"),
+			SteamDebugBatches.Num(), bAuthored ? TEXT("authored") : TEXT("smoke fallback"), DebugMats[1] ? TEXT("found") : TEXT("missing"));
+	}
+}
+
+void AApexWorldLife::TickSteam(const FVector& CamLoc, const FVector& CamFwd)
+{
+	const bool bWant = CVarApexWorldSteam.GetValueOnGameThread() != 0;
+	if (bWant != bSteamVisible)
+	{
+		bSteamVisible = bWant;
+		if (Batches.IsValidIndex(SteamBatch) && Batches[SteamBatch].ISM)
+		{
+			Batches[SteamBatch].ISM->SetVisibility(bWant);
+		}
+		for (const int32 DB : SteamDebugBatches)
+		{
+			if (Batches.IsValidIndex(DB) && Batches[DB].ISM)
+			{
+				Batches[DB].ISM->SetVisibility(bWant);
+			}
+		}
+	}
+	if (!bSteamVisible || SteamDebugBatches.Num() == 0)
 	{
 		return;
 	}
-	Batches[Batch].ISM->SetBoundsScale(4.f);   // the rise is WPO in the authored material
-
-	const int32 MaxVents = FMath::Max(1, FMath::RoundToInt(SteamMaxVents * Density));
-	const int32 Stride = FMath::Max(1, FMath::DivideAndRoundUp(WorldAnchors.SteamVents.Num(), MaxVents));
-	FRandomStream Rng(int32(Seed ^ 0x57EAu));
-	// The authored steam is two-sided: 4 quads at 45 deg. The smoke fallback is one-sided: 2 planes back to back.
-	const float YawStep = bAuthored ? 45.f : 90.f;
-	for (int32 v = 0; v < WorldAnchors.SteamVents.Num(); v += Stride)
+	UWorld* World = GetWorld();
+	const FVector Fwd = CamFwd.GetSafeNormal2D(1.e-4f, FVector::ForwardVector);
+	const FVector Right(-Fwd.Y, Fwd.X, 0.f);
+	for (int32 i = 0; i < SteamDebugBatches.Num(); ++i)
 	{
-		const FVector Vent = WorldAnchors.SteamVents[v];
-		const float Yaw0 = Rng.FRandRange(0.f, 90.f);
-		const float Phase = Rng.FRandRange(0.f, 2.f * UE_PI);
-		const float H = Rng.FRandRange(550.f, 750.f);
-		for (int32 q = 0; q < 4; ++q)
+		ApexLife::FBatch& B = Batches[SteamDebugBatches[i]];
+		if (B.Xforms.Num() == 0)
 		{
-			// Plane: 100 cm in XY facing +Z. Roll 90 stands it up (local Y -> Z).
-			const FTransform X(FRotator(0.f, Yaw0 + q * YawStep, 90.f), Vent + FVector(0.f, 0.f, H * 0.5f), FVector(3.2f, H / 100.f, 1.f));
-			AddInstance(Batch, X, FLinearColor::White, 1.f, float(q), Phase);
-			++NumSteam;
+			continue;
+		}
+		const FVector XY = CamLoc + Fwd * 1200.f + Right * ((i - 1.5f) * 320.f);
+		const float H = B.Xforms[0].GetScale3D().Y * 100.f;
+		// The road can sit above the terrain height field (decks, ramps): trace for whatever is under the point.
+		float Z = GroundZ(FVector2D(XY.X, XY.Y));
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(ApexSteamDebug), false, this);
+		if (World && World->LineTraceSingleByChannel(Hit, FVector(XY.X, XY.Y, CamLoc.Z + 300.f), FVector(XY.X, XY.Y, CamLoc.Z - 5000.f), ECC_Visibility, Params))
+		{
+			Z = (float)Hit.ImpactPoint.Z;
+		}
+		const FVector Center(XY.X, XY.Y, Z + H * 0.5f);
+		for (FTransform& X : B.Xforms)
+		{
+			X.SetLocation(Center);
+			X.SetRotation(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Right.Y, Right.X)), 90.f).Quaternion());
+		}
+		B.bDirty = true;
+		B.bTeleport = true;
+		// The material reads the plume centre from custom data 8..10.
+		if (B.ISM && B.ISM->GetInstanceCount() > 0 && B.ISM->NumCustomDataFloats >= ApexWorldCD::Num + 3)
+		{
+			B.ISM->SetCustomDataValue(0, ApexWorldCD::Num + 0, (float)Center.X, false);
+			B.ISM->SetCustomDataValue(0, ApexWorldCD::Num + 1, (float)Center.Y, false);
+			B.ISM->SetCustomDataValue(0, ApexWorldCD::Num + 2, (float)Center.Z, true);
+		}
+		if (!bSteamDebugLogged && World && World->GetTimeSeconds() - StartTime > 8.0)
+		{
+			const TArray<float>& CD = B.ISM->PerInstanceSMCustomData;
+			UE_LOG(LogApex, Display, TEXT("ApexLife: steam debug quad %d at %s (camera %s, terrain %.0f), visible %d, instances %d, CD %d: %s"),
+				i, *Center.ToString(), *CamLoc.ToString(), GroundZ(FVector2D(XY.X, XY.Y)), B.ISM->IsVisible() ? 1 : 0, B.ISM->GetInstanceCount(),
+				CD.Num(), *FString::JoinBy(CD, TEXT(" "), [](float V) { return FString::SanitizeFloat(V, 0); }));
+			if (i == SteamDebugBatches.Num() - 1)
+			{
+				bSteamDebugLogged = true;
+				if (Batches.IsValidIndex(SteamBatch) && Batches[SteamBatch].ISM && WorldAnchors.SteamVents.Num() > 0)
+				{
+					const UInstancedStaticMeshComponent* SI = Batches[SteamBatch].ISM;
+					const FVector V = WorldAnchors.SteamVents[0];
+					float TraceZ = -1.e6f;
+					if (World->LineTraceSingleByChannel(Hit, V + FVector(0.f, 0.f, 2000.f), V - FVector(0.f, 0.f, 5000.f), ECC_Visibility, Params))
+					{
+						TraceZ = (float)Hit.ImpactPoint.Z;
+					}
+					TArray<float> First;
+					for (int32 k = 0; k < FMath::Min(SI->NumCustomDataFloats, SI->PerInstanceSMCustomData.Num()); ++k)
+					{
+						First.Add(SI->PerInstanceSMCustomData[k]);
+					}
+					UE_LOG(LogApex, Display, TEXT("ApexLife: steam vent 0 at %s (trace %.0f), batch visible %d, instances %d, CD floats %d, inst 0 CD: %s"),
+						*V.ToString(), TraceZ, SI->IsVisible() ? 1 : 0, SI->GetInstanceCount(), SI->NumCustomDataFloats,
+						*FString::JoinBy(First, TEXT(" "), [](float F) { return FString::SanitizeFloat(F, 0); }));
+				}
+			}
 		}
 	}
 }
@@ -1143,6 +1360,7 @@ void AApexWorldLife::Tick(float DeltaSeconds)
 	if (bLifeVisible)
 	{
 		TickLightPool(Dt, CamLoc, CamFwd, bRescore);
+		TickSteam(CamLoc, CamFwd);
 		TickRotators(Dt);
 		int32 Used = TickDroneShow(Now);
 		Used += TickMovers(Now);

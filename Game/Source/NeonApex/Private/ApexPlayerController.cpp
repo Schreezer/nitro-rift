@@ -3,6 +3,8 @@
 #include "ApexInputConfig.h"
 #include "ApexVehicle.h"
 #include "ApexHUD.h"
+#include "ApexRaceGameMode.h"
+#include "ApexRaceGameState.h"
 
 #include "Engine/LocalPlayer.h"
 #include "EnhancedInputComponent.h"
@@ -201,10 +203,27 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
 
 void AApexPlayerController::OnRespawnPressed(const FInputActionValue& Value)
 {
-	if (Vehicle && !IsPaused())
+	if (!Vehicle || IsPaused())
 	{
-		Vehicle->RequestRespawn();
+		return;
 	}
+	// Respawn is a racing tool: not on the grid, and not during the post-finish autopilot lap.
+	if (const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this))
+	{
+		if (GM->GetPhase() != EApexRacePhase::Racing)
+		{
+			return;
+		}
+		if (const AApexRaceGameState* GS = GM->GetRaceGameState())
+		{
+			const FApexRacerStanding* Me = GS->FindStanding(Vehicle);
+			if (Me && Me->bFinished)
+			{
+				return;
+			}
+		}
+	}
+	Vehicle->RequestRespawn();
 }
 
 void AApexPlayerController::OnCameraPressed(const FInputActionValue& Value)

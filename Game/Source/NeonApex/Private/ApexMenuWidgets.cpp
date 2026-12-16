@@ -3,6 +3,7 @@
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
 #include "ApexSfx.h"
+#include "ApexRaceGameMode.h"
 
 #include "Widgets/SOverlay.h"
 #include "Widgets/SBoxPanel.h"
@@ -25,6 +26,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Widgets/SViewport.h"
+#include "Widgets/SWindow.h"
 #include "Internationalization/Text.h"
 
 #define LOCTEXT_NAMESPACE "ApexMenu"
@@ -75,6 +77,36 @@ EApexNav ApexMenu::NavFromNavigationEvent(const FNavigationEvent& Event)
 	case EUINavigation::Left:  return EApexNav::Left;
 	case EUINavigation::Right: return EApexNav::Right;
 	default:                   return EApexNav::None;
+	}
+}
+
+void ApexMenu::InjectKey(const FKey& Key, bool bDown)
+{
+	if (!FSlateApplication::IsInitialized() || !Key.IsValid())
+	{
+		return;
+	}
+	const FKeyEvent Event(Key, FSlateApplication::Get().GetModifierKeys(), /*UserIndex*/ 0u, /*bIsRepeat*/ false, 0u, 0u);
+	if (bDown)
+	{
+		FSlateApplication::Get().ProcessKeyDownEvent(Event);
+	}
+	else
+	{
+		FSlateApplication::Get().ProcessKeyUpEvent(Event);
+	}
+}
+
+const TCHAR* ApexMenu::ScreenName(EApexMenuScreen Screen)
+{
+	switch (Screen)
+	{
+	case EApexMenuScreen::Title:       return TEXT("title");
+	case EApexMenuScreen::Main:        return TEXT("main");
+	case EApexMenuScreen::Garage:      return TEXT("garage");
+	case EApexMenuScreen::TrackSelect: return TEXT("track");
+	case EApexMenuScreen::Settings:    return TEXT("settings");
+	default:                           return TEXT("?");
 	}
 }
 
@@ -418,12 +450,19 @@ protected:
 		if (Index != Selected)
 		{
 			Selected = Index;
+			SelectedAt = Now();
 			if (bSound && Root)
 			{
 				Root->PlayMoveSound();
 			}
 			OnSelectionChanged();
 		}
+	}
+
+	/** 1 right after the selection moved, fading to 0 over a quarter second (the row flashes as it lights up). */
+	float SelectFlash() const
+	{
+		return 1.f - FMath::Clamp(float(Now() - SelectedAt) / 0.25f, 0.f, 1.f);
 	}
 
 	bool MoveSelection(int32 Dir)
@@ -443,7 +482,9 @@ protected:
 	{
 		if (Index == Selected)
 		{
-			return SC(ApexUI::WithAlpha(ApexUI::Cyan, ApexUI::Pulse(Now(), 1.2f, 0.11f, 0.19f)));
+			const float Flash = SelectFlash();
+			return SC(ApexUI::WithAlpha(FLinearColor::LerpUsingHSV(ApexUI::Cyan, ApexUI::White, 0.35f * Flash),
+				ApexUI::Pulse(Now(), 1.2f, 0.11f, 0.19f) + 0.22f * Flash));
 		}
 		return SC(FLinearColor(0.f, 0.005f, 0.025f, 0.38f));
 	}
@@ -574,6 +615,7 @@ protected:
 
 	SApexMenuRoot* Root = nullptr;
 	int32 Selected = 0;
+	double SelectedAt = -10.0;
 	FText Hint;
 };
 
@@ -755,6 +797,7 @@ public:
 	SLATE_END_ARGS()
 
 	static constexpr int32 NumItems = 4;
+	static constexpr int32 ItemQuit = 3;
 
 	void Construct(const FArguments& InArgs)
 	{
@@ -787,9 +830,16 @@ public:
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
 						SNew(STextBlock)
-						.Text(Subs[i])
+						.Text_Lambda([this, i, Sub = Subs[i]]() { return (i == ItemQuit && IsQuitArmed()) ? LOCTEXT("MainQuitConfirm", "PRESS AGAIN TO EXIT") : Sub; })
 						.Font(ApexUI::FontEx(EApexFont::Bold, 13, 260))
-						.ColorAndOpacity_Lambda([this, i]() { return SC(i == Selected ? ApexUI::Cyan : ApexUI::TextFaint); })
+						.ColorAndOpacity_Lambda([this, i]()
+						{
+							if (i == ItemQuit && IsQuitArmed())
+							{
+								return SC(ApexUI::WithAlpha(ApexUI::Danger, ApexUI::Pulse(Now(), 3.f, 0.6f, 1.f)));
+							}
+							return SC(i == Selected ? ApexUI::Cyan : ApexUI::TextFaint);
+						})
 					],
 					78.f, 540.f)
 			];
@@ -882,6 +932,53 @@ public:
 							]
 						]
 					]
+					// Driver level: level, XP bar to the next one, career line.
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 12.f, 0.f, 0.f))
+					[
+						SNew(SBorder)
+						.BorderImage(ApexUI::PanelBrush())
+						.Padding(FMargin(22.f, 12.f))
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+								[
+									MakeKicker(LOCTEXT("DriverLevel", "DRIVER LEVEL"), ApexUI::Cyan)
+								]
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(12.f, 0.f, 0.f, 0.f))
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { return LevelText; })
+									.Font(ApexUI::Font(EApexFont::Display, 30))
+									.ColorAndOpacity(SC(ApexUI::White))
+								]
+								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).HAlign(HAlign_Right)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { return XPLabel; })
+									.Font(ApexUI::FontEx(EApexFont::Bold, 13, 160))
+									.ColorAndOpacity(SC(ApexUI::TextDim))
+								]
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f, 0.f, 0.f))
+							[
+								SNew(SApexStatBar)
+								.BarSize(FVector2D(472.f, 8.f))
+								.Segments(20)
+								.Value_Lambda([this]() { return XPProgress; })
+								.Color(ApexUI::Cyan)
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 8.f, 0.f, 0.f))
+							[
+								SNew(STextBlock)
+								.Text_Lambda([this]() { return CareerText; })
+								.Font(ApexUI::FontEx(EApexFont::Bold, 13, 200))
+								.ColorAndOpacity(SC(ApexUI::TextFaint))
+							]
+						]
+					]
 				]
 			]
 		];
@@ -896,6 +993,18 @@ public:
 		CarClassColor = ApexUI::ClassColor(Car.Class);
 		CarIcon = ApexUI::CarArtBrush(Car, EApexCarArt::Icon);
 		CarBadge = ApexUI::ClassBadgeBrush(Car.Class);
+		const int32 XP = GI ? GI->GetTotalXP() : 0;
+		const int32 Level = UApexGameInstance::LevelForXP(XP);
+		LevelText = FText::AsNumber(Level);
+		XPProgress = UApexGameInstance::LevelProgress01(XP);
+		XPLabel = Level >= UApexGameInstance::MaxDriverLevel
+			? LOCTEXT("XPMax", "MAX LEVEL")
+			: FText::Format(LOCTEXT("XPToNext", "{0} XP TO LEVEL {1}"),
+				ApexUI::FormatNumber(UApexGameInstance::XPForLevel(Level + 1) - XP), FText::AsNumber(Level + 1));
+		CareerText = FText::Format(LOCTEXT("CareerFmt", "RACES {0}   ·   WINS {1}   ·   PODIUMS {2}   ·   CARS {3} / {4}"),
+			FText::AsNumber(GI ? GI->GetRacesPlayed() : 0), FText::AsNumber(GI ? GI->GetRacesWon() : 0),
+			FText::AsNumber(GI ? GI->GetPodiums() : 0), FText::AsNumber(GI ? GI->GetNumOwnedCars() : 0),
+			FText::AsNumber(ApexCatalog::GetCars().Num()));
 		LastRaceText = FText::GetEmpty();
 		if (GI && GI->LastResult.bValid && GI->LastResult.Position > 0)
 		{
@@ -951,12 +1060,27 @@ private:
 		case 0: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::TrackSelect); break;
 		case 1: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Garage); break;
 		case 2: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Settings); break;
-		case 3: Root->PlayBackSound(); Root->RequestQuit(); break;
+		case ItemQuit:
+			// Quitting asks twice, so a stray Enter on QUIT does not drop you to the desktop.
+			if (IsQuitArmed())
+			{
+				Root->PlayBackSound();
+				Root->RequestQuit();
+			}
+			else
+			{
+				Root->PlayErrorSound();
+				QuitArmedUntil = Now() + 2.5;
+			}
+			break;
 		default: break;
 		}
 	}
 
+	bool IsQuitArmed() const { return Selected == ItemQuit && Now() < QuitArmedUntil; }
+
 	TSharedPtr<STextBlock> LabelBlocks[NumItems];
+	double QuitArmedUntil = 0.0;
 	float Offset[NumItems] = { 0.f, 0.f, 0.f, 0.f };
 	bool bInit = false;
 	FText CarText;
@@ -965,6 +1089,10 @@ private:
 	const FSlateBrush* CarIcon = nullptr;
 	const FSlateBrush* CarBadge = nullptr;
 	FText LastRaceText;
+	FText LevelText;
+	FText XPLabel;
+	FText CareerText;
+	float XPProgress = 0.f;
 };
 
 // =================================================================================================
@@ -1319,14 +1447,15 @@ public:
 							[
 								SAssignNew(ActionBlock, STextBlock)
 								.Text_Lambda([this]() { return ActionText; })
-								.Font(ApexUI::FontEx(EApexFont::Display, 42, 40))
+								// A price ("LOCKED  8,000 CR") runs longer than SELECT: a smaller size keeps it clear of the note.
+								.Font_Lambda([this]() { return bOwned ? ApexUI::FontEx(EApexFont::Display, 42, 40) : ApexUI::FontEx(EApexFont::Display, 32, 30); })
 								.ColorAndOpacity_Lambda([this]() { return SC(ActionColor); })
 								.ShadowOffset(FVector2D(0.f, 3.f))
 								.ShadowColorAndOpacity(ApexUI::Shadow)
 								.RenderTransform(ApexUI::Skew(10.f))
 								.RenderTransformPivot(FVector2D(0.f, 1.f))
 							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(16.f, 0.f, 0.f, 0.f))
 							[
 								SNew(STextBlock)
 								.Text_Lambda([this]() { return ActionSub; })
@@ -1466,9 +1595,9 @@ private:
 	{
 		const int32 Num = ApexCatalog::GetCars().Num();
 		ViewIndex = (ViewIndex + Dir + Num) % Num;
+		// Each owned car keeps its own paint; locked cars show their factory colour.
 		UApexGameInstance* GI = Root->GetGameInstance();
-		const bool bIsSelected = GI && GI->GetSelectedCarIndex() == ViewIndex;
-		ViewPaint = bIsSelected ? GI->GetSelectedPaint() : ApexCatalog::GetCar(ViewIndex).DefaultPaint;
+		ViewPaint = (GI && GI->IsCarOwned(ViewIndex)) ? GI->GetCarPaint(ViewIndex) : ApexCatalog::GetCar(ViewIndex).DefaultPaint;
 		SwatchIndex = FindSwatch(ViewPaint);
 		NameAnim = 0.f;
 		NameDir = float(FMath::Sign(Dir));
@@ -1499,15 +1628,12 @@ private:
 			return;
 		}
 		ViewPaint = Swatches[SwatchIndex];
-		// Paint is saved for cars you own (and selects that car); locked cars only preview it.
+		// Paint is saved per car for cars you own (without changing your ride); locked cars only preview it, and
+		// keep it if you buy them from here.
 		UApexGameInstance* GI = Root->GetGameInstance();
 		if (GI && GI->IsCarOwned(ViewIndex))
 		{
-			if (GI->GetSelectedCarIndex() != ViewIndex)
-			{
-				GI->SelectCar(ViewIndex);
-			}
-			GI->SetPaint(ViewPaint);
+			GI->SetCarPaint(ViewIndex, ViewPaint);
 		}
 		Refresh();
 		Root->PreviewCar(ViewIndex, ViewPaint);
@@ -1540,10 +1666,6 @@ private:
 				return;
 			}
 			GI->SelectCar(ViewIndex);
-			if (bCustomPaint)
-			{
-				GI->SetPaint(ViewPaint);
-			}
 			Root->PlayConfirmSound();
 			ShowStatus(FText::Format(LOCTEXT("SelectedFmt", "{0} READY"), Car.DisplayName), ApexUI::Cyan, false);
 		}
@@ -1553,10 +1675,10 @@ private:
 			{
 				if (bCustomPaint)
 				{
-					GI->SetPaint(ViewPaint);
+					GI->SetCarPaint(ViewIndex, ViewPaint);
 				}
 				Root->PlayConfirmSound();
-				ShowStatus(LOCTEXT("Unlocked", "UNLOCKED!"), ApexUI::Success, false);
+				ShowStatus(FText::Format(LOCTEXT("UnlockedFmt", "{0} UNLOCKED!"), Car.DisplayName), ApexUI::Success, false);
 			}
 		}
 		else
@@ -1582,7 +1704,8 @@ private:
 		const int32 NameLen = NameText.ToString().Len();
 		NameFont = ApexUI::FontEx(EApexFont::Display, FMath::Clamp(660 / FMath::Max(NameLen, 1), 40, 70), 10);
 		TagText = Car.Tagline;
-		IndexText = FText::Format(LOCTEXT("IndexFmt", "{0} / {1}"), FText::AsNumber(ViewIndex + 1), FText::AsNumber(Cars.Num()));
+		IndexText = FText::Format(LOCTEXT("IndexFmt", "{0} / {1}   ·   {2} OWNED"), FText::AsNumber(ViewIndex + 1), FText::AsNumber(Cars.Num()),
+			FText::AsNumber(GI ? GI->GetNumOwnedCars() : 0));
 		ClassText = ApexUI::ClassLabel(Car.Class);
 		ClassColor = ApexUI::ClassColor(Car.Class);
 		ClassBadge = ApexUI::ClassBadgeBrush(Car.Class);
@@ -1731,8 +1854,8 @@ public:
 				})
 				[
 					SAssignNew(CardBoxes[i], SBox)
-					.WidthOverride(500.f)
-					.HeightOverride(292.f)
+					.WidthOverride(540.f)
+					.HeightOverride(336.f)
 					[
 						SNew(SBorder)
 						.BorderImage(ApexUI::RoundedBrush())
@@ -1775,8 +1898,9 @@ public:
 									.Font(ApexUI::Font(EApexFont::Regular, 16))
 									.ColorAndOpacity(SC(ApexUI::TextDim))
 									.AutoWrapText(true)
+									.LineHeightPercentage(1.05f)
 								]
-								+ SVerticalBox::Slot().FillHeight(1.f)
+								+ SVerticalBox::Slot().FillHeight(1.f).Padding(FMargin(0.f, 0.f, 0.f, 14.f))
 								[
 									SNew(SSpacer)
 								]
@@ -2043,7 +2167,7 @@ private:
 			if (bUserChange)
 			{
 				GI->SelectTrack(Tracks[TrackIndex].Id);
-				GI->LapOverride = 0;  // new track: back to its default lap count
+				GI->LapOverride = GI->GetSavedLapOverride(Tracks[TrackIndex].Id);  // laps you last raced there, else its default
 				Root->PlayMoveSound();
 			}
 		}
@@ -2134,7 +2258,7 @@ private:
 		bStarting = true;
 		RefreshOptions();
 		Root->PlayConfirmSound();
-		GI->StartRace();
+		Root->BeginRaceLaunch();
 	}
 
 	int32 NumCards = 0;
@@ -2313,7 +2437,13 @@ public:
 		{
 			Quality = 2;  // "custom" shows as HIGH
 		}
+		// The window's real mode: a -windowed launch (or a mode the saved settings did not get to apply) can differ
+		// from the saved setting, and the chips should show what is on screen.
 		bFullscreen = Settings ? Settings->GetFullscreenMode() != EWindowMode::Windowed : true;
+		if (GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid())
+		{
+			bFullscreen = GEngine->GameViewport->GetWindow()->GetWindowMode() != EWindowMode::Windowed;
+		}
 		Selected = RowVolume;
 		RefreshTexts();
 	}
@@ -2521,12 +2651,41 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(STextBlock)
-					.Text_Lambda([this]() { return CreditsText; })
-					.Font(ApexUI::Font(EApexFont::Display, 30))
-					.ColorAndOpacity(SC(ApexUI::Gold))
+					SNew(SBox)
+					.MinDesiredWidth(118.f)
+					.HAlign(HAlign_Right)
+					[
+						SNew(STextBlock)
+						.Text_Lambda([this]() { return CreditsText; })
+						.Font(ApexUI::Font(EApexFont::Display, 30))
+						.ColorAndOpacity_Lambda([this]()
+						{
+							// Flashes white as the balance rolls to a new value.
+							return SC(FLinearColor::LerpUsingHSV(ApexUI::Gold, ApexUI::White, 0.8f * FMath::Clamp(CreditFlashT, 0.f, 1.f)));
+						})
+					]
 				]
 			]
+		]
+		// What the balance just changed by ("-25,000"), under the chip; drifts down and fades.
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Right)
+		.VAlign(VAlign_Top)
+		.Padding(FMargin(0.f, 100.f, 76.f, 0.f))
+		[
+			SNew(STextBlock)
+			.Text_Lambda([this]() { return CreditDeltaText; })
+			.Font(ApexUI::Font(EApexFont::Display, 24))
+			.ColorAndOpacity_Lambda([this]()
+			{
+				const float A = FMath::Clamp(CreditFlashT, 0.f, 1.f);
+				return SC(ApexUI::WithAlpha(CreditDelta >= 0 ? ApexUI::Success : ApexUI::Danger, A));
+			})
+			.RenderTransform_Lambda([this]()
+			{
+				return TOptional<FSlateRenderTransform>(ApexUI::MakeTransform(1.f, 0.f, FVector2D(0.f, (1.f - FMath::Clamp(CreditFlashT, 0.f, 1.f)) * 14.f)));
+			})
+			.Visibility_Lambda([this]() { return CreditFlashT > 0.f && Current != EApexMenuScreen::Title ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
 		]
 		// Control hints, bottom strip.
 		+ SOverlay::Slot()
@@ -2539,6 +2698,57 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 			.Font(ApexUI::FontEx(EApexFont::Bold, 13, 220))
 			.ColorAndOpacity(SC(ApexUI::TextDim))
 			.Visibility_Lambda([this]() { return Current == EApexMenuScreen::Title ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+		]
+		// Race launch curtain: the menu fades to night behind a loading card for the track.
+		+ SOverlay::Slot()
+		[
+			SNew(SOverlay)
+			.Visibility_Lambda([this]() { return LaunchT >= 0.f ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+			+ SOverlay::Slot()
+			[
+				SNew(SImage)
+				.Image(ApexUI::WhiteBrush())
+				.ColorAndOpacity_Lambda([this]() { return SC(FLinearColor(0.002f, 0.004f, 0.02f, 0.96f * ApexUI::EaseOutCubic(FMath::Clamp(LaunchT / 0.35f, 0.f, 1.f)))); })
+			]
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+				[
+					SNew(STextBlock)
+					.Text(LOCTEXT("LaunchKicker", "LOADING"))
+					.Font(ApexUI::FontEx(EApexFont::Bold, 16, 600))
+					.ColorAndOpacity_Lambda([this]() { return SC(ApexUI::WithAlpha(ApexUI::Magenta, FMath::Clamp((LaunchT - 0.1f) / 0.25f, 0.f, 1.f))); })
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 4.f))
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this]() { return LaunchTrackText; })
+					.Font(ApexUI::FontEx(EApexFont::Display, 96, 40))
+					.ColorAndOpacity_Lambda([this]() { return SC(ApexUI::WithAlpha(LaunchColor, FMath::Clamp((LaunchT - 0.1f) / 0.25f, 0.f, 1.f))); })
+					.ShadowOffset(FVector2D(0.f, 5.f))
+					.ShadowColorAndOpacity(ApexUI::Shadow)
+					.RenderTransform_Lambda([this]()
+					{
+						const float In = ApexUI::EaseOutCubic(FMath::Clamp((LaunchT - 0.1f) / 0.35f, 0.f, 1.f));
+						return TOptional<FSlateRenderTransform>(ApexUI::MakeTransform(1.f, 12.f, FVector2D((1.f - In) * 80.f, 0.f)));
+					})
+					.RenderTransformPivot(FVector2D(0.5f, 1.f))
+				]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 6.f, 0.f, 0.f))
+				[
+					SNew(SBox)
+					.WidthOverride_Lambda([this]() { return FOptionalSize(560.f * ApexUI::EaseOutCubic(FMath::Clamp(LaunchT / 0.6f, 0.f, 1.f))); })
+					.HeightOverride(3.f)
+					[
+						SNew(SImage)
+						.Image(ApexUI::WhiteBrush())
+						.ColorAndOpacity_Lambda([this]() { return SC(ApexUI::WithAlpha(LaunchColor, 0.9f)); })
+					]
+				]
+			]
 		]
 	];
 
@@ -2587,6 +2797,9 @@ void SApexMenuRoot::GoTo(EApexMenuScreen Screen)
 	{
 		return;
 	}
+	// Deeper screens (title -> main -> garage -> track) slide in from the right, going back slides from the left.
+	TransitionDir = int32(Screen) < int32(Current) ? -1.f : 1.f;
+	UE_LOG(LogApex, Display, TEXT("ApexMenu: %s -> %s"), ApexMenu::ScreenName(Current), ApexMenu::ScreenName(Screen));
 	Previous = Current;
 	Current = Screen;
 	if (Switcher.IsValid())
@@ -2610,6 +2823,21 @@ void SApexMenuRoot::GoBack()
 {
 	const EApexMenuScreen Target = (Previous == Current || Previous == EApexMenuScreen::Title) ? EApexMenuScreen::Main : Previous;
 	GoTo(Target);
+}
+
+void SApexMenuRoot::BeginRaceLaunch()
+{
+	if (LaunchT >= 0.f)
+	{
+		return;
+	}
+	const UApexGameInstance* GI = GameInstance.Get();
+	const FApexTrackInfo& Info = ApexCatalog::GetTrack(GI ? GI->GetSelectedTrack() : NAME_None);
+	LaunchTrackText = Info.DisplayName;
+	LaunchColor = Info.ThemeColor;
+	LaunchT = 0.f;
+	bLaunchFired = false;
+	UE_LOG(LogApex, Display, TEXT("ApexMenu: launching race on %s"), *Info.Id.ToString());
 }
 
 void SApexMenuRoot::PreviewCar(int32 CarIndex, const FLinearColor& Paint)
@@ -2649,8 +2877,9 @@ bool SApexMenuRoot::RouteNav(EApexNav Nav)
 	{
 		return false;
 	}
-	// Ignore input during the first frames of a transition so a held key does not skip screens.
-	if (TransitionT < 0.12f)
+	// Ignore input during the first frames of a transition so a held key does not skip screens, and once the race
+	// launch has started.
+	if (TransitionT < 0.12f || LaunchT >= 0.f)
 	{
 		return true;
 	}
@@ -2704,7 +2933,7 @@ void SApexMenuRoot::Tick(const FGeometry& AllottedGeometry, const double InCurre
 		{
 			const float E = ApexUI::EaseOutCubic(TransitionT);
 			Switcher->SetRenderOpacity(E);
-			Switcher->SetRenderTransform(ApexUI::MakeTransform(1.f, 0.f, FVector2D((1.f - E) * 70.f, 0.f)));
+			Switcher->SetRenderTransform(ApexUI::MakeTransform(1.f, 0.f, FVector2D((1.f - E) * 70.f * TransitionDir, 0.f)));
 		}
 	}
 
@@ -2713,8 +2942,42 @@ void SApexMenuRoot::Tick(const FGeometry& AllottedGeometry, const double InCurre
 		const int32 Credits = GI->GetCredits();
 		if (Credits != CachedCredits)
 		{
+			if (CachedCredits >= 0)
+			{
+				CreditDelta = Credits - CachedCredits;
+				CreditDeltaText = FText::Format(CreditDelta >= 0 ? LOCTEXT("CreditUp", "+{0}") : LOCTEXT("CreditDown", "{0}"), FText::AsNumber(CreditDelta));
+				CreditFlashT = 1.6f;
+			}
+			else
+			{
+				ShownCredits = float(Credits);  // first frame: no roll
+			}
 			CachedCredits = Credits;
-			CreditsText = ApexUI::FormatNumber(Credits);
+		}
+		// Roll the shown balance to the real one in about half a second.
+		const float Target = float(Credits);
+		ShownCredits = FMath::Abs(Target - ShownCredits) < 1.f ? Target : FMath::FInterpTo(ShownCredits, Target, InDeltaTime, 7.f);
+		const int32 ShownInt = FMath::RoundToInt(ShownCredits);
+		if (ShownInt != ShownCreditsInt)
+		{
+			ShownCreditsInt = ShownInt;
+			CreditsText = ApexUI::FormatNumber(ShownInt);
+		}
+	}
+	CreditFlashT = FMath::Max(0.f, CreditFlashT - InDeltaTime);
+
+	if (LaunchT >= 0.f)
+	{
+		LaunchT += InDeltaTime;
+		// Load once the curtain has closed and the card has been on screen for a beat.
+		if (!bLaunchFired && LaunchT >= 0.55f)
+		{
+			bLaunchFired = true;
+			if (UApexGameInstance* GI = GameInstance.Get())
+			{
+				GI->CommitRaceSetup();
+				GI->StartRace();
+			}
 		}
 	}
 
@@ -3055,6 +3318,47 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 							[
 								SAssignNew(RowsBox, SVerticalBox)
 							]
+							// Driver XP: the bar fills as the race XP rolls in and wraps at each level-up.
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(14.f, 16.f, 14.f, 0.f))
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+								[
+									MakeKicker(LOCTEXT("ResDriverLevel", "DRIVER LEVEL"), ApexUI::Cyan)
+								]
+								+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(12.f, 0.f, 0.f, 0.f))
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { return LevelText; })
+									.Font(ApexUI::Font(EApexFont::Display, 32))
+									.ColorAndOpacity_Lambda([this]()
+									{
+										return SC(FLinearColor::LerpUsingHSV(ApexUI::White, ApexUI::Gold, FMath::Clamp(LevelFlashT, 0.f, 1.f)));
+									})
+									.RenderTransform_Lambda([this]()
+									{
+										const float Pop = 1.f + 0.35f * FMath::Square(FMath::Clamp(LevelFlashT - 0.4f, 0.f, 1.f));
+										return TOptional<FSlateRenderTransform>(ApexUI::MakeTransform(Pop, 0.f, FVector2D::ZeroVector));
+									})
+									.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+								]
+								+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).HAlign(HAlign_Right)
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { return XPText; })
+									.Font(ApexUI::FontEx(EApexFont::Bold, 15, 160))
+									.ColorAndOpacity_Lambda([this]() { return SC(LevelFlashT > 0.f ? ApexUI::Gold : ApexUI::TextDim); })
+								]
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(14.f, 6.f, 14.f, 4.f))
+							[
+								SNew(SApexStatBar)
+								.BarSize(FVector2D(740.f, 10.f))
+								.Segments(24)
+								.InterpSpeed(0.f)
+								.Value_Lambda([this]() { return XPShown01; })
+								.Color(ApexUI::Cyan)
+							]
 						]
 					]
 					+ SHorizontalBox::Slot().AutoWidth()
@@ -3069,10 +3373,14 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 						[
 							SNew(SVerticalBox)
 							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StTotal", "TOTAL TIME"), TAttribute<FText>::CreateLambda([this]() { return TotalTimeText; }), ApexUI::White) ]
-							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StBest", "BEST LAP"), TAttribute<FText>::CreateLambda([this]() { return BestLapText; }), ApexUI::Gold) ]
+							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(TAttribute<FText>::CreateLambda([this]() { return bNewBestLap ? LOCTEXT("StBestNew", "BEST LAP  ·  NEW RECORD") : LOCTEXT("StBest", "BEST LAP"); }),
+								TAttribute<FText>::CreateLambda([this]() { return BestLapText; }), ApexUI::Gold) ]
 							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StScore", "SCORE"), TAttribute<FText>::CreateLambda([this]() { return ScoreText; }), ApexUI::Cyan) ]
+							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StOvertakes", "OVERTAKES"), TAttribute<FText>::CreateLambda([this]() { return OvertakesText; }), ApexUI::White) ]
 							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StTakedowns", "TAKEDOWNS"), TAttribute<FText>::CreateLambda([this]() { return TakedownsText; }), ApexUI::Magenta) ]
 							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StNear", "NEAR MISSES"), TAttribute<FText>::CreateLambda([this]() { return NearMissText; }), ApexUI::White) ]
+							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StDrift", "DRIFT"), TAttribute<FText>::CreateLambda([this]() { return DriftText; }), ApexUI::Violet) ]
+							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StAir", "BEST AIR"), TAttribute<FText>::CreateLambda([this]() { return AirText; }), ApexUI::White) ]
 							+ SVerticalBox::Slot().AutoHeight() [ MakeStatLine(LOCTEXT("StStunts", "STUNTS"), TAttribute<FText>::CreateLambda([this]() { return StuntsText; }), ApexUI::White) ]
 							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 12.f))
 							[
@@ -3098,6 +3406,14 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 							+ SVerticalBox::Slot().AutoHeight()
 							[
 								SNew(STextBlock)
+								.Text_Lambda([this]() { return BreakdownText; })
+								.Visibility_Lambda([this]() { return BreakdownText.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+								.Font(ApexUI::FontEx(EApexFont::Bold, 12, 140))
+								.ColorAndOpacity(SC(ApexUI::TextFaint))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 4.f, 0.f, 0.f))
+							[
+								SNew(STextBlock)
 								.Text_Lambda([this]() { return BankText; })
 								.Font(ApexUI::FontEx(EApexFont::Bold, 14, 160))
 								.ColorAndOpacity(SC(ApexUI::TextDim))
@@ -3115,7 +3431,7 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 				[
 					SNew(STextBlock)
-					.Text(LOCTEXT("ResultsHint", "LEFT / RIGHT  SELECT      ENTER / A  CONFIRM"))
+					.Text(LOCTEXT("ResultsHint", "LEFT / RIGHT  SELECT      ENTER / A  CONFIRM      ESC / B  GARAGE"))
 					.Font(ApexUI::FontEx(EApexFont::Bold, 12, 220))
 					.ColorAndOpacity(SC(ApexUI::TextFaint))
 				]
@@ -3128,7 +3444,7 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 	Selected = 1;  // GARAGE first: spend those credits
 }
 
-TSharedRef<SWidget> SApexResultsScreen::MakeStatLine(const FText& Label, TAttribute<FText> Value, const FLinearColor& Color)
+TSharedRef<SWidget> SApexResultsScreen::MakeStatLine(TAttribute<FText> Label, TAttribute<FText> Value, const FLinearColor& Color)
 {
 	return SNew(SHorizontalBox)
 		+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(FMargin(0.f, 3.f))
@@ -3299,6 +3615,21 @@ void SApexResultsScreen::RefreshResultTexts()
 		HeadlineColor = ApexUI::White;
 		SubText = FText::GetEmpty();
 	}
+	// Extra stats and the reward breakdown come from the race and the game instance (the result struct is shared
+	// with the HUD and stays as it is).
+	const UObject* Context = WorldContext.Get();
+	const AApexRaceGameMode* GM = Context ? AApexRaceGameMode::Get(Context) : nullptr;
+	const UApexGameInstance* GI = Context ? UApexGameInstance::Get(Context) : nullptr;
+	const FApexRaceRewards* Rewards = (GI && GI->GetLastRewards().bValid) ? &GI->GetLastRewards() : nullptr;
+
+	FNumberFormattingOptions OneDecimal;
+	OneDecimal.MinimumFractionalDigits = 1;
+	OneDecimal.MaximumFractionalDigits = 1;
+	DriftText = GM ? FText::Format(LOCTEXT("DriftFmt", "{0} PTS"), ApexUI::FormatNumber(GM->GetPlayerDriftPoints())) : FText::FromString(TEXT("-"));
+	AirText = (GM && GM->GetPlayerBestAir() > 0.f) ? FText::Format(LOCTEXT("AirFmt", "{0} S"), FText::AsNumber(GM->GetPlayerBestAir(), &OneDecimal)) : FText::FromString(TEXT("-"));
+	OvertakesText = FText::AsNumber(GM ? GM->GetPlayerOvertakes() : 0);
+
+	bNewBestLap = Rewards && Rewards->bNewBestLap;
 	TotalTimeText = ApexUI::FormatRaceTime(Result.TotalTime);
 	BestLapText = ApexUI::FormatRaceTime(Result.BestLap);
 	ScoreText = ApexUI::FormatNumber(Result.Score);
@@ -3306,6 +3637,32 @@ void SApexResultsScreen::RefreshResultTexts()
 	NearMissText = FText::AsNumber(Result.NearMisses);
 	StuntsText = FText::AsNumber(Result.Stunts);
 	BankText = FText::Format(LOCTEXT("BankFmt", "BANK  {0}"), ApexUI::FormatCredits(TotalCredits));
+	BreakdownText = FText::GetEmpty();
+	if (Rewards)
+	{
+		BreakdownText = Rewards->LevelBonus > 0
+			? FText::Format(LOCTEXT("BreakdownLvlFmt", "PLACE {0}   ·   SCORE {1}   ·   LEVEL UP {2}"), ApexUI::FormatNumber(Rewards->PositionBonus),
+				ApexUI::FormatNumber(Rewards->ScoreBonus), ApexUI::FormatNumber(Rewards->LevelBonus))
+			: FText::Format(LOCTEXT("BreakdownFmt", "PLACE {0}   ·   SCORE {1}"), ApexUI::FormatNumber(Rewards->PositionBonus),
+				ApexUI::FormatNumber(Rewards->ScoreBonus));
+		XPBefore = Rewards->XPBefore;
+		XPEarned = Rewards->XPEarned;
+	}
+	else
+	{
+		XPBefore = GI ? GI->GetTotalXP() : 0;
+		XPEarned = 0;
+	}
+	if (ShownLevel == 0)
+	{
+		ShownLevel = UApexGameInstance::LevelForXP(XPBefore);
+		LevelText = FText::AsNumber(ShownLevel);
+		XPShown01 = UApexGameInstance::LevelProgress01(XPBefore);
+	}
+	if (LevelFlashT <= 0.f)
+	{
+		XPText = FText::Format(LOCTEXT("XPEarnedFmt", "+{0} XP"), ApexUI::FormatNumber(XPEarned));
+	}
 	ShownCredits = -1;  // force EarnedText refresh in Tick
 	if (EarnedText.IsEmpty())
 	{
@@ -3356,6 +3713,10 @@ bool SApexResultsScreen::HandleNav(EApexNav Nav)
 	case EApexNav::Start:
 		Activate(Selected);
 		return true;
+	case EApexNav::Back:
+		Selected = 1;
+		Activate(1);
+		return true;
 	default:
 		return false;
 	}
@@ -3368,7 +3729,10 @@ FReply SApexResultsScreen::OnKeyDown(const FGeometry& MyGeometry, const FKeyEven
 	{
 		return FReply::Unhandled();
 	}
-	if (InKeyEvent.IsRepeat() && (Nav == EApexNav::Confirm || Nav == EApexNav::Start))
+	// Confirm / back wait until the panel has landed: the victory-lap skip (Enter / Space / A) and the drift button
+	// (Space / A) share keys with confirm, so a double tap would otherwise jump straight past the results.
+	const bool bCommit = Nav == EApexNav::Confirm || Nav == EApexNav::Start || Nav == EApexNav::Back;
+	if (bCommit && (InKeyEvent.IsRepeat() || Time < 0.6))
 	{
 		return FReply::Handled();
 	}
@@ -3404,6 +3768,20 @@ void SApexResultsScreen::Tick(const FGeometry& AllottedGeometry, const double In
 		ShownCredits = Shown;
 		EarnedText = FText::Format(LOCTEXT("EarnedFmt", "+{0} CR"), FText::AsNumber(Shown));
 	}
+
+	// XP rolls in with the credits; the bar wraps and the level pops at each level-up.
+	const int32 AnimXP = XPBefore + FMath::RoundToInt(float(XPEarned) * ApexUI::EaseOutCubic(CountUpT));
+	XPShown01 = UApexGameInstance::LevelProgress01(AnimXP);
+	const int32 AnimLevel = UApexGameInstance::LevelForXP(AnimXP);
+	if (AnimLevel != ShownLevel)
+	{
+		ShownLevel = AnimLevel;
+		LevelText = FText::AsNumber(AnimLevel);
+		LevelFlashT = 1.4f;
+		XPText = FText::Format(LOCTEXT("LevelUpFmt", "LEVEL UP!   +{0} CR"), ApexUI::FormatNumber(UApexGameInstance::LevelUpBonus(AnimLevel)));
+		PlayUi(WorldContext.Get(), EApexSfx::UIConfirm);
+	}
+	LevelFlashT = FMath::Max(0.f, LevelFlashT - InDeltaTime);
 
 	KeepFocus(SharedThis(this), FocusCheckTimer, InDeltaTime);
 }

@@ -1,13 +1,13 @@
 // NEON APEX — neon_harbor set pieces (world pass, Agent C).
 //
 // Point indices verified against ApexTrackLayouts.cpp (66 main points, shortcut SC0..SC6):
-//   BoostPad 1, 2, 8 · BigJump 9 (670, 470, +22 m, gap 42 m: rooftop leap) · ShortcutStart 17 · BarrelRoll 24 (lat +5 m)
+//   BoostPad 1, 2, 8 · BigJump 9 (670, 330, +21 m, gap 42 m: rooftop leap) · ShortcutStart 17 · BarrelRoll 24 (lat +5 m)
 //   ShortcutEnd 32 · Tunnel 39..44 · hairpin 48..56 around (-786, -240) m, apex 52 · Ramp 64 (lat -5.5 m)
 //   · container yard on SC1..SC3 (9.6 m wide there; its tipped-container kicker is the shortcut's jump).
 //
 // Imported hero pieces (environment/setpieces MANIFEST, sockets in UE cm relative to each pivot):
 //   Rooftop_Takeoff  pivot = lane centre at A's entry edge, roof deck z 0; lip (5400, 0, 282) 10 deg.
-//   Rooftop_Landing / _Runout  pivot = B's gap edge (Takeoff + (9600, 0, -300)); runout to B-local X 32000.
+//   Rooftop_Landing / _Runout  pivot = B's gap edge (Takeoff + (9600, 0, -300)); runout to B-local X 54000 (`exit`, EXIT gantry at 52600).
 //   ContainerYard    pivot = channel entry, slab top z 0; lip (9983, 0, 535) 14 deg; gantry_place (4000, 0, 0).
 //   Metro_Viaduct_40m  segment start, deck top z 0; tracks at local Y +-200, rail top +43; pier at X 1870..2130.
 //   Plaza            ramp toe; arch / jets at (4000, 0, 0), holo ring centre (4000, 0, 1400) spinning about X.
@@ -449,15 +449,31 @@ namespace ApexSetPiecesHarbor
 		Dress.CullDistance = 80000.f;
 		B.Named(FName(TEXT("SM_SP_Rooftop_GapDressing")), XA, Dress);
 
-		// Building B (and the 220 m runout sky deck): B's gap edge on the track's landing edge.
+		// Building B (and the 440 m runout sky deck, B-local X 100..540 m): B's gap edge on the track's landing edge.
+		// The deck's `exit` (B-local X 540 m) is layout point 12, the last point of the straight (asset f33705d moved
+		// it +220 m; the layout's lip, sweeper and corner moved with it).
 		const float DB0 = DLip + Gap;
 		const bool bRunout = B.HasNamed(NRun);
-		const float LenB = bRunout ? 32000.f : 10000.f;
+		const float LenB = bRunout ? 54000.f : 10000.f;
 		const FTransform XB = B.DeckOnRoad(0, DB0, DB0 + LenB, 0.f, 860.f);
 		B.Named(NLand, XB, Deck);
 		if (bRunout)
 		{
 			B.Named(NRun, XB, Deck);
+		}
+		{
+			// Fit check: how far the ribbon's centre line strays from the straight deck (B-local Y) and how far below
+			// the deck top it runs, roof to `exit`.
+			float MaxLat = 0.f, MinDz = 1.e9f, MaxDz = -1.e9f;
+			for (float D = DB0; D <= DB0 + LenB + 1.f; D += 1000.f)
+			{
+				const FVector Lc = XB.InverseTransformPosition(B.Track->GetRoadTransform(0, D).GetLocation());
+				MaxLat = FMath::Max(MaxLat, FMath::Abs((float)Lc.Y));
+				MinDz = FMath::Min(MinDz, (float)Lc.Z);
+				MaxDz = FMath::Max(MaxDz, (float)Lc.Z);
+			}
+			UE_LOG(LogApex, Log, TEXT("ApexSetPieces: rooftop B deck %.0f m on the ribbon: centre line within %.0f cm laterally, ribbon %.0f..%.0f cm under the deck pivot."),
+				LenB / 100.f, MaxLat, -MaxDz, -MinDz);
 		}
 		const FVector2D AxA = Flat2D(XA);
 		const FVector2D AxB = Flat2D(XB);
@@ -468,7 +484,7 @@ namespace ApexSetPiecesHarbor
 		ClaimRect(B, B0 + AxB * 5000.f, AxB, 5200.f, 2400.f);
 		if (bRunout)
 		{
-			ClaimRect(B, B0 + AxB * 21000.f, AxB, 11000.f, 1200.f);
+			ClaimRect(B, B0 + AxB * 32000.f, AxB, 22000.f, 1200.f);
 		}
 
 		// Speed floor pad 39 m before the lip (A-local X 15, flat roof, just ahead of the ramp): chevrons; slower cars
@@ -476,7 +492,7 @@ namespace ApexSetPiecesHarbor
 		// run-up, and the launch governor below already caps the flight at 300 km/h. The cars leave the lip at ~20 deg (suspension rebound off the ramp's curvature), not 10: a launch
 		// governor over the lip holds airborne cars to 8 deg and 300 km/h. At 11.5 deg (run spc_h4) every jumper hit the
 		// hotel sign's hull (B-local X 82, 22 m up, ~124 m past the lip, 0.85 g air gravity); at 8 deg / 300 km/h the
-		// car is ~14 m above B's deck there and lands ~270 m past the lip (runout ends 362 m past it); 165 km/h lands ~100 m.
+		// car is ~14 m above B's deck there and lands ~270 m past the lip (runout ends 582 m past it); 165 km/h lands ~100 m.
 		{
 			const FTransform XP = B.Track->GetRoadTransform(0, DLip - 3900.f);
 			const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);
@@ -488,8 +504,10 @@ namespace ApexSetPiecesHarbor
 			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
 			// 8.5 deg / 300 km/h (was 6.5 deg): the hotel sign's hull now sits 33 m above B's deck (was 22 m), so the sign
 			// no longer limits the climb (rooftop_jump.json: 10 deg arcs clear it by >= 11.8 m). The runout's EXIT gantry
-			// (B-local X 306 m, ~348 m past the lip) does: in game 10 deg / 320 km/h carried 354-373 m and one car flew
-			// into the gantry (run rimp_hb). 8.5 deg / 300 km/h lands ~280 m past the lip, ~65 m short of it.
+			// used to (B-local X 306 m: in game 10 deg / 320 km/h carried 354-373 m and one car flew into it, run rimp_hb);
+			// it now stands at B-local X 526 m, 568 m past the lip, past every margin-model landing (14 deg / 324 km/h:
+			// 514 m). Kept at 8.5 deg / 300 km/h anyway: it lands ~280 m past the lip, mid-deck, and the hotel sign's
+			// clearance and the touchdown loads stay where they were tuned.
 			B.Governor(TEXT("rooftop"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 8.5f, 300.f);
 		}
 
@@ -665,7 +683,7 @@ namespace ApexSetPiecesHarbor
 		// gantry crane at its socket straddling the channel. Its tipped-container kicker (lip 5.35 m, 14 deg, centred:
 		// the shortcut AI's line) is the shortcut's jump; 150 m of open shortcut follow it.
 		float YardD0 = -1.f;
-		float YardEndX = 15000.f;   // yard-local X the yard's own dressing reaches (61000 with the runout)
+		float YardEndX = 15000.f;   // yard-local X the yard's own dressing reaches (69000 with the runout)
 		if (B.HasPiece(EApexPiece::SP_ContainerYard) && SL.Points.IsValidIndex(3))
 		{
 			YardD0 = B.ShortcutD(0, 1) + 500.f;
@@ -684,24 +702,31 @@ namespace ApexSetPiecesHarbor
 				ClaimRect(B, Y0 + AxY * 4000.f, AxY, 3200.f, 2200.f);
 				B.Light(XY.TransformPosition(FVector(4000.f, 0.f, 1800.f)), Magenta, 5000.f, 3500.f);
 			}
-			// The 450 m ground-level quay runout (yard X 160..610 m, SM_SP_ContainerYard_Runout pivot at yard (16000, 0, 0),
-			// yaw 0): its 30 m lane deck lies in the shortcut ribbon's plane (SC1..SC6 are one straight constant-grade
-			// line), the exit funnel at yard X 610 m meets the 16 m road at SC6. The mesh only carries the lane deck, so a
-			// level concrete quay slab (top 3 cm under the deck, down to the harbor ground) fills the 450 x 82 m footprint
-			// under its stacks, masts, cranes and funnel.
+			// The 530 m ground-level quay runout (yard X 160..690 m, SM_SP_ContainerYard_Runout pivot at yard (16000, 0, 0),
+			// yaw 0): its 30 m lane deck lies in the shortcut ribbon's plane (SC0..SC6 are one straight constant-grade
+			// line), the exit funnel (runout X 500..526) ends at yard X 690 m, 5 m before SC6, where the 16 m road goes
+			// on straight to the rejoin. The mesh only carries the lane deck, so a level concrete quay slab (top 3 cm
+			// under the deck, down to the harbor ground) fills the footprint under its stacks, masts, cranes and funnel:
+			// 82 m wide to runout X 490 (stacks / crane rails end at 496), 62 m to 500, then 36 m around the funnel, where
+			// the main road's basin bend closes in on the right (its edge is ~22 m off the lane at the exit).
 			if (B.HasNamed(FName(TEXT("SM_SP_ContainerYard_Runout"))))
 			{
 				FTransform XR(XY.GetRotation(), XY.TransformPosition(FVector(16000.f, 0.f, 0.f)));
 				// The ribbon lies in the yard's plane by layout; lift the deck by whatever the spline still bows above it
 				// (the ends of a Catmull-Rom line pick up a few cm from their off-line neighbours) so no road pokes through.
 				float RunLift = 0.f;
-				for (float D = YardD0 + 16000.f; D <= FMath::Min(YardD0 + 61000.f, Road.Length); D += 250.f)
+				float RunLat = 0.f;   // how far the ribbon's centre strays from the deck's centre line (log only)
+				for (float D = YardD0 + 16000.f; D <= FMath::Min(YardD0 + 69000.f, Road.Length); D += 250.f)
 				{
 					const float Hw = B.Frame(SR, D).HalfWidth;
 					for (int32 k = -1; k <= 1; ++k)
 					{
-						const FVector S = B.Track->GetRoadTransform(SR, D, k * Hw).GetLocation();
-						RunLift = FMath::Max(RunLift, (float)XR.InverseTransformPosition(S).Z + 1.f);
+						const FVector S = XR.InverseTransformPosition(B.Track->GetRoadTransform(SR, D, k * Hw).GetLocation());
+						RunLift = FMath::Max(RunLift, (float)S.Z + 1.f);
+						if (k == 0)
+						{
+							RunLat = FMath::Max(RunLat, FMath::Abs((float)S.Y));
+						}
 					}
 				}
 				XR.AddToTranslation(XY.GetRotation().GetUpVector() * RunLift);
@@ -710,39 +735,49 @@ namespace ApexSetPiecesHarbor
 				RO.bDrivable = true;
 				if (B.Named(FName(TEXT("SM_SP_ContainerYard_Runout")), XR, RO))
 				{
-					YardEndX = 61000.f;
+					YardEndX = 69000.f;
 					const FVector AxX = XY.GetRotation().GetForwardVector();
 					const FVector AxZ = XY.GetRotation().GetUpVector();
 					float Depth = 300.f;
-					for (float X = 16000.f; X <= 61000.f; X += 7500.f)
+					for (float X = 16000.f; X <= 69000.f; X += 7500.f)
 					{
+						const float Hy = X < 65000.f ? 4100.f : 1800.f;
 						for (int32 S = -1; S <= 1; ++S)
 						{
-							const FVector Top = XY.TransformPosition(FVector(X, S * 4100.f, 0.f));
+							const FVector Top = XY.TransformPosition(FVector(X, S * Hy, 0.f));
 							Depth = FMath::Max(Depth, (float)Top.Z - B.Ground(FVector2D(Top.X, Top.Y)) + 200.f);
 						}
 					}
-					B.Box(SPM::Concrete, XR.TransformPosition(FVector(22500.f, 0.f, -3.f - 0.5f * Depth)), AxX, AxZ, FVector(45000.f, 8206.f, Depth), true);
-					ClaimRect(B, Y0 + AxY * 38500.f, AxY, 23000.f, 4600.f);
-					for (float X = 22000.f; X < 61000.f; X += 15000.f)
+					// Runout-local X spans and half widths (cm) of the slab pieces.
+					const float SlabX[4] = { 0.f, 49000.f, 50000.f, 53000.f };
+					const float SlabHy[3] = { 4103.f, 3100.f, 1800.f };
+					for (int32 k = 0; k < 3; ++k)
+					{
+						B.Box(SPM::Concrete, XR.TransformPosition(FVector(0.5f * (SlabX[k] + SlabX[k + 1]), 0.f, -3.f - 0.5f * Depth)), AxX, AxZ,
+							FVector(SlabX[k + 1] - SlabX[k], 2.f * SlabHy[k], Depth), true);
+					}
+					ClaimRect(B, Y0 + AxY * 40500.f, AxY, 24500.f, 4600.f);
+					ClaimRect(B, Y0 + AxY * 67000.f, AxY, 2000.f, 1800.f);
+					for (float X = 22000.f; X < 69000.f; X += 15000.f)
 					{
 						B.Light(XY.TransformPosition(FVector(X, 0.f, 1400.f)), X < 40000.f ? Magenta : L.Theme.GlowAccent, 4000.f, 3500.f);
 					}
-					// Yard X 560 m, ~50 m before the exit funnel: the governed arcs (13 deg / 300 km/h) land ~400 m out, so at
-					// X 400 m the jumpers were still >10 m up and the probe never fired.
-					B.Probe(TEXT("yard.runout"), FTransform(XY.GetRotation(), XY.TransformPosition(FVector(56000.f, 0.f, 500.f))), FVector(150.f, 1600.f, 500.f));
-					RoadProbe(B, TEXT("yard.exit"), SR, YardD0 + 62500.f, 500.f);
-					UE_LOG(LogApex, Log, TEXT("ApexSetPieces: container yard runout at yard X 160..610 m (deck lifted %.1f cm over the ribbon), quay slab %.1f m deep"),
-						RunLift, Depth / 100.f);
+					// Yard X 620 m, ~40 m before the exit funnel: the governed arcs (13 deg / 300 km/h) land ~400 m out (yard
+					// X ~500), so a probe at X 400 m saw the jumpers still >10 m up and never fired.
+					B.Probe(TEXT("yard.runout"), FTransform(XY.GetRotation(), XY.TransformPosition(FVector(62000.f, 0.f, 500.f))), FVector(150.f, 1600.f, 500.f));
+					RoadProbe(B, TEXT("yard.exit"), SR, YardD0 + 70500.f, 500.f);
+					UE_LOG(LogApex, Log, TEXT("ApexSetPieces: container yard runout at yard X 160..690 m (deck lifted %.1f cm over the ribbon, ribbon centre within %.0f cm of the lane), quay slab %.1f m deep"),
+						RunLift, RunLat, Depth / 100.f);
 				}
 			}
 			// Chevron pad in the channel (25 m in, nitro top-up only) and a launch governor over the kicker lip. The
 			// kicker used to throw cars at ~2x its 14 deg (suspension rebound) into the rejoin walls; the vehicle's air fix
 			// brought the climb back to 11-14 deg. With the runout the governor holds 13 deg / 300 km/h (horizontal) and the
-			// runout's heading. container_yard_jump.json calls 14 deg / 324 km/h clean (476 m), but in game the arcs carry
-			// further than its model (run rvr: 321 km/h at 14.6 deg landed 504 m past the lip, 6 m short of the exit; a car
-			// held to 324 km/h at 14.3 deg hit the exit structure 10 m up, 5.4 s out). 13 deg / 300 km/h lands ~400 m out,
-			// ~80 m before the exit funnel. Without the runout: 6 deg / 270 km/h, aimed at the shortcut ~180 m past the lip.
+			// runout's heading. In game the arcs carry further than the asset's raw model (run rvr: 321 km/h at 14.6 deg
+			// landed 504 m past the lip; a car held to 324 km/h at 14.3 deg hit the old exit structure 10 m up, 5.4 s out).
+			// The runout is now 530 m (f33705d): with the in-game carry margin (gravity / 1.171) its worst touchdown is yard
+			// X 654 m at 14 deg / 324 km/h, short of the funnel (660) and the EXIT gantry (672). Kept at 13 deg / 300 km/h:
+			// ~400 m out, ~160 m before the funnel. Without the runout: 6 deg / 270 km/h, aimed at the shortcut ~180 m past the lip.
 			{
 				const FTransform XP = B.Track->GetRoadTransform(SR, YardD0 + 2500.f);
 				const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);

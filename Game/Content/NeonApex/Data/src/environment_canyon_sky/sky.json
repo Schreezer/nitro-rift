@@ -1,0 +1,196 @@
+{
+  "asset": "Solar Canyon sunset sky (NITRO RIFT)",
+  "space": "UE: cm, X forward (canyon road direction), Y right, Z up; azimuth measured from +X toward +Y (clockwise seen from above)",
+  "equirect_convention": {
+    "u": "0.5 + azimuth_UE_deg / 360  (image centre looks down UE +X, right half = +Y)",
+    "v": "0.5 - elevation_deg / 180  (row 0 = zenith, last row = nadir)",
+    "pixel": "x = u*W - 0.5, y = v*H - 0.5",
+    "blender": "identical to Blender's equirectangular Environment Texture with default mapping (Blender (x,y,z) = UE (x,-y,z))",
+    "ue_material_exact_uv": "dir = -CameraVector (world); u = 0.5 + atan2(dir.y, dir.x) / (2*pi); v = 0.5 - asin(dir.z) / pi"
+  },
+  "sun": {
+    "azimuth_ue_deg": -38.0,
+    "elevation_deg": 5.0,
+    "angular_diameter_deg": 0.545,
+    "direction_to_sun_ue": [
+      0.785012,
+      -0.613319,
+      0.087156
+    ],
+    "equirect_uv": [
+      0.394444,
+      0.472222
+    ],
+    "equirect_pixel_8192x4096": [
+      3230.79,
+      1933.72
+    ],
+    "disc_centre_radiance_rgb_exr": [
+      53365.8,
+      30037.9,
+      10409.8
+    ],
+    "disc_radiance_note": "limb darkened (I = 1 - 0.6 (1 - mu)); peak stays below the half-float max 65504"
+  },
+  "directional_light": {
+    "rotation_ue": {
+      "pitch": -5.0,
+      "yaw": 142.0,
+      "roll": 0.0
+    },
+    "rotation_note": "light shines FROM the sun: forward vector = -direction_to_sun_ue",
+    "color_linear": [
+      1.0,
+      0.5629,
+      0.1951
+    ],
+    "color_srgb_hex": "#FFC67A",
+    "approx_temperature_K": 2700,
+    "intensity_lux": 9.545,
+    "intensity_note": "= sky_emissive_multiplier (5.0) x sun normal illuminance stored in the EXR (1.909); keeps the sun/sky ratio of the panorama. Scale both together if you change one.",
+    "source_angle_deg": 0.545,
+    "source_soft_angle_deg": 0.0,
+    "atmosphere_sun_light": false,
+    "cast_shadows": true,
+    "cascaded_shadow_note": "long shadows at 5 deg: shadow distance >= 20000 cm, 4 cascades"
+  },
+  "sky_dome": {
+    "mesh": "SM_Canyon_SkyDome.fbx",
+    "radius_cm": 1000000.0,
+    "pivot": "centre of the base ring (z = 0 = horizon plane = sphere centre); place at the track's average ground height",
+    "tris": 1856,
+    "material_slot": "M_Canyon_Sky",
+    "uv0": "equirect (convention above); the dome uses the top half of the texture (v 0..0.5)",
+    "material": {
+      "shading_model": "Unlit",
+      "emissive": "T_Canyon_Sky_HDR (UV0 or exact CameraVector UV) x 5.0",
+      "is_sky": true,
+      "cast_shadow": false,
+      "texture": "sRGB off, compression HDR (BC6H), TextureGroup Skybox, mips on, address U wrap / V clamp"
+    },
+    "emissive_multiplier": 5.0,
+    "socket": "SOCKET_Sun on the dome surface at the sun direction (sun billboard / lens-flare source)",
+    "below_horizon": "the dome ends at the horizon; below-horizon pixels must be covered by terrain / backdrop cards or the fog (fog colour = horizon haze below). Sinking the actor up to 200 m lowers the painted horizon by only atan(200 m / 10 km) = 1.1 deg if a gap shows on jumps."
+  },
+  "lower_hemisphere": {
+    "solution": "EXR rows below the horizon fade (e-folding 2.5 deg) from the horizon colour of each azimuth to a lit dusk-desert ground radiance, with a little sun glow kept under the sun for ~4 deg; no hard seam at 0 deg",
+    "ground_fade_radiance_exr_linear": [
+      0.05283,
+      0.02261,
+      0.02245
+    ],
+    "ground_fade_color_linear_normalised": [
+      1.0,
+      0.428,
+      0.425
+    ],
+    "ground_fade_chroma_srgb_hex_normalised": "#FFAFAE",
+    "ground_fade_as_displayed_hex": "#351B1B",
+    "ue_skylight_lower_hemisphere": {
+      "lower_hemisphere_is_solid_color": true,
+      "lower_hemisphere_color_linear": [
+        0.2641,
+        0.113,
+        0.1123
+      ]
+    }
+  },
+  "sky_light": {
+    "recommended": "Real Time Capture (or SLS Captured Scene) of the dome, intensity 1.0",
+    "alternative_specified_cubemap": {
+      "cubemap": "T_Canyon_Sky_HDR imported as a long-lat cube",
+      "intensity_scale": 5.0
+    },
+    "sky_horizontal_illuminance_exr": 0.3677,
+    "sun_horizontal_illuminance_exr": 0.1664,
+    "sky_to_direct_ratio_horizontal": 2.21,
+    "double_sun_note": "the EXR contains the real sun disc (peak ~5e4). A SkyLight capture would add a second, sharp sun on glossy surfaces; multiply the dome emissive by (1 - T_Canyon_Sky_SunMask) for the capture (or clamp emissive to ~50 inside the mask) and keep the full disc for the visible dome."
+  },
+  "fog": {
+    "exponential_height_fog": {
+      "fog_inscattering_color_linear": [
+        5.761499881744385,
+        2.2762999534606934,
+        1.1845999956130981
+      ],
+      "fog_inscattering_chroma_srgb_hex_normalised": "#FFA97D",
+      "fog_density": 0.02,
+      "fog_height_falloff": 0.15,
+      "start_distance_cm": 3000,
+      "fog_max_opacity": 0.85,
+      "fog_cutoff_distance_cm": 0,
+      "directional_inscattering_exponent": 6.0,
+      "directional_inscattering_start_distance_cm": 6000,
+      "directional_inscattering_color_linear": [
+        10.213000297546387,
+        4.420199871063232,
+        1.5713000297546387
+      ],
+      "directional_inscattering_chroma_srgb_hex_normalised": "#FFB06D",
+      "actor_z": "canyon floor height",
+      "second_fog_data": {
+        "fog_density": 0.006,
+        "fog_height_falloff": 0.03,
+        "fog_height_offset_cm": 4000
+      },
+      "note": "warm dusty haze; the far mesas should sit at 30-60 % fog so they separate in layers. Fog on the sky material is skipped when the material has Is Sky = true."
+    },
+    "volumetric_fog_optional": {
+      "scattering_distribution": 0.6,
+      "albedo_srgb_hex": "#FFE1C4",
+      "extinction_scale": 0.6,
+      "view_distance_cm": 15000
+    }
+  },
+  "exposure": {
+    "manual_ev100": 1.17,
+    "auto_exposure_range_ev100": [
+      0.17,
+      2.67
+    ],
+    "note": "With emissive multiplier 5.0 and DirectionalLight 9.55 lux, EV100 1.17 reproduces the preview renders (preview tonemap = ACES fitted, exposure x1.852 on raw EXR values). UE manual exposure: scale = 1/(1.2*2^EV100). Keep 'Apply Physical Camera Exposure' off. Bloom: threshold -1, intensity ~0.6 so the sun disc blooms. Mean upper-hemisphere luminance of the EXR (sun excluded, capped at 50): 0.1555.",
+    "ldr_variant": "T_Canyon_Sky_LDR.png = same tonemap at exposure x1.852, sRGB 8-bit, 1-LSB dither (for unlit/mobile fallback; no HDR sun)"
+  },
+  "palette_reference_linear_exr": {
+    "zenith_mean": [
+      0.125,
+      0.052299998700618744,
+      0.10939999669790268
+    ],
+    "horizon_mean_0_2deg": [
+      1.1523000001907349,
+      0.4553000032901764,
+      0.23690000176429749
+    ],
+    "sun_side_glow_0p5_4deg": [
+      2.04259991645813,
+      0.8840000033378601,
+      0.314300000667572
+    ],
+    "zenith_srgb_hex_normalised": "#FFADF0",
+    "horizon_srgb_hex_normalised": "#FFA97D"
+  },
+  "atmosphere_source": {
+    "blender_sky": "Multiple Scattering",
+    "altitude_m": 1100.0,
+    "air": 1.0,
+    "aerosol": 2.2,
+    "ozone": 1.6,
+    "exr_scale_from_blender_sky_units": 0.045
+  },
+  "clouds": {
+    "decks": [
+      "cirrus 9.5 km",
+      "altocumulus 4.8 km",
+      "low stratus streaks 2.6 km (horizon band only)"
+    ],
+    "upper_hemisphere_cover_fraction": 0.347,
+    "note": "static clouds baked into the panorama; for slow motion pan the dome yaw (<= 0.3 deg/s) or the U offset"
+  },
+  "files": {
+    "hdr": "T_Canyon_Sky_HDR.exr (8192x4096 RGB half, PIZ, linear Rec.709)",
+    "ldr": "T_Canyon_Sky_LDR.png (8192x4096 sRGB 8-bit)",
+    "sun_mask": "T_Canyon_Sky_SunMask.png (8192x4096 grey 8-bit: disc = 255 with 1-pixel analytic AA edge, gaussian glow sigma 1.5 deg at 0.85)",
+    "dome": "SM_Canyon_SkyDome.fbx"
+  }
+}

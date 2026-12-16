@@ -418,7 +418,9 @@ namespace ApexSetPiecesCanyon
 		// Launch governor over the lip: 10 deg / 270 km/h lands ~260 m past the lip, ~120 m before the landing run ends
 		// in the left sweeper. Ungoverned, the cars left the 16 deg ramp face at 14-15 deg, flew 270-330 m for 4.2-4.9 s
 		// and landed at the end of the landing run or on their roofs (run aiq_c0: 3 wrecks at 1430-1500 m; a 349 km/h
-		// car flew 526 m and rolled). The vehicle's lip trim already brought the cars it caught to ~10.6 deg.
+		// car flew 526 m and rolled). The vehicle's lip trim already brought the cars it caught to ~10.6 deg. The face is
+		// now 10 deg at the lip with its curvature eased out over the last 15 % (ApexTrack JumpRampHeight01), so the
+		// springs are unloaded before the lip and the governor only catches stragglers.
 		{
 			const FTransform XG(FRotator(0.f, YawX(FL.Fwd2D), 0.f), To3(B.MainFrame(DLip + 300.f).At2D(0.f), LipZ + 150.f));
 			B.Governor(TEXT("mesa1"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 10.f, 270.f);

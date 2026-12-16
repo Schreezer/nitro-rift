@@ -28,6 +28,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Framework/Application/SlateApplication.h"
+#include "HAL/PlatformTime.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -113,8 +115,17 @@ void AApexMenuGameMode::BeginPlay()
 	const FLinearColor Paint = GI ? GI->GetSelectedPaint() : ApexCatalog::GetCar(CarIndex).DefaultPaint;
 	SpawnPreviewCar(CarIndex, Paint);
 
-	CameraScreen = (GI && GI->LastResult.bValid) ? EApexMenuScreen::Main : EApexMenuScreen::Title;
+	EntryScreen = GI ? GI->ConsumeMenuEntryScreen() : EApexMenuScreen::Title;
+	CameraScreen = EntryScreen;
 	UpdateCamera(0.f, true);
+
+	if (GI && UApexGameInstance::IsFlowTest())
+	{
+		FlowVisit = GI->FlowMenuVisits++;
+		FString TrackArg;
+		FlowTrack = FParse::Value(FCommandLine::Get(), TEXT("ApexFlowTrack="), TrackArg) ? ApexCatalog::GetTrack(FName(*TrackArg)).Id : GI->GetSelectedTrack();
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: menu visit %d (entry screen %s); %s"), FlowVisit, ApexMenu::ScreenName(EntryScreen), *GI->DescribeSave());
+	}
 
 	APlayerController* PC = PendingPlayer ? PendingPlayer.Get() : (GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr);
 	PendingPlayer = nullptr;
@@ -607,11 +618,10 @@ void AApexMenuGameMode::ShowMenu(APlayerController* PC)
 	if (!MenuWidget.IsValid())
 	{
 		UApexGameInstance* GI = UApexGameInstance::Get(this);
-		const bool bReturningFromRace = GI && GI->LastResult.bValid;
 		SAssignNew(MenuWidget, SApexMenuRoot)
 			.GameInstance(GI)
 			.WorldContext(this)
-			.InitialScreen(bReturningFromRace ? EApexMenuScreen::Main : EApexMenuScreen::Title)
+			.InitialScreen(EntryScreen)
 			.OnGaragePreview(FOnApexGaragePreview::CreateUObject(this, &AApexMenuGameMode::PreviewCar))
 			.OnScreenChanged(FOnApexMenuScreenChanged::CreateUObject(this, &AApexMenuGameMode::HandleScreenChanged))
 			.OnQuitGame(FSimpleDelegate::CreateUObject(this, &AApexMenuGameMode::QuitGame));
@@ -763,6 +773,11 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (UApexGameInstance::IsFlowTest())
+	{
+		TickFlowTest();
+	}
+
 	UpdateCamera(Dt, false);
 
 	// Neon breathes on a slow two-beat rhythm.
@@ -774,6 +789,164 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 			const float Phase = T * 1.7f + float(i) * 0.9f;
 			const float Pulse = 0.7f + 0.3f * FMath::Square(FMath::Sin(Phase));
 			MID->SetScalarParameterValue(ApexConst::ParamEmissive, GlowBaseStrength.IsValidIndex(i) ? GlowBaseStrength[i] * Pulse : 20.f * Pulse);
+		}
+	}
+}
+
+// -------------------------------------------------------------------------------------------------
+// -ApexFlowTest
+// -------------------------------------------------------------------------------------------------
+
+namespace
+{
+	enum class EApexFlowAct : uint8 { Shot, Key, TrackKey, LogSave, Quit };
+
+	struct FApexFlowStep
+	{
+		double At;
+		EApexFlowAct Act;
+		FKey Key;
+		const TCHAR* Name;
+	};
+
+	FApexFlowStep FlowShot(double At, const TCHAR* Name) { return { At, EApexFlowAct::Shot, FKey(), Name }; }
+	FApexFlowStep FlowKey(double At, const FKey& Key) { return { At, EApexFlowAct::Key, Key, TEXT("") }; }
+
+	/** Boot visit: title -> main -> garage (browse, buy, paint) -> main -> track setup -> start. */
+	const TArray<FApexFlowStep>& FlowBootSteps()
+	{
+		static const TArray<FApexFlowStep> Steps = {
+			FlowShot(1.5, TEXT("flow_01_title")),
+			FlowKey(2.0, EKeys::Enter),                       // title: any key
+			FlowShot(3.2, TEXT("flow_02_main")),
+			FlowKey(3.6, EKeys::S),                           // RACE -> GARAGE
+			FlowKey(4.0, EKeys::Gamepad_FaceButton_Bottom),   // open garage (gamepad A)
+			FlowShot(5.4, TEXT("flow_03_garage")),
+			FlowKey(5.8, EKeys::Gamepad_DPad_Right),          // next car (the second starter car, owned)
+			FlowShot(6.8, TEXT("flow_04_garage_owned")),
+			FlowKey(7.2, EKeys::Down),                        // paint row
+			FlowKey(7.6, EKeys::Right),                       // paint it: saved for this car
+			FlowKey(8.0, EKeys::Right),
+			FlowShot(8.6, TEXT("flow_05_garage_paint")),
+			FlowKey(9.0, EKeys::Down),                        // action row
+			FlowKey(9.4, EKeys::Enter),                       // SELECT: this is now the ride
+			FlowShot(9.9, TEXT("flow_06_garage_select")),
+			{ 10.0, EApexFlowAct::LogSave, FKey(), TEXT("after paint + select") },
+			FlowKey(10.4, EKeys::Up),
+			FlowKey(10.7, EKeys::Up),                         // car row
+			FlowKey(11.0, EKeys::Gamepad_DPad_Left),          // previous car shows its own paint
+			FlowShot(12.0, TEXT("flow_07_garage_prev")),
+			FlowKey(12.4, EKeys::Gamepad_DPad_Right),         // back: the new paint is still there
+			FlowShot(13.4, TEXT("flow_07b_garage_paint_kept")),
+			FlowKey(13.8, EKeys::Gamepad_DPad_Right),         // a locked car
+			FlowKey(14.2, EKeys::Gamepad_DPad_Down),
+			FlowKey(14.5, EKeys::Gamepad_DPad_Down),          // action row
+			FlowShot(15.0, TEXT("flow_08_garage_locked")),
+			FlowKey(15.4, EKeys::Gamepad_FaceButton_Bottom),  // buy (or "not enough credits")
+			FlowShot(15.9, TEXT("flow_08b_garage_buy")),
+			{ 16.0, EApexFlowAct::LogSave, FKey(), TEXT("after buy") },
+			FlowKey(16.4, EKeys::Escape),                     // back to main
+			FlowShot(17.6, TEXT("flow_08c_main_ride")),
+			FlowKey(18.0, EKeys::W),                          // GARAGE -> RACE
+			FlowKey(18.4, EKeys::Enter),                      // track select
+			FlowShot(19.6, TEXT("flow_09_track")),
+			{ 20.0, EApexFlowAct::TrackKey, FKey(), TEXT("") }, // switch track if -ApexFlowTrack asks for the other one
+			FlowKey(20.4, EKeys::Gamepad_DPad_Down),          // laps
+			FlowKey(20.7, EKeys::Gamepad_DPad_Left),
+			FlowKey(21.0, EKeys::Gamepad_DPad_Left),
+			FlowKey(21.3, EKeys::Gamepad_DPad_Left),
+			FlowKey(21.6, EKeys::Gamepad_DPad_Left),
+			FlowKey(21.9, EKeys::Gamepad_DPad_Left),          // 1 lap
+			FlowKey(22.3, EKeys::Gamepad_DPad_Down),          // opponents
+			FlowKey(22.6, EKeys::Gamepad_DPad_Left),          // 7 -> 5
+			FlowShot(23.6, TEXT("flow_09b_track_setup")),
+			{ 23.8, EApexFlowAct::LogSave, FKey(), TEXT("track setup") },
+			FlowKey(24.1, EKeys::Gamepad_Special_Right),      // START (gamepad Start)
+			FlowShot(24.45, TEXT("flow_09c_loading")),
+		};
+		return Steps;
+	}
+
+	/** Back from the race: the garage, the main menu, settings, quit. */
+	const TArray<FApexFlowStep>& FlowReturnSteps()
+	{
+		static const TArray<FApexFlowStep> Steps = {
+			FlowShot(1.8, TEXT("flow_17_return")),
+			{ 1.9, EApexFlowAct::LogSave, FKey(), TEXT("back from race") },
+			FlowKey(2.4, EKeys::Gamepad_FaceButton_Right),    // B: garage -> main
+			FlowShot(3.6, TEXT("flow_18_main_after")),
+			FlowKey(4.0, EKeys::Down),
+			FlowKey(4.3, EKeys::Down),                        // SETTINGS
+			FlowKey(4.7, EKeys::SpaceBar),
+			FlowShot(5.9, TEXT("flow_19_settings")),
+			FlowKey(6.3, EKeys::Escape),
+			FlowShot(7.4, TEXT("flow_20_main_final")),
+			{ 8.2, EApexFlowAct::LogSave, FKey(), TEXT("final") },
+			FlowKey(8.4, EKeys::Down),                        // QUIT
+			FlowKey(8.8, EKeys::Enter),                       // first press only arms it
+			FlowShot(9.4, TEXT("flow_21_quit_armed")),
+			FlowKey(9.8, EKeys::Enter),                       // second press exits through the real quit path
+			{ 12.0, EApexFlowAct::Quit, FKey(), TEXT("") },   // fallback if the confirm did not quit
+		};
+		return Steps;
+	}
+}
+
+void AApexMenuGameMode::TickFlowTest()
+{
+	if (!MenuWidget.IsValid())
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (FlowClock < 0.0)
+	{
+		FlowClock = Now;
+	}
+	if (FlowKeyUpAt > 0.0 && Now >= FlowKeyUpAt)
+	{
+		ApexMenu::InjectKey(FlowHeldKey, false);
+		FlowKeyUpAt = -1.0;
+	}
+
+	const TArray<FApexFlowStep>& Steps = FlowVisit == 0 ? FlowBootSteps() : FlowReturnSteps();
+	UApexGameInstance* GI = UApexGameInstance::Get(this);
+	while (Steps.IsValidIndex(FlowStepIndex) && Now - FlowClock >= Steps[FlowStepIndex].At)
+	{
+		const FApexFlowStep& Step = Steps[FlowStepIndex++];
+		FKey Key = Step.Key;
+		switch (Step.Act)
+		{
+		case EApexFlowAct::Shot:
+		{
+			const FString File = FString::Printf(TEXT("%s.png"), Step.Name);
+			FScreenshotRequest::RequestScreenshot(File, /*bShowUI=*/true, /*bAddFilenameSuffix=*/false);
+			UE_LOG(LogApex, Display, TEXT("ApexFlow: shot %s (screen %s, credits %d)"), *File, ApexMenu::ScreenName(MenuWidget->GetScreen()), GI ? GI->GetCredits() : -1);
+			break;
+		}
+		case EApexFlowAct::TrackKey:
+			Key = (GI && GI->GetSelectedTrack() != FlowTrack) ? EKeys::D : FKey();
+			break;
+		case EApexFlowAct::LogSave:
+			UE_LOG(LogApex, Display, TEXT("ApexFlow: save (%s): %s"), Step.Name, GI ? *GI->DescribeSave() : TEXT("-"));
+			break;
+		case EApexFlowAct::Quit:
+			UE_LOG(LogApex, Display, TEXT("ApexFlow: done"));
+			QuitGame();
+			return;
+		default:
+			break;
+		}
+		if (Key.IsValid())
+		{
+			if (FlowKeyUpAt > 0.0)
+			{
+				ApexMenu::InjectKey(FlowHeldKey, false);
+			}
+			ApexMenu::InjectKey(Key, true);
+			FlowHeldKey = Key;
+			FlowKeyUpAt = Now + 0.08;
+			UE_LOG(LogApex, Display, TEXT("ApexFlow: press %s (screen %s)"), *Key.ToString(), ApexMenu::ScreenName(MenuWidget->GetScreen()));
 		}
 	}
 }

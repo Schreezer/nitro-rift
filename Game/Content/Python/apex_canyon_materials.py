@@ -1,0 +1,724 @@
+"""NITRO RIFT Solar Canyon kit materials: environment/canyon/{cliffs, formations, boulders, flora, mesas, ground}.
+
+Called by apex_setup.main() after the city kit / road detail materials (main() returns the number of errors). Safe to
+re-run. Standalone: -run=pythonscript -script=<this file> -AllowCommandletRendering (borrows apex_setup's graph helpers
+through apex_world_materials; the slot binder is not re-run, MI names do not change).
+
+Spec: assets-src/environment/canyon/materials/README.md + materials.json (API 1.2) and the canyon contract in
+assets-src/CONVENTIONS.md. The sky slot (M_Canyon_Sky) belongs to the canyon lighting pass and is not built here.
+
+Masters (/Game/NeonApex/Materials/World):
+  M_Canyon_RockMaster     opaque, world-space normal ("Tangent Space Normal" off). World-Z strata (12 m period, contract
+                          bands, T_Canyon_Strata_BC) sampled with three world projections (X, Y and a fixed-U Z sample
+                          for treads / tops / undersides), smooth world-XY band warp (T_Canyon_StrataWarp_M, faded out
+                          over the first metre above z 0), per-band roughness, triplanar 4 m sandstone detail (albedo
+                          modulation + normal), 48 m macro tone, desert varnish curtains (T_Canyon_Varnish_M, same
+                          projection, steep faces only, x vertex colour R), sand on up-facing faces (normal-Z ramp +
+                          breakup + crevices first, gated by the true face normal so it stops at ledge lips, x vertex
+                          colour G) with a bombed top projection. Everything is world space, so rotated / mirrored /
+                          separately placed pieces line up. 21 texture samples (the README's full graph is 36: strata
+                          normal + ORM and the detail ORM are dropped, roughness comes from the band table).
+                          Strata rows are sampled away from the 12 m wrap seam (SampleGrad with the continuous
+                          coordinate's gradients), so meshes standing on z = 0 / 12 m show no pale cream foot line
+                          (boulders MANIFEST "known issue").
+  M_Canyon_SandMaster     opaque, world-space normal: bombed top projection + X/Y side samples of T_Canyon_Sand_*,
+                          macro tone + patch tint (T_Canyon_SandRock_Blend_M), optional UV0 dune-ripple detail normal
+                          faded out on slip faces (ground group: MI_Canyon_Sand_Dune request).
+  M_Canyon_FoliageMaster  masked (clip 0.4), two-sided, Two Sided Foliage: T_Canyon_Foliage_BC (A = mask) / N / ORM, edge-on
+                          fade of the cards, gentle wind from the flora vertex colours (R sway, G phase, B flutter) scaled
+                          by MPC WindStrength.
+  Reused: M_Apex_KitSurface (city kit) for the opaque cactus / dead-wood slots, M_Apex_RoadDecal (road detail) for the
+  canyon mesh decals.
+
+MIs (the names UApexAssetRegistry / apex_bind_slots.py look up: MI_W_<group>__<slot> first, then MI_W_<slot>):
+  MI_W_Canyon_Rock, MI_W_environment_canyon_cliffs__Canyon_Rock (stronger varnish, cliffs MANIFEST),
+  MI_W_Canyon_RockDetail (no sand, varnish 0.5, stronger detail), MI_W_Canyon_Sand,
+  MI_W_environment_canyon_ground__Canyon_Sand (dune ripple normal), MI_W_Canyon_Foliage, MI_W_Canyon_Cactus,
+  MI_W_Canyon_DeadWood, MI_W_Canyon_Decal (sand drift atlas) + MI_W_Canyon_DecalMud (mud atlas, for the C++ placement
+  to override on SM_Canyon_Decal_Mud*), MI_W_Canyon_RockFar (cheap variant for the far horizon band: no sand, no
+  detail normal; set by the C++ placement on far instances).
+
+The last step logs "[apex_canyon] coverage <group>: N slots, 0 unbound" per imported canyon group (sky excluded).
+"""
+
+import traceback
+
+import unreal
+
+PREFIX = "[apex_canyon]"
+MEL = unreal.MaterialEditingLibrary
+EAL = unreal.EditorAssetLibrary
+
+CANYON_PREFIX = "environment_canyon_"
+SKIP_GROUPS = ("environment_canyon_sky",)   # canyon lighting pass
+CLIFFS = "environment_canyon_cliffs"
+GROUND = "environment_canyon_ground"
+
+AWM = None
+ERRORS = []
+WARNINGS = []
+
+ROCK = "M_Canyon_RockMaster"
+SAND = "M_Canyon_SandMaster"
+FOLIAGE = "M_Canyon_FoliageMaster"
+KIT_SURFACE = "M_Apex_KitSurface"
+ROAD_DECAL = "M_Apex_RoadDecal"
+
+ENGINE_WHITE = "/Engine/EngineResources/WhiteSquareTexture"
+ENGINE_GREY = "/Engine/EngineResources/Black"   # never sampled for colour; only a type-correct placeholder
+ENGINE_FLAT_N = "/Engine/EngineMaterials/DefaultNormal"
+
+
+def log(msg):
+    unreal.log("{} {}".format(PREFIX, msg))
+
+
+def warn(msg):
+    WARNINGS.append(msg)
+    unreal.log_warning("{} WARNING: {}".format(PREFIX, msg))
+
+
+def error(msg):
+    ERRORS.append(msg)
+    unreal.log_error("{} ERROR: {}".format(PREFIX, msg))
+
+
+def _bind_helpers():
+    global AWM
+    import apex_world_materials as awm
+    if getattr(awm, "S", None) is None:
+        import apex_setup  # imported as a module: its main() does not run
+        awm.S = apex_setup
+    AWM = awm
+    return awm
+
+
+# ----------------------------------------------------------------------------------------- HLSL: rock
+
+# x = detail luminance, y = sand amount, z = strata warp (cm), w = Wn (the one StrataWarp sample, -1..1).
+ROCK_TERMS_HLSL = r"""
+// Perf: weak projections are skipped with [branch]; samples inside branches use explicit gradients.
+float3 N = normalize(Nws);
+float3 P = WP;
+float z0 = P.z + StrataOffsetZ;
+float wn = (Warp.Sample(WarpSampler, P.xy / StrataWarpTile).r - 0.5) * 2.0;
+float warp = wn * StrataWarp * smoothstep(0.0, max(StrataWarpGroundFade, 1.0), z0);
+float3 wd = pow(abs(N), TriplanarSharpness);
+wd /= max(wd.x + wd.y + wd.z, 1e-5);
+float2 dx = float2(P.y + wn * DetailOffset, -P.z) / DetailTile;
+float2 dy = float2(P.x + wn * DetailOffset, -P.z) / DetailTile;
+float2 dz = P.xy / DetailTile;
+float2 gdx0 = ddx(dx), gdx1 = ddy(dx), gdy0 = ddx(dy), gdy1 = ddy(dy), gdz0 = ddx(dz), gdz1 = ddy(dz);
+float3 dbc = float3(0.0, 0.0, 0.0);
+[branch] if (wd.x > 0.02) { dbc += DetailBC.SampleGrad(DetailBCSampler, dx, gdx0, gdx1).rgb * wd.x; }
+[branch] if (wd.y > 0.02) { dbc += DetailBC.SampleGrad(DetailBCSampler, dy, gdy0, gdy1).rgb * wd.y; }
+[branch] if (wd.z > 0.02) { dbc += DetailBC.SampleGrad(DetailBCSampler, dz, gdz0, gdz1).rgb * wd.z; }
+dbc /= max(dot(wd, float3(wd.x > 0.02, wd.y > 0.02, wd.z > 0.02)), 1e-4);
+float lum = dot(dbc, float3(0.2126, 0.7152, 0.0722));
+float3 fn = cross(ddy(P), ddx(P));
+fn = fn / max(length(fn), 1e-6);
+fn *= (dot(fn, N) < 0.0) ? -1.0 : 1.0;
+float gz = min(N.z, fn.z + SandTrueNormalMargin);
+float gate = smoothstep(SandGateMin, SandGateMax, gz) * VC.g * SandAmount;
+float s = 0.0;
+float2 bu = P.xy / SandBreakupTile;
+float2 gb0 = ddx(bu), gb1 = ddy(bu);
+[branch] if (gate > 0.001)
+{
+    float b = BlendM.SampleGrad(BlendMSampler, bu, gb0, gb1).r;
+    s = smoothstep(SandNzMin, SandNzMax, N.z + (b - 0.5) * 2.0 * SandBreakup);
+    s = saturate((s + (0.5 - lum / (2.0 * DetailLumMean)) * SandHeightInfluence - 0.5) * SandSharpness + 0.5) * gate;
+}
+return float4(lum, saturate(s), warp, wn);
+"""
+
+# rgb = albedo, a = roughness.
+ROCK_COLOR_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float per = max(StrataPeriod, 1.0);
+float z0 = P.z + StrataOffsetZ;
+float warp = T.z;
+float an = abs(N.z);
+float zz = (z0 + warp) / per;
+float zt = (z0 + warp * (1.0 - smoothstep(FlatMin, FlatMax, an)) - TopBias * sign(N.z)) / per;
+// Rows are read away from the 12 m wrap seam (its softening put a pale line on every foot at z = 0 / 12 m); the
+// gradients come from the continuous coordinate, so the seam never picks a wrong mip.
+float fz = clamp(frac(zz), 0.0045, 0.9955);
+float ft = clamp(frac(zt), 0.0045, 0.9955);
+float tu = max(StrataTileU, 1.0);
+float2 cx = float2(P.y / tu, -zz);
+float2 cy = float2(P.x / tu, -zz);
+float2 gxX = ddx(cx); float2 gyX = ddy(cx);
+float2 gxY = ddx(cy); float2 gyY = ddy(cy);
+float2 gxZ = float2(0.0, ddx(-zt)); float2 gyZ = float2(0.0, ddy(-zt));
+float vtu = max(VarnishTileU, 1.0);
+float2 vcx = float2((P.y + T.w * VarnishOffset) / vtu, -zz);
+float2 vcy = float2((P.x + T.w * VarnishOffset) / vtu, -zz);
+float2 gvx0 = ddx(vcx), gvx1 = ddy(vcx), gvy0 = ddx(vcy), gvy1 = ddy(vcy);
+float3 w = pow(abs(N), StrataBlendSharpness);
+w /= max(w.x + w.y + w.z, 1e-5);
+float3 sbc = float3(0.0, 0.0, 0.0);
+float var = 0.0;
+float wsum = 0.0;
+// Varnish streaks only matter on walls (faded out above |N.z| 0.45-0.8), so the top projection skips it.
+[branch] if (w.x > 0.02)
+{
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, 1.0 - fz), gxX, gyX).rgb * w.x;
+    var += Varnish.SampleGrad(VarnishSampler, float2(vcx.x, 1.0 - fz), gvx0, gvx1).r * w.x;
+    wsum += w.x;
+}
+[branch] if (w.y > 0.02)
+{
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, 1.0 - fz), gxY, gyY).rgb * w.y;
+    var += Varnish.SampleGrad(VarnishSampler, float2(vcy.x, 1.0 - fz), gvy0, gvy1).r * w.y;
+    wsum += w.y;
+}
+[branch] if (w.z > 0.02)
+{
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(StrataTopU, 1.0 - ft), gxZ, gyZ).rgb * w.z;
+    wsum += w.z;
+}
+sbc /= max(wsum, 1e-4);
+var /= max(wsum, 1e-4);
+// Per-band roughness (materials.json strata table): rust, dark rust, cream, ochre, purple-grey, cream cap.
+float bz = fz * 12.0;
+float rough = bz < 3.0 ? 0.86 : (bz < 4.0 ? 0.80 : (bz < 7.0 ? 0.91 : (bz < 8.0 ? 0.84 : (bz < 11.0 ? 0.76 : 0.89))));
+float lum = T.x;
+float dl = lum / max(DetailLumMean, 1e-3) - 1.0;
+float3 alb = sbc * (1.0 + dl * DetailAlbedoStrength);
+rough = saturate(rough - dl * 0.08 + RoughnessOffset);
+float m = BlendM.Sample(BlendMSampler, float2(P.x + P.y, P.z + P.y) / MacroTile).g;
+alb *= 1.0 + (m - 0.5) * 2.0 * MacroStrength;
+float wall = 1.0 - smoothstep(0.45, 0.8, an);
+float v = saturate(var * wall * VC.r * VarnishStrength);
+float3 vc = lerp(VarnishColor, alb * VarnishDarken, 0.35);
+alb = lerp(alb, vc, v);
+rough = lerp(rough, VarnishRoughness, v);
+float s = T.y;
+float a = radians(SandBombRotation);
+float2 u1 = P.xy / SandTile;
+float2 u2 = float2(P.x * cos(a) - P.y * sin(a), P.x * sin(a) + P.y * cos(a)) / (SandTile * SandBombScale) + float2(0.37, 0.61);
+float2 ub = P.xy / SandBombTile;
+float2 g10 = ddx(u1), g11 = ddy(u1), g20 = ddx(u2), g21 = ddy(u2), gb0 = ddx(ub), gb1 = ddy(ub);
+[branch] if (s > 0.001)
+{
+    float bomb = smoothstep(0.3, 0.7, BlendM.SampleGrad(BlendMSampler, ub, gb0, gb1).b);
+    float3 sand = lerp(SandBC.SampleGrad(SandBCSampler, u1, g10, g11).rgb, SandBC.SampleGrad(SandBCSampler, u2, g20, g21).rgb, bomb) * SandTint;
+    alb = lerp(alb, sand, s);
+    rough = lerp(rough, SandRoughness, s);
+}
+alb = lerp(dot(alb, float3(0.2126, 0.7152, 0.0722)).xxx, alb, Saturation);
+return float4(max(alb * Tint, 0.0), saturate(rough));
+"""
+
+# World-space normal (Tangent Space Normal is off on the master).
+ROCK_NORMAL_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float wn = T.w;
+float3 wd = pow(abs(N), TriplanarSharpness);
+wd /= max(wd.x + wd.y + wd.z, 1e-5);
+float2 dx = float2(P.y + wn * DetailOffset, -P.z) / DetailTile;
+float2 dy = float2(P.x + wn * DetailOffset, -P.z) / DetailTile;
+float2 dz = P.xy / DetailTile;
+float2 gdx0 = ddx(dx), gdx1 = ddy(dx), gdy0 = ddx(dy), gdy1 = ddy(dy), gdz0 = ddx(dz), gdz1 = ddy(dz);
+// perturbation = tx * dir(U) + ty * dir(V) per projection (materials.json)
+float3 pd = float3(0.0, 0.0, 0.0);
+[branch] if (wd.x > 0.02)
+{
+    float2 nx = DetailN.SampleGrad(DetailNSampler, dx, gdx0, gdx1).xy * 2.0 - 1.0;
+    pd += wd.x * (nx.x * float3(0.0, 1.0, 0.0) + nx.y * float3(0.0, 0.0, -1.0));
+}
+[branch] if (wd.y > 0.02)
+{
+    float2 ny = DetailN.SampleGrad(DetailNSampler, dy, gdy0, gdy1).xy * 2.0 - 1.0;
+    pd += wd.y * (ny.x * float3(1.0, 0.0, 0.0) + ny.y * float3(0.0, 0.0, -1.0));
+}
+[branch] if (wd.z > 0.02)
+{
+    float2 nz = DetailN.SampleGrad(DetailNSampler, dz, gdz0, gdz1).xy * 2.0 - 1.0;
+    pd += wd.z * (nz.x * float3(1.0, 0.0, 0.0) + nz.y * float3(0.0, 1.0, 0.0));
+}
+// Strata relief (T_Canyon_Strata_N) on the two wall projections, same UVs as the strata colour.
+float per = max(StrataPeriod, 1.0);
+float tu = max(StrataTileU, 1.0);
+float zz = (P.z + StrataOffsetZ + T.z) / per;
+float fz = clamp(frac(zz), 0.0045, 0.9955);
+float2 cx = float2(P.y / tu, -zz);
+float2 cy = float2(P.x / tu, -zz);
+float2 gcx0 = ddx(cx), gcx1 = ddy(cx), gcy0 = ddx(cy), gcy1 = ddy(cy);
+float3 sw = pow(abs(N), 2.0);
+sw /= max(sw.x + sw.y + sw.z, 1e-5);
+float3 ps = float3(0.0, 0.0, 0.0);
+[branch] if (sw.x > 0.02)
+{
+    float2 sx = StrataN.SampleGrad(StrataNSampler, float2(cx.x, 1.0 - fz), gcx0, gcx1).xy * 2.0 - 1.0;
+    ps += sw.x * (sx.x * float3(0.0, 1.0, 0.0) + sx.y * float3(0.0, 0.0, -1.0));
+}
+[branch] if (sw.y > 0.02)
+{
+    float2 sy = StrataN.SampleGrad(StrataNSampler, float2(cy.x, 1.0 - fz), gcy0, gcy1).xy * 2.0 - 1.0;
+    ps += sw.y * (sy.x * float3(1.0, 0.0, 0.0) + sy.y * float3(0.0, 0.0, -1.0));
+}
+float3 rockN = normalize(N + StrataNormalStrength * ps + DetailNormalStrength * pd);
+float s = T.y;
+float a = radians(SandBombRotation);
+float ca = cos(a);
+float sa = sin(a);
+float2 u1 = P.xy / SandTile;
+float2 u2 = float2(P.x * ca - P.y * sa, P.x * sa + P.y * ca) / (SandTile * SandBombScale) + float2(0.37, 0.61);
+float2 ub = P.xy / SandBombTile;
+float2 g10 = ddx(u1), g11 = ddy(u1), g20 = ddx(u2), g21 = ddy(u2), gb0 = ddx(ub), gb1 = ddy(ub);
+float3 outN = rockN;
+[branch] if (s > 0.001)
+{
+    float bomb = smoothstep(0.3, 0.7, BlendM.SampleGrad(BlendMSampler, ub, gb0, gb1).b);
+    float2 t1 = SandN.SampleGrad(SandNSampler, u1, g10, g11).xy * 2.0 - 1.0;
+    float2 t2 = SandN.SampleGrad(SandNSampler, u2, g20, g21).xy * 2.0 - 1.0;
+    float2 tb = float2(t2.x * ca + t2.y * sa, t2.y * ca - t2.x * sa);
+    float2 ts = lerp(t1, tb, bomb) * SandNormalStrength;
+    float3 sandN = normalize(N + float3(ts, 0.0));
+    outN = normalize(lerp(rockN, sandN, s));
+}
+return outN;
+"""
+
+# ----------------------------------------------------------------------------------------- HLSL: sand
+
+SAND_COLOR_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float3 w = pow(abs(N), 8.0);
+w /= max(w.x + w.y + w.z, 1e-5);
+float a = radians(SandBombRotation);
+float2 u1 = P.xy / SandTile;
+float2 u2 = float2(P.x * cos(a) - P.y * sin(a), P.x * sin(a) + P.y * cos(a)) / (SandTile * SandBombScale) + float2(0.37, 0.61);
+float bomb = smoothstep(0.3, 0.7, BlendM.Sample(BlendMSampler, P.xy / SandBombTile).b);
+float4 top = lerp(SandBC.Sample(SandBCSampler, u1), SandBC.Sample(SandBCSampler, u2), bomb);
+float3 c = top.rgb * w.z
+         + SandBC.Sample(SandBCSampler, float2(P.y, -P.z) / SandTile).rgb * w.x
+         + SandBC.Sample(SandBCSampler, float2(P.x, -P.z) / SandTile).rgb * w.y;
+float m = BlendM.Sample(BlendMSampler, P.xy / MacroTile).g;
+c *= 1.0 + (m - 0.5) * MacroStrength;
+float pt = BlendM.Sample(BlendMSampler, P.xy / PatchTile).b;
+c = lerp(c, c * PatchTint, pt * PatchStrength);
+return float4(max(c * Tint, 0.0), saturate(Roughness));
+"""
+
+SAND_NORMAL_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float3 w = pow(abs(N), 8.0);
+w /= max(w.x + w.y + w.z, 1e-5);
+float a = radians(SandBombRotation);
+float ca = cos(a);
+float sa = sin(a);
+float2 u1 = P.xy / SandTile;
+float2 u2 = float2(P.x * ca - P.y * sa, P.x * sa + P.y * ca) / (SandTile * SandBombScale) + float2(0.37, 0.61);
+float bomb = smoothstep(0.3, 0.7, BlendM.Sample(BlendMSampler, P.xy / SandBombTile).b);
+float2 t1 = SandN.Sample(SandNSampler, u1).xy * 2.0 - 1.0;
+float2 t2 = SandN.Sample(SandNSampler, u2).xy * 2.0 - 1.0;
+float2 tb = float2(t2.x * ca + t2.y * sa, t2.y * ca - t2.x * sa);
+float2 tz = lerp(t1, tb, bomb);
+float2 tx = SandN.Sample(SandNSampler, float2(P.y, -P.z) / SandTile).xy * 2.0 - 1.0;
+float2 ty = SandN.Sample(SandNSampler, float2(P.x, -P.z) / SandTile).xy * 2.0 - 1.0;
+float3 pd = w.z * float3(tz, 0.0)
+          + w.x * (tx.x * float3(0.0, 1.0, 0.0) + tx.y * float3(0.0, 0.0, -1.0))
+          + w.y * (ty.x * float3(1.0, 0.0, 0.0) + ty.y * float3(0.0, 0.0, -1.0));
+float3 n = normalize(N + pd * RippleNormalStrength);
+// Optional dune ripple detail on UV0 (1 UV = 4 m, U downwind), faded out on slip faces steeper than ~25 deg.
+float2 dr = DuneN.Sample(DuneNSampler, UV).xy * 2.0 - 1.0;
+float dk = DuneNormalStrength * smoothstep(0.86, 0.93, N.z);
+float3 Tw = normalize(TangentWS);
+float3 Bw = normalize(cross(N, Tw));
+n = normalize(n + (Tw * dr.x + Bw * dr.y) * dk);
+return n;
+"""
+
+# ----------------------------------------------------------------------------------------- HLSL: foliage
+
+FOL_BASE_HLSL = "return BC.rgb * lerp(float3(1.0, 1.0, 1.0), Tint, TintAmount);"
+FOL_MASK_HLSL = r"""
+// Cards seen edge-on fade out instead of reading as slivers (flora MANIFEST).
+float f = abs(dot(normalize(V), normalize(Nws)));
+float fade = lerp(1.0, smoothstep(EdgeFadeMin, EdgeFadeMax, f), EdgeFade);
+return BC.a * fade;
+"""
+FOL_SSS_HLSL = "return BC.rgb * SubsurfaceColor * SubsurfaceAmount;"
+FOL_ROUGH_HLSL = "return saturate(ORM.g * Roughness);"
+FOL_AO_HLSL = "return lerp(1.0, ORM.r, AOAmount);"
+FOL_WPO_HLSL = r"""
+// Flora vertex colour: R = sway weight (0 at the root), G = phase, B = flutter (cards). Pivot-free sway.
+float ph = VC.g * 6.2831853 + dot(OP.xy, float2(0.0013, 0.0017));
+float k = Wind * WindAmount;
+float sway = sin(Time * SwaySpeed + ph) * 0.7 + sin(Time * SwaySpeed * 2.3 + ph * 1.7) * 0.3;
+float3 dir = normalize(float3(WindDir.xy, 0.0) + 1e-4);
+float3 o = dir * (VC.r * sway * SwayAmp * k);
+o += normalize(Nws) * (VC.b * sin(Time * FlutterSpeed + VC.g * 31.0) * FlutterAmp * k);
+return o;
+"""
+
+
+# ----------------------------------------------------------------------------------------- graph helpers
+
+def tex_object(w, param, candidates, fallback_path):
+    """TextureObjectParameter for a Custom node (sampled as <Pin>.Sample(<Pin>Sampler, uv)). Records its sampler type."""
+    name, tex = w.ctx.imported.first_texture(candidates)
+    if tex is None:
+        tex = unreal.load_asset(fallback_path)
+        msg = "{}: no texture for {} (tried {}); engine fallback".format(w.mat.get_name(), param, ", ".join(candidates))
+        if any(c in PENDING_GROUP_TEXTURES for c in candidates):
+            log(msg + " (its group is not imported yet)")
+        else:
+            AWM.missing(w.ctx, msg)
+    x, y = w.pos(4)
+    node = w.g.expr(unreal.MaterialExpressionTextureObjectParameter, x, y)
+    node.set_editor_property("parameter_name", param)
+    node.set_editor_property("group", AWM.PARAM_GROUP)
+    st = None
+    if tex is not None:
+        node.set_editor_property("texture", tex)
+        st = AWM.sampler_for(tex)
+        if st is not None:
+            AWM.S.set_prop(node, "sampler_type", st, required=False)
+    w.tex_params[param] = st
+    return node
+
+
+def world_space_normal(mat):
+    AWM.S.set_prop(mat, "tangent_space_normal", False, required=False)  # UE-API-CHECK: bTangentSpaceNormal
+
+
+def split_rgb_a(w, src):
+    """(rgb, a) component masks of a float4 Custom output."""
+    rgb = w.g.expr(unreal.MaterialExpressionComponentMask, *w.pos(0), r=True, g=True, b=True, a=False)
+    w.link_any(src, rgb, ("", "Input"))
+    alpha = w.g.expr(unreal.MaterialExpressionComponentMask, *w.pos(0), r=False, g=False, b=False, a=True)
+    w.link_any(src, alpha, ("", "Input"))
+    return rgb, alpha
+
+
+def p(w, name, default):
+    return (name, w.scalar(name, default))
+
+
+# ----------------------------------------------------------------------------------------- masters
+
+def build_rock(ctx, mat, w):
+    AWM.configure_world(mat, blend="opaque", shading="lit", nanite=True)
+    world_space_normal(mat)
+    AWM.S.set_prop(mat, "used_with_static_lighting", False, required=False)
+    wp, nws, vc = w.wp(), w.vnormal(), w.vcolor()
+    t_warp = tex_object(w, "StrataWarp_M", ("T_Canyon_StrataWarp_M",), ENGINE_GREY)
+    t_dbc = tex_object(w, "DetailBC", ("T_Canyon_RockDetail_BC",), ENGINE_WHITE)
+    t_dn = tex_object(w, "DetailN", ("T_Canyon_RockDetail_N",), ENGINE_FLAT_N)
+    t_blend = tex_object(w, "BlendM", ("T_Canyon_SandRock_Blend_M",), ENGINE_GREY)
+    t_sbc = tex_object(w, "StrataBC", ("T_Canyon_Strata_BC",), ENGINE_WHITE)
+    t_var = tex_object(w, "VarnishM", ("T_Canyon_Varnish_M",), ENGINE_GREY)
+    t_sand = tex_object(w, "SandBC", ("T_Canyon_Sand_BC",), ENGINE_WHITE)
+    t_sandn = tex_object(w, "SandN", ("T_Canyon_Sand_N",), ENGINE_FLAT_N)
+
+    t_strn = tex_object(w, "StrataN", ("T_Canyon_Strata_N",), ENGINE_FLAT_N)
+    offz = w.scalar("StrataOffsetZ", 0.0)
+    period = w.scalar("StrataPeriod", 1200.0)
+    tile_u = w.scalar("StrataTileU", 4200.0)
+    doff = w.scalar("DetailOffset", 100.0)
+    dtile = w.scalar("DetailTile", 400.0)
+    tsharp = w.scalar("TriplanarSharpness", 3.0)
+    lummean = w.scalar("DetailLumMean", 0.2902)
+    sand_tile = w.scalar("SandTile", 400.0)
+    bomb_tile = w.scalar("SandBombTile", 1300.0)
+    bomb_rot = w.scalar("SandBombRotation", 8.0)
+    bomb_scale = w.scalar("SandBombScale", 1.0)
+
+    terms = w.custom("CanyonRockTerms", ROCK_TERMS_HLSL, [
+        ("WP", wp), ("Nws", nws), ("VC", vc), ("Warp", t_warp), ("DetailBC", t_dbc), ("BlendM", t_blend),
+        ("StrataOffsetZ", offz), p(w, "StrataWarp", 35.0), p(w, "StrataWarpTile", 4800.0),
+        p(w, "StrataWarpGroundFade", 100.0), ("DetailTile", dtile), ("DetailOffset", doff), ("TriplanarSharpness", tsharp),
+        ("DetailLumMean", lummean), p(w, "SandNzMin", 0.68), p(w, "SandNzMax", 0.92), p(w, "SandBreakup", 0.22),
+        p(w, "SandBreakupTile", 1600.0), p(w, "SandHeightInfluence", 0.4), p(w, "SandSharpness", 1.7),
+        p(w, "SandGateMin", 0.55), p(w, "SandGateMax", 0.75), p(w, "SandTrueNormalMargin", 0.12),
+        p(w, "SandAmount", 1.0)], 4, col=3)
+    color = w.custom("CanyonRockColor", ROCK_COLOR_HLSL, [
+        ("WP", wp), ("Nws", nws), ("VC", vc), ("T", terms), ("StrataBC", t_sbc), ("Varnish", t_var),
+        ("BlendM", t_blend), ("SandBC", t_sand),
+        ("StrataPeriod", period), ("StrataTileU", tile_u), ("StrataOffsetZ", offz), p(w, "StrataBlendSharpness", 2.0),
+        p(w, "StrataTopU", 0.2777), p(w, "VarnishTileU", 3400.0), p(w, "VarnishOffset", 150.0), ("FlatMin", w.scalar("StrataTopFlatNzMin", 0.8)),
+        ("FlatMax", w.scalar("StrataTopFlatNzMax", 0.97)), ("TopBias", w.scalar("StrataTopBias", 5.0)),
+        p(w, "DetailAlbedoStrength", 0.55), ("DetailLumMean", lummean), p(w, "RoughnessOffset", 0.0),
+        p(w, "MacroTile", 4800.0), p(w, "MacroStrength", 0.12), p(w, "VarnishStrength", 0.9),
+        ("VarnishColor", w.vector("VarnishColor", (0x2B / 255.0, 0x1B / 255.0, 0x15 / 255.0))),
+        p(w, "VarnishDarken", 0.25), p(w, "VarnishRoughness", 0.58),
+        ("SandTile", sand_tile), ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot),
+        ("SandBombScale", bomb_scale), ("SandTint", w.vector("SandTint", (1.0, 1.0, 1.0))),
+        p(w, "SandRoughness", 0.9), ("Tint", w.vector("Tint", (1.0, 1.0, 1.0))), p(w, "Saturation", 1.0)], 4, col=1)
+    normal = w.custom("CanyonRockNormal", ROCK_NORMAL_HLSL, [
+        ("WP", wp), ("Nws", nws), ("T", terms), ("DetailN", t_dn), ("SandN", t_sandn), ("BlendM", t_blend),
+        ("StrataN", t_strn), ("StrataPeriod", period), ("StrataTileU", tile_u), ("StrataOffsetZ", offz),
+        p(w, "StrataNormalStrength", 1.0), ("DetailOffset", doff),
+        ("DetailTile", dtile), ("TriplanarSharpness", tsharp), p(w, "DetailNormalStrength", 1.5),
+        ("SandTile", sand_tile), ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot),
+        ("SandBombScale", bomb_scale), p(w, "SandNormalStrength", 1.0)], 3, col=1)
+    mask, rmask = split_rgb_a(w, color)
+    w.out(mask, "MP_BASE_COLOR")
+    w.out(rmask, "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.35), "MP_SPECULAR")
+    w.out(w.scalar("Metallic", 0.0), "MP_METALLIC")
+    w.out(normal, "MP_NORMAL")
+
+
+def build_sand(ctx, mat, w):
+    AWM.configure_world(mat, blend="opaque", shading="lit", nanite=True)
+    world_space_normal(mat)
+    wp, nws = w.wp(), w.vnormal()
+    t_sand = tex_object(w, "SandBC", ("T_Canyon_Sand_BC",), ENGINE_WHITE)
+    t_sandn = tex_object(w, "SandN", ("T_Canyon_Sand_N",), ENGINE_FLAT_N)
+    t_blend = tex_object(w, "BlendM", ("T_Canyon_SandRock_Blend_M",), ENGINE_GREY)
+    t_dune = tex_object(w, "DuneN", ("T_Canyon_DuneRipple_N",), ENGINE_FLAT_N)
+    sand_tile = w.scalar("SandTile", 400.0)
+    bomb_tile = w.scalar("SandBombTile", 1300.0)
+    bomb_rot = w.scalar("SandBombRotation", 8.0)
+    bomb_scale = w.scalar("SandBombScale", 1.0)
+    color = w.custom("CanyonSandColor", SAND_COLOR_HLSL, [
+        ("WP", wp), ("Nws", nws), ("SandBC", t_sand), ("BlendM", t_blend), ("SandTile", sand_tile),
+        ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot), ("SandBombScale", bomb_scale),
+        p(w, "MacroTile", 4000.0), p(w, "MacroStrength", 0.34), p(w, "PatchTile", 800.0),
+        ("PatchTint", w.vector("PatchTint", (0.86, 0.74, 0.66))), p(w, "PatchStrength", 0.35),
+        p(w, "Roughness", 0.9), ("Tint", w.vector("Tint", (1.0, 1.0, 1.0)))], 4, col=1)
+    tangent = w.g.expr(unreal.MaterialExpressionVertexTangentWS, *w.pos(7))
+    normal = w.custom("CanyonSandNormal", SAND_NORMAL_HLSL, [
+        ("WP", wp), ("Nws", nws), ("UV", w.uv(0)), ("TangentWS", tangent), ("SandN", t_sandn), ("BlendM", t_blend),
+        ("DuneN", t_dune), ("SandTile", sand_tile), ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot),
+        ("SandBombScale", bomb_scale), p(w, "RippleNormalStrength", 1.0), p(w, "DuneNormalStrength", 0.0)], 3, col=1)
+    mask, rmask = split_rgb_a(w, color)
+    w.out(mask, "MP_BASE_COLOR")
+    w.out(rmask, "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.35), "MP_SPECULAR")
+    w.out(normal, "MP_NORMAL")
+
+
+def build_foliage(ctx, mat, w):
+    AWM.configure_world(mat, blend="masked", shading="lit", two_sided=True, nanite=True)
+    AWM.S.set_prop(mat, "shading_model", AWM.S.enum_value(unreal.MaterialShadingModel, "MSM_TWO_SIDED_FOLIAGE"))
+    AWM.S.set_prop(mat, "opacity_mask_clip_value", 0.4, required=False)
+    AWM.S.set_prop(mat, "tangent_space_normal", True, required=False)
+    uv = w.uv(0)
+    bc = w.tex("FoliageBC", ("T_Canyon_Foliage_BC",), uv, (0.43, 0.47, 0.28, 1.0))
+    nrm = w.tex("FoliageN", ("T_Canyon_Foliage_N",), uv, (0.0, 0.0, 1.0, 1.0))
+    orm = w.tex("FoliageORM", ("T_Canyon_Foliage_ORM",), uv, (1.0, 0.62, 0.0, 1.0))
+    cam = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
+    base = w.custom("FoliageBase", FOL_BASE_HLSL, [
+        ("BC", bc), ("Tint", w.vector("Tint", (1.0, 1.0, 1.0))), p(w, "TintAmount", 0.0)], 3, col=1)
+    maskv = w.custom("FoliageMask", FOL_MASK_HLSL, [
+        ("BC", bc), ("V", cam), ("Nws", w.vnormal()), p(w, "EdgeFade", 1.0), p(w, "EdgeFadeMin", 0.05),
+        p(w, "EdgeFadeMax", 0.3)], 1, col=1)
+    sss = w.custom("FoliageSSS", FOL_SSS_HLSL, [
+        ("BC", bc), ("SubsurfaceColor", w.vector("SubsurfaceColor", (0.8, 0.78, 0.5))),
+        p(w, "SubsurfaceAmount", 0.6)], 3, col=1)
+    rough = w.custom("FoliageRough", FOL_ROUGH_HLSL, [("ORM", orm), p(w, "Roughness", 1.0)], 1, col=1)
+    ao = w.custom("FoliageAO", FOL_AO_HLSL, [("ORM", orm), p(w, "AOAmount", 1.0)], 1, col=1)
+    opos = w.g.expr(unreal.MaterialExpressionObjectPositionWS, *w.pos(7))
+    wpo = w.custom("FoliageWind", FOL_WPO_HLSL, [
+        ("VC", w.vcolor()), ("OP", opos), ("Nws", w.vnormal()), ("Time", w.time()), ("Wind", w.mpc("WindStrength")),
+        p(w, "WindAmount", 1.0), p(w, "SwaySpeed", 1.3), p(w, "SwayAmp", 6.0), p(w, "FlutterSpeed", 7.0),
+        p(w, "FlutterAmp", 0.8), ("WindDir", w.vector("WindDir", (1.0, 0.35, 0.0)))], 3, col=1)
+    w.out(base, "MP_BASE_COLOR")
+    w.out(maskv, "MP_OPACITY_MASK")
+    w.out(sss, "MP_SUBSURFACE_COLOR")
+    w.out(rough, "MP_ROUGHNESS")
+    w.out(ao, "MP_AMBIENT_OCCLUSION")
+    w.out(w.custom("FoliageNormal", "return normalize(N.xyz);", [("N", nrm)], 3, col=1), "MP_NORMAL")
+    w.out(wpo, "MP_WORLD_POSITION_OFFSET")
+
+
+MASTERS = ((ROCK, build_rock), (SAND, build_sand), (FOLIAGE, build_foliage))
+REUSED = (KIT_SURFACE, ROAD_DECAL)
+
+
+def register_existing_master(ctx, name):
+    """ctx.masters entry for a master built earlier in this setup run (city kit / road detail scripts)."""
+    path = AWM.asset_obj_path(AWM.WORLD_DIR, name)
+    if not EAL.does_asset_exist(path.split(".")[0]):
+        return False
+    mat = EAL.load_asset(path)
+    if mat is None:
+        return False
+    tex = {}
+    try:
+        for pname in MEL.get_texture_parameter_names(mat):
+            st = None
+            try:
+                t = MEL.get_material_default_texture_parameter_value(mat, pname)
+                st = AWM.sampler_for(t) if t is not None else None
+            except Exception:  # noqa: BLE001
+                st = None
+            tex[str(pname)] = st
+    except Exception as exc:  # noqa: BLE001
+        warn("{}: texture parameter names unavailable ({})".format(name, exc))
+    switches = set()
+    try:
+        switches = set(str(s) for s in MEL.get_static_switch_parameter_names(mat))
+    except Exception as exc:  # noqa: BLE001
+        warn("{}: static switch names unavailable ({})".format(name, exc))
+    ctx.masters[name] = {"path": path, "tex": tex, "switches": switches}
+    return True
+
+
+# ----------------------------------------------------------------------------------------- MI specs
+
+ROCK_TEX = {"StrataBC": "T_Canyon_Strata_BC", "VarnishM": "T_Canyon_Varnish_M", "StrataWarp_M": "T_Canyon_StrataWarp_M",
+            "DetailBC": "T_Canyon_RockDetail_BC", "DetailN": "T_Canyon_RockDetail_N", "BlendM": "T_Canyon_SandRock_Blend_M",
+            "SandBC": "T_Canyon_Sand_BC", "SandN": "T_Canyon_Sand_N"}
+SAND_TEX = {"SandBC": "T_Canyon_Sand_BC", "SandN": "T_Canyon_Sand_N", "BlendM": "T_Canyon_SandRock_Blend_M"}
+
+
+def kit_surface(name, bc, n, orm, rough=1.0, color=(1.0, 1.0, 1.0), normal=1.0, req=None):
+    s = {"UVScale": 1.0, "BaseTexAmount": 1.0, "ORMAmount": 1.0, "Roughness": rough, "Metallic": 0.0,
+         "MetallicScale": 0.0, "AOAmount": 1.0, "Specular": 0.4, "EmissiveStrength": 0.0, "NeonResponse": 0.0,
+         "WetAmount": 0.0, "StreakAmount": 0.0, "MacroVariation": 0.0, "GrimeAmount": 0.0, "NormalStrength": normal,
+         "NormalUVScale": 1.0}
+    return AWM.mi(name, KIT_SURFACE, s, {"Color": color}, {"KitBC": bc, "KitN": n, "KitORM": orm}, {"UseKitE": False},
+                  req)
+
+
+# Textures of canyon groups still pending review (ground): a fallback for them is expected, not a warning.
+PENDING_GROUP_TEXTURES = ("T_Canyon_DuneRipple_N", "T_Canyon_DecalSand_BC", "T_Canyon_DecalMud_BC")
+
+
+def mi_specs():
+    m = AWM.mi
+    specs = [
+        m("MI_W_Canyon_Rock", ROCK, {}, None, dict(ROCK_TEX)),
+        # cliffs MANIFEST: "Previews use VarnishStrength 1.8 / VarnishDarken 0.08 ... suggested for the cliff MI in UE".
+        m(AWM.slot_mi_name("M_Canyon_Rock", CLIFFS), ROCK, {"VarnishStrength": 1.8, "VarnishDarken": 0.08}, None,
+          dict(ROCK_TEX)),
+        # Close-up trim (README): same strata colour, full detail, stronger normal, no sand, varnish 0.5.
+        m("MI_W_Canyon_RockDetail", ROCK, {"DetailAlbedoStrength": 0.9, "DetailNormalStrength": 1.5, "VarnishStrength": 0.5,
+                                           "SandAmount": 0.0}, None, dict(ROCK_TEX)),
+        # Far horizon band (C++ sets it on far instances): flatter detail, no sand.
+        m("MI_W_Canyon_RockFar", ROCK, {"DetailAlbedoStrength": 0.3, "DetailNormalStrength": 0.4, "SandAmount": 0.0,
+                                        "MacroStrength": 0.18, "VarnishStrength": 1.2,
+                                        "Saturation": 0.72}, None, dict(ROCK_TEX)),
+        m("MI_W_Canyon_Sand", SAND, {}, None, dict(SAND_TEX)),
+        m(AWM.slot_mi_name("M_Canyon_Sand", GROUND), SAND, {"DuneNormalStrength": 0.55}, None,
+          dict(SAND_TEX, DuneN="T_Canyon_DuneRipple_N")),
+        m("MI_W_Canyon_Foliage", FOLIAGE, {}, None,
+          {"FoliageBC": "T_Canyon_Foliage_BC", "FoliageN": "T_Canyon_Foliage_N", "FoliageORM": "T_Canyon_Foliage_ORM"}),
+        kit_surface("MI_W_Canyon_Cactus", "T_Canyon_Cactus_BC", "T_Canyon_Cactus_N", "T_Canyon_Cactus_ORM"),
+        kit_surface("MI_W_Canyon_DeadWood", "T_Canyon_DeadWood_BC", "T_Canyon_DeadWood_N", "T_Canyon_DeadWood_ORM"),
+        m("MI_W_Canyon_Decal", ROAD_DECAL, {"Opacity": 1.0, "RoughnessScale": 1.0}, None,
+          {"DecalBC": "T_Canyon_DecalSand_BC", "DecalN": "T_Canyon_DecalSand_N", "DecalORM": "T_Canyon_DecalSand_ORM"},
+          None, "tex:T_Canyon_DecalSand_BC"),
+        m("MI_W_Canyon_DecalMud", ROAD_DECAL, {"Opacity": 1.0, "RoughnessScale": 1.0}, None,
+          {"DecalBC": "T_Canyon_DecalMud_BC", "DecalN": "T_Canyon_DecalMud_N", "DecalORM": "T_Canyon_DecalMud_ORM"},
+          None, "tex:T_Canyon_DecalMud_BC"),
+    ]
+    return specs
+
+
+# ----------------------------------------------------------------------------------------- coverage
+
+def canyon_groups(ctx):
+    return sorted(g for g in ctx.imported.groups if g.startswith(CANYON_PREFIX) and g not in SKIP_GROUPS)
+
+
+def coverage(ctx):
+    total = 0
+    per = {}
+    for group, asset, slots in ctx.imported.mesh_slots():
+        if not group.startswith(CANYON_PREFIX) or group in SKIP_GROUPS:
+            continue
+        g = per.setdefault(group, {"slots": 0, "missing": {}})
+        for slot in slots:
+            g["slots"] += 1
+            if AWM.mi_exists(ctx, AWM.slot_mi_name(slot, group)) or AWM.mi_exists(ctx, AWM.slot_mi_name(slot)):
+                continue
+            g["missing"].setdefault(slot, []).append(asset)
+    for group in sorted(per):
+        g = per[group]
+        unbound = sum(len(v) for v in g["missing"].values())
+        total += unbound
+        log("coverage {}: {} slots, {} unbound".format(group, g["slots"], unbound))
+        for slot, assets in sorted(g["missing"].items()):
+            warn("UNBOUND {} {} -> {} (used by {}{})".format(group, slot, AWM.slot_mi_name(slot, group),
+                                                              ", ".join(assets[:3]),
+                                                              " +{}".format(len(assets) - 3) if len(assets) > 3 else ""))
+    return total
+
+
+# ----------------------------------------------------------------------------------------- entry point
+
+def main():
+    del ERRORS[:]
+    del WARNINGS[:]
+    try:
+        awm = _bind_helpers()
+    except Exception as exc:  # noqa: BLE001
+        error("helpers: {}\n{}".format(exc, traceback.format_exc()))
+        return len(ERRORS)
+    ctx = awm.Ctx()
+    groups = canyon_groups(ctx)
+    if not groups:
+        log("no canyon kit group imported; nothing to do")
+        return 0
+    log("canyon materials starting ({})".format(", ".join(groups)))
+    try:
+        ctx.mpc = EAL.load_asset("{}/{}".format(awm.WORLD_DIR, awm.MPC_NAME))
+    except Exception:  # noqa: BLE001
+        ctx.mpc = None
+    if ctx.mpc is None:
+        warn("MPC_ApexWorld missing: foliage wind uses its default strength")
+
+    for name in REUSED:
+        if not register_existing_master(ctx, name):
+            warn("{} not found (built by the city kit / road detail scripts); its canyon MIs are skipped".format(name))
+
+    for name, builder in MASTERS:
+        try:
+            if not awm.build_master(ctx, name, builder):
+                error("{} did not build cleanly".format(name))
+        except Exception as exc:  # noqa: BLE001
+            error("{}: {}\n{}".format(name, exc, traceback.format_exc()))
+
+    made = attempted = 0
+    for spec in mi_specs():
+        if spec["name"] == AWM.slot_mi_name("M_Canyon_Sand", GROUND) and GROUND not in ctx.imported.groups:
+            log("{}: skipped until {} is imported (MI_W_Canyon_Sand covers the slot meanwhile)".format(spec["name"], GROUND))
+            continue
+        if spec["parent"] not in ctx.masters:
+            warn("{}: parent {} unavailable; skipped".format(spec["name"], spec["parent"]))
+            continue
+        try:
+            res = awm.build_mi(ctx, spec)
+        except Exception as exc:  # noqa: BLE001
+            error("{}: {}\n{}".format(spec["name"], exc, traceback.format_exc()))
+            res = False
+        if res is None:
+            continue
+        attempted += 1
+        if res:
+            made += 1
+        else:
+            error("{} failed".format(spec["name"]))
+    log("canyon material instances: {}/{} saved".format(made, attempted))
+
+    try:
+        unbound = coverage(ctx)
+        log("coverage total: {} unbound canyon slot uses".format(unbound))
+        if unbound:
+            error("{} canyon material slot uses have no MI".format(unbound))
+    except Exception as exc:  # noqa: BLE001
+        warn("coverage report failed: {}".format(exc))
+    if ctx.imported.missing:
+        log("textures referenced but not imported: {}".format(", ".join(sorted(ctx.imported.missing))))
+    log("done: {} errors, {} warnings".format(len(ERRORS), len(WARNINGS)))
+    return len(ERRORS)
+
+
+if __name__ == "__main__":
+    rc = main()
+    if rc:
+        unreal.log_error("APEX_CANYON: FAILED ({} errors)".format(rc))
+        raise RuntimeError("apex_canyon_materials failed with {} errors".format(rc))
+    unreal.log("APEX_CANYON: OK")

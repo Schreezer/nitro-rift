@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ApexMenuWidgets.h"
+#include "InputCoreTypes.h"
 #include "ApexMenuGameMode.generated.h"
 
 class AApexVehicle;
@@ -99,6 +100,20 @@ private:
 	float GarageCycleSeconds = 0.f;
 	float NextGarageStep = 0.f;
 	bool bTestScreenShown = false;
+
+	/** Screen the menu opens on: the title on boot, the garage when coming back from a race. */
+	EApexMenuScreen EntryScreen = EApexMenuScreen::Title;
+
+	// -ApexFlowTest: a scripted player session. Visit 0 clicks title -> main -> garage (browse, buy, paint) -> main ->
+	// track setup (-ApexFlowTrack=<id>, 1 lap, 5 rivals) -> start; later visits check the garage after the race, the
+	// main menu and settings, then quit. Keys go through Slate (keyboard and gamepad mixed); shots are flow_<nn>_*.png.
+	void TickFlowTest();
+	int32 FlowVisit = 0;
+	double FlowClock = -1.0;
+	int32 FlowStepIndex = 0;
+	double FlowKeyUpAt = -1.0;
+	FKey FlowHeldKey;
+	FName FlowTrack;
 
 	static constexpr float DiscTopZ = 12.f;
 };

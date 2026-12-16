@@ -11,6 +11,7 @@
 #include "ApexSfx.h"
 #include "ApexGameInstance.h"
 #include "ApexCatalog.h"
+#include "ApexMenuWidgets.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -20,6 +21,8 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "UnrealClient.h"
+#include "HAL/PlatformTime.h"
 
 #define LOCTEXT_NAMESPACE "ApexRaceGameMode"
 
@@ -73,6 +76,11 @@ void AApexRaceGameMode::BeginPlay()
 	AApexDirector::ApplySelectionFlags(this);
 	AApexDirector::MaybeSpawn(GetWorld(), true);
 	SetupRace();
+	if (UApexGameInstance::IsFlowTest())
+	{
+		FlowTickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &AApexRaceGameMode::TickFlowTest));
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: race map up (track=%s laps=%d opponents=%d traffic=%d)"), *TrackId.ToString(), TotalLaps, NumOpponents, bTrafficEnabled ? 1 : 0);
+	}
 }
 
 void AApexRaceGameMode::SetupRace()
@@ -399,6 +407,11 @@ void AApexRaceGameMode::HandleStartingNewPlayer_Implementation(APlayerController
 
 void AApexRaceGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (FlowTickHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(FlowTickHandle);
+		FlowTickHandle.Reset();
+	}
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 	Super::EndPlay(EndPlayReason);
 }
@@ -518,7 +531,7 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 		// Results timer runs on (roughly) real time so a takedown slow-mo does not stretch it.
 		const float Dilation = FMath::Max(UGameplayStatics::GetGlobalTimeDilation(this), 0.1f);
 		ResultsTimer += DeltaSeconds / Dilation;
-		if (!bResultsShown && ResultsTimer >= ResultsDelay)
+		if (!bResultsShown && (ResultsTimer >= ResultsDelay || (ResultsTimer >= ResultsSkipAfter && WasSkipPressed())))
 		{
 			ShowResults();
 		}
@@ -739,15 +752,8 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 	Res.Stunts = PlayerStunts;
 	Res.Score = PlayerScore;
 
-	int32 PositionBonus = 600;
-	switch (Res.Position)
-	{
-	case 1: PositionBonus = 3000; break;
-	case 2: PositionBonus = 2000; break;
-	case 3: PositionBonus = 1500; break;
-	default: break;
-	}
-	Res.CreditsEarned = PositionBonus + PlayerScore / 10;
+	// Position bonus + a tenth of the score; the game instance adds level-up bonuses on submit.
+	Res.CreditsEarned = UApexGameInstance::PositionBonus(Res.Position) + PlayerScore / 10;
 
 	PendingResult = Res;
 	bResultSubmitted = true;
@@ -755,6 +761,13 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 	{
 		GI->SubmitRaceResult(Res);
 	}
+}
+
+bool AApexRaceGameMode::WasSkipPressed() const
+{
+	const APlayerController* PC = GetPlayerController();
+	return PC && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar)
+		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom));
 }
 
 void AApexRaceGameMode::ShowResults()
@@ -1164,6 +1177,7 @@ void AApexRaceGameMode::UpdateOvertakes(float DeltaSeconds)
 	{
 		for (int32 Gained = OvertakeRefPosition - Pos; Gained > 0; --Gained)
 		{
+			++PlayerOvertakes;
 			AwardPlayerRaceEvent(EApexScoreEvent::Overtake, (float)PointsFor(EApexScoreEvent::Overtake, 0.f));
 		}
 		OvertakeRefPosition = Pos;
@@ -1290,10 +1304,23 @@ void AApexRaceGameMode::HandlePlayerScoreEvent(EApexScoreEvent Event, float Valu
 		++PlayerNearMisses;
 		break;
 	case EApexScoreEvent::BarrelRoll:
-	case EApexScoreEvent::FlatSpin:
-	case EApexScoreEvent::BigAir:
+		++PlayerBarrelRolls;
 		++PlayerStunts;
 		break;
+	case EApexScoreEvent::FlatSpin:
+		++PlayerStunts;
+		break;
+	case EApexScoreEvent::BigAir:
+		++PlayerStunts;
+		PlayerBestAir = FMath::Max(PlayerBestAir, Value);
+		break;
+	case EApexScoreEvent::Drift:
+	{
+		const int32 Points = PointsFor(Event, Value);
+		PlayerDriftPoints += Points;
+		PlayerBestDrift = FMath::Max(PlayerBestDrift, Points);
+		break;
+	}
 	case EApexScoreEvent::Takedown:
 	{
 		++PlayerTakedowns;
@@ -1364,6 +1391,138 @@ AApexHUD* AApexRaceGameMode::GetApexHUD() const
 {
 	const APlayerController* PC = GetPlayerController();
 	return PC ? Cast<AApexHUD>(PC->GetHUD()) : nullptr;
+}
+
+// =============================================================================================
+// -ApexFlowTest (scripted session: see AApexMenuGameMode::TickFlowTest for the menu half)
+// =============================================================================================
+
+void AApexRaceGameMode::FlowShot(const TCHAR* Name)
+{
+	const FString File = FString::Printf(TEXT("%s.png"), Name);
+	FScreenshotRequest::RequestScreenshot(File, /*bShowUI=*/true, /*bAddFilenameSuffix=*/false);
+	UE_LOG(LogApex, Display, TEXT("ApexFlow: shot %s (phase=%d wrongway=%d paused=%d)"), *File, int32(Phase), bPlayerWrongWay ? 1 : 0,
+		UGameplayStatics::IsGamePaused(this) ? 1 : 0);
+}
+
+bool AApexRaceGameMode::TickFlowTest(float DeltaTime)
+{
+	const double Now = FPlatformTime::Seconds();
+	AApexHUD* HUD = GetApexHUD();
+
+	// Keys go through Slate like real ones (down now, up a moment later so Enhanced Input sees a press).
+	auto Press = [this, Now](const FKey& Key)
+	{
+		ApexMenu::InjectKey(Key, true);
+		FlowHeldKey = Key;
+		FlowKeyUpAt = Now + 0.15;
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: press %s"), *Key.ToString());
+	};
+	if (FlowKeyUpAt > 0.0 && Now >= FlowKeyUpAt)
+	{
+		ApexMenu::InjectKey(FlowHeldKey, false);
+		FlowKeyUpAt = -1.0;
+	}
+
+	// Each step fires once, in order, when its clock passes its time.
+	auto Due = [this, Now](int32 Step, double Clock, double At)
+	{
+		if (FlowStep == Step && Clock > 0.0 && Now - Clock >= At)
+		{
+			++FlowStep;
+			return true;
+		}
+		return false;
+	};
+
+	if (Phase == EApexRacePhase::Countdown && FlowCountdownClock < 0.0)
+	{
+		FlowCountdownClock = Now;
+	}
+	if (Phase == EApexRacePhase::Racing && FlowRacingClock < 0.0)
+	{
+		FlowRacingClock = Now;
+	}
+	if (Phase == EApexRacePhase::Finished && FlowFinishClock < 0.0)
+	{
+		FlowFinishClock = Now;
+	}
+	if (HUD && HUD->IsResultsOpen() && FlowResultsClock < 0.0)
+	{
+		FlowResultsClock = Now;
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: results open %.1f s after the finish"), FlowFinishClock > 0.0 ? Now - FlowFinishClock : -1.0);
+	}
+
+	if (Due(0, FlowCountdownClock, 1.2)) { FlowShot(TEXT("flow_10_countdown")); }
+	// Pause with gamepad Start, move in the menu with the D-pad, resume with B.
+	if (Due(1, FlowRacingClock, 5.0)) { Press(EKeys::Gamepad_Special_Right); }
+	if (Due(2, FlowRacingClock, 6.2))
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: pause open=%d"), HUD && HUD->IsPauseMenuOpen() ? 1 : 0);
+		FlowShot(TEXT("flow_11_pause"));
+	}
+	if (Due(3, FlowRacingClock, 6.8)) { Press(EKeys::Gamepad_DPad_Down); }
+	if (Due(4, FlowRacingClock, 7.3)) { FlowShot(TEXT("flow_11b_pause_restart")); }
+	if (Due(5, FlowRacingClock, 7.8)) { Press(EKeys::Gamepad_DPad_Up); }
+	if (Due(6, FlowRacingClock, 8.4)) { Press(EKeys::Gamepad_FaceButton_Right); }
+	if (Due(7, FlowRacingClock, 9.4))
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: after B pause open=%d paused=%d"), HUD && HUD->IsPauseMenuOpen() ? 1 : 0, UGameplayStatics::IsGamePaused(this) ? 1 : 0);
+	}
+	// Wrong way: the autopilot lets go, the car is spun round and the player holds W (keyboard throttle).
+	if (Due(8, FlowRacingClock, 12.0) && PlayerCar)
+	{
+		TInlineComponentArray<UApexAIDriverComponent*> Drivers(PlayerCar);
+		for (UApexAIDriverComponent* Driver : Drivers)
+		{
+			Driver->SetComponentTickEnabled(false);
+		}
+		const FRotator Rot = PlayerCar->GetActorRotation() + FRotator(0.f, 180.f, 0.f);
+		PlayerCar->TeleportTo(FTransform(Rot, PlayerCar->GetActorLocation() + FVector(0.f, 0.f, 30.f)), false);
+		ApexMenu::InjectKey(EKeys::W, true);
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: player turned round, autopilot off (%d), holding W"), Drivers.Num());
+	}
+	if (Due(9, FlowRacingClock, 15.2))
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: wrong way=%d speed=%.0f km/h"), bPlayerWrongWay ? 1 : 0, PlayerCar ? PlayerCar->GetForwardSpeedKmh() : 0.f);
+		FlowShot(TEXT("flow_12_wrongway"));
+	}
+	if (Due(10, FlowRacingClock, 15.6) && PlayerCar)
+	{
+		ApexMenu::InjectKey(EKeys::W, false);
+		TInlineComponentArray<UApexAIDriverComponent*> Drivers(PlayerCar);
+		for (UApexAIDriverComponent* Driver : Drivers)
+		{
+			Driver->SetComponentTickEnabled(true);
+		}
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: W released, autopilot back on"));
+	}
+	// Wreck and respawn.
+	if (Due(11, FlowRacingClock, 22.0) && PlayerCar)
+	{
+		PlayerCar->Wreck(nullptr);
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: player wrecked=%d"), PlayerCar->IsWrecked() ? 1 : 0);
+	}
+	if (Due(12, FlowRacingClock, 22.6)) { FlowShot(TEXT("flow_13_wreck")); }
+	if (Due(13, FlowRacingClock, 26.0))
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexFlow: after respawn wrecked=%d"), PlayerCar && PlayerCar->IsWrecked() ? 1 : 0);
+		FlowShot(TEXT("flow_14_respawned"));
+	}
+	// Finish banner, then skip the victory lap with Enter.
+	if (FlowStep < 14 && FlowFinishClock > 0.0)
+	{
+		FlowStep = 14;  // a short race can finish before the mid-race checks ran
+	}
+	if (Due(14, FlowFinishClock, 1.0)) { FlowShot(TEXT("flow_15_finish")); }
+	if (Due(15, FlowFinishClock, 3.0)) { Press(EKeys::Enter); }
+	// Results: wait for the count-up, look at RESTART, then GARAGE with gamepad A.
+	if (Due(16, FlowResultsClock, 2.8)) { FlowShot(TEXT("flow_16_results")); }
+	if (Due(17, FlowResultsClock, 3.4)) { Press(EKeys::Gamepad_DPad_Left); }
+	if (Due(18, FlowResultsClock, 3.9)) { FlowShot(TEXT("flow_16b_results_restart")); }
+	if (Due(19, FlowResultsClock, 4.4)) { Press(EKeys::Gamepad_DPad_Right); }
+	if (Due(20, FlowResultsClock, 5.0)) { Press(EKeys::Gamepad_FaceButton_Bottom); }
+	return true;
 }
 
 #undef LOCTEXT_NAMESPACE

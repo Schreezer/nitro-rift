@@ -9,13 +9,15 @@
 //    and light-trail lanes (2 emissive boxes per car);
 //  - flights: traffic drones, the drone show ("NR" monogram), airships, spire searchlights, the metro train,
 //    the canyon news helicopter, hot-air balloons, bird flocks and dust devils;
-//  - crowd cards, steam vents, optional camera-following rain, and the scenery's rotators.
+//  - crowd cards, steam plumes (one camera-facing quad per vent, tinted by the neon around it), optional
+//    camera-following rain, and the scenery's rotators.
 //
 // Every imported mesh and world material is optional: missing pieces fall back to basic shapes with
 // ApexAssets::MakeGlow / MakePaint, or the feature is skipped when it has no sensible fallback (rain, crowds).
 // CVars (owned here): apex.World.Life, apex.World.Rain, apex.World.LightPool, apex.World.Traffic. Flag: -ApexRain.
 // Per-feature switches read at world build (bisecting): apex.World.Flights, apex.World.DroneShow, apex.World.Searchlights.
-// Diagnostics: apex.World.DroneShowColors (0 freezes the show's colours), apex.World.TrafficTeleport (0 = old lane pushes).
+// Diagnostics: apex.World.DroneShowColors (0 freezes the show's colours), apex.World.TrafficTeleport (0 = old lane pushes),
+// apex.World.Steam (0 hides the steam plumes at runtime), apex.World.SteamDebug (1 at build: test plumes 12 m ahead of the camera).
 // Lens clearance (beauty director): flyers and lane cars near the lens are squashed; hiding and restoring both push as
 // teleports (lane cars track it per car in FLane::LensHidden). -ApexLensTest exercises it via GetLensTestSubject().
 //
@@ -53,7 +55,8 @@ namespace ApexLife
 	{
 		UInstancedStaticMeshComponent* ISM = nullptr;   // kept alive through AApexWorldLife::Generated
 		TArray<FTransform> Xforms;
-		TArray<float> CD;                              // ApexWorldCD::Num floats per instance (uploaded at the end of Init)
+		TArray<float> CD;                              // NumCD floats per instance (uploaded at the end of Init)
+		int32 NumCD = ApexWorldCD::Num;                // ApexWorldCD layout; steam batches add the plume origin (8..10)
 		bool bDirty = false;                           // push the whole batch at the end of this tick
 		bool bTeleport = false;                        // ...without motion vectors (a mover wrapped or was lens-hidden / shown)
 	};
@@ -249,6 +252,7 @@ private:
 	void TickMPC(float Dt, double Now);
 	void TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd, bool bRescore);
 	void TickRain(const FVector& CamLoc);
+	void TickSteam(const FVector& CamLoc, const FVector& CamFwd);
 	void TickRotators(float Dt);
 	int32 TickTraffic(double Now, const FVector& CamLoc, bool bRescore, int32 Budget);
 	int32 TickMovers(double Now);
@@ -266,6 +270,14 @@ private:
 	int32 NamedBatch(FName Key, UStaticMesh* Mesh, TFunctionRef<UMaterialInterface*()> MakeMaterial, FName SlotGroup = NAME_None);
 	int32 NewBatch(UStaticMesh* Mesh, UMaterialInterface* Material, FName SlotGroup, bool bMovable, float CullDistance, const TCHAR* Name);
 	int32 AddInstance(int32 Batch, const FTransform& Xform, const FLinearColor& Tint = FLinearColor::White, float Intensity = 1.f, float Variant = 0.f, float Phase = 0.f);
+	/**
+	 * Steam quads (M_Apex_Steam): plume half width and height in cm (custom data 6 and 7) and the plume centre in world
+	 * space (8..10; the batch needs SteamCDFloats). Before FinishBatches. The material measures the plume from these
+	 * rather than from the instance transform, which material nodes do not reliably see on instanced meshes.
+	 */
+	void SetPlumeShape(int32 Batch, int32 Inst, float HalfWidthCm, float HeightCm, const FVector& Center);
+	/** Neon tint for a steam plume at P (night): the light anchors within 25 m, weighted by intensity and distance. */
+	FLinearColor SteamTint(const FVector& P) const;
 	UStaticMeshComponent* NewMeshComponent(USceneComponent* Parent, UStaticMesh* Mesh, UMaterialInterface* Material, const FTransform& Relative, const TCHAR* Name);
 	UMaterialInterface* LoadWorldMaterial(const TCHAR* Name) const;   // /Game/NeonApex/Materials/World/<Name>, nullptr if missing
 	UMaterialInterface* Glow(const FLinearColor& Color, float Strength);
@@ -339,6 +351,12 @@ private:
 	UPROPERTY() TObjectPtr<USceneComponent> HeliBeamPivot;
 	FVector HeliVel = FVector::ZeroVector;
 	bool bHeliPlaced = false;
+
+	// steam (apex.World.Steam hides it at runtime; apex.World.SteamDebug puts test quads 12 m in front of the camera)
+	int32 SteamBatch = INDEX_NONE;
+	TArray<int32> SteamDebugBatches;                   // opaque glow, coordinate view (turned), coordinate view (flat), real plume
+	bool bSteamDebugLogged = false;
+	bool bSteamVisible = true;
 
 	// rain
 	int32 RainBatch = INDEX_NONE;

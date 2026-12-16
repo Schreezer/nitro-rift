@@ -438,6 +438,7 @@ class Group(object):
         self.status = status
         self.slug = group_slug(self.folder)
         self.section = None
+        self.file_filter = None   # canyon dependency groups: rel path -> bool (which files to import)
 
     @property
     def ready(self):
@@ -729,6 +730,59 @@ def add_data_file(plan, rel, g):
     plan.data_files.setdefault(base, {"source": rel, "group": g.slug})
 
 
+# ----------------------------------------------------------------------------------------- Solar Canyon kit parts
+
+# The canyon kit (assets-src/environment/canyon/<group>/) documents each group in its own MANIFEST.part.md; MANIFEST.md
+# lists a group only after review. Two additions for it:
+#  * the shared "materials" group is a dependency of every reviewed canyon group (its tileable strata / detail / sand /
+#    varnish / warp / blend textures are what the M_Canyon_* slots sample), so its texture rows import together with
+#    the first ready canyon group even before the group itself is listed (its test-fixture meshes are skipped);
+#  * other canyon groups that MANIFEST.md does not list yet (pending review) import only with --include-wip.
+CANYON_ROOT = "environment/canyon"
+# Canyon groups whose part quotes no LOD screen sizes (formations: arch, hoodoos, slot walls): same chain as the cliffs.
+CANYON_SCREEN_SIZES = {"environment_canyon_formations": [1.0, 0.45, 0.2, 0.07]}
+CANYON_DEPENDENCIES = {"materials": lambda rel: rel.lower().endswith(".png") and "/textures/t_canyon_" in rel.lower()}
+
+
+def canyon_part_groups(assets_src, groups, opts):
+    root = os.path.join(assets_src, *CANYON_ROOT.split("/"))
+    if not os.path.isdir(root):
+        return []
+    listed = {g.folder.strip().strip("/") for g in groups}
+    any_ready = any(g.ready and g.folder.strip().strip("/").startswith(CANYON_ROOT + "/") for g in groups)
+    out = []
+    for name in sorted(os.listdir(root)):
+        folder = "{}/{}".format(CANYON_ROOT, name)
+        part = os.path.join(root, name, "MANIFEST.part.md")
+        if folder in listed or not os.path.isfile(part):
+            continue
+        dep = CANYON_DEPENDENCIES.get(name)
+        if dep is not None and any_ready:
+            status = "ready"
+        elif opts.include_wip:
+            status = "wip"
+        else:
+            log("canyon group '{}' is pending review (not in MANIFEST.md) -> skipped (use --include-wip)".format(folder))
+            continue
+        with open(part, "r", encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+        title, body = folder, []
+        for i, line in enumerate(lines):
+            m = re.match(r"^##\s+(?!#)(.*\S)\s*$", line)
+            if m:
+                title, body = m.group(1), lines[i + 1:]
+                break
+        # "T_Canyon_Strata_BC / _N / _ORM" -> "T_Canyon_Strata_BC/N/ORM" (the form name_hints() expands).
+        body = [re.sub(r"\s*/\s*_(?=[A-Za-z])", "/", l) if l.lstrip().startswith("|") else l for l in body]
+        g = Group(title, folder + "/", title, "", status)
+        g.section = Section(title, body)
+        g.file_filter = dep
+        log("canyon group '{}' from MANIFEST.part.md ({})".format(
+            folder, "shared dependency of the ready canyon groups" if dep is not None and any_ready else status))
+        out.append(g)
+    return out
+
+
 def collect(assets_src, opts):
     plan = Plan()
     manifest_path = os.path.join(assets_src, "MANIFEST.md")
@@ -738,6 +792,7 @@ def collect(assets_src, opts):
     with open(manifest_path, "r", encoding="utf-8") as fh:
         groups, _sections = parse_manifest(fh.read())
     log("MANIFEST.md: {} groups ({} ready)".format(len(groups), sum(1 for g in groups if g.ready)))
+    groups = groups + canyon_part_groups(assets_src, groups, opts)
 
     # Cars that MANIFEST.md marks ready.
     ready_cars = set()
@@ -823,6 +878,9 @@ def collect(assets_src, opts):
                     rel = rel_of(f, assets_src)
                     if rel in plan.by_rel:
                         continue
+                    if getattr(g, "file_filter", None) is not None and not g.file_filter(rel):
+                        plan.skipped.append((rel, "not needed from a canyon dependency group", g.slug))
+                        continue
                     ext = os.path.splitext(f)[1].lower()
                     base = os.path.basename(f)
                     if is_inside(f, assets_src) is False:
@@ -852,6 +910,8 @@ def collect(assets_src, opts):
 
     attach_lods(plan)
     sizes_by_name, sizes_by_group = collect_screen_sizes(groups, opts)
+    for slug, sizes in CANYON_SCREEN_SIZES.items():
+        sizes_by_group.setdefault(slug, sizes)
     data_sockets = collect_data_sockets(plan, assets_src)
     for e in plan.entries:
         e.settings = mesh_settings(e, plan) if e.kind == "mesh" else texture_settings(e)
@@ -897,6 +957,10 @@ def collect_screen_sizes(groups, opts):
                         by_name[name] = sizes
         m = re.search(r"suggested lod screen sizes:?\s*\**\s*([0-9.]+(?:\s*/\s*[0-9.]+)+)", "\n".join(g.section.lines),
                       re.I)
+        if not m and g.folder.strip().strip("/").startswith(CANYON_ROOT + "/"):
+            # Canyon parts phrase it "screen sizes suggested 1.0 / 0.45 / 0.2 / 0.07" or "Suggested screen sizes: ...".
+            m = re.search(r"(?:suggested\s+(?:lod\s+)?screen\s+sizes|screen\s+sizes\s+suggested(?:\s+in\s+`[^`]*`)?)"
+                          r"\s*:?\s*\**\s*([0-9]+(?:\.[0-9]+)?(?:\s*/\s*[0-9]+(?:\.[0-9]+)?)+)", "\n".join(g.section.lines), re.I)
         if m and parse_sizes(m.group(1)):
             by_group[g.slug] = parse_sizes(m.group(1))
     return by_name, by_group
@@ -1534,6 +1598,16 @@ def fbx_options(e):
         set_prop(sm, "bake_pivot_in_vertex", False)
     if st["lod_group"]:
         set_prop(sm, "static_mesh_lod_group", st["lod_group"], e.name)
+    if e.rel.startswith(CANYON_ROOT + "/"):
+        # Canyon kit: authored split normals (hard ledge lips, foliage card normals) and vertex colour (rock R = varnish,
+        # G = sand allowance; plants R = sway, G = phase, B = flutter) must arrive as exported.
+        for prop, enum_name, member in (("normal_import_method", "FBXNormalImportMethod", "FBXNIM_IMPORT_NORMALS"),
+                                        ("vertex_color_import_option", "VertexColorImportOption", "REPLACE")):
+            value = uenum(enum_name, member)
+            if value is None:
+                warn("{}: unreal.{}.{} missing; {} left at its default".format(e.name, enum_name, member, prop))
+            else:
+                set_prop(sm, prop, value, e.name)
     return ui
 
 

@@ -9,6 +9,7 @@
 #include "ApexAssetRegistry.h"
 #include "ApexSetPieces.h"
 #include "ApexCityGenerator.h"
+#include "ApexCanyonKit.h"
 #include "ApexWorldLife.h"
 #include "ApexSignage.h"
 #include "Async/ParallelFor.h"
@@ -2156,9 +2157,11 @@ void AApexScenery::AddMesa(const FVector2D& C, float Radius, float Height, bool 
 	S.bFar = bFar;
 	S.bCollision = bCollision;
 	const bool bShadow = !bFar;
-	BuildMass(Rng, S, [this, bShadow](int32 Shape, int32 Mat, const FTransform& X, bool bColl)
+	// World-aligned strata (MI_W_Canyon_Rock / RockFar) when the canyon materials exist, so these blocks band like the kit.
+	UMaterialInterface* Strata = FApexCanyonKit::StrataMaterial(UApexAssetRegistry::Get(this), bFar);
+	BuildMass(Rng, S, [this, bShadow, Strata](int32 Shape, int32 Mat, const FTransform& X, bool bColl)
 	{
-		UMaterialInterface* M = RockMats[RockMats.IsValidIndex(Mat) ? Mat : Mat % 3];
+		UMaterialInterface* M = Strata ? Strata : RockMats[RockMats.IsValidIndex(Mat) ? Mat : Mat % 3].Get();
 		AddMesh(Shape == 1 ? SphereMesh.Get() : CubeMesh.Get(), M, X, bColl, bShadow);
 	});
 }
@@ -2444,8 +2447,61 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 		RockMats.Add(MakePaintMat(FLinearColor::LerpUsingHSV(Rock, Ground, 0.65f) * 1.05f, 0.f, 0.95f));        // Talus
 	}
 
+	// The low sun rakes straight down the start straight (it sits behind the grid), so nothing tall may stand in the
+	// sun-ward corridor behind the start: a mesa there drops the whole grid, gantry and grandstands into shadow.
+	const FApexTrackTheme& Th = Layout->Theme;
+	const float SunEl = FMath::DegreesToRadians(FMath::Clamp(Th.SunElevationDeg, 1.f, 89.f));
+	const float SunAz = FMath::DegreesToRadians(Th.SunAzimuthDeg);
+	const FVector2D ToSun2D = -FVector2D(FMath::Cos(SunAz), FMath::Sin(SunAz));   // azimuth is the direction light travels
+	const float TanEl = FMath::Tan(SunEl);
+	TArray<FVector, TInlineAllocator<64>> StartProbes;
+	if (Track->GetNumRoads() > 0 && Track->GetRoad(0).Length > 0.f)
+	{
+		const float RoadLen = Track->GetRoad(0).Length;
+		for (float D = -20000.f; D <= 35000.f; D += 2500.f)
+		{
+			for (const float Lat : { -6000.f, 0.f, 6000.f })
+			{
+				StartProbes.Add(Track->GetRoadTransform(0, FMath::Fmod(D + RoadLen, RoadLen), Lat).GetLocation());
+			}
+		}
+	}
+	auto ShadesStart = [&StartProbes, &ToSun2D, TanEl](const FVector2D& P, float Reach, float TopZ) -> bool
+	{
+		for (const FVector& Sp : StartProbes)
+		{
+			const FVector2D V = P - FVector2D(Sp.X, Sp.Y);
+			const float Along = (float)FVector2D::DotProduct(V, ToSun2D);
+			const float Across = FMath::Abs((float)FVector2D::CrossProduct(V, ToSun2D));
+			if (Along < -Reach || Across > Reach + 2000.f)
+			{
+				continue;
+			}
+			// Height of the probe's sun ray where it first meets the mass's footprint, with a 10 m margin.
+			if (TopZ > (float)Sp.Z + FMath::Max(Along - Reach, 0.f) * TanEl - 1000.f)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	// The Solar Canyon desert kit (cliff walls, arch, buttes, hoodoos, boulders, flora, ground decals) goes first;
+	// every part it could not place from imported meshes keeps its procedural version below.
+	UApexAssetRegistry* CanyonRegistry = UApexAssetRegistry::Get(this);
+	UMaterialInterface* StrataNear = FApexCanyonKit::StrataMaterial(CanyonRegistry, false);
+	auto RockMatAt = [this, StrataNear](int32 Mi) -> UMaterialInterface*
+	{
+		return StrataNear ? StrataNear : RockMats[RockMats.IsValidIndex(Mi) ? Mi : Mi % 3].Get();
+	};
+	FApexCanyonKitResult KitResult;
+	{
+		FApexCanyonKit CanyonKit(MakeWorldContext(Track), Ravines, WallThickness);
+		KitResult = CanyonKit.Build(ShadesStart);
+	}
+
 	// 1. Cliff blocks on the outer side of each shortcut: the ledge road runs along a cliff face.
-	for (int32 R = 1; R < Track->GetNumRoads(); ++R)
+	for (int32 R = 1; R < Track->GetNumRoads() && !KitResult.bShortcutWalls; ++R)
 	{
 		const FApexTrackRoad& Road = Track->GetRoad(R);
 		if (Road.Samples.Num() < 2)
@@ -2487,16 +2543,16 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 			Spec.bCollideAllLayers = true;
 			Spec.bPinnacles = false;
 			Spec.KeepOutNegY = Depth * 0.5f;
-			ApexCanyonRock::BuildMass(Rng, Spec, [this](int32 Shape, int32 Mat, const FTransform& X, bool bColl)
+			ApexCanyonRock::BuildMass(Rng, Spec, [this, &RockMatAt](int32 Shape, int32 Mat, const FTransform& X, bool bColl)
 			{
-				UMaterialInterface* Mi = RockMats[RockMats.IsValidIndex(Mat) ? Mat : Mat % 3];
-				AddMesh(Shape == 1 ? SphereMesh.Get() : CubeMesh.Get(), Mi, X, bColl, true);
+				AddMesh(Shape == 1 ? SphereMesh.Get() : CubeMesh.Get(), RockMatAt(Mat), X, bColl, true);
 			});
 		}
 	}
 
 	// 2. Hoodoo pillars framing each jump ravine.
-	for (const FApexSceneryRavine& Rv : Ravines)
+	const TArray<FApexSceneryRavine> NoRavines;
+	for (const FApexSceneryRavine& Rv : KitResult.bRavineHoodoos ? NoRavines : Ravines)
 	{
 		const FVector2D Rt(-Rv.Fwd.Y, Rv.Fwd.X);
 		for (int32 Side = -1; Side <= 1; Side += 2)
@@ -2516,7 +2572,7 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 				const float Dia[3] = { 900.f, 680.f, 1050.f };
 				// Each section is two square blocks yawed ~45 deg apart (a rough eight-sided column) in strata colours,
 				// with a pale hard band at the neck and a dark caprock wider than the neck.
-				auto RockAt = [this](int32 Mi) { return RockMats[RockMats.IsValidIndex(Mi) ? Mi : Mi % 3]; };
+				auto RockAt = [&RockMatAt](int32 Mi) { return RockMatAt(Mi); };
 				const float Yaw0 = Rng.FRandRange(0.f, 90.f);
 				float Z = Base;
 				for (int32 K = 0; K < 3; ++K)
@@ -2540,48 +2596,11 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 		}
 	}
 
-	// The low sun rakes straight down the start straight (it sits behind the grid), so nothing tall may stand in the
-	// sun-ward corridor behind the start: a mesa there drops the whole grid, gantry and grandstands into shadow.
-	const FApexTrackTheme& Th = Layout->Theme;
-	const float SunEl = FMath::DegreesToRadians(FMath::Clamp(Th.SunElevationDeg, 1.f, 89.f));
-	const float SunAz = FMath::DegreesToRadians(Th.SunAzimuthDeg);
-	const FVector2D ToSun2D = -FVector2D(FMath::Cos(SunAz), FMath::Sin(SunAz));   // azimuth is the direction light travels
-	const float TanEl = FMath::Tan(SunEl);
-	TArray<FVector, TInlineAllocator<64>> StartProbes;
-	if (Track->GetNumRoads() > 0 && Track->GetRoad(0).Length > 0.f)
-	{
-		const float RoadLen = Track->GetRoad(0).Length;
-		for (float D = -20000.f; D <= 35000.f; D += 2500.f)
-		{
-			for (const float Lat : { -6000.f, 0.f, 6000.f })
-			{
-				StartProbes.Add(Track->GetRoadTransform(0, FMath::Fmod(D + RoadLen, RoadLen), Lat).GetLocation());
-			}
-		}
-	}
-	auto ShadesStart = [&StartProbes, &ToSun2D, TanEl](const FVector2D& P, float Reach, float TopZ) -> bool
-	{
-		for (const FVector& Sp : StartProbes)
-		{
-			const FVector2D V = P - FVector2D(Sp.X, Sp.Y);
-			const float Along = (float)FVector2D::DotProduct(V, ToSun2D);
-			const float Across = FMath::Abs((float)FVector2D::CrossProduct(V, ToSun2D));
-			if (Along < -Reach || Across > Reach + 2000.f)
-			{
-				continue;
-			}
-			// Height of the probe's sun ray where it first meets the mass's footprint, with a 10 m margin.
-			if (TopZ > (float)Sp.Z + FMath::Max(Along - Reach, 0.f) * TanEl - 1000.f)
-			{
-				return true;
-			}
-		}
-		return false;
-	};
-
 	// 3. Mesas and buttes between the road and the canyon walls.
+	// The kit's ring buttes (or imported mesas) take the mid band; procedural mesas fill it only without them.
 	int32 Placed = 0;
-	for (int32 A = 0; A < 900 && Placed < 50; ++A)
+	const int32 MidMesas = (KitResult.bButtes || KitResult.bMesas) ? 0 : 50;
+	for (int32 A = 0; A < 900 && Placed < MidMesas; ++A)
 	{
 		const FVector2D P(Rng.FRandRange((float)TerrainBounds.Min.X + 5000.f, (float)TerrainBounds.Max.X - 5000.f),
 			Rng.FRandRange((float)TerrainBounds.Min.Y + 5000.f, (float)TerrainBounds.Max.Y - 5000.f));
@@ -2603,7 +2622,7 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 	// Far mesas on the horizon ring (no collision, no shadows).
 	const FVector2D Center = TerrainBounds.GetCenter();
 	const float Rh = 0.5f * (float)TerrainBounds.GetSize().Size();
-	for (int32 i = 0; i < 45; ++i)
+	for (int32 i = 0; i < ((KitResult.bMesas || KitResult.bFarMesas) ? 0 : 45); ++i)
 	{
 		const float Ang = Rng.FRandRange(0.f, 2.f * UE_PI);
 		const FVector2D P = Center + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * (Rh + Rng.FRandRange(5000.f, 250000.f));
@@ -2616,7 +2635,7 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 
 	// 4. Rocks, denser near the road (but never on it).
 	Placed = 0;
-	for (int32 A = 0; A < 4000 && Placed < 650; ++A)
+	for (int32 A = 0; A < 4000 && Placed < (KitResult.bBoulders ? 0 : 650); ++A)
 	{
 		const FVector2D P(Rng.FRandRange((float)TerrainBounds.Min.X, (float)TerrainBounds.Max.X), Rng.FRandRange((float)TerrainBounds.Min.Y, (float)TerrainBounds.Max.Y));
 		const float Dist = CoarseDistAt(P);
@@ -2633,13 +2652,13 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 		const FVector Scale(Size / 100.f, Size * Rng.FRandRange(0.6f, 1.2f) / 100.f, Size * Rng.FRandRange(0.35f, 0.8f) / 100.f);
 		const FRotator Rot(Rng.FRandRange(-12.f, 12.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-12.f, 12.f));
 		UStaticMesh* Mesh = Rng.FRand() < 0.7f ? SphereMesh.Get() : CubeMesh.Get();
-		AddMesh(Mesh, RockMats[Rng.RandRange(0, 2)], FTransform(Rot, FVector(P.X, P.Y, GZ + Scale.Z * 20.f), Scale), false, true, 60000.f);
+		AddMesh(Mesh, RockMatAt(Rng.RandRange(0, 2)), FTransform(Rot, FVector(P.X, P.Y, GZ + Scale.Z * 20.f), Scale), false, true, 60000.f);
 		++Placed;
 	}
 
 	// 5. Saguaro-style cacti.
 	Placed = 0;
-	for (int32 A = 0; A < 3000 && Placed < 240; ++A)
+	for (int32 A = 0; A < 3000 && Placed < (KitResult.bFlora ? 0 : 240); ++A)
 	{
 		const FVector2D P(Rng.FRandRange((float)TerrainBounds.Min.X, (float)TerrainBounds.Max.X), Rng.FRandRange((float)TerrainBounds.Min.Y, (float)TerrainBounds.Max.Y));
 		const float Dist = CoarseDistAt(P);

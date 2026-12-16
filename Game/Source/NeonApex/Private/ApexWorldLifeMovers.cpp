@@ -964,24 +964,19 @@ void AApexWorldLife::AddBirdFlock(int32 PathIndex, int32 NumBirds, float SpeedCm
 void AApexWorldLife::AddDustDevil(int32 PathIndex, float SpeedCms, FRandomStream& Rng)
 {
 	const FName Key(TEXT("LifeDust"));
-	bool bAuthored = false;
 	if (!NamedBatches.Contains(Key))
 	{
-		UMaterialInterface* Mat = LoadWorldMaterial(TEXT("MI_W_Steam"));
-		bAuthored = Mat != nullptr;
-		if (!Mat)
+		// The soft smoke quads (M_Apex_Smoke, UV disc), tinted per instance (custom data 0..2). Not M_Apex_Steam: that
+		// measures its plume from a fixed centre in custom data, which a moving, spinning devil does not have.
+		UMaterialInterface* Mat = SoftBeamMaterial(FLinearColor::White, 0.2f, 1.2f);
+		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Mat))
 		{
-			Mat = SoftBeamMaterial(FLinearColor::White, 0.2f, 1.2f);   // tinted per instance (custom data 0..2)
-			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Mat))
-			{
-				MID->SetScalarParameterValue(TEXT("UVFalloff"), 1.f);
-			}
+			MID->SetScalarParameterValue(TEXT("UVFalloff"), 1.f);
 		}
 		if (!Mat)
 		{
 			return;   // an opaque fallback would be a solid column; skip instead
 		}
-		Materials.Add(Mat);
 		const int32 B = NewBatch(PlaneMesh, Mat, NAME_None, true, 0.f, TEXT("LifeDust"));
 		if (B == INDEX_NONE)
 		{
@@ -990,10 +985,6 @@ void AApexWorldLife::AddDustDevil(int32 PathIndex, float SpeedCms, FRandomStream
 		Batches[B].ISM->SetBoundsScale(2.f);
 		NamedBatches.Add(Key, B);
 	}
-	else
-	{
-		bAuthored = LoadWorldMaterial(TEXT("MI_W_Steam")) != nullptr;
-	}
 	const int32 Dust = NamedBatches[Key];
 	const FLinearColor Sand(0.85f, 0.62f, 0.4f);
 	ApexLife::FMover M;
@@ -1001,7 +992,7 @@ void AApexWorldLife::AddDustDevil(int32 PathIndex, float SpeedCms, FRandomStream
 	M.SpeedCms = SpeedCms;
 	M.Kind = EApexFlightKind::Balloon;   // slow ground drifter; Kind is informational only
 	M.PartStart = Parts.Num();
-	const float YawStep = bAuthored ? 45.f : 90.f;   // authored steam is two-sided, the smoke fallback is not
+	const float YawStep = 90.f;   // the smoke material is one-sided: planes back to back
 	const float Spin = Rng.FRandRange(40.f, 80.f);
 	for (int32 q = 0; q < 4; ++q)
 	{

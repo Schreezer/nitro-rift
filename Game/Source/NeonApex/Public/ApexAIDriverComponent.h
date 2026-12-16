@@ -62,6 +62,8 @@ private:
 	/** -ApexSetPieceLog / -ApexAutoplay: logs where and how the car wrecked, with its last ~3 s of driving. */
 	UFUNCTION() void HandleWrecked(AActor* ByWhom);
 	void RecordTrace(float Dt, float Dist, float Lateral, float SpeedKmh);
+	/** Logs the newest MaxSamples trace samples (oldest first), e.g. the wrecker's side of a wreck. */
+	void LogTrace(int32 MaxSamples) const;
 
 	bool ResolveRefs();
 	void ApplyInputs(float Throttle, float Brake, float Steer, bool bHandbrake, bool bNitro);
@@ -77,10 +79,14 @@ private:
 
 	/** Max speed (km/h) we can carry right now so we can still slow down for every corner within the braking horizon. */
 	float PlanSpeedKmh(float Dist, float SpeedCms) const;
-	/** Updates shortcut commitment; returns true and the pursuit target if following a shortcut. */
+	/** Updates shortcut commitment; returns true and the pursuit target if following a shortcut. While a shortcut is
+	 *  chosen but its fork is still beyond 60 m it returns false with OutSpeedCapKmh = the speed to brake down to. */
 	bool UpdateShortcut(float Dist, const FVector& Loc, const FVector& Fwd, float LookAhead, float MainLateral, float MainHalfWidth, FVector& OutTarget, float& OutSpeedCapKmh);
-	/** True while a main-road ramp (big jump, roll, kicker, set-piece launch line) is close ahead or under us; OutLateral = the line to hold (centre, or clear beside rolls / kickers). */
-	bool FindRampLine(float Dist, float SpeedCms, float& OutLateral, bool& bOutBigJump) const;
+	/** Fastest speed (cm/s) at Along on shortcut S that still slows for its bends (and the main road's after the rejoin). */
+	float ShortcutPlanCms(const USplineComponent* S, float Along, float Length, float ExitDist, float SpeedCms) const;
+	/** True while a main-road ramp (big jump, roll, kicker, set-piece launch line) is close ahead or under us; OutLateral = the line to hold (centre, or clear beside rolls / kickers).
+	 *  OutLipCapKmh > 0: the speed to be at by the lip, OutToLip cm ahead. */
+	bool FindRampLine(float Dist, float SpeedCms, float& OutLateral, bool& bOutBigJump, float& OutLipCapKmh, float& OutToLip) const;
 	/** Lateral dodge (cm, track-right +) away from cars/traffic we are closing on. Also limits speed when boxed in. */
 	float ComputeAvoidance(const FVector& Loc, const FVector& Fwd, const FVector& Right, const FVector& Vel, float MyDist, float MyLateral, float HalfWidth,
 		const FVector& TrackFwd, bool bIgnorePlayer, bool bHoldLine, float GapTime, float& InOutTargetKmh);
@@ -116,6 +122,10 @@ private:
 	// from behind; set by ComputeAvoidance.
 	float LatMinAllowed = -BIG_NUMBER;
 	float LatMaxAllowed = BIG_NUMBER;
+	float LatMinCarKmh = 0.f;       // road speed of the rival beside us that set LatMinAllowed / LatMaxAllowed (0 = none, or it is behind)
+	float LatMaxCarKmh = 0.f;
+	bool bRivalAhead = false;       // a rival close ahead in or near our lane (no deliberate drift: the brakes stop working)
+	bool bPoliteAvoid = false;      // -ApexAutoplay's racing driver: longer gaps, never counts on a dodge to stop in time
 	float LifeTime = 0.f;
 	float LastDist = 0.f;
 	float LastLateral = 0.f;
@@ -132,6 +142,12 @@ private:
 	int32 ConsideredShortcut = INDEX_NONE;
 	float ShortcutLength = 0.f;
 	float ShortcutExitDist = 0.f;    // main-spline distance where the shortcut rejoins
+	int32 PendingShortcut = INDEX_NONE;  // chosen, fork still more than 60 m ahead: braking for its entry
+	float PendingToBranch = 0.f;
+	float PendingSide = 0.f;
+	bool bMergeTarget = false;       // this tick's shortcut target is the main road's merge lane
+	float MergeRejoinDist = 0.f;
+	float MergeLateral = 0.f;
 
 	// Attack
 	float AttackTimer = 0.f;
@@ -155,6 +171,7 @@ private:
 	{
 		float Time = 0.f, Dist = 0.f, Lateral = 0.f, Kmh = 0.f, TargetKmh = 0.f, Steer = 0.f, Throttle = 0.f, Brake = 0.f;
 		bool bAir = false;
+		bool bDrift = false;
 	};
 	static constexpr int32 TraceLen = 16;   // 0.2 s apart: the last ~3 s
 	FTraceSample Trace[TraceLen];

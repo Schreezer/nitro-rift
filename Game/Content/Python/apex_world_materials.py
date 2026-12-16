@@ -19,7 +19,7 @@ Creates under /Game/NeonApex/Materials/World/:
   M_Apex_SkyDome         unlit IsSky dome; T_Env_Sky_Neon_BC (procedural gradient when missing)
   M_Apex_Crowd           masked two-sided crowd cards; flipbook cell CD4, WPO bob x CrowdExcite
   M_Apex_Water           lit harbor water; two panned normals, rain ripples x RainAmount, optional world UVs
-  M_Apex_Steam           translucent unlit smoke flipbook + WPO drift + depth fade
+  M_Apex_Steam           translucent unlit noise plume, camera-facing WPO, neon tint CD0..2, depth fade
   M_Apex_Rain            translucent unlit streaks; per-instance WPO fall x RainAmount
   M_Apex_FacadeInterior  parallax interior atlas (only when environment_facades is imported)
   M_Apex_FacadeNeon      facade neon atlas, word offset from CD4 (only when environment_facades is imported)
@@ -848,25 +848,80 @@ return n;
 """
 
 # --- M_Apex_Steam -----------------------------------------------------------------------------------------
-STEAM_UV_HLSL = r"""
-float fr = floor(frac(Time * Rate / 64.0 + Phase + Rnd) * 64.0);
-float2 cell = float2(fmod(fr, 8.0), floor(fr / 8.0));
-return (cell + frac(UV)) / 8.0;
+# One quad per plume (AApexWorldLife::BuildSteam): an engine Plane stood up (roll 90), centred half its height above
+# the vent, half width in custom data 6, height in custom data 7 (cm) and the plume centre in world space in custom
+# data 8..10. Everything is measured from that centre, so neither the plane's UV layout, the quad's yaw nor the
+# instance transform matters (Object Position / Local-to-World nodes gave the component origin on these ISMs, which
+# put every plume somewhere near the world origin: nothing showed on screen). D = world position (without material
+# offsets) minus the centre. The quad's horizontal axis has a fixed direction, so the sign of its dominant XY
+# component tells left from right.
+STEAM_COORDS_HLSL = r"""
+float h = HalfW > 10.0 ? HalfW : 120.0;
+float hh = Height > 10.0 ? Height : 500.0;
+float y = saturate(D.z / hh + 0.5);
+float s = abs(D.x) > abs(D.y) ? sign(D.x) : sign(D.y);
+float x = s * length(D.xy) / h;
+return float4(x, y, x * h, D.z);
 """
-STEAM_EMIS_HLSL = "return T.rgb * Color * Brightness * float3(I0, I1, I2);"
-STEAM_OPACITY_HLSL = r"""
-float edge = smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.55, UV.y) * smoothstep(0.0, 0.2, UV.x) * smoothstep(1.0, 0.8, UV.x);
-return saturate(T.a * Opacity * edge * I3);
+# Noise lookups in world units (cm): big slow billows and small fast curls, both rising with the steam.
+STEAM_UV1_HLSL = r"""
+float ph = Phase + Rnd * 7.0;
+return float2(C.z / 260.0 + ph * 0.37, (Time * Rise - C.w) / 260.0 + ph);
 """
+STEAM_UV2_HLSL = r"""
+float ph = Phase + Rnd * 7.0;
+return float2(C.z / 120.0 - Time * 0.05 + ph * 0.61, (Time * Rise * 1.6 - C.w) / 120.0 + ph * 1.3);
+"""
+STEAM_SHAPE_HLSL = r"""
+float x = C.x;
+float y = C.y;
+float n1 = N1.r;
+float n2 = N2.b;
+// Narrow at the grate, widening and wandering as it rises.
+float widen = lerp(0.4, 1.0, sqrt(y));
+float xd = abs(x + (n1 - 0.5) * 0.8 * y);
+float core = 1.0 - smoothstep(widen * 0.25, widen, xd);
+float base = smoothstep(0.0, 0.1, y);
+float top = pow(saturate(1.0 - y), 1.4);
+// Dense near the vent, broken into puffs higher up.
+float puffs = saturate((n1 * 0.7 + n2 * 0.55) * 1.7 - 0.45);
+float erode = lerp(1.0, puffs, saturate(y * 1.3 + 0.2));
+float near = saturate((Depth - 150.0) / 450.0);
+if (Debug > 0.5)
+{
+    return 0.85;
+}
+return saturate(core * base * top * erode * Opacity * I3) * near;
+"""
+# Unlit, lit by the street: the tint (custom data 0..2, the nearby neon from BuildSteam) is strongest at the base and
+# fades with height; a little cool ambient keeps the top from going black. Soft: ~1.5 at most before exposure.
+STEAM_EMIS_HLSL = r"""
+float y = C.y;
+float lit = 0.4 + 0.9 * exp(-y * 2.5);
+float3 tint = float3(I0, I1, I2);
+if (Debug > 0.5)
+{
+    // Diagnostics (MI_W_Steam_Debug*): red = |x| across the plume, green = height, blue = 1 when x is out of range.
+    return float3(saturate(abs(C.x)), saturate(C.y), abs(C.x) > 1.5 ? 1.0 : 0.0) * 2.0;
+}
+return (tint * Glow * lit + Ambient * Brightness) * (0.7 + 0.3 * N2.b);
+"""
+# Turns the quad to face the camera about Z (Billboard 1) and sways the upper part. Vertex shader: D has no offsets.
 STEAM_WPO_HLSL = r"""
-float h = saturate(1.0 - UV.y);
+float3 o = float3(0.0, 0.0, 0.0);
+float hh = Height > 10.0 ? Height : 500.0;
+float y = saturate(D.z / hh + 0.5);
+if (Billboard > 0.5)
+{
+    float t = length(D.xy);
+    float s = abs(D.x) > abs(D.y) ? sign(D.x) : sign(D.y);
+    float cl = length(Cam.xy);
+    float2 right = cl > 1.0 ? float2(-Cam.y, Cam.x) / cl : float2(1.0, 0.0);
+    o.xy = right * (s * t) - D.xy;
+}
 float ph = (Phase + Rnd) * 6.2831853;
-return float3(sin(Time * 0.7 + ph) * Sway * h, cos(Time * 0.5 + ph) * Sway * h, Rise * h * (0.6 + 0.4 * sin(Time * 0.3 + ph)));
-"""
-STEAM_FALLBACK_HLSL = r"""
-float r = length(UV - 0.5) * 2.0;
-float a = saturate(1.0 - r);
-return float4(1.0, 1.0, 1.0, a * a * (3.0 - 2.0 * a));
+o.xy += float2(sin(Time * 0.6 + ph), cos(Time * 0.45 + ph * 1.3)) * Sway * y * y;
+return o;
 """
 
 # --- M_Apex_Rain ------------------------------------------------------------------------------------------
@@ -1359,30 +1414,46 @@ def build_water(ctx, mat, w):
 
 def build_steam(ctx, mat, w):
     configure_world(mat, blend="translucent", shading="unlit", two_sided=True)
-    uv = w.uv(0)
+    # The camera-facing turn moves vertices up to ~1.5 half widths (<= 2 m) off the plane, plus the sway: pad the
+    # instance bounds with it so plumes at the screen edge are not culled.
+    S.set_prop(mat, "max_world_position_offset_displacement", 500.0, required=False)
+    wp = w.g.expr(unreal.MaterialExpressionWorldPosition, *w.pos(8))
+    S.set_prop(wp, "world_position_shader_offset",
+               S.enum_value(unreal.WorldPositionIncludedOffsets, "WPT_EXCLUDE_ALL_SHADER_OFFSETS"), required=False)
+    obj = w.custom("PlumeCentre", "return float3(X, Y, Z);",
+                   [("X", w.cd(8, 0.0)), ("Y", w.cd(9, 0.0)), ("Z", w.cd(10, 0.0))], 3, col=7)
+    d = w.custom("PlumeOffset", "return WP - O;", [("WP", wp), ("O", obj)], 3, col=6)
+    cam = w.custom("CamOffset", "return Cam - O;", [("Cam", w.cam()), ("O", obj)], 3, col=6)
     phase = w.cd(CD_PHASE)
-    name, tex = ctx.imported.first_texture(("T_VFX_TireSmoke_Flipbook_BC", "T_VFX_DriftDust_Flipbook_BC"))
-    if tex is not None:
-        fuv = w.custom("SteamFlipbook", STEAM_UV_HLSL,
-                       [("UV", uv), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()),
-                        ("Rate", w.scalar("FlipRate", 10.0))], 2, col=5)
-        t = w.tex("SmokeTex", (name,), fuv, (1.0, 1.0, 1.0, 0.0))
-    else:
-        missing(ctx, "M_Apex_Steam: smoke flipbook not imported; soft disc fallback")
-        t = w.custom("SteamDisc", STEAM_FALLBACK_HLSL, [("UV", uv)], 4, col=4)
-    w.out(w.custom("SteamColor", STEAM_EMIS_HLSL,
-                   [("T", t), ("Color", w.vector("Color", (0.35, 0.38, 0.45))),
-                    ("Brightness", w.scalar("Brightness", 1.0)),
-                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2))], 3, col=1), "MP_EMISSIVE_COLOR")
-    alpha = w.custom("SteamAlpha", STEAM_OPACITY_HLSL,
-                     [("T", t), ("UV", uv), ("Opacity", w.scalar("Opacity", 0.45)), ("I3", w.cd(3))], 1, col=2)
+    half_w = w.cd(CD_LIT, 120.0)
+    height = w.cd(CD_EXTRA, 500.0)
+    rise = w.scalar("Rise", 95.0)
+    coords = w.custom("SteamCoords", STEAM_COORDS_HLSL,
+                      [("D", d), ("HalfW", half_w), ("Height", height)], 4, col=5)
+    uv1 = w.custom("SteamUV1", STEAM_UV1_HLSL,
+                   [("C", coords), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()), ("Rise", rise)], 2, col=4)
+    uv2 = w.custom("SteamUV2", STEAM_UV2_HLSL,
+                   [("C", coords), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()), ("Rise", rise)], 2, col=4)
+    noise = ("T_VFX_Noise_Packed_M", "T_VFX_Noise_Perlin_M", "T_VFX_Noise_Turbulence_M")
+    n1 = w.tex("NoiseTex", noise, uv1, (0.6, 0.6, 0.6, 1.0), col=3)
+    n2 = w.tex("NoiseTex2", noise, uv2, (0.6, 0.6, 0.6, 1.0), col=3)
+    depth = w.g.expr(unreal.MaterialExpressionPixelDepth, *w.pos(3))
+    debug = w.scalar("Debug", 0.0)
+    alpha = w.custom("SteamAlpha", STEAM_SHAPE_HLSL,
+                     [("C", coords), ("N1", n1), ("N2", n2), ("Depth", depth),
+                      ("Opacity", w.scalar("Opacity", 0.5)), ("I3", w.cd(CD_INTENSITY)), ("Debug", debug)], 1, col=2)
     depth_fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(2))
     S.set_prop(depth_fade, "opacity_default", 1.0, required=False)
-    S.set_prop(depth_fade, "fade_distance_default", 80.0, required=False)
+    S.set_prop(depth_fade, "fade_distance_default", 120.0, required=False)
     w.out(w.g.mul(alpha, depth_fade, *w.pos(1)), "MP_OPACITY")
+    w.out(w.custom("SteamColor", STEAM_EMIS_HLSL,
+                   [("C", coords), ("N2", n2), ("Glow", w.scalar("Glow", 1.0)),
+                    ("Ambient", w.vector("Color", (0.22, 0.25, 0.32))),
+                    ("Brightness", w.scalar("Brightness", 1.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("Debug", debug)], 3, col=1), "MP_EMISSIVE_COLOR")
     wpo = w.custom("SteamDrift", STEAM_WPO_HLSL,
-                   [("UV", uv), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()),
-                    ("Sway", w.scalar("Sway", 25.0)), ("Rise", w.scalar("Rise", 40.0))], 3, col=1)
+                   [("D", d), ("Cam", cam), ("Height", height), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()),
+                    ("Billboard", w.scalar("Billboard", 1.0)), ("Sway", w.scalar("Sway", 30.0))], 3, col=1)
     w.out(wpo, "MP_WORLD_POSITION_OFFSET")
 
 
@@ -1618,8 +1689,11 @@ def mi_table():
         skyline("MI_W_MountainCard_Sunset", "T_Env_Mountains_BC", None, 0.9, 0.0, color=(1.0, 0.55, 0.35),
                 haze=0.25, haze_color=(0.9, 0.4, 0.2)),
         mi("MI_W_Steam", "M_Apex_Steam"),
-        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Rise": 80.0, "Sway": 60.0},
-           {"Color": (0.55, 0.4, 0.25)}),
+        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Rise": 160.0, "Sway": 60.0},
+           {"Color": (0.3, 0.2, 0.12)}),
+        # apex.World.SteamDebug: solid quads that show the plume coordinates, with and without the camera-facing turn.
+        mi("MI_W_Steam_Debug", "M_Apex_Steam", {"Debug": 1.0}),
+        mi("MI_W_Steam_DebugFlat", "M_Apex_Steam", {"Debug": 1.0, "Billboard": 0.0}),
         mi("MI_W_Rain", "M_Apex_Rain"),
         surf("MI_W_SolarPanel", (0.015, 0.03, 0.09), 0.15, 0.6),
         surf("MI_W_Heliostat", (0.85, 0.88, 0.92), 0.05, 1.0),

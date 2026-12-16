@@ -4,6 +4,8 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "ApexTypes.h"
+#include "Containers/Ticker.h"
+#include "InputCoreTypes.h"
 #include "ApexRaceGameMode.generated.h"
 
 class AApexVehicle;
@@ -68,6 +70,12 @@ public:
 	int32 GetRacerPosition(const AApexVehicle* Vehicle) const;
 	bool IsPlayerWrongWay() const { return bPlayerWrongWay; }
 	int32 GetPlayerScore() const { return PlayerScore; }
+	/** Player stunt tallies for the results screen (racing only, not the victory lap). */
+	int32 GetPlayerDriftPoints() const { return PlayerDriftPoints; }
+	int32 GetPlayerBestDrift() const { return PlayerBestDrift; }
+	float GetPlayerBestAir() const { return PlayerBestAir; }
+	int32 GetPlayerBarrelRolls() const { return PlayerBarrelRolls; }
+	int32 GetPlayerOvertakes() const { return PlayerOvertakes; }
 	/** True once the results screen has been requested from the HUD. */
 	bool AreResultsShown() const { return bResultsShown; }
 	/** Seconds since GO (race time) when the race actually began; used by AI reaction delays. */
@@ -84,6 +92,8 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float PreRaceDuration = 2.5f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float CountdownDuration = 3.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float ResultsDelay = 8.f;
+	/** After the finish, Enter / Space / gamepad A skips the rest of the victory lap once this many seconds have passed. */
+	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float ResultsSkipAfter = 2.5f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float PerfectStartWindow = 0.25f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Progress") int32 MaxCheckpointSkip = 2;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Score") float TakedownComboWindow = 4.f;
@@ -109,6 +119,20 @@ private:
 	void OnPlayerFinished();
 	void ShowResults();
 	void BuildAndSubmitResult();
+	bool WasSkipPressed() const;
+
+	// -ApexFlowTest: scripted pause / wrong way / wreck checks, screenshots and the results click-through. Runs on the
+	// core ticker so it keeps going while the game is paused.
+	bool TickFlowTest(float DeltaTime);
+	void FlowShot(const TCHAR* Name);
+	FTSTicker::FDelegateHandle FlowTickHandle;
+	double FlowRacingClock = -1.0;
+	double FlowFinishClock = -1.0;
+	double FlowResultsClock = -1.0;
+	double FlowCountdownClock = -1.0;
+	double FlowKeyUpAt = -1.0;
+	FKey FlowHeldKey;
+	int32 FlowStep = 0;
 
 	// Progress
 	void UpdateProgress(float DeltaSeconds);
@@ -176,6 +200,11 @@ private:
 	int32 PlayerNearMisses = 0;
 	int32 PlayerStunts = 0;
 	int32 PlayerTakedowns = 0;
+	int32 PlayerDriftPoints = 0;
+	int32 PlayerBestDrift = 0;
+	float PlayerBestAir = 0.f;
+	int32 PlayerBarrelRolls = 0;
+	int32 PlayerOvertakes = 0;
 	int32 TakedownCombo = 0;
 	float LastTakedownTime = -100.f;
 

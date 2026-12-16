@@ -55,6 +55,10 @@ namespace ApexMenu
 	NEONAPEX_API EApexNav NavFromKey(const FKey& Key);
 	/** Slate navigation event (stick / unhandled arrows) -> intent. */
 	NEONAPEX_API EApexNav NavFromNavigationEvent(const FNavigationEvent& Event);
+	/** Test hook (-ApexFlowTest): sends a key press or release through Slate as if user 0 had pressed it, so it takes
+	 *  the same route as a real keyboard / gamepad (focused widget, or the game viewport and Enhanced Input). */
+	NEONAPEX_API void InjectKey(const FKey& Key, bool bDown);
+	NEONAPEX_API const TCHAR* ScreenName(EApexMenuScreen Screen);
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -88,6 +92,9 @@ public:
 	// Navigation between screens
 	void GoTo(EApexMenuScreen Screen);
 	void GoBack();
+	/** Fades the menu out behind a loading card for the selected track, then saves the race setup and loads the race. */
+	void BeginRaceLaunch();
+	bool IsLaunching() const { return LaunchT >= 0.f; }
 	EApexMenuScreen GetScreen() const { return Current; }
 	EApexMenuScreen GetPreviousScreen() const { return Previous; }
 
@@ -125,10 +132,24 @@ private:
 
 	double Time = 0.0;
 	float TransitionT = 1.f;
+	/** +1: the new screen slides in from the right (forward), -1: from the left (back). */
+	float TransitionDir = 1.f;
 	float FocusCheckTimer = 0.f;
 
+	/** Race launch curtain: -1 idle, else seconds since BeginRaceLaunch. */
+	float LaunchT = -1.f;
+	bool bLaunchFired = false;
+	FText LaunchTrackText;
+	FLinearColor LaunchColor = FLinearColor::White;
+
+	// Credits chip: the number rolls to the new balance and flashes; a delta tag shows what changed.
 	int32 CachedCredits = -1;
+	float ShownCredits = -1.f;
+	int32 ShownCreditsInt = -1;
+	float CreditFlashT = 0.f;
+	int32 CreditDelta = 0;
 	FText CreditsText;
+	FText CreditDeltaText;
 };
 
 // -------------------------------------------------------------------------------------------------
@@ -223,7 +244,7 @@ private:
 	void SetSelected(int32 Index);
 	void RefreshResultTexts();
 	TSharedRef<SWidget> MakeButton(int32 Index, const FText& Label);
-	TSharedRef<SWidget> MakeStatLine(const FText& Label, TAttribute<FText> Value, const FLinearColor& Color);
+	TSharedRef<SWidget> MakeStatLine(TAttribute<FText> Label, TAttribute<FText> Value, const FLinearColor& Color);
 
 	TWeakObjectPtr<UObject> WorldContext;
 	FSimpleDelegate OnRestart;
@@ -251,5 +272,20 @@ private:
 	FText TotalTimeText;
 	FText EarnedText;
 	FText BankText;
+	FText DriftText;
+	FText AirText;
+	FText OvertakesText;
+	FText BreakdownText;
 	FLinearColor HeadlineColor = FLinearColor::White;
+
+	// Driver XP strip: the XP total rolls from before to after the race alongside the credits, so the bar fills and
+	// wraps at each level-up.
+	int32 XPBefore = 0;
+	int32 XPEarned = 0;
+	int32 ShownLevel = 0;
+	float LevelFlashT = 0.f;
+	float XPShown01 = 0.f;
+	FText LevelText;
+	FText XPText;
+	bool bNewBestLap = false;
 };

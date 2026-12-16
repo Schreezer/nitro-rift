@@ -50,13 +50,15 @@ namespace
 	// NEON HARBOR — ~5.6 km night loop, clockwise. Ground at Z = 0, bay water at -2.5 m.
 	//
 	//  0.0 km  Start / finish under the arch on the waterfront boulevard (22 m wide). Two boost pads.
-	//  0.4 km  Banked right sweeper (r 240 m, 9 deg) climbing onto the bay expressway (+19 m), over the water.
-	//  0.9 km  Expressway straight south with a centre boost pad, 120 m run-up to...
-	//  1.0 km  ROOFTOP LEAP: the expressway narrows to 15.2 m over the roof of tower A (SM_SP_Rooftop_Takeoff), 3 m
-	//          lip at 10 deg, 42 m gap to tower B over the water, then B's roof and the 220 m sky-deck runout
-	//          (z linear from the lip to pt 12 so the straight imported deck fits the road). 420 m straight after
-	//          the lip with 3.5 m catch fences.
-	//  1.6 km  Descending right-hander (r 165 m) down to the dock.
+	//  0.5 km  Banked right sweeper (r 180 m, 9 deg) climbing onto the bay expressway (+19 m), over the water.
+	//  0.8 km  Expressway straight south with a centre boost pad 14 m before tower A, run-up to...
+	//  0.9 km  ROOFTOP LEAP: the expressway narrows to 15.2 m over the roof of tower A (SM_SP_Rooftop_Takeoff), 3 m
+	//          lip at 10 deg, 42 m gap to tower B over the water, then B's roof and the 440 m sky-deck runout
+	//          (B-local X 100..540 m; z linear from the lip to pt 12 = the runout's `exit`, so the straight imported
+	//          deck fits the road). 640 m straight after the lip with 3.5 m catch fences. The sweeper was r 240 m and
+	//          the corner after the runout r 165 m: both tightened so the 220 m longer deck (asset f33705d) still ends
+	//          on the straight (pt 12, 58 m before the corner; the start boost pad 2 moved to X 380 to space the points).
+	//  1.6 km  Descending right-hander (r 155 m) down to the dock.
 	//  1.8 km  Fork: CONTAINER YARD SHORTCUT goes straight on the left; the main road bulges north around a
 	//          dock basin (4 x 45 deg sweepers) and over the BARREL-ROLL ramp under the crane gantry.
 	//  3.0 km  Shortcut rejoins; right-hander (r 170 m) north into the trench.
@@ -84,22 +86,22 @@ namespace
 		L.Points = {
 		P(    0.0,     0.0,   2.5, 22.0,  0.0, 0),
 		P(  110.0,     0.0,   2.5, 22.0,  0.0, F_BoostPad, -5.0, 0.0),
-		P(  270.0,     0.0,   2.5, 22.0,  0.0, F_BoostPad, 5.0, 0.0),
-		P(  430.0,     0.0,   2.5, 22.0,  3.1, 0),
-		P(  521.8,    18.3,   4.7, 21.5,  9.0, 0),
-		P(  599.7,    70.3,   9.8, 21.0,  9.0, 0),
-		P(  651.7,   148.2,  15.4, 20.5,  9.0, 0),
-		P(  670.0,   240.0,  19.0, 20.0,  3.1, 0),
-		P(  670.0,   350.0,  21.2, 15.6,  0.0, F_BoostPad),
-		P(  670.0,   470.0,  22.0, 15.2,  0.0, F_BigJump, 0.0, 42.0),
-		P(  670.0,   640.0, 21.39, 15.2,  0.0, 0),
-		P(  670.0,   765.0, 20.95, 15.2,  0.0, 0),
-		P(  670.0,   890.0,  20.5, 17.5,  0.0, 0),
-		P(  670.0,   960.0,  16.5, 20.0,  2.8, 0),
-		P(  657.4,  1023.1,  14.1, 20.0,  8.0, 0),
-		P(  621.7,  1076.7,  12.2, 20.0,  8.0, 0),
-		P(  568.1,  1112.4,  10.4, 20.0,  8.0, 0),
-		P(  505.0,  1125.0,   8.0, 20.0,  2.8, F_ShortcutStart),
+		P(  380.0,     0.0,   2.5, 22.0,  0.0, F_BoostPad, 5.0, 0.0),
+		P(  490.0,     0.0,   2.5, 22.0,  3.1, 0),
+		P(  558.9,    13.7,   4.7, 21.5,  9.0, 0),
+		P(  617.3,    52.7,   9.8, 21.0,  9.0, 0),
+		P(  656.3,   111.1,  15.4, 20.5,  9.0, 0),
+		P(  670.0,   180.0,  19.0, 20.0,  3.1, 0),
+		P(  670.0,   262.0,  20.2, 15.6,  0.0, F_BoostPad),
+		P(  670.0,   330.0,  21.0, 15.2,  0.0, F_BigJump, 0.0, 42.0),
+		P(  670.0,   600.0, 20.30, 15.2,  0.0, 0),
+		P(  670.0,   810.0, 19.76, 15.2,  0.0, 0),
+		P(  670.0,   912.0,  19.5, 16.0,  0.0, 0),
+		P(  670.0,   970.0,  17.8, 20.0,  2.8, 0),
+		P(  658.2,  1029.3,  15.6, 20.0,  8.0, 0),
+		P(  624.6,  1079.6,  13.2, 20.0,  8.0, 0),
+		P(  574.3,  1113.2,  10.6, 20.0,  8.0, 0),
+		P(  515.0,  1125.0,   8.0, 20.0,  2.8, F_ShortcutStart),
 		P(  435.0,  1125.0,   4.0, 20.0,  1.8, 0),
 		P(  350.8,  1108.3,   3.2, 20.0,  5.0, 0),
 		P(  279.4,  1060.6,   3.0, 20.0,  1.8, 0),
@@ -153,13 +155,14 @@ namespace
 		// Container-yard shortcut: left fork, ~1130 m vs 1224 m of main road (saves ~95 m). SC1..SC2 narrow to 9.6 m
 		// through the imported SM_SP_ContainerYard channel, whose tipped-container kicker (lip 5.35 m, 14 deg, 7.6 m
 		// wide on the centre line) replaces the old procedural kicker + container obstacle at SC2.
-		// SC1..SC6 are one straight line at a constant 0.29 % fall: the yard (pivot 5 m past SC1, fitted to that chord)
-		// and its 450 m SM_SP_ContainerYard_Runout (yard X 160..610 m, level in the yard's frame) lie in the ribbon's
-		// own plane, so the runout deck sits on the road and its exit (yard X 610 m, ~X -395 m) meets the 16 m road at
-		// SC6. No walls from SC2 to SC6: the runout carries its own catch fences, stacks and exit funnel. The line runs at
-		// Y 1148 (SC0 too), 8 m off the parallel anchors at both ends: at Y 1160 the 20 m S-bend from SC6 into the rejoin
-		// anchor tightened to a ~70 m radius in its last metres and a 200 km/h car ran wide into the wall at the merge
-		// (run rvr: MIRAGE at 3005 m).
+		// SC0..SC6 are one straight line at a constant 0.29 % fall: the yard (pivot 5 m past SC1, fitted to that chord)
+		// and its 530 m SM_SP_ContainerYard_Runout (yard X 160..690 m, level in the yard's frame) lie in the ribbon's
+		// own plane, so the runout deck sits on the road and its exit (yard X 690 m, ~X -475 m) meets the 16 m road
+		// 5 m before SC6. No walls from SC2 to SC6: the runout carries its own catch fences, stacks and exit funnel.
+		// The line runs at Y 1140, which is where the parallel anchors sit at both ends (main road Y 1125 + 6 + 10 - 1
+		// m), so the branch and the rejoin are straight lane splits with no S-bend: at Y 1160 / 1148 the S-bend from
+		// SC6 into the rejoin anchor tightened to a ~70 m radius in its last metres and a 200 km/h car ran wide into the
+		// wall at the merge (run rvr: MIRAGE at 3005 m). SC6 -> rejoin anchor is 93 m of straight road.
 		FApexShortcutLayout S;
 		S.BranchPoint = FindFlag(L.Points, F_ShortcutStart);
 		S.RejoinPoint = FindFlag(L.Points, F_ShortcutEnd);
@@ -167,13 +170,13 @@ namespace
 		S.Width = 1200.f;
 		S.ParallelLength = 5000.f;
 		S.Points = {
-			P( 340.0, 1148.0, 5.348, 12.0, 0.0, 0),
-			P( 220.0, 1148.0, 5.000,  9.6, 0.0, 0),
-			P(  90.0, 1148.0, 4.623,  9.6, 0.0, F_NoWall),
-			P( -40.0, 1148.0, 4.245, 12.0, 0.0, F_NoWall),
-			P(-170.0, 1148.0, 3.868, 12.0, 0.0, F_NoWall),
-			P(-300.0, 1148.0, 3.490, 12.0, 0.0, F_NoWall),
-			P(-400.0, 1148.0, 3.200, 16.0, 0.0, F_NoWall),
+			P( 340.0, 1140.0, 5.348, 12.0, 0.0, 0),
+			P( 220.0, 1140.0, 5.000,  9.6, 0.0, 0),
+			P(  90.0, 1140.0, 4.623,  9.6, 0.0, F_NoWall),
+			P( -40.0, 1140.0, 4.245, 12.0, 0.0, F_NoWall),
+			P(-170.0, 1140.0, 3.868, 12.0, 0.0, F_NoWall),
+			P(-310.0, 1140.0, 3.462, 12.0, 0.0, F_NoWall),
+			P(-480.0, 1140.0, 2.968, 16.0, 0.0, F_NoWall),
 		};
 		L.Shortcuts.Add(S);
 
@@ -343,26 +346,31 @@ namespace
 		T.GlowAccent = FLinearColor(1.0f, 0.05f, 0.4f);
 		T.GlowStrength = 8.f;
 		// Low sun in the west: light travels east (yaw 0). The westward straights drive straight into the flare.
-		T.SunElevationDeg = 7.f;
+		// Golden hour from the imported sunset dome (assets-src/environment/canyon/sky/sky.json): its painted sun sits at
+		// 5 deg, and its radiance x12 (sky.json x5 at EV100 1.17, scaled to this theme's EV100 2.5) keeps the sun / sky
+		// ratio of the panorama, so the sky light (the dome, captured) fills the shadows purple-blue under a warm key.
+		T.SunElevationDeg = 5.f;
 		T.SunAzimuthDeg = 0.f;
-		T.SunColor = FLinearColor(1.0f, 0.78f, 0.55f);
-		T.SunIntensityLux = 40.f;
-		T.SunSourceAngleDeg = 0.8f;
+		T.SunColor = FLinearColor(1.0f, 0.6f, 0.27f);
+		T.SunIntensityLux = 24.f;
+		T.SunSourceAngleDeg = 0.545f;
 		T.SkyLuminanceFactor = FLinearColor::White;
-		T.SkyLightIntensity = 1.f;
-		T.SkyLowerHemisphere = FLinearColor(0.12f, 0.06f, 0.03f);
-		T.FogColor = FLinearColor(0.35f, 0.17f, 0.08f);
-		T.FogDirectionalColor = FLinearColor(1.0f, 0.55f, 0.25f);
-		T.FogDensity = 0.012f;
-		T.FogHeightFalloff = 0.08f;
+		T.SkyLightIntensity = 1.2f;
+		T.SkyLowerHemisphere = FLinearColor(0.6f, 0.27f, 0.25f);   // lit dusk ground (sky.json lower hemisphere, scaled)
+		// Fog luminance matches the dome's horizon (no seam where the ground ring meets the sky); the directional
+		// part is the sun-side glow. Far mesas sit in 30-60 % haze.
+		T.FogColor = FLinearColor(7.0f, 3.2f, 2.4f);
+		T.FogDirectionalColor = FLinearColor(18.0f, 8.0f, 2.8f);
+		T.FogDensity = 0.016f;
+		T.FogHeightFalloff = 0.12f;     // 0.06 hazed the tall far walls too, but turned the aerial view into a sandstorm
 		T.FogStartDistance = 3000.f;
 		T.VolumetricFogExtinction = 0.6f;
-		T.bVolumetricClouds = true;
+		T.bVolumetricClouds = true;     // only without the dome (apex.World.DaySkyDome 0), and only where r.VolumetricCloud allows
 		T.ExposureEV100 = 2.5f;
-		T.BloomIntensity = 0.9f;
+		T.BloomIntensity = 0.7f;
 		T.LensFlareIntensity = 0.15f;   // 0.8 put a yellow ghost blob on the road whenever the camera faced the low sun
-		T.WhiteTemp = 7200.f;
-		T.Saturation = 1.15f;
+		T.WhiteTemp = 6700.f;
+		T.Saturation = 1.1f;
 		return L;
 	}
 }

@@ -1,22 +1,30 @@
-// NEON APEX - procedural one-shot sound effects (system 2: FX & audio).
+// NITRO RIFT - procedural audio: one-shot sound effects, adaptive music and the shared DSP kit (system 2: FX & audio).
 //
-// Every gameplay / UI sound goes through ApexSfx::Play so that swapping in real sound assets later is
-// local to ApexSfx.cpp. Sounds are synthesized on the audio thread by a small pool of UApexOneShotSynth
-// voices owned by a per-world UApexSfxSubsystem: 2D voices (UI + player feedback, keep playing while
-// paused) and 3D voices (spatialized world events such as an AI car's crash).
+// Every gameplay / UI sound goes through ApexSfx::Play. Sounds are synthesized on the audio thread by a small pool of
+// UApexOneShotSynth voices owned by a per-world UApexSfxSubsystem: 2D voices (UI + player feedback, keep playing while
+// paused) and 3D voices (spatialized world events such as an AI car's crash). The subsystem also owns the music voice
+// (UApexMusicSynth: an original synthwave score rendered by code, adaptive to menu / race phase / nitro, ducked under
+// big events) and the debug audio tap (-ApexAudioCapture / -ApexAudioMute / -ApexAudioLog, see ApexAudio below).
 //
-// Also hosts ApexDsp: tiny allocation-free DSP helpers shared with UApexEngineAudioComponent.
+// There are no sound assets. The DSP cores (ApexDsp, FApexSfxVoiceCore, FApexMusicCore) are plain C++ between the
+// "@portable-begin/end" markers so they can also be rendered offline by a test harness; keep UObject / engine API out
+// of those blocks (FMath, FMemory and the integer typedefs are fine).
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/SynthComponent.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Templates/UniquePtr.h"
 #include <atomic>
 #include "ApexSfx.generated.h"
 
 class AActor;
+class USoundEffectSubmixPreset;
 
-/** All one-shot sounds. Contract: ARCHITECTURE.md section 2. */
+DECLARE_LOG_CATEGORY_EXTERN(LogApexAudio, Log, All);
+
+// @portable-begin
+/** All one-shot sounds. Contract: ARCHITECTURE.md section 2. New entries go before MAX. */
 UENUM(BlueprintType)
 enum class EApexSfx : uint8
 {
@@ -34,8 +42,10 @@ enum class EApexSfx : uint8
 	Land,
 	Whoosh,
 	Finish,
+	Bump,          // medium body knock (played by the engine audio component from body hits below crash strength)
 	MAX UMETA(Hidden)
 };
+// @portable-end
 
 namespace ApexSfx
 {
@@ -48,8 +58,33 @@ namespace ApexSfx
 
 	/** Nominal length of a sound in seconds (used for voice allocation). */
 	NEONAPEX_API float GetDuration(EApexSfx Type);
+
+	/** Display name for logs. */
+	NEONAPEX_API const TCHAR* GetName(EApexSfx Type);
 }
 
+/**
+ * Debug / verification helpers shared by every procedural voice.
+ *   -ApexAudioLog          log every one-shot, engine voice start/stop and a voice-count line every 2 s.
+ *   -ApexAudioMute         render everything but send silence to the device (the tap still records).
+ *   -ApexAudioCapture=s    record s seconds of every voice (per-stem, pre-device) into
+ *                          Saved/AudioCapture/<prefix>_<stem>.wav; implies -ApexAudioMute unless -ApexAudioAudible.
+ *   -ApexAudioCaptureDelay=s  start the capture s seconds after the world begins play.
+ *   -ApexNoMusic / -ApexMusicVolume=x  music off / music level (default 1).
+ */
+namespace ApexAudio
+{
+	enum class EStem : uint8 { PlayerEngine, AIEngines, Sfx2D, Sfx3D, Music, Num };
+
+	NEONAPEX_API bool IsVerbose();
+	NEONAPEX_API bool IsMuted();
+	/** Audio thread: offer a rendered buffer to the capture tap (no-op unless capturing). Interleaved, 1 or 2 channels. */
+	NEONAPEX_API void CaptureSubmit(const void* Producer, EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 SampleRate, float ExtraGain = 1.f);
+	/** Audio thread: zero the buffer if -ApexAudioMute is on. Call after CaptureSubmit. */
+	NEONAPEX_API void ApplyMute(float* Buffer, int32 NumSamples);
+}
+
+// @portable-begin
 /** Small allocation-free DSP building blocks. Audio-thread safe (pure math, no UObjects). */
 namespace ApexDsp
 {
@@ -89,11 +124,29 @@ namespace ApexDsp
 		return 0.f;
 	}
 
+	/** Band-limited sawtooth value at phase T (no advance). */
+	FORCEINLINE float SawAt(float T, float Inc)
+	{
+		return 2.f * T - 1.f - PolyBlep(T, Inc);
+	}
+
 	/** Band-limited sawtooth, -1..1. Advances Phase by Inc (= Hz / SampleRate). */
 	FORCEINLINE float Saw(float& Phase, float Inc)
 	{
 		Inc = FMath::Clamp(Inc, 1e-6f, 0.45f);
-		const float V = 2.f * Phase - 1.f - PolyBlep(Phase, Inc);
+		const float V = SawAt(Phase, Inc);
+		Phase += Inc;
+		if (Phase >= 1.f) { Phase -= 1.f; }
+		return V;
+	}
+
+	/** Band-limited pulse (difference of two saws), roughly -1..1 with DC depending on width. Advances Phase. */
+	FORCEINLINE float Pulse(float& Phase, float Inc, float Width)
+	{
+		Inc = FMath::Clamp(Inc, 1e-6f, 0.45f);
+		float T2 = Phase + Width;
+		if (T2 >= 1.f) { T2 -= 1.f; }
+		const float V = SawAt(Phase, Inc) - SawAt(T2, Inc);
 		Phase += Inc;
 		if (Phase >= 1.f) { Phase -= 1.f; }
 		return V;
@@ -126,6 +179,20 @@ namespace ApexDsp
 	FORCEINLINE float SmoothCoef(float Seconds, float SampleRate)
 	{
 		return 1.f - FMath::Exp(-1.f / FMath::Max(Seconds * SampleRate, 1.f));
+	}
+
+	/** MIDI note number to Hz. */
+	FORCEINLINE float MidiHz(float Note)
+	{
+		return 440.f * FMath::Pow(2.f, (Note - 69.f) * (1.f / 12.f));
+	}
+
+	/** Attack/decay envelope: linear attack, exponential decay with time constant Tau. */
+	FORCEINLINE float EnvAD(float T, float Attack, float Tau)
+	{
+		if (T < 0.f) { return 0.f; }
+		if (T < Attack) { return T / Attack; }
+		return FMath::Exp(-(T - Attack) / Tau);
 	}
 
 	/** Topology-preserving state variable filter (low/band/high outputs). */
@@ -164,6 +231,158 @@ namespace ApexDsp
 	};
 }
 
+/** Offline-renderable one-shot voice: Start() a sound, then Render() mono blocks until IsPlaying() is false. */
+struct FApexSfxVoiceCore
+{
+	void Init(float InSampleRate, uint32 Seed);
+	void Start(uint32 TypeIndex, float InGain, float InPitch);
+	bool IsPlaying() const { return bPlaying; }
+	/** Mono. Writes NumFrames samples (silence when idle). */
+	void Render(float* Out, int32 NumFrames);
+
+	static float Duration(uint32 TypeIndex);
+
+private:
+	float RenderSample();
+
+	float SampleRateF = 48000.f;
+	float InvSampleRate = 1.f / 48000.f;
+	bool bPlaying = false;
+	uint8 CurType = 0;
+	float CurGain = 1.f;
+	float CurPitch = 1.f;
+	float T = 0.f;                // seconds since start
+	float Dur = 0.5f;
+	float Ph[8] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
+	float Lp1 = 0.f, Lp2 = 0.f, Lp3 = 0.f, Hp1 = 0.f;
+	float Coef = 0.f;             // control-rate one-pole coefficient
+	float Crackle = 0.f;
+	float PingEnv = 0.f, PingInc = 0.f, PingPh = 0.f;
+	ApexDsp::FSvf Svf;
+	ApexDsp::FSvf Svf2;
+	ApexDsp::FSvf Svf3;
+	ApexDsp::FRng Rng;
+	int32 ControlCounter = 0;
+};
+
+/** Inputs of the music renderer; the game thread writes them, the renderer smooths them. */
+struct FApexMusicParams
+{
+	/** 0 = pad only ... 1 = full band with lead. Layer changes land on bar lines. */
+	float Intensity = 0.6f;
+	/** 0..1 how hard the music is pushed down under a big sound event (smoothed attack / release inside). */
+	float Duck = 0.f;
+	/** 0..1 low-pass "underwater" amount (slow-mo, wreck, pause). */
+	float Muffle = 0.f;
+	/** Linear output gain. */
+	float Gain = 0.5f;
+	/** True during the countdown: drums drop out and a riser builds into the next Jump(). */
+	bool bBuild = false;
+};
+
+/**
+ * Original synthwave score, synthesized by code: gated-reverb drums, galloping bass, detuned saw pad, pulse arp through
+ * a ping-pong delay, a lead hook on the chorus, and a small Schroeder reverb. Two arrangements: Menu (100 BPM, lush)
+ * and Race (126 BPM, driving). Fixed-size buffers: no allocation after construction.
+ */
+struct FApexMusicCore
+{
+	enum class EMode : uint8 { Menu, Race };
+
+	void Init(float InSampleRate, EMode InMode);
+	/** Restart the song at a bar on the next sample (the race "drop" on GO). Crash + kick on the downbeat. */
+	void Jump(int32 Bar);
+	/** Interleaved stereo. */
+	void Render(float* OutStereo, int32 NumFrames, const FApexMusicParams& P);
+
+	int32 GetBar() const { return (int32)(StepIndex / 16); }
+	int32 GetSection() const { return (int32)((StepIndex / 128) % 4); }
+	float GetBpm() const { return Bpm; }
+	/** Bitmask of the layers currently audible: 1 pad, 2 arp, 4 bass, 8 drums, 16 lead, 32 riser. */
+	uint32 GetLayerMask() const { return LayerMask; }
+
+private:
+	void TriggerStep();
+	void ApplyLayers(const FApexMusicParams& P, int64 NextStep);
+	float CombL(int32 i, float X);
+	float CombR(int32 i, float X);
+
+	static constexpr int32 DelaySize = 32768;
+	static constexpr int32 CombSize = 2048;
+	static constexpr int32 ApSize = 1024;
+
+	float SR = 48000.f;
+	EMode Mode = EMode::Race;
+	float Bpm = 126.f;
+	float SamplesPerStep = 5714.f;
+	float StepCounter = 0.f;
+	int64 StepIndex = -1;
+	int32 PendingJump = -1;
+	uint32 LayerMask = 1;
+	bool bLayerArp = false, bLayerBass = false, bLayerDrums = false, bLayerLead = false, bLayerHats16 = false, bBuildActive = false;
+	float GArp = 0.f, GBass = 0.f, GDrums = 0.f, GLead = 0.f, GRiser = 0.f;   // smoothed layer gains
+	float SIntensity = 0.5f, SDuck = 0.f, SMuffle = 0.f, SGain = 0.f;
+	float KLayer = 0.f, KParam = 0.f, KDuckAtk = 0.f, KDuckRel = 0.f;
+
+	// drums
+	float KickT = -1.f, KickPh = 0.f, KickVel = 1.f;
+	float SnareT = -1.f, SnarePh = 0.f, SnareVel = 1.f;
+	float HatT = -1.f, HatTau = 0.03f, HatVel = 1.f, HatLp = 0.f, HatHp = 0.f;
+	float CrashT = -1.f, CrashLp = 0.f;
+	float TomT = -1.f, TomF = 120.f, TomPh = 0.f;
+	ApexDsp::FSvf SnareSvf;
+	float PumpEnv = 0.f;
+
+	// bass
+	float BassT = -1.f, BassGate = 0.1f, BassHz = 55.f, BassVel = 1.f, BassPh1 = 0.f, BassPh2 = 0.f, BassLp1 = 0.f, BassLp2 = 0.f;
+
+	// arp
+	float ArpT = -1.f, ArpHz = 440.f, ArpVel = 1.f, ArpPh = 0.f, ArpPh2 = 0.f;
+	int32 ArpIndex = 0;
+	ApexDsp::FSvf ArpSvf;
+
+	// pad
+	float PadHz[4] = { 220.f, 261.6f, 329.6f, 440.f };
+	float PadTarget[4] = { 220.f, 261.6f, 329.6f, 440.f };
+	float PadPh[8] = { 0.f, 0.13f, 0.29f, 0.41f, 0.53f, 0.67f, 0.79f, 0.91f };
+	float PadLfoPh = 0.f;
+	ApexDsp::FSvf PadSvfL, PadSvfR;
+
+	// lead
+	float LeadT = -1.f, LeadHz = 440.f, LeadTargetHz = 440.f, LeadEnv = 0.f, LeadPh1 = 0.f, LeadPh2 = 0.f, LeadPh3 = 0.f, LeadVibPh = 0.f, LeadLp1 = 0.f, LeadLp2 = 0.f;
+	bool bLeadGate = false;
+
+	// riser
+	float RiserT = 0.f;
+	ApexDsp::FSvf RiserSvf;
+
+	// fx
+	float DelayL[DelaySize];
+	float DelayR[DelaySize];
+	int32 DelayPos = 0;
+	int32 DelaySamples = 12000;
+	float DelayLpL = 0.f, DelayLpR = 0.f;
+	float CombBufL[4][CombSize];
+	float CombBufR[4][CombSize];
+	int32 CombLen[4] = { 1116, 1188, 1277, 1356 };
+	int32 CombPos[4] = { 0, 0, 0, 0 };
+	int32 CombLenR[4] = { 1139, 1211, 1300, 1379 };
+	int32 CombPosR[4] = { 0, 0, 0, 0 };
+	float CombStoreL[4] = { 0.f, 0.f, 0.f, 0.f };
+	float CombStoreR[4] = { 0.f, 0.f, 0.f, 0.f };
+	float ApBufL[2][ApSize];
+	float ApBufR[2][ApSize];
+	int32 ApLen[2] = { 556, 441 };
+	int32 ApPos[2] = { 0, 0 };
+	int32 ApLenR[2] = { 579, 464 };
+	int32 ApPosR[2] = { 0, 0 };
+	float MufL1 = 0.f, MufL2 = 0.f, MufR1 = 0.f, MufR2 = 0.f;
+	float DcL = 0.f, DcR = 0.f;
+
+	ApexDsp::FRng Rng;
+};
+// @portable-end
+
 /**
  * One procedural one-shot voice. The game thread calls Trigger(); the request is packed into a single
  * 64-bit atomic that the audio thread picks up at its next buffer, so there are no locks and no
@@ -177,8 +396,8 @@ class NEONAPEX_API UApexOneShotSynth : public USynthComponent
 public:
 	UApexOneShotSynth(const FObjectInitializer& ObjectInitializer);
 
-	/** Game thread. Gain is linear 0..4, Pitch is a multiplier 0.25..4. */
-	void Trigger(EApexSfx Type, float InGain, float InPitch);
+	/** Game thread. Gain is linear 0..4, Pitch is a multiplier 0.25..4. CaptureGain approximates 3D attenuation for the tap. */
+	void Trigger(EApexSfx Type, float InGain, float InPitch, float InCaptureGain = 1.f);
 
 	/** Game thread estimate: true if the last triggered sound has finished. */
 	bool IsIdle(double NowSeconds) const { return NowSeconds >= BusyUntil; }
@@ -186,66 +405,122 @@ public:
 	/** Game thread: when the current sound started (for voice stealing). */
 	double GetStartTime() const { return StartTime; }
 
+	bool bSpatialVoice = false;
+
 protected:
 	// UE-API-CHECK: USynthComponent virtuals in 5.8 are `bool Init(int32& SampleRate)` and `int32 OnGenerateAudio(float*, int32)`; NumChannels is a protected member.
 	virtual bool Init(int32& SampleRate) override;
 	virtual int32 OnGenerateAudio(float* OutAudio, int32 NumSamples) override;
 
 private:
-	void StartSound(uint32 TypeIndex, float InGain, float InPitch);
-	float RenderSample();
-
 	// --- shared between threads ---
 	/** [63..40] sequence, [39..32] type, [31..16] gain Q16 (x4), [15..0] pitch Q16 (x4). */
 	std::atomic<uint64> Pending{ 0 };
+	std::atomic<float> CaptureGain{ 1.f };
 	uint32 TriggerSeq = 0;        // game thread
 	double BusyUntil = 0.0;       // game thread
 	double StartTime = -1000.0;   // game thread
 
 	// --- audio thread only ---
 	uint32 LastSeq = 0;
-	float SampleRateF = 48000.f;
-	float InvSampleRate = 1.f / 48000.f;
-	bool bPlaying = false;
-	uint8 CurType = 0;
-	float CurGain = 1.f;
-	float CurPitch = 1.f;
-	float T = 0.f;                // seconds since start
-	float Duration = 0.5f;
-	float Ph[6] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
-	float Lp1 = 0.f, Lp2 = 0.f;
-	float Coef = 0.f;             // control-rate one-pole coefficient
-	float Crackle = 0.f;
-	ApexDsp::FSvf Svf;
-	ApexDsp::FSvf Svf2;
-	ApexDsp::FRng Rng;
-	int32 ControlCounter = 0;
+	int32 SampleRateI = 48000;
+	FApexSfxVoiceCore Core;
 };
 
-/** Per-world owner of the one-shot voice pool. Created automatically for game and PIE worlds. */
+/** Stereo music voice. The game thread writes FApexMusicParams through atomics; the core is created in Init(). */
+UCLASS(ClassGroup = (Apex))
+class NEONAPEX_API UApexMusicSynth : public USynthComponent
+{
+	GENERATED_BODY()
+
+public:
+	UApexMusicSynth(const FObjectInitializer& ObjectInitializer);
+
+	void SetMode(FApexMusicCore::EMode InMode) { Mode = InMode; }
+	/** Game thread. */
+	void SetParams(float Intensity, float Duck, float Muffle, float Gain, bool bBuild);
+	/** Game thread: restart at Bar (the race drop on GO). */
+	void RequestJump(int32 Bar);
+
+	/** Game thread view of the audio thread (for logs). */
+	int32 GetBar() const { return AtBar.load(std::memory_order_relaxed); }
+	uint32 GetLayerMask() const { return AtLayers.load(std::memory_order_relaxed); }
+
+protected:
+	virtual bool Init(int32& SampleRate) override;
+	virtual int32 OnGenerateAudio(float* OutAudio, int32 NumSamples) override;
+
+private:
+	FApexMusicCore::EMode Mode = FApexMusicCore::EMode::Menu;
+	TUniquePtr<FApexMusicCore> Core;
+	int32 SampleRateI = 48000;
+
+	std::atomic<float> AtIntensity{ 0.5f };
+	std::atomic<float> AtDuck{ 0.f };
+	std::atomic<float> AtMuffle{ 0.f };
+	std::atomic<float> AtGain{ 0.f };
+	std::atomic<bool> AtBuild{ false };
+	std::atomic<uint32> AtJumpSeq{ 0 };
+	std::atomic<int32> AtJumpBar{ 0 };
+	std::atomic<int32> AtBar{ 0 };
+	std::atomic<uint32> AtLayers{ 0 };
+	uint32 JumpSeqGame = 0;
+	uint32 JumpSeqSeen = 0;
+};
+
+/** Per-world owner of the one-shot voice pool, the music voice, the duck bus and the capture tap. */
 UCLASS()
-class NEONAPEX_API UApexSfxSubsystem : public UWorldSubsystem
+class NEONAPEX_API UApexSfxSubsystem : public UTickableWorldSubsystem
 {
 	GENERATED_BODY()
 
 public:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override; // UE-API-CHECK: UWorldSubsystem::DoesSupportWorldType signature in 5.8
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool IsTickableWhenPaused() const override { return true; }
 
 	void PlaySfx(EApexSfx Type, const FVector& Location, float Volume, bool bSpatial);
 
-	static constexpr int32 Max2DVoices = 5;
+	/** Push the music down by Amount (0..1); the strongest request wins and releases over ~0.8 s. */
+	void Duck(float Amount);
+
+	static constexpr int32 Max2DVoices = 6;
 	static constexpr int32 Max3DVoices = 8;
 
 private:
 	UApexOneShotSynth* AcquireVoice(bool bSpatial, double Now);
 	UApexOneShotSynth* CreateVoice(bool bSpatial);
 	AActor* GetVoiceOwner();
+	void StartMusic();
+	void UpdateMusic(float DeltaTime);
+	void LogStats();
+	int32 CountBusy(const TArray<TObjectPtr<UApexOneShotSynth>>& Voices, double Now) const;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UApexOneShotSynth>> Voices2D;
 	UPROPERTY(Transient) TArray<TObjectPtr<UApexOneShotSynth>> Voices3D;
+	UPROPERTY(Transient) TObjectPtr<UApexMusicSynth> Music;
 	UPROPERTY(Transient) TObjectPtr<AActor> VoiceOwner;
+	/** Brick-wall limiter on the master submix while this world plays (removed in Deinitialize). */
+	UPROPERTY(Transient) TObjectPtr<USoundEffectSubmixPreset> MasterLimiter;
 
 	double LastPlayTime[(int32)EApexSfx::MAX] = {};
 	uint32 PitchSeed = 0x1234567u;
+	float DuckLevel = 0.f;
+	float DuckHold = 0.f;
+	float StatsTimer = 0.f;
+	float WorldTime = 0.f;
+	float CaptureStopAt = -1.f;
+	float CaptureStartAt = -1.f;
+	bool bRaceWorld = false;
+	bool bMusicFinished = false;
+	bool bBeganPlay = false;
+	uint8 LastPhase = 255;
+	int32 SfxPlayed = 0;
+	int32 SfxStolen = 0;
+	int32 SfxCulled = 0;
+	int32 PeakBusy2D = 0;
+	int32 PeakBusy3D = 0;
 };

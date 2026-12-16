@@ -1,0 +1,635 @@
+{
+ "group": "environment/canyon/flora",
+ "units": "FBX in cm (UnitScaleFactor 1), Z up, pivot base centre (z 0 = ground)",
+ "materials": {
+  "M_Canyon_Foliage": {
+   "blend": "Masked, Two Sided, shading Two Sided Foliage (subsurface = BC x 0.6)",
+   "textures": [
+    "T_Canyon_Foliage_BC (sRGB, alpha = opacity mask, clip 0.33-0.5)",
+    "T_Canyon_Foliage_N (OpenGL: flip green in UE)",
+    "T_Canyon_Foliage_ORM (R AO, G roughness, B metal = 0, linear)"
+   ]
+  },
+  "M_Canyon_Cactus": {
+   "blend": "Opaque",
+   "textures": [
+    "T_Canyon_Cactus_BC",
+    "T_Canyon_Cactus_N (OpenGL)",
+    "T_Canyon_Cactus_ORM"
+   ],
+   "note": "skin column tiles in V (1 tile = 1.4 m of stem); spines/areoles are texture + normal only"
+  },
+  "M_Canyon_DeadWood": {
+   "blend": "Opaque",
+   "textures": [
+    "T_Canyon_DeadWood_BC",
+    "T_Canyon_DeadWood_N (OpenGL)",
+    "T_Canyon_DeadWood_ORM"
+   ]
+  }
+ },
+ "wind_vertex_colour": {
+  "R": "sway weight, 0 at the base / rigid parts -> 1 at the outermost tips (main bend amplitude)",
+  "G": "per-element random phase 0..1 (one value per card / branch)",
+  "B": "flutter mask: 1 on leaf / twig cards, 0 on woody or succulent geometry",
+  "A": "1",
+  "encoding": "FBX vertex colour, linear byte values as stored (no sRGB decode in UE VertexColor)",
+  "rigid": "Saguaro_* and PricklyPear_01 are all 0 (no wind)",
+  "tumbleweed": "R <= 0.25 on every LOD (low sway, outer twig flutter only): it is a physics prop, roll it with physics, not wind",
+  "ground": "R <= 0.06 at z < 5 cm on every LOD of every rooted plant (R recomputed from final vertex positions)"
+ },
+ "lod_screen_sizes": [
+  1.0,
+  0.3,
+  0.12,
+  0.04
+ ],
+ "assets": {
+  "SM_Canyon_Plant_Creosote_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_01_LODGroup.fbx",
+   "tris": [
+    756,
+    314,
+    84,
+    28
+   ],
+   "size_m": [
+    1.121,
+    1.542,
+    1.242
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -52.1,
+     -73.6,
+     -0.0
+    ],
+    "max": [
+     60.0,
+     80.6,
+     124.2
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Creosote_02": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_02.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_02_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_02_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_02_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_02_LODGroup.fbx",
+   "tris": [
+    880,
+    368,
+    114,
+    28
+   ],
+   "size_m": [
+    1.804,
+    2.397,
+    1.847
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -83.8,
+     -118.0,
+     -0.0
+    ],
+    "max": [
+     96.7,
+     121.7,
+     184.7
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Creosote_03": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_03.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_03_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_03_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_03_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Creosote_03_LODGroup.fbx",
+   "tris": [
+    1056,
+    514,
+    134,
+    28
+   ],
+   "size_m": [
+    2.788,
+    2.656,
+    2.47
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -131.2,
+     -124.2,
+     -0.0
+    ],
+    "max": [
+     147.7,
+     141.5,
+     247.0
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Sagebrush_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_01_LODGroup.fbx",
+   "tris": [
+    1024,
+    496,
+    160,
+    60
+   ],
+   "size_m": [
+    1.449,
+    1.399,
+    0.866
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -76.6,
+     -66.5,
+     -0.0
+    ],
+    "max": [
+     68.3,
+     73.4,
+     86.6
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Sagebrush_02": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_02.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_02_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_02_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_02_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Sagebrush_02_LODGroup.fbx",
+   "tris": [
+    1180,
+    526,
+    180,
+    56
+   ],
+   "size_m": [
+    2.047,
+    2.182,
+    1.282
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -105.3,
+     -112.4,
+     -0.0
+    ],
+    "max": [
+     99.4,
+     105.8,
+     128.2
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Saguaro_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_01_LODGroup.fbx",
+   "tris": [
+    408,
+    208,
+    132,
+    42
+   ],
+   "size_m": [
+    0.542,
+    0.521,
+    4.611
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -31.8,
+     -22.5,
+     -0.0
+    ],
+    "max": [
+     22.4,
+     29.7,
+     461.1
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Cactus"
+   ],
+   "ucx": 1,
+   "collision": "1 convex UCX",
+   "wind": "rigid (R=G=B=0)"
+  },
+  "SM_Canyon_Plant_Saguaro_02": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_02.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_02_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_02_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_02_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_02_LODGroup.fbx",
+   "tris": [
+    1496,
+    1008,
+    420,
+    130
+   ],
+   "size_m": [
+    2.357,
+    1.11,
+    8.215
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -118.7,
+     -54.2,
+     -0.0
+    ],
+    "max": [
+     117.1,
+     56.8,
+     821.5
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Cactus"
+   ],
+   "ucx": 5,
+   "collision": "5 convex UCX",
+   "wind": "rigid (R=G=B=0)"
+  },
+  "SM_Canyon_Plant_Saguaro_03": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_03.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_03_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_03_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_03_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Saguaro_03_LODGroup.fbx",
+   "tris": [
+    2200,
+    1472,
+    596,
+    186
+   ],
+   "size_m": [
+    2.04,
+    2.283,
+    11.617
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -117.0,
+     -134.3,
+     -0.0
+    ],
+    "max": [
+     87.1,
+     94.1,
+     1161.7
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Cactus"
+   ],
+   "ucx": 7,
+   "collision": "7 convex UCX",
+   "wind": "rigid (R=G=B=0)"
+  },
+  "SM_Canyon_Plant_PricklyPear_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_PricklyPear_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_PricklyPear_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_PricklyPear_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_PricklyPear_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_PricklyPear_01_LODGroup.fbx",
+   "tris": [
+    1140,
+    636,
+    294,
+    168
+   ],
+   "size_m": [
+    1.337,
+    1.985,
+    1.067
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -49.0,
+     -108.1,
+     -0.0
+    ],
+    "max": [
+     84.8,
+     90.4,
+     106.7
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Cactus"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "rigid (R=G=B=0)"
+  },
+  "SM_Canyon_Plant_DeadTree_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_DeadTree_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DeadTree_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DeadTree_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DeadTree_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_DeadTree_01_LODGroup.fbx",
+   "tris": [
+    1159,
+    664,
+    308,
+    146
+   ],
+   "size_m": [
+    6.928,
+    5.996,
+    7.08
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -428.4,
+     -235.5,
+     -0.0
+    ],
+    "max": [
+     264.4,
+     364.2,
+     708.0
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage",
+    "M_Canyon_DeadWood"
+   ],
+   "ucx": 2,
+   "collision": "2 convex UCX",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Tumbleweed_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_01_LODGroup.fbx",
+   "tris": [
+    208,
+    88,
+    48,
+    16
+   ],
+   "size_m": [
+    0.855,
+    0.834,
+    0.813
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -42.7,
+     -42.4,
+     -0.0
+    ],
+    "max": [
+     42.7,
+     40.9,
+     81.3
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 1,
+   "collision": "1 convex UCX",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_Tumbleweed_02": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02_LODGroup.fbx",
+   "tris": [
+    208,
+    80,
+    48,
+    24
+   ],
+   "size_m": [
+    1.134,
+    1.139,
+    1.029
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -56.7,
+     -57.3,
+     0.0
+    ],
+    "max": [
+     56.7,
+     56.6,
+     102.9
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 1,
+   "collision": "1 convex UCX",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_DryGrass_01": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_01.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_01_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_01_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_01_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_01_LODGroup.fbx",
+   "tris": [
+    54,
+    24,
+    8,
+    4
+   ],
+   "size_m": [
+    1.164,
+    1.117,
+    0.64
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -55.3,
+     -48.2,
+     -0.0
+    ],
+    "max": [
+     61.1,
+     63.5,
+     64.0
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_DryGrass_02": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_02.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_02_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_02_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_02_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_02_LODGroup.fbx",
+   "tris": [
+    42,
+    20,
+    6,
+    4
+   ],
+   "size_m": [
+    0.675,
+    0.694,
+    0.377
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -33.4,
+     -34.9,
+     -0.0
+    ],
+    "max": [
+     34.1,
+     34.4,
+     37.7
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  },
+  "SM_Canyon_Plant_DryGrass_03": {
+   "lod0": "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_03.fbx",
+   "lods": [
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_03_LOD1.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_03_LOD2.fbx",
+    "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_03_LOD3.fbx"
+   ],
+   "lodgroup": "environment/canyon/flora/meshes/SM_Canyon_Plant_DryGrass_03_LODGroup.fbx",
+   "tris": [
+    66,
+    32,
+    10,
+    4
+   ],
+   "size_m": [
+    1.492,
+    1.39,
+    0.728
+   ],
+   "bounds_ue_cm": {
+    "min": [
+     -63.6,
+     -72.4,
+     -0.0
+    ],
+    "max": [
+     85.6,
+     66.5,
+     72.8
+    ]
+   },
+   "pivot": "base centre, z 0 = ground contact",
+   "materials": [
+    "M_Canyon_Foliage"
+   ],
+   "ucx": 0,
+   "collision": "none (no blocking; use as overlap-free decoration)",
+   "wind": "R sway 0->1, G phase, B flutter"
+  }
+ }
+}

@@ -1,0 +1,1085 @@
+{
+ "version": 1,
+ "group": "environment/canyon/boulders",
+ "space": "UE: cm, X forward, Y right, Z up (Blender metres x 100, Blender Y mirrored). *_m fields are metres.",
+ "zones": {
+  "cliff_base": "band 0-15 m out from a cliff toe (talus, fallen blocks)",
+  "open_desert": "more than 25 m from any cliff; lerp densities between 15 and 25 m",
+  "road": "road is 15 m wide; asphalt edge at 7.5 m from the centre line"
+ },
+ "global_rules": {
+  "random_yaw_deg": [
+   0,
+   360
+  ],
+  "blocking_pieces_min_dist_from_road_centre_m": 9.5,
+  "non_blocking_scree_min_dist_from_road_centre_m": 8.0,
+  "no_blocking_rock_inside_racing_line_or_jump_landing": true,
+  "lod_screen_sizes": [
+   1.0,
+   0.35,
+   0.12,
+   0.04
+  ],
+  "sink_reason": "sink every piece >= 5 cm so the flat base edge never shows on uneven terrain. Known material issue (not fixable by sinking): T_Canyon_Strata_BC blends world z 0..+4.7 cm toward the 11-12 m cream band, so every rock meeting ground at world z = 0 (or a 12 m multiple) shows a thin pale foot line; see MANIFEST.part.md",
+  "cluster_rule": "near cliffs, scatter in clumps: 1 L/XL anchor + 2-5 M/S satellites within 1-3x the anchor size, plus one scree patch on the downhill side; open desert stays sparse",
+  "vertex_colour": "R = varnish amount, G = sand allowance (materials contract); keep it, M_Canyon_Rock reads it",
+  "material_slots": [
+   "M_Canyon_Rock"
+  ]
+ },
+ "class_density_per_100m2": {
+  "S": {
+   "cliff_base": 6.0,
+   "open_desert": 1.2
+  },
+  "M": {
+   "cliff_base": 2.5,
+   "open_desert": 0.4
+  },
+  "L": {
+   "cliff_base": 0.8,
+   "open_desert": 0.12
+  },
+  "XL": {
+   "cliff_base": 0.25,
+   "open_desert": 0.03
+  },
+  "Scree": {
+   "cliff_base": 0.6,
+   "open_desert": 0.08
+  },
+  "Rockfall": {
+   "cliff_base": 0.0,
+   "open_desert": 0.0
+  }
+ },
+ "assets": {
+  "SM_Canyon_Boulder_S_01": {
+   "class": "S",
+   "kind": "angular block",
+   "note": "fresh angular sandstone chunk",
+   "size_m_xyz": [
+    0.57,
+    0.45,
+    0.42
+   ],
+   "tris_lod0_1_2_3": [
+    600,
+    300,
+    120,
+    42
+   ],
+   "scale_uniform": [
+    0.7,
+    1.6
+   ],
+   "scale_z_extra": [
+    0.85,
+    1.15
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 20,
+   "align_to_terrain_normal": 0.8,
+   "sink_m": [
+    0.05,
+    0.08
+   ],
+   "density_per_100m2": {
+    "cliff_base": 1.5,
+    "open_desert": 0.3
+   },
+   "min_spacing_m": 0.8,
+   "cull_distance_m": 90,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 10.0
+  },
+  "SM_Canyon_Boulder_S_02": {
+   "class": "S",
+   "kind": "rounded",
+   "note": "wind-rounded cobble-boulder",
+   "size_m_xyz": [
+    0.59,
+    0.49,
+    0.34
+   ],
+   "tris_lod0_1_2_3": [
+    500,
+    250,
+    100,
+    34
+   ],
+   "scale_uniform": [
+    0.7,
+    1.6
+   ],
+   "scale_z_extra": [
+    0.85,
+    1.15
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 20,
+   "align_to_terrain_normal": 0.8,
+   "sink_m": [
+    0.05,
+    0.08
+   ],
+   "density_per_100m2": {
+    "cliff_base": 1.5,
+    "open_desert": 0.3
+   },
+   "min_spacing_m": 0.8,
+   "cull_distance_m": 90,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 10.0
+  },
+  "SM_Canyon_Boulder_S_03": {
+   "class": "S",
+   "kind": "flat slab",
+   "note": "thin bedding plate",
+   "size_m_xyz": [
+    0.82,
+    0.7,
+    0.21
+   ],
+   "tris_lod0_1_2_3": [
+    500,
+    250,
+    98,
+    34
+   ],
+   "scale_uniform": [
+    0.7,
+    1.6
+   ],
+   "scale_z_extra": [
+    0.85,
+    1.15
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 15,
+   "align_to_terrain_normal": 0.8,
+   "sink_m": [
+    0.05,
+    0.08
+   ],
+   "density_per_100m2": {
+    "cliff_base": 1.5,
+    "open_desert": 0.3
+   },
+   "min_spacing_m": 0.8,
+   "cull_distance_m": 90,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 10.0
+  },
+  "SM_Canyon_Boulder_S_04": {
+   "class": "S",
+   "kind": "sub-angular",
+   "note": "half-weathered chunk with fresh facets",
+   "size_m_xyz": [
+    0.79,
+    0.7,
+    0.5
+   ],
+   "tris_lod0_1_2_3": [
+    700,
+    350,
+    140,
+    48
+   ],
+   "scale_uniform": [
+    0.7,
+    1.6
+   ],
+   "scale_z_extra": [
+    0.85,
+    1.15
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 20,
+   "align_to_terrain_normal": 0.8,
+   "sink_m": [
+    0.05,
+    0.08
+   ],
+   "density_per_100m2": {
+    "cliff_base": 1.5,
+    "open_desert": 0.3
+   },
+   "min_spacing_m": 0.8,
+   "cull_distance_m": 90,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 10.0
+  },
+  "SM_Canyon_Boulder_M_01": {
+   "class": "M",
+   "kind": "angular block",
+   "note": "angular block, ledge at z = 1 m",
+   "size_m_xyz": [
+    1.45,
+    1.3,
+    1.19
+   ],
+   "tris_lod0_1_2_3": [
+    1600,
+    800,
+    320,
+    112
+   ],
+   "scale_uniform": [
+    0.8,
+    1.3
+   ],
+   "scale_z_extra": [
+    0.9,
+    1.1
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 15,
+   "align_to_terrain_normal": 0.6,
+   "sink_m": [
+    0.06,
+    0.15
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.625,
+    "open_desert": 0.1
+   },
+   "min_spacing_m": 2.0,
+   "cull_distance_m": 160,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_M_02": {
+   "class": "M",
+   "kind": "rounded",
+   "note": "rounded, tafoni pits + basal wind notch",
+   "size_m_xyz": [
+    1.47,
+    1.21,
+    0.96
+   ],
+   "tris_lod0_1_2_3": [
+    1500,
+    750,
+    300,
+    104
+   ],
+   "scale_uniform": [
+    0.8,
+    1.3
+   ],
+   "scale_z_extra": [
+    0.9,
+    1.1
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 15,
+   "align_to_terrain_normal": 0.6,
+   "sink_m": [
+    0.06,
+    0.15
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.625,
+    "open_desert": 0.1
+   },
+   "min_spacing_m": 2.0,
+   "cull_distance_m": 160,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_M_03": {
+   "class": "M",
+   "kind": "flat slab",
+   "note": "flat slab, layered edges, joint cracks on top",
+   "size_m_xyz": [
+    1.98,
+    1.69,
+    0.43
+   ],
+   "tris_lod0_1_2_3": [
+    1400,
+    700,
+    280,
+    98
+   ],
+   "scale_uniform": [
+    0.8,
+    1.3
+   ],
+   "scale_z_extra": [
+    0.9,
+    1.1
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 12,
+   "align_to_terrain_normal": 0.6,
+   "sink_m": [
+    0.06,
+    0.15
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.625,
+    "open_desert": 0.1
+   },
+   "min_spacing_m": 2.0,
+   "cull_distance_m": 160,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_M_04": {
+   "class": "M",
+   "kind": "split boulder",
+   "note": "rounded boulder split in two, matching fracture faces",
+   "size_m_xyz": [
+    2.15,
+    1.81,
+    1.2
+   ],
+   "tris_lod0_1_2_3": [
+    1800,
+    900,
+    360,
+    126
+   ],
+   "scale_uniform": [
+    0.8,
+    1.3
+   ],
+   "scale_z_extra": [
+    0.9,
+    1.1
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 15,
+   "align_to_terrain_normal": 0.6,
+   "sink_m": [
+    0.06,
+    0.15
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.625,
+    "open_desert": 0.1
+   },
+   "min_spacing_m": 2.0,
+   "cull_distance_m": 160,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_L_01": {
+   "class": "L",
+   "kind": "angular block",
+   "note": "angular block, ledges at z = 1 / 2 m",
+   "size_m_xyz": [
+    2.86,
+    2.19,
+    2.41
+   ],
+   "tris_lod0_1_2_3": [
+    3200,
+    1600,
+    640,
+    224
+   ],
+   "scale_uniform": [
+    0.85,
+    1.2
+   ],
+   "scale_z_extra": [
+    0.95,
+    1.05
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 8,
+   "align_to_terrain_normal": 0.4,
+   "sink_m": [
+    0.08,
+    0.25
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.2,
+    "open_desert": 0.03
+   },
+   "min_spacing_m": 4.0,
+   "cull_distance_m": 320,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_L_02": {
+   "class": "L",
+   "kind": "rounded",
+   "note": "rounded, honeycomb tafoni, wind notch",
+   "size_m_xyz": [
+    3.14,
+    2.76,
+    1.92
+   ],
+   "tris_lod0_1_2_3": [
+    2998,
+    1498,
+    600,
+    210
+   ],
+   "scale_uniform": [
+    0.85,
+    1.2
+   ],
+   "scale_z_extra": [
+    0.95,
+    1.05
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 8,
+   "align_to_terrain_normal": 0.4,
+   "sink_m": [
+    0.08,
+    0.25
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.2,
+    "open_desert": 0.03
+   },
+   "min_spacing_m": 4.0,
+   "cull_distance_m": 320,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_L_03": {
+   "class": "L",
+   "kind": "tilted slab",
+   "note": "leaning slab, one edge buried",
+   "size_m_xyz": [
+    3.83,
+    2.95,
+    0.86
+   ],
+   "tris_lod0_1_2_3": [
+    2600,
+    1300,
+    520,
+    182
+   ],
+   "scale_uniform": [
+    0.85,
+    1.2
+   ],
+   "scale_z_extra": [
+    0.95,
+    1.05
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 4,
+   "align_to_terrain_normal": 0.4,
+   "sink_m": [
+    0.08,
+    0.25
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.2,
+    "open_desert": 0.03
+   },
+   "min_spacing_m": 4.0,
+   "cull_distance_m": 320,
+   "collision": "blocking, 1 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_L_04": {
+   "class": "L",
+   "kind": "split boulder",
+   "note": "angular block split by a vertical joint",
+   "size_m_xyz": [
+    3.18,
+    3.3,
+    2.49
+   ],
+   "tris_lod0_1_2_3": [
+    3600,
+    1800,
+    720,
+    252
+   ],
+   "scale_uniform": [
+    0.85,
+    1.2
+   ],
+   "scale_z_extra": [
+    0.95,
+    1.05
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 8,
+   "align_to_terrain_normal": 0.4,
+   "sink_m": [
+    0.08,
+    0.25
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.2,
+    "open_desert": 0.03
+   },
+   "min_spacing_m": 4.0,
+   "cull_distance_m": 320,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_XL_01": {
+   "class": "XL",
+   "kind": "angular block",
+   "note": "big fallen block; ledges at 1/2/3 m, top just under 4 m (3 m and 4 m = strata band edges); keep sink <= 0.1 m and uniform scale 1.0 if its 3 m ledge should stay on the strata band edge",
+   "size_m_xyz": [
+    4.68,
+    4.31,
+    3.94
+   ],
+   "tris_lod0_1_2_3": [
+    4000,
+    2000,
+    800,
+    280
+   ],
+   "scale_uniform": [
+    0.9,
+    1.15
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 4,
+   "align_to_terrain_normal": 0.2,
+   "sink_m": [
+    0.1,
+    0.3
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.062,
+    "open_desert": 0.007
+   },
+   "min_spacing_m": 8.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 3 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_XL_02": {
+   "class": "XL",
+   "kind": "rounded",
+   "note": "rounded giant, honeycomb + notch",
+   "size_m_xyz": [
+    5.74,
+    4.57,
+    3.39
+   ],
+   "tris_lod0_1_2_3": [
+    4000,
+    2000,
+    800,
+    280
+   ],
+   "scale_uniform": [
+    0.9,
+    1.15
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 4,
+   "align_to_terrain_normal": 0.2,
+   "sink_m": [
+    0.1,
+    0.3
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.062,
+    "open_desert": 0.007
+   },
+   "min_spacing_m": 8.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_XL_03": {
+   "class": "XL",
+   "kind": "flat slab",
+   "note": "tabular slab, table-top",
+   "size_m_xyz": [
+    4.79,
+    4.38,
+    1.5
+   ],
+   "tris_lod0_1_2_3": [
+    3198,
+    1598,
+    640,
+    224
+   ],
+   "scale_uniform": [
+    0.9,
+    1.15
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 6,
+   "align_to_terrain_normal": 0.2,
+   "sink_m": [
+    0.1,
+    0.3
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.062,
+    "open_desert": 0.007
+   },
+   "min_spacing_m": 8.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Boulder_XL_04": {
+   "class": "XL",
+   "kind": "split boulder",
+   "note": "large split block, walkable-width crack",
+   "size_m_xyz": [
+    6.06,
+    3.88,
+    3.95
+   ],
+   "tris_lod0_1_2_3": [
+    3998,
+    1998,
+    800,
+    280
+   ],
+   "scale_uniform": [
+    0.9,
+    1.15
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 4,
+   "align_to_terrain_normal": 0.2,
+   "sink_m": [
+    0.1,
+    0.3
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.062,
+    "open_desert": 0.007
+   },
+   "min_spacing_m": 8.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 2 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Scree_01": {
+   "class": "Scree",
+   "kind": "scree patch",
+   "note": "small rubble patch",
+   "size_m_xyz": [
+    2.46,
+    1.97,
+    0.33
+   ],
+   "tris_lod0_1_2_3": [
+    1474,
+    733,
+    269,
+    100
+   ],
+   "scale_uniform": [
+    0.8,
+    1.25
+   ],
+   "scale_z_extra": [
+    0.8,
+    1.2
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 0,
+   "align_to_terrain_normal": 1.0,
+   "sink_m": [
+    0.03,
+    0.06
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.15,
+    "open_desert": 0.02
+   },
+   "min_spacing_m": 6.0,
+   "cull_distance_m": 180,
+   "collision": "none: set NoCollision (non-blocking, drive-over)",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 8.0,
+   "placement": "flat-bottomed apron: keep the pivot on the terrain, align fully to the terrain normal"
+  },
+  "SM_Canyon_Scree_02": {
+   "class": "Scree",
+   "kind": "scree patch",
+   "note": "elongated rubble patch",
+   "size_m_xyz": [
+    4.65,
+    3.15,
+    0.4
+   ],
+   "tris_lod0_1_2_3": [
+    2488,
+    1241,
+    486,
+    168
+   ],
+   "scale_uniform": [
+    0.8,
+    1.25
+   ],
+   "scale_z_extra": [
+    0.8,
+    1.2
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 0,
+   "align_to_terrain_normal": 1.0,
+   "sink_m": [
+    0.03,
+    0.06
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.15,
+    "open_desert": 0.02
+   },
+   "min_spacing_m": 6.0,
+   "cull_distance_m": 180,
+   "collision": "none: set NoCollision (non-blocking, drive-over)",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 8.0,
+   "placement": "flat-bottomed apron: keep the pivot on the terrain, align fully to the terrain normal"
+  },
+  "SM_Canyon_Scree_03": {
+   "class": "Scree",
+   "kind": "scree patch",
+   "note": "talus apron for a cliff toe: coarse + thick on +Y (cliff side)",
+   "size_m_xyz": [
+    6.92,
+    4.15,
+    0.39
+   ],
+   "tris_lod0_1_2_3": [
+    3452,
+    1735,
+    688,
+    240
+   ],
+   "scale_uniform": [
+    0.8,
+    1.25
+   ],
+   "scale_z_extra": [
+    0.8,
+    1.2
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 0,
+   "align_to_terrain_normal": 1.0,
+   "sink_m": [
+    0.03,
+    0.06
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.15,
+    "open_desert": 0.02
+   },
+   "min_spacing_m": 6.0,
+   "cull_distance_m": 180,
+   "collision": "none: set NoCollision (non-blocking, drive-over)",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 8.0,
+   "placement": "flat-bottomed apron: keep the pivot on the terrain, align fully to the terrain normal; talus apron: the thick, coarse edge is Blender +Y = UE local -Y, put that edge against the cliff toe (yaw so local -Y points at the cliff)"
+  },
+  "SM_Canyon_Scree_04": {
+   "class": "Scree",
+   "kind": "scree patch",
+   "note": "large open-desert rubble field",
+   "size_m_xyz": [
+    8.81,
+    5.54,
+    0.62
+   ],
+   "tris_lod0_1_2_3": [
+    3946,
+    1958,
+    777,
+    272
+   ],
+   "scale_uniform": [
+    0.8,
+    1.25
+   ],
+   "scale_z_extra": [
+    0.8,
+    1.2
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 0,
+   "align_to_terrain_normal": 1.0,
+   "sink_m": [
+    0.03,
+    0.06
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.15,
+    "open_desert": 0.02
+   },
+   "min_spacing_m": 6.0,
+   "cull_distance_m": 180,
+   "collision": "none: set NoCollision (non-blocking, drive-over)",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 8.0,
+   "placement": "flat-bottomed apron: keep the pivot on the terrain, align fully to the terrain normal"
+  },
+  "SM_Canyon_Rockfall_01": {
+   "class": "Rockfall",
+   "kind": "rockfall",
+   "note": "main pile: big fresh blocks jammed together",
+   "size_m_xyz": [
+    8.56,
+    6.14,
+    3.03
+   ],
+   "tris_lod0_1_2_3": [
+    3977,
+    1983,
+    787,
+    267
+   ],
+   "scale_uniform": [
+    0.9,
+    1.1
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 3,
+   "align_to_terrain_normal": 0.5,
+   "sink_m": [
+    0.04,
+    0.1
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.0,
+    "open_desert": 0.0
+   },
+   "min_spacing_m": 60.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 4 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Rockfall_02": {
+   "class": "Rockfall",
+   "kind": "rockfall",
+   "note": "secondary pile of medium blocks",
+   "size_m_xyz": [
+    5.15,
+    4.05,
+    1.73
+   ],
+   "tris_lod0_1_2_3": [
+    2964,
+    1477,
+    580,
+    204
+   ],
+   "scale_uniform": [
+    0.9,
+    1.1
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 3,
+   "align_to_terrain_normal": 0.5,
+   "sink_m": [
+    0.04,
+    0.1
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.0,
+    "open_desert": 0.0
+   },
+   "min_spacing_m": 60.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 3 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  },
+  "SM_Canyon_Rockfall_03": {
+   "class": "Rockfall",
+   "kind": "rockfall",
+   "note": "debris tail: scattered blocks + rubble on a sand apron",
+   "size_m_xyz": [
+    11.46,
+    5.65,
+    0.84
+   ],
+   "tris_lod0_1_2_3": [
+    3485,
+    1731,
+    693,
+    234
+   ],
+   "scale_uniform": [
+    0.9,
+    1.1
+   ],
+   "scale_z_extra": [
+    1.0,
+    1.0
+   ],
+   "random_yaw_deg": [
+    0,
+    360
+   ],
+   "max_random_tilt_deg": 3,
+   "align_to_terrain_normal": 0.5,
+   "sink_m": [
+    0.04,
+    0.1
+   ],
+   "density_per_100m2": {
+    "cliff_base": 0.0,
+    "open_desert": 0.0
+   },
+   "min_spacing_m": 60.0,
+   "cull_distance_m": 600,
+   "collision": "blocking, 3 UCX",
+   "mirror_y_ok": true,
+   "min_dist_from_road_centre_m": 9.5
+  }
+ },
+ "rockfall_cluster": {
+  "anchor": "cluster origin = a point on the cliff toe line; offsets are for a cliff whose face looks toward UE +Y (Blender -Y, the canyon contract's road side). For a cliff on the other side, mirror: negate the Y offsets and the yaw",
+  "pieces": [
+   {
+    "name": "SM_Canyon_Rockfall_01",
+    "offset_cm": [
+     0.0,
+     260.0,
+     -6.0
+    ],
+    "yaw_deg": 0.0
+   },
+   {
+    "name": "SM_Canyon_Rockfall_02",
+    "offset_cm": [
+     -720.0,
+     220.0,
+     -5.0
+    ],
+    "yaw_deg": -25.0
+   },
+   {
+    "name": "SM_Canyon_Rockfall_03",
+    "offset_cm": [
+     200.0,
+     820.0,
+     -4.0
+    ],
+    "yaw_deg": 8.0
+   }
+  ],
+  "frequency": "one cluster per 150-300 m of cliff toe; never closer than 9.5 m to the road centre"
+ }
+}

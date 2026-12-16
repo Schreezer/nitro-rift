@@ -35,9 +35,15 @@ namespace ApexTrackTuning
 	constexpr float RampFenceHeight = 260.f;      // after kickers / barrel rolls
 	constexpr int32 NumCheckpoints = 24;
 
-	// Big jump takeoff. See the ballistics note in BuildFeatures().
+	// Big jump takeoff. See the ballistics note in BuildFeatures() and JumpRampHeight01() for the face.
+	// 10 deg at the lip in the world (BuildFeatures adds the road's grade to the length). The old 10 deg parabola ran
+	// its curvature right up to the lip and its rows were spaced by road distance: the lip rows measured 14.6-16.2 deg
+	// and cars left at 14-16 deg, rolling some. A 9 deg trial of this face launched them at 8.7-9.0 deg, untrimmed.
 	constexpr float JumpLipHeight = 300.f;
 	constexpr float JumpExitPitchDeg = 10.f;
+	// Face curvature shape (fractions of the ramp length): eased in over the first 10 %, constant, eased out to zero
+	// over the last 15 % so the car arrives at the lip with the springs back at ride height.
+	constexpr float JumpFaceEaseIn = 0.10f, JumpFaceEaseOut = 0.15f;
 	constexpr float JumpDefaultGap = 6000.f;
 	constexpr float JumpLandingHeight = 180.f;
 	constexpr float JumpLandingLength = 4200.f;
@@ -58,6 +64,58 @@ namespace ApexTrackTuning
 }
 
 using namespace ApexTrackTuning;
+
+namespace
+{
+	/** Big-jump face: normalised curvature along the ramp (S 0 at the toe, 1 at the lip), peak 1. */
+	float JumpFaceCurvature(float S)
+	{
+		const auto Smooth = [](float X) { X = FMath::Clamp(X, 0.f, 1.f); return X * X * (3.f - 2.f * X); };
+		if (S < JumpFaceEaseIn)
+		{
+			return Smooth(S / JumpFaceEaseIn);
+		}
+		return S > 1.f - JumpFaceEaseOut ? Smooth((1.f - S) / JumpFaceEaseOut) : 1.f;
+	}
+
+	/** Slope (C1) and height (C2) integrals of JumpFaceCurvature, tabulated once. */
+	struct FJumpFaceTable
+	{
+		static constexpr int32 N = 512;
+		float C1[N + 1];
+		float C2[N + 1];
+		FJumpFaceTable()
+		{
+			C1[0] = C2[0] = 0.f;
+			for (int32 i = 0; i < N; ++i)
+			{
+				C1[i + 1] = C1[i] + JumpFaceCurvature(((float)i + 0.5f) / (float)N) / (float)N;
+				C2[i + 1] = C2[i] + 0.5f * (C1[i] + C1[i + 1]) / (float)N;
+			}
+		}
+		static const FJumpFaceTable& Get()
+		{
+			static const FJumpFaceTable Table;
+			return Table;
+		}
+	};
+
+	/** Face height at S as a fraction of the lip height (0 at the toe, 1 at the lip). */
+	float JumpRampHeight01(float S)
+	{
+		const FJumpFaceTable& T = FJumpFaceTable::Get();
+		const float X = FMath::Clamp(S, 0.f, 1.f) * (float)FJumpFaceTable::N;
+		const int32 I = FMath::Min(FMath::FloorToInt(X), FJumpFaceTable::N - 1);
+		return FMath::Lerp(T.C2[I], T.C2[I + 1], X - (float)I) / T.C2[FJumpFaceTable::N];
+	}
+
+	/** Ramp length for a lip height and lip angle: the face rises H with slope tan(Pitch) at the lip. */
+	float JumpRampLength(float Height, float PitchDeg)
+	{
+		const FJumpFaceTable& T = FJumpFaceTable::Get();
+		return Height * T.C1[FJumpFaceTable::N] / (T.C2[FJumpFaceTable::N] * FMath::Tan(FMath::DegreesToRadians(PitchDeg)));
+	}
+}
 
 // =================================================================================================== mesh builder
 
@@ -756,15 +814,47 @@ void AApexTrack::BuildShortcutRoads()
 //     250 km/h: 183 m @ 1.0 g, 213 m @ 0.85 g.   330 km/h (nitro): 299 m @ 1.0 g, ~340 m @ 0.85 g.
 //   so every big jump sits on a dead-straight run of >= 300 m after the lip, with 3.5 m catch fences.
 //   ValidateLayout() recomputes all of this from the built geometry and logs it.
-// Kicker (main road, optional lane): H = 1 m, L = 16 m -> 7.1 deg. 250 km/h: ~1.9 s airtime, 130 m, 3.7 m apex.
-// Shortcut kicker: H = 2 m, L = 15 m -> 14.9 deg; clears a 2.6 m container stack 10..22 m past the lip from
+// Kicker (main road, optional lane): H = 1 m, 7.1 deg (the old 16 m parabola's exit slope; the eased face is ~15.6 m
+//   on level road). 250 km/h: ~1.9 s airtime, 130 m, 3.7 m apex.
+// Shortcut kicker: H = 2 m, 14.9 deg (old 15 m parabola; eased face ~14.6 m on level road); clears a 2.6 m container stack 10..22 m past the lip from
 //   ~90 km/h up (z(22 m) = 2 + 22 tan(15) - g 22^2 / (2 v^2 cos^2) >= 3.1 m).
-// Barrel roll: lip centre 3 m, exit pitch atan(2*3/32) = 10.6 deg, 25 deg twist. At 200 km/h the car is in the
+// Barrel roll: lip centre 3 m, exit pitch atan(2*3/32) = 10.6 deg (eased face ~31 m on level road), 25 deg twist. At 200 km/h the car is in the
 //   air ~2.3 s; AApexRampTrigger tops the roll rate up so the roll completes with ~15% of the flight to spare.
 
 void AApexTrack::BuildFeatures()
 {
-	auto AddForPoint = [this](int32 RoadIndex, const FApexTrackPoint& P, float D)
+	// Every ramp face (big jump, kicker, barrel-roll centre line) uses the eased JumpRampHeight01() profile and sits on
+	// the road (lifted straight up off the plan heading), so its angle in the world is the road's grade at the lip plus
+	// the face's own slope, over however much ground the ramp's distance span really covers. Both are measured here and
+	// the length solved so the lip leaves at PitchDeg in the world with the face rising Height. Before this the canyon
+	// big-jump lips measured 14.6-16.2 deg against a 9-10 deg nominal face. (The canyon 14.9 deg kicker that launches at
+	// ~15.5 deg is the construction set piece's imported SM_SP_PlankKicker, not one of these.)
+	auto SolveFaceLength = [this](int32 RoadIndex, float D, float Lateral, float Height, float PitchDeg, const TCHAR* What) -> float
+	{
+		const float LNom = JumpRampLength(Height, PitchDeg);
+		const float TanTh = FMath::Tan(FMath::DegreesToRadians(PitchDeg));
+		auto At = [this, RoadIndex, Lateral](float Dist)
+		{
+			const FApexTrackFrame Fr = FrameAt(RoadIndex, Dist);
+			return Fr.Location + Fr.Right * Lateral;
+		};
+		const FVector PLip = At(D);
+		const FVector PIn = At(D - 300.f);
+		const float Run = FMath::Max((float)FVector::Dist2D(PLip, PIn), 1.f);
+		const float Grade = (float)(PLip.Z - PIn.Z) / Run;
+		float Len = LNom, Ratio = 1.f;
+		for (int32 It = 0; It < 3; ++It)
+		{
+			Ratio = FMath::Clamp((float)FVector::Dist2D(PLip, At(D - Len)) / Len, 0.3f, 1.2f);
+			const float FaceTan = FMath::Max(TanTh - Grade, FMath::Tan(FMath::DegreesToRadians(FMath::Min(4.f, PitchDeg * 0.5f))));
+			Len = FMath::Clamp(LNom * (TanTh / FaceTan) / Ratio, 0.7f * LNom, 2.5f * LNom);
+		}
+		UE_LOG(LogApex, Log, TEXT("ApexTrack: %s at %.0f m: road grade at the lip %.1f deg, ground per metre of road %.2f -> ramp %.1f m (level-road nominal %.1f m), lip %.2f m @ %.1f deg."),
+			What, D / 100.f, FMath::RadiansToDegrees(FMath::Atan(Grade)), Ratio, Len / 100.f, LNom / 100.f, Height / 100.f, PitchDeg);
+		return Len;
+	};
+
+	auto AddForPoint = [this, &SolveFaceLength](int32 RoadIndex, const FApexTrackPoint& P, float D)
 	{
 		const FApexTrackFrame F = FrameAt(RoadIndex, D);
 		const float W = F.HalfWidth * 2.f;
@@ -801,8 +891,9 @@ void AApexTrack::BuildFeatures()
 			K.Lateral = P.FeatureLateral;
 			K.Width = FMath::IsNearlyZero(P.FeatureLateral) ? W - 160.f : KickerWidth;
 			K.Height = bShortcut ? ShortcutKickerHeight : KickerHeight;
-			K.Length = bShortcut ? ShortcutKickerLength : KickerLength;
-			K.ExitPitchDeg = FMath::RadiansToDegrees(FMath::Atan(2.f * K.Height / K.Length));
+			// Intended angle: the old parabola's exit slope over the nominal length (7.1 deg main road, 14.9 deg shortcut).
+			K.ExitPitchDeg = FMath::RadiansToDegrees(FMath::Atan(2.f * K.Height / (bShortcut ? ShortcutKickerLength : KickerLength)));
+			K.Length = SolveFaceLength(RoadIndex, D, K.Lateral, K.Height, K.ExitPitchDeg, bShortcut ? TEXT("shortcut kicker") : TEXT("kicker"));
 			K.ObstacleLength = P.FeatureLength;
 			Features.Add(K);
 		}
@@ -816,7 +907,7 @@ void AApexTrack::BuildFeatures()
 			J.Width = W - 100.f;
 			J.Height = JumpLipHeight;
 			J.ExitPitchDeg = JumpExitPitchDeg;
-			J.Length = 2.f * J.Height / FMath::Tan(FMath::DegreesToRadians(J.ExitPitchDeg));
+			J.Length = SolveFaceLength(RoadIndex, D, J.Lateral, J.Height, J.ExitPitchDeg, TEXT("big jump"));   // ~33 m on level road
 			J.Gap = P.FeatureLength > 0.f ? P.FeatureLength : JumpDefaultGap;
 			J.LandingHeight = JumpLandingHeight;
 			J.LandingLength = JumpLandingLength;
@@ -831,11 +922,11 @@ void AApexTrack::BuildFeatures()
 			R.Lateral = FMath::IsNearlyZero(P.FeatureLateral) ? W * 0.2f : P.FeatureLateral;
 			R.Width = FMath::Min(BarrelWidth, W * 0.5f);
 			R.Height = BarrelHeight;
-			R.Length = BarrelLength;
 			R.TwistDeg = BarrelTwistDeg;
 			// Raise the outer edge: the tilted surface then pushes the car back toward the middle of the road.
 			R.RaiseSide = R.Lateral >= 0.f ? 1.f : -1.f;
-			R.ExitPitchDeg = FMath::RadiansToDegrees(FMath::Atan(2.f * R.Height / R.Length));
+			R.ExitPitchDeg = FMath::RadiansToDegrees(FMath::Atan(2.f * R.Height / BarrelLength));   // 10.6 deg at the lip centre
+			R.Length = SolveFaceLength(RoadIndex, D, R.Lateral, R.Height, R.ExitPitchDeg, TEXT("barrel roll"));
 			Features.Add(R);
 		}
 	};
@@ -1734,13 +1825,14 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 		}
 		if (bBarrel)
 		{
-			// Centre pitches up like a kicker while the cross-slope winds in toward the lip.
-			const float Centre = H * S * S;
+			// Centre pitches up like a kicker (eased face) while the cross-slope winds in toward the lip.
+			const float Centre = H * JumpRampHeight01(S);
 			const float Twist = FMath::Tan(FMath::DegreesToRadians(F.TwistDeg * FMath::Pow(S, 1.3f)));
 			const float Across = U * F.Width * 0.5f * F.RaiseSide;
 			return FMath::Max(0.f, Centre + Across * Twist);
 		}
-		return H * S * S;
+		// Big jumps and kickers: eased face (curvature back to zero at the lip), length solved in BuildFeatures().
+		return H * JumpRampHeight01(S);
 	};
 
 	// Grid of surface points and their road-surface footprints.
@@ -1751,21 +1843,77 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 	Frames.SetNum(NS + 1);
 	for (int32 i = 0; i <= NS; ++i)
 	{
-		const float S = (float)i / (float)NS;
-		const FApexTrackFrame Fr = FrameAt(F.Road, D0 + S * Len);
-		Frames[i] = Fr;
+		Frames[i] = FrameAt(F.Road, D0 + (float)i / (float)NS * Len);
+	}
+	// Every ramp (big jump, kicker, barrel roll, landing): the profile runs over the ground the rows really cover
+	// (cumulative plan distance along the line, not the nominal road distance) and lifts straight up off the road's plan
+	// heading (no back-lean on a grade), so the face angle in the world is the profile's own plus the road's grade. The
+	// canyon lips measured 13-16 deg against a 9-10 deg profile when the rows were placed by road distance and lifted
+	// along the road normal.
+	TArray<float> RowS;
+	RowS.SetNum(NS + 1);
+	{
+		float Cum = 0.f;
+		RowS[0] = 0.f;
+		for (int32 i = 1; i <= NS; ++i)
+		{
+			const FVector A = Frames[i - 1].Location + Frames[i - 1].Right * F.Lateral;
+			const FVector B = Frames[i].Location + Frames[i].Right * F.Lateral;
+			Cum += (float)FVector::Dist2D(A, B);
+			RowS[i] = Cum;
+		}
+		for (int32 i = 0; i <= NS; ++i)
+		{
+			RowS[i] = Cum > 1.f ? RowS[i] / Cum : (float)i / (float)NS;
+		}
+	}
+	for (int32 i = 0; i <= NS; ++i)
+	{
+		const float S = RowS[i];
+		const FApexTrackFrame& Fr = Frames[i];
+		const FVector Fwd2 = FVector(Fr.Forward.X, Fr.Forward.Y, 0.f).GetSafeNormal();
+		const FVector Lift = (Fr.Up - Fwd2 * FVector::DotProduct(Fr.Up, Fwd2)).GetSafeNormal();
 		for (int32 j = 0; j <= NU; ++j)
 		{
 			const float U = -1.f + 2.f * (float)j / (float)NU;
 			const float Lat = F.Lateral + U * F.Width * 0.5f;
 			const FVector Base = Fr.Location + Fr.Right * Lat + Fr.Up * CrownHeight(Lat, Fr.HalfWidth);
 			Foot[i * (NU + 1) + j] = Base - Fr.Up * 5.f;
-			Surf[i * (NU + 1) + j] = Base + Fr.Up * (Profile(S, U) + 1.5f);
+			Surf[i * (NU + 1) + j] = Base + Lift * (Profile(S, U) + 1.5f);
 		}
 	}
 
 	FApexMeshBuilder Surface, Body, Glow, Face;
 	auto Grid = [&](int32 i, int32 j) { return Surf[i * (NU + 1) + j]; };
+	{
+		// Face check along the centre line of the ramp (world pitch of each row): for a ramp the steepest row should be
+		// the lip's; a landing's steepest row is its leading (top) edge.
+		const int32 jC = NU / 2;
+		float MaxDeg = -90.f, EndDeg = 0.f;
+		for (int32 i = 0; i < NS; ++i)
+		{
+			const FVector D = Grid(i + 1, jC) - Grid(i, jC);
+			const float Deg = FMath::RadiansToDegrees(FMath::Atan2((float)D.Z, FMath::Max((float)D.Size2D(), 1.f)));
+			MaxDeg = FMath::Max(MaxDeg, bLanding ? -Deg : Deg);
+			if (bLanding ? i == 0 : i == NS - 1)
+			{
+				EndDeg = bLanding ? -Deg : Deg;
+			}
+		}
+		const TCHAR* Kind = bLanding ? TEXT("landing wedge") : bBarrel ? TEXT("barrel-roll ramp")
+			: F.Type == EApexTrackFeatureType::BigJump ? TEXT("big-jump ramp") : F.Road > 0 ? TEXT("shortcut kicker") : TEXT("kicker");
+		const float Nominal = bLanding ? FMath::RadiansToDegrees(FMath::Atan(2.f * H / Len)) : F.ExitPitchDeg;
+		const FVector Toe = Grid(0, jC), Lip = Grid(NS, jC);
+		const int32 iA = bLanding ? 0 : NS - 1;
+		const float EndRow = (float)FVector::Dist2D(Frames[iA].Location, Frames[iA + 1].Location);
+		const float EndRoad = (float)(Frames[iA + 1].Location.Z - Frames[iA].Location.Z);
+		UE_LOG(LogApex, Log, TEXT("ApexTrack: %s at %.0f m: %s row %.0f cm on the ground (nominal %.0f), road %+.1f cm over it."),
+			Kind, F.Distance / 100.f, bLanding ? TEXT("first") : TEXT("last"), EndRow, Len / NS, EndRoad);
+		const float RoadRise = (float)(Frames[NS].Location.Z - Frames[0].Location.Z);
+		UE_LOG(LogApex, Log, TEXT("ApexTrack: %s at %.0f m: %.1f m long (%.1f m on the ground), rises %.2f m (road %.2f m), face max %.1f deg, %s row %.1f deg (nominal %.1f)."),
+			Kind, F.Distance / 100.f, Len / 100.f, (float)FVector::Dist2D(Toe, Lip) / 100.f, (float)(Lip.Z - Toe.Z) / 100.f, RoadRise / 100.f, MaxDeg,
+			bLanding ? TEXT("first") : TEXT("last"), EndDeg, Nominal);
+	}
 	for (int32 i = 0; i <= NS; ++i)
 	{
 		for (int32 j = 0; j <= NU; ++j)

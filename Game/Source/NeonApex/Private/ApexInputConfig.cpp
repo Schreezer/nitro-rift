@@ -66,6 +66,11 @@ void UApexInputConfig::Build()
 	CameraCycle = MakeAction(TEXT("IA_Camera"), false);
 	Pause = MakeAction(TEXT("IA_Pause"), false, /*bTriggerWhenPaused*/ true);
 
+	// Opposite keys cancel (A + D = straight on, Q + E = no roll), as players expect. The default keeps whichever key
+	// has the larger value, so holding both steered hard one way. Key + stick add up; the controller clamps to -1..1.
+	Steer->AccumulationBehavior = EInputActionAccumulationBehavior::Cumulative;   // UE-API-CHECK: UInputAction::AccumulationBehavior (5.1+)
+	AirRoll->AccumulationBehavior = EInputActionAccumulationBehavior::Cumulative;
+
 	// Throttle: digital keys give 1, the trigger is analog.
 	Map(Throttle, EKeys::W);
 	Map(Throttle, EKeys::Up);

@@ -12,6 +12,13 @@
 // World pass (night themes, only when the imported assets exist): an unlit sky dome (SM_Env_SkyDome + MI_W_SkyDome)
 // turned so its city glow sits behind the landmark, the SkyAtmosphere off while the dome shows, and a cubemap sky
 // light (T_Env_Sky_Neon_HDR, when it is imported as a cube). Moon shadows follow apex.World.MoonShadows (default off).
+//
+// Day themes (solar_canyon), when environment/canyon/sky is imported: the sunset dome SM_Canyon_SkyDome (+ its unlit IsSky
+// MI_W_environment_canyon_sky__Canyon_Sky) at every scalability preset, yawed so its painted sun sits on the directional
+// light. It replaces the SkyAtmosphere (no second sun disc) and the volumetric clouds (its clouds are baked in), the
+// height fog stops short of it, the sky light's lower hemisphere is the dusk-ground colour, and the static sky capture
+// takes it once (falling back to real-time capture if that capture comes back empty). apex.World.DaySkyDome 0 restores
+// the atmosphere (+ clouds at Epic).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -28,6 +35,7 @@ class UExponentialHeightFogComponent;
 class UVolumetricCloudComponent;
 class UStaticMeshComponent;
 class UMaterialInterface;
+class UStaticMesh;
 class APostProcessVolume;
 
 UCLASS()
@@ -88,6 +96,10 @@ private:
 	void ApplyPost(const FApexTrackTheme& T);
 	/** Sky dome, atmosphere toggle and cubemap sky light (after the base sky light settings). */
 	void ApplyWorldSky(const FApexTrackTheme& T);
+	/** Day sunset dome mesh + material, or false (night, apex.World.DaySkyDome 0, or the sky group not imported). */
+	bool ResolveDayDome(const FApexTrackTheme& T, UStaticMesh*& OutMesh, UMaterialInterface*& OutMaterial) const;
+	/** After the static capture: if the classic capture saw nothing (no dome in it), go back to real-time capture. */
+	void VerifyStaticSkyCapture();
 
 	FApexTrackTheme Applied;
 	bool bHasTheme = false;
@@ -97,7 +109,9 @@ private:
 	bool bMapHasSkyLight = false;
 	bool bMapHasFog = false;
 	bool bSkyLightFromCubemap = false;
+	bool bDayDome = false;          // the day sunset dome replaces the atmosphere and clouds (set by ApplyTheme)
 	FTimerHandle SkyFreezeTimer;
+	FTimerHandle SkyVerifyTimer;
 
 	void ScheduleStaticSkyCapture(const FApexTrackTheme& T);
 };

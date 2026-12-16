@@ -770,7 +770,8 @@ def main():
     # Car materials, then point every imported mesh slot at its MI (apex_car_materials.py, apex_bind_slots.py).
     # City kit (facades, signage, rooftops, street, set pieces) and road detail (ribbon, decals) materials, when present.
     # VFX meshes + 3D logo (vfx / ui groups): additive VFX and logo MIs (apex_vfx_materials.py).
-    for mod_name in ("apex_city_kit_materials", "apex_road_detail_materials", "apex_vfx_materials"):
+    for mod_name in ("apex_city_kit_materials", "apex_road_detail_materials", "apex_vfx_materials", "apex_speedfx_materials",
+                     "apex_sky_materials", "apex_canyon_materials"):
         try:
             import importlib
             import importlib.util

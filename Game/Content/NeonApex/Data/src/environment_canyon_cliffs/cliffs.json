@@ -1,0 +1,656 @@
+{
+ "version": "1.0",
+ "about": "Solar Canyon cliff kit metadata (UE space: cm, X forward, Y right, Z up; the FBX importer mirrors Blender Y, so the rock face of an unmirrored piece looks toward UE +Y). See profiles.json.",
+ "pieces": {
+  "SM_Canyon_Cliff_30m_P15_A": {
+   "kind": "straight",
+   "length_m": 30.0,
+   "height_m": 15.0,
+   "profile_start": "P15",
+   "profile_end": "P15",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A_LODGroup.fbx"
+   },
+   "tris": [
+    9130,
+    4518,
+    1846,
+    632
+   ],
+   "ucx": 9,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1500.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1500.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -1500.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     1500.0,
+     327.4,
+     1617.2
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ]
+  },
+  "SM_Canyon_Cliff_40m_P30_A": {
+   "kind": "straight",
+   "length_m": 40.0,
+   "height_m": 30.0,
+   "profile_start": "P30",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A_LODGroup.fbx"
+   },
+   "tris": [
+    13082,
+    6456,
+    2544,
+    918
+   ],
+   "ucx": 16,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -2000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      2000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -2000.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     2000.0,
+     324.3,
+     3150.8
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ]
+  },
+  "SM_Canyon_Cliff_20m_P30_B": {
+   "kind": "straight",
+   "length_m": 20.0,
+   "height_m": 30.0,
+   "profile_start": "P30",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_20m_P30_B.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_20m_P30_B_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_20m_P30_B_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_20m_P30_B_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_20m_P30_B_LODGroup.fbx"
+   },
+   "tris": [
+    7982,
+    3996,
+    1566,
+    572
+   ],
+   "ucx": 8,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -1000.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     1000.0,
+     311.7,
+     3042.2
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ]
+  },
+  "SM_Canyon_Cliff_40m_P60_A": {
+   "kind": "straight",
+   "length_m": 40.0,
+   "height_m": 60.0,
+   "profile_start": "P60",
+   "profile_end": "P60",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A_LODGroup.fbx"
+   },
+   "tris": [
+    14016,
+    6992,
+    2792,
+    1016
+   ],
+   "ucx": 24,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -2000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      2000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -2000.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     2000.0,
+     315.9,
+     6053.5
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ]
+  },
+  "SM_Canyon_Cliff_30m_P15toP30_A": {
+   "kind": "transition",
+   "length_m": 30.0,
+   "height_m": 30.0,
+   "profile_start": "P15",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15toP30_A.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15toP30_A_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15toP30_A_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15toP30_A_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15toP30_A_LODGroup.fbx"
+   },
+   "tris": [
+    11284,
+    5418,
+    2234,
+    800
+   ],
+   "ucx": 11,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1500.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1500.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -1500.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     1500.0,
+     340.6,
+     3014.9
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ]
+  },
+  "SM_Canyon_Cliff_40m_P30toP60_A": {
+   "kind": "transition",
+   "length_m": 40.0,
+   "height_m": 60.0,
+   "profile_start": "P30",
+   "profile_end": "P60",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30toP60_A.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30toP60_A_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30toP60_A_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30toP60_A_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30toP60_A_LODGroup.fbx"
+   },
+   "tris": [
+    13768,
+    6746,
+    2698,
+    1012
+   ],
+   "ucx": 21,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -2000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      2000.0,
+      -0.0,
+      0.0
+     ],
+     "yaw_deg": -0.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -2000.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     2000.0,
+     320.3,
+     6000.0
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ]
+  },
+  "SM_Canyon_CliffCorner_30_Concave": {
+   "kind": "corner",
+   "length_m": 25.133,
+   "height_m": 30.0,
+   "profile_start": "P30",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Concave.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Concave_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Concave_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Concave_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Concave_LODGroup.fbx"
+   },
+   "tris": [
+    11026,
+    5508,
+    2190,
+    790
+   ],
+   "ucx": 16,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1242.33,
+      163.56,
+      0.0
+     ],
+     "yaw_deg": -15.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1242.33,
+      163.56,
+      0.0
+     ],
+     "yaw_deg": 15.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -1708.2,
+     -1799.9,
+     0.0
+    ],
+    "max": [
+     1708.2,
+     453.3,
+     3075.9
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ],
+   "corner": {
+    "angle_deg": 30,
+    "foot_radius_m": 48.0,
+    "type": "concave (wall on the outside of the road bend; road turns right when driving +X with the wall on the left / Blender +Y)"
+   }
+  },
+  "SM_Canyon_CliffCorner_30_Convex": {
+   "kind": "corner",
+   "length_m": 23.038,
+   "height_m": 30.0,
+   "profile_start": "P30",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Convex.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Convex_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Convex_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Convex_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_30_Convex_LODGroup.fbx"
+   },
+   "tris": [
+    11186,
+    5610,
+    2292,
+    802
+   ],
+   "ucx": 16,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1138.8,
+      -149.93,
+      0.0
+     ],
+     "yaw_deg": 15.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1138.8,
+      -149.93,
+      0.0
+     ],
+     "yaw_deg": -15.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -1216.4,
+     -1888.6,
+     0.0
+    ],
+    "max": [
+     1216.4,
+     314.7,
+     3104.4
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ],
+   "corner": {
+    "angle_deg": 30,
+    "foot_radius_m": 44.0,
+    "type": "convex spur (wall on the inside of the road bend; road turns left when driving +X with the wall on the left / Blender +Y)"
+   }
+  },
+  "SM_Canyon_CliffCorner_60_Concave": {
+   "kind": "corner",
+   "length_m": 37.699,
+   "height_m": 30.0,
+   "profile_start": "P30",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Concave.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Concave_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Concave_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Concave_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Concave_LODGroup.fbx"
+   },
+   "tris": [
+    13510,
+    6942,
+    2772,
+    954
+   ],
+   "ucx": 24,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1800.0,
+      482.31,
+      0.0
+     ],
+     "yaw_deg": -30.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1800.0,
+      482.31,
+      0.0
+     ],
+     "yaw_deg": 30.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -2700.0,
+     -1800.0,
+     0.0
+    ],
+    "max": [
+     2700.0,
+     742.1,
+     3168.5
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ],
+   "corner": {
+    "angle_deg": 60,
+    "foot_radius_m": 36.0,
+    "type": "concave (wall on the outside of the road bend; road turns right when driving +X with the wall on the left / Blender +Y)"
+   }
+  },
+  "SM_Canyon_CliffCorner_60_Convex": {
+   "kind": "corner",
+   "length_m": 37.699,
+   "height_m": 30.0,
+   "profile_start": "P30",
+   "profile_end": "P30",
+   "files": {
+    "lod0": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Convex.fbx",
+    "lods": [
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Convex_LOD1.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Convex_LOD2.fbx",
+     "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Convex_LOD3.fbx"
+    ],
+    "lodgroup": "environment/canyon/cliffs/meshes/SM_Canyon_CliffCorner_60_Convex_LODGroup.fbx"
+   },
+   "tris": [
+    13370,
+    6726,
+    2646,
+    942
+   ],
+   "ucx": 24,
+   "sockets": {
+    "SOCKET_Start": {
+     "loc_cm": [
+      -1800.0,
+      -482.31,
+      0.0
+     ],
+     "yaw_deg": 30.0
+    },
+    "SOCKET_End": {
+     "loc_cm": [
+      1800.0,
+      -482.31,
+      0.0
+     ],
+     "yaw_deg": -30.0
+    }
+   },
+   "bounds_cm": {
+    "min": [
+     -1950.0,
+     -2041.2,
+     0.0
+    ],
+    "max": [
+     1950.0,
+     298.5,
+     3193.1
+    ]
+   },
+   "material_slots": [
+    "M_Canyon_Rock"
+   ],
+   "vertex_color": "R = varnish multiplier, G = sand allowance (canyon materials contract; white = neutral)",
+   "lod_screen_size": [
+    1.0,
+    0.45,
+    0.2,
+    0.07
+   ],
+   "corner": {
+    "angle_deg": 60,
+    "foot_radius_m": 36.0,
+    "type": "convex spur (wall on the inside of the road bend; road turns left when driving +X with the wall on the left / Blender +Y)"
+   }
+  }
+ }
+}
