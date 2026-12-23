@@ -17,6 +17,46 @@ W = "/Game/NeonApex/Materials/World"
 C = "/Game/NeonApex/Materials/Car"
 
 
+# Canyon rock: LOD2+ (screen size 0.2 and below, about 200 m out for a 40 m cliff piece) draws the 10-sample far
+# material (materials.json M_Canyon_Rock_Far) through an extra material slot; the band colours match the near rock.
+FAR_GROUPS = ("environment_canyon_cliffs", "environment_canyon_mesas", "environment_canyon_formations")
+FAR_SLOT = "M_Canyon_Rock_Far"
+NEAR_SLOT = "M_Canyon_Rock"
+FAR_FIRST_LOD = 2
+
+
+def bind_far_lods(mesh, sms):
+    """Adds the far slot (once) and points the rock sections of LOD2+ at it. Returns True when something changed."""
+    names = [str(m.material_slot_name) for m in mesh.get_editor_property("static_materials")]
+    if NEAR_SLOT not in names or sms is None:
+        return False
+    near = names.index(NEAR_SLOT)
+    changed = False
+    if FAR_SLOT not in names:
+        # AddMaterial names the slot after the material; rename it so the registry and this script look it up like the rest.
+        added = [i for i, n in enumerate(names) if n.startswith("MI_W_Canyon_Rock_Far")]
+        if not added:
+            mesh.add_material(unreal.load_asset(W + "/MI_W_Canyon_Rock_Far"))
+        mats = list(mesh.get_editor_property("static_materials"))
+        mats[added[0] if added else -1].set_editor_property("material_slot_name", FAR_SLOT)
+        mesh.set_editor_property("static_materials", mats)
+        names = [str(m.material_slot_name) for m in mesh.get_editor_property("static_materials")]
+        changed = True
+        if FAR_SLOT not in names:
+            unreal.log_error("[apex_bind_slots] {}: could not name the far slot ({})".format(mesh.get_name(), names))
+            return False
+    far = names.index(FAR_SLOT)
+    for lod in range(FAR_FIRST_LOD, sms.get_lod_count(mesh)):
+        for sec in range(mesh.get_num_sections(lod)):   # asking past the last section logs an engine error (commandlet rc 1)
+            cur = sms.get_lod_material_slot(mesh, lod, sec)
+            if cur < 0:
+                break
+            if cur == near:
+                sms.set_lod_material_slot(mesh, far, lod, sec)
+                changed = True
+    return changed
+
+
 def run():
     try:
         with open(DATA, "r", encoding="utf-8") as fh:
@@ -28,7 +68,13 @@ def run():
     exists = unreal.EditorAssetLibrary.does_asset_exist
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
     fallback = unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial")
-    bound = unbound = meshes = saved = 0
+    bound = unbound = meshes = saved = far_lods = 0
+    try:
+        sms = unreal.new_object(unreal.StaticMeshEditorSubsystem)
+    except Exception as exc:  # noqa: BLE001
+        unreal.log_warning("[apex_bind_slots] no StaticMeshEditorSubsystem ({}); canyon LODs keep the near rock".format(exc))
+        sms = None
+    has_far = exists(W + "/MI_W_Canyon_Rock_Far")
     for a in reg.get_assets_by_path("/Game/NeonApex/Imported", recursive=True):
         if str(a.asset_class_path.asset_name) != "StaticMesh":
             continue
@@ -38,8 +84,14 @@ def run():
         car = pkg.split("/")[5] if is_car else ""
         car_cap = "".join(w.capitalize() for w in re.split(r"[^A-Za-z0-9]+", car) if w)
         grp = group_of.get(pkg, "")
-        mats = list(mesh.get_editor_property("static_materials"))
         changed = False
+        if grp in FAR_GROUPS and has_far:
+            try:
+                changed = bind_far_lods(mesh, sms)
+                far_lods += 1 if changed else 0
+            except Exception as exc:  # noqa: BLE001
+                unreal.log_error("[apex_bind_slots] {}: far LOD material: {}".format(mesh.get_name(), exc))
+        mats = list(mesh.get_editor_property("static_materials"))
         for idx, sm in enumerate(mats):
             slot = str(sm.material_slot_name)
             base = slot[2:] if slot.startswith("M_") else slot
@@ -64,6 +116,8 @@ def run():
             unreal.EditorAssetLibrary.save_loaded_asset(mesh, False)
             saved += 1
         meshes += 1
+    if far_lods:
+        unreal.log("[apex_bind_slots] far rock material set on LOD{}+ of {} canyon meshes".format(FAR_FIRST_LOD, far_lods))
     unreal.log("[apex_bind_slots] {} meshes ({} re-saved), {} slots bound, {} without an MI (engine fallback)".format(meshes, saved, bound, unbound))
     return 0
 

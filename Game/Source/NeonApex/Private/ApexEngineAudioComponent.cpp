@@ -169,7 +169,9 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 		const float PW = P.PulseWidth * (1.f - 0.25f * LoadEff);
 		const float LpA = OnePoleCoef(FMath::Min(P.Bright + P.BrightLoad * LoadEff + 1800.f * S.Rpm01, 14000.f) * S.Pitch, SR);
 		const float Drive = 0.5f + 0.35f * P.Drive * (0.5f + LoadEff);
-		const float EngLevel = (0.38f + 0.62f * LoadEff) * P.Level * (1.f - 0.45f * ShiftEnv);
+		// Revs make it louder and more direct: past the exhaust formants the raw pulse takes over (the redline scream).
+		const float EngLevel = (0.38f + 0.62f * LoadEff) * P.Level * (1.f - 0.45f * ShiftEnv) * (0.72f + 0.5f * S.Rpm01) * (1.f - 0.1f * S.Nitro);
+		const float DirectLevel = 0.35f + 0.5f * S.Rpm01 * S.Rpm01;
 		const float IncTurbo = (1200.f + 3800.f * S.Spool) * S.Pitch * InvSR;
 		const float WhineLevel = P.TurboWhine * S.Spool * S.Spool * 0.035f + S.Nitro * 0.015f;
 		const float HissLevel = P.TurboWhine * S.Spool * 0.02f + S.Nitro * 0.05f;
@@ -218,6 +220,13 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 			NitSvf.Set(700.f + 1300.f * S.Nitro, 0.8f, SR);
 		}
 
+		// Perfect nitro: the afterburner note climbs a fifth as the tier takes hold.
+		const float IncRing = 740.f * (1.f + 0.5f * S.Perfect) * S.Pitch * InvSR;
+		if (S.Shock > 0.02f && Rng.Unit() < 0.05f * S.Shock)
+		{
+			ShockCrackle = 0.5f + 0.5f * Rng.Unit();
+		}
+
 		// Electric motor voice (control-rate frequencies).
 		const float Fe = (55.f + 1500.f * S.Rpm01) * S.Pitch;
 		const float IncE = Fe * InvSR;
@@ -230,6 +239,8 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 			S.Rpm01 += KRpm * (Tg.Rpm01 - S.Rpm01);
 			S.Load += KLoad * (Tg.Load - S.Load);
 			S.Nitro += KSlow * (Tg.Nitro - S.Nitro);
+			S.Perfect += KSlow * (Tg.Perfect - S.Perfect);
+			S.Shock += KFast * (Tg.Shock - S.Shock);
 			S.Spool += KFast * (Tg.Spool - S.Spool);
 			S.Skid += KFast * (Tg.Skid - S.Skid);
 			S.Wind += KSlow * (Tg.Wind - S.Wind);
@@ -264,7 +275,7 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 				}
 				Dc += 0.002f * (Pl - Dc);
 				const float X = (Pl - Dc) * CylAmp;
-				const float Ex = X * 0.35f + Form1.BandPass(X) * Form1.K * 0.9f + Form2.BandPass(X) * Form2.K * 0.5f;   // unity-peak formants
+				const float Ex = X * DirectLevel + Form1.BandPass(X) * Form1.K * 0.9f + Form2.BandPass(X) * Form2.K * 0.5f;   // unity-peak formants
 				const float Sub = Sine(PhSub, IncF * 0.5f) * P.HalfOrder * 0.6f * CylAmp;
 				const float Mech = (Saw(PhM1, IncF * 2.003f) * 0.5f + Sine(PhM2, IncF * 3.f)) * P.Mech * (0.3f + 0.7f * S.Rpm01) * 0.35f;
 				const float Rasp = HighNoise * (Pl > 0.f ? 1.f : 0.25f) * P.Rasp * (0.3f + LoadEff) * 0.5f;
@@ -314,7 +325,19 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 			if (S.Nitro > 0.001f)
 			{
 				NitLp += NitA * (Noise - NitLp);
-				Nit = (NitSvf.BandPass(Noise) * 0.10f + NitLp * 0.3f) * S.Nitro;
+				Nit = (NitSvf.BandPass(Noise) * 0.7f + NitLp * 1.7f) * S.Nitro;   // loud enough to sit on top of a V12 at full load
+				if (S.Perfect > 0.001f)
+				{
+					const float Ring = Sine(PhRing, IncRing) + 0.45f * Sine(PhRing2, IncRing * 2.006f);
+					Nit += (Ring * 0.16f + HighNoise * 0.18f) * S.Perfect;
+				}
+				if (S.Shock > 0.001f)
+				{
+					const float Throb = 0.65f + 0.35f * Sine(PhThrob, 11.f * InvSR);
+					ShockCrackle *= PopDecay;
+					ShockLp += PopA * (Noise * ShockCrackle - ShockLp);
+					Nit += (SoftClip(1.8f * Sine(PhGrowl, 47.f * InvSR)) * 0.34f * Throb + ShockLp * 1.8f) * S.Shock;
+				}
 			}
 
 			// --- tyres ---
@@ -664,7 +687,8 @@ float UApexEngineAudioComponent::ComputeGearRpm(float S, float Throttle, bool bG
 			}
 		}
 	}
-	while (Gear > 0 && S < GearTop(Gear - 1) * 0.62f)
+	// (0.62 let the revs sag to half before changing down, so the engine lugged through every corner in fifth.)
+	while (Gear > 0 && S < GearTop(Gear - 1) * 0.78f)
 	{
 		--Gear;
 		if (Throttle < 0.3f && bGrounded && !bWrecked && S > 0.08f)
@@ -775,6 +799,11 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 
 	// --- turbo spool ---
 	const float NitroTarget = bWrecked ? 0.f : NitroTierIntensity(Tier);
+	if (PrevNitro > 0.f && NitroTarget <= 0.f && !bWrecked)
+	{
+		++PopCount;   // the unburnt charge pops in the exhaust when the boost cuts
+	}
+	PrevNitro = NitroTarget;
 	const float SpoolTarget = P.TurboWhine > 0.f && !bWrecked ? FMath::Clamp(Throttle * FMath::Clamp(RpmTarget * 1.4f - 0.25f, 0.f, 1.f) + NitroTarget * 0.25f, 0.f, 1.f) : 0.f;
 	Spool = FMath::FInterpTo(Spool, SpoolTarget, DeltaTime, SpoolTarget > Spool ? 2.2f : 5.f);
 	const float Load = FMath::Clamp(Throttle * (ShiftCutTimer > 0.f ? 0.2f : 1.f) + 0.3f * NitroTarget, 0.f, 1.f);
@@ -867,6 +896,8 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 	AtRpm.store(FMath::Clamp(RpmTarget, 0.03f, 1.05f), std::memory_order_relaxed);
 	AtLoad.store(bWrecked ? 0.f : Load, std::memory_order_relaxed);
 	AtNitro.store(NitroTarget, std::memory_order_relaxed);
+	AtPerfect.store(!bWrecked && Tier == EApexNitroTier::Perfect ? 1.f : 0.f, std::memory_order_relaxed);
+	AtShock.store(!bWrecked && Tier == EApexNitroTier::Shockwave ? 1.f : 0.f, std::memory_order_relaxed);
 	AtSpool.store(Spool, std::memory_order_relaxed);
 	AtSkid.store(FMath::Clamp(SkidTarget, 0.f, 1.f), std::memory_order_relaxed);
 	AtWind.store(WindTarget, std::memory_order_relaxed);
@@ -904,6 +935,8 @@ int32 UApexEngineAudioComponent::OnGenerateAudio(float* OutAudio, int32 NumSampl
 	Tg.Rpm01 = AtRpm.load(std::memory_order_relaxed);
 	Tg.Load = AtLoad.load(std::memory_order_relaxed);
 	Tg.Nitro = AtNitro.load(std::memory_order_relaxed);
+	Tg.Perfect = AtPerfect.load(std::memory_order_relaxed);
+	Tg.Shock = AtShock.load(std::memory_order_relaxed);
 	Tg.Spool = AtSpool.load(std::memory_order_relaxed);
 	Tg.Skid = AtSkid.load(std::memory_order_relaxed);
 	Tg.Wind = AtWind.load(std::memory_order_relaxed);
@@ -911,11 +944,13 @@ int32 UApexEngineAudioComponent::OnGenerateAudio(float* OutAudio, int32 NumSampl
 	Tg.Scrape = AtScrape.load(std::memory_order_relaxed);
 	Tg.Gain = AtGain.load(std::memory_order_relaxed);
 	Tg.Pitch = AtPitch.load(std::memory_order_relaxed);
+	const bool bPlayer = bCaptureAsPlayer.load(std::memory_order_relaxed);
+	const ApexAudio::EStem Stem = bPlayer ? ApexAudio::EStem::PlayerEngine : ApexAudio::EStem::AIEngines;
+	const ApexAudio::FCostScope Cost(Stem, NumSamples, SampleRateI);
 	Core.Render(OutAudio, NumSamples, Tg,
 		AtShiftCount.load(std::memory_order_relaxed), AtPopCount.load(std::memory_order_relaxed), AtBovCount.load(std::memory_order_relaxed));
 
-	const bool bPlayer = bCaptureAsPlayer.load(std::memory_order_relaxed);
-	ApexAudio::CaptureSubmit(this, bPlayer ? ApexAudio::EStem::PlayerEngine : ApexAudio::EStem::AIEngines, OutAudio, NumSamples, 1, SampleRateI,
+	ApexAudio::CaptureSubmit(this, Stem, OutAudio, NumSamples, 1, SampleRateI,
 		bPlayer ? 1.f : AtCaptureGain.load(std::memory_order_relaxed));
 	ApexAudio::ApplyMute(OutAudio, NumSamples);
 	return NumSamples;

@@ -99,6 +99,9 @@ public:
 
 	UFUNCTION(BlueprintCallable) float GetMasterVolume() const;
 	UFUNCTION(BlueprintCallable) void SetMasterVolume(float V);
+	/** Music level, 0..1, multiplied by the master volume. */
+	UFUNCTION(BlueprintCallable) float GetMusicVolume() const;
+	UFUNCTION(BlueprintCallable) void SetMusicVolume(float V);
 
 	void SaveProgress();
 	/** One-line summary of the save (credits, cars, selection, setup, XP) for test logs. */

@@ -236,6 +236,19 @@ void AApexScenery::BuildForTrack(const AApexTrack* Track)
 	}
 	BuildRoadGrid();
 	BuildCoarseFields();
+	LoopPoly.Reset();
+	LoopBox = FBox2D(ForceInit);
+	if (Layout->bTerrainFollowsRoad && Track->GetRoad(0).bClosed)
+	{
+		const FApexTrackRoad& Main = Track->GetRoad(0);
+		const int32 Step = FMath::Max(1, FMath::RoundToInt(2000.f / FMath::Max(Main.Spacing, 1.f)));
+		for (int32 I = 0; I < Main.Samples.Num(); I += Step)
+		{
+			const FVector2D P(Main.Samples[I].Location.X, Main.Samples[I].Location.Y);
+			LoopPoly.Add(P);
+			LoopBox += P;
+		}
+	}
 	BuildTunnelMouths(Track);   // before the terrain: it leaves holes at the mouths
 	BuildTerrain();
 	BuildGroundRing();
@@ -384,6 +397,20 @@ void AApexScenery::CreateMaterials(const FApexTrackTheme& T)
 		}
 	}
 
+	// Solar Canyon: the desert terrain material (sand, gravel hardpan, world strata on steep ground) replaces the grid.
+	UApexAssetRegistry* TerrainRegistry = Layout && Layout->bTerrainFollowsRoad ? UApexAssetRegistry::Get(this) : nullptr;
+	if (UMaterialInterface* Desert = TerrainRegistry ? TerrainRegistry->GetSlotMaterial(FName(TEXT("M_Canyon_Terrain")), NAME_None) : nullptr)
+	{
+		GroundMat = Desert;
+		return;
+	}
+	// Neon Harbor: wet asphalt, paving and bay lines (apex_harbor_look.py) instead of the glowing grid.
+	UApexAssetRegistry* CityRegistry = Layout && Layout->Style == EApexSceneryStyle::Harbor ? UApexAssetRegistry::Get(this) : nullptr;
+	if (UMaterialInterface* CityGround = CityRegistry ? CityRegistry->GetSlotMaterial(FName(TEXT("HarborGround")), NAME_None) : nullptr)
+	{
+		GroundMat = CityGround;
+		return;
+	}
 	UMaterialInstanceDynamic* G = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(ApexConst::GroundMaterial), this);
 	if (G)
 	{
@@ -660,6 +687,44 @@ float AApexScenery::WaterEdgeDistance(const FVector2D& XY) const
 
 // =================================================================================================== terrain
 
+bool AApexScenery::InsideLoop(const FVector2D& XY) const
+{
+	if (LoopPoly.Num() < 3 || !LoopBox.IsInside(XY))
+	{
+		return false;
+	}
+	bool bIn = false;
+	for (int32 I = 0, J = LoopPoly.Num() - 1; I < LoopPoly.Num(); J = I++)
+	{
+		const FVector2D& A = LoopPoly[I];
+		const FVector2D& B = LoopPoly[J];
+		if ((A.Y > XY.Y) != (B.Y > XY.Y) && XY.X < (B.X - A.X) * (XY.Y - A.Y) / (B.Y - A.Y) + A.X)
+		{
+			bIn = !bIn;
+		}
+	}
+	return bIn;
+}
+
+float AApexScenery::CanyonRim(float Dist)
+{
+	// (road distance, share of the wall height): steep risers (about 45-55 deg) between gently rising benches.
+	static const FVector2f Steps[] = { { 22000.f, 0.f }, { 25000.f, 0.04f }, { 28000.f, 0.38f }, { 40000.f, 0.44f }, { 43000.f, 0.74f },
+		{ 58000.f, 0.80f }, { 61000.f, 1.f } };
+	if (Dist <= Steps[0].X)
+	{
+		return 0.f;
+	}
+	for (int32 I = 1; I < (int32)UE_ARRAY_COUNT(Steps); ++I)
+	{
+		if (Dist < Steps[I].X)
+		{
+			return FMath::Lerp(Steps[I - 1].Y, Steps[I].Y, (Dist - Steps[I - 1].X) / (Steps[I].X - Steps[I - 1].X));
+		}
+	}
+	return 1.f;
+}
+
 float AApexScenery::NaturalHeight(const FVector2D& XY) const
 {
 	using namespace ApexSceneryTuning;
@@ -673,11 +738,18 @@ float AApexScenery::NaturalHeight(const FVector2D& XY) const
 
 	if (Layout->bTerrainFollowsRoad)
 	{
-		// Canyon: the ground follows a smoothed road height near the track and climbs into canyon walls 250-700 m out.
+		// Canyon: the ground follows a smoothed road height near the track. Outside the loop it climbs a terraced canyon rim
+		// (three strata cliffs with benches, meandering 180-700 m out); inside it stays an open basin (the solar farm).
 		const float Dist = CoarseDistAt(XY);
 		const float Base = CoarseBaseAt(XY);
 		const float Wall = G + CanyonWallHeight + 2500.f * FMath::PerlinNoise2D(XY / 60000.0 + FVector2D(3.7, 9.2));
-		const float T = Smooth01((Dist - 25000.f) / 45000.f);
+		float T = 0.f;
+		if (Dist > 14000.f && !InsideLoop(XY))
+		{
+			const float Meander = FMath::Clamp((Dist - 14000.f) / 12000.f, 0.f, 1.f)
+				* (7500.f * FMath::PerlinNoise2D(XY / 26000.0 + FVector2D(1.3, 5.9)) + 3000.f * FMath::PerlinNoise2D(XY / 8500.0 + FVector2D(8.1, 2.2)));
+			T = CanyonRim(Dist + Meander);
+		}
 		const float Calm = 0.35f + 0.65f * Smooth01((Dist - 2000.f) / 15000.f);   // calmer next to the road
 		return FMath::Lerp(Base, FMath::Max(Base, Wall), T) + Noise * Calm * Fade;
 	}
@@ -787,7 +859,22 @@ float AApexScenery::GetGroundHeight(const FVector2D& XY) const
 	const float AY = FY - Y0;
 	const float A = FMath::Lerp(Heights[Y0 * TerrainNX + X0], Heights[Y0 * TerrainNX + X0 + 1], AX);
 	const float B = FMath::Lerp(Heights[(Y0 + 1) * TerrainNX + X0], Heights[(Y0 + 1) * TerrainNX + X0 + 1], AX);
-	return FMath::Lerp(A, B, AY);
+	const float Border = FMath::Lerp(A, B, AY);
+	if (Layout && Layout->bTerrainFollowsRoad)
+	{
+		// Canyon: outside the grid the ground is BuildGroundRing's two rings (far mesas stand on them).
+		using namespace ApexSceneryTuning;
+		const float Out = (float)FMath::Max(FMath::Max(TerrainBounds.Min.X - XY.X, XY.X - TerrainBounds.Max.X),
+			FMath::Max(TerrainBounds.Min.Y - XY.Y, XY.Y - TerrainBounds.Max.Y));
+		if (Out > 0.f)
+		{
+			const float Z1 = Layout->GroundZ + CanyonWallHeight + 4000.f;
+			const float Z2 = Layout->GroundZ + 25000.f;
+			return Out < RingWidth ? FMath::Lerp(Border, Z1, Out / RingWidth)
+				: FMath::Lerp(Z1, Z2, FMath::Clamp((Out - RingWidth) / (HorizonWidth - RingWidth), 0.f, 1.f));
+		}
+	}
+	return Border;
 }
 
 void AApexScenery::BuildTerrain()
@@ -856,7 +943,9 @@ void AApexScenery::BuildTerrain()
 					{
 						Tint *= 0.5f;
 					}
-					B.AddVertex(P, N, FVector2D(P.X / 1000.0, P.Y / 1000.0), FLinearColor(Tint, Tint, Tint, 1.f), FVector(1.f, 0.f, DX).GetSafeNormal());
+					// Canyon: alpha = 1 next to a road, 0 from 30 m out (M_Canyon_TerrainMaster's gravel shoulder).
+					const float NearRoad = bCanyon ? 1.f - FMath::Clamp((CoarseDistAt(FVector2D(P.X, P.Y)) - 1200.f) / 3000.f, 0.f, 1.f) : 1.f;
+					B.AddVertex(P, N, FVector2D(P.X / 1000.0, P.Y / 1000.0), FLinearColor(Tint, Tint, Tint, NearRoad), FVector(1.f, 0.f, DX).GetSafeNormal());
 				}
 			}
 			for (int32 Y = 0; Y < Y1 - TY; ++Y)
@@ -1135,7 +1224,7 @@ void AApexScenery::BuildGroundRing()
 	const float G = Layout->GroundZ;
 	const float Z1 = bCanyon ? G + CanyonWallHeight + 4000.f : G - 50.f;
 	const float Z2 = bCanyon ? G + 25000.f : G - 50.f;
-	const FLinearColor C = FLinearColor::White;
+	const FLinearColor C(1.f, 1.f, 1.f, bCanyon ? 0.f : 1.f);
 	auto V = [this](int32 X, int32 Y) -> FVector
 	{
 		return FVector(TerrainOrigin.X + X * TerrainSpacing, TerrainOrigin.Y + Y * TerrainSpacing, Heights[Y * TerrainNX + X]);

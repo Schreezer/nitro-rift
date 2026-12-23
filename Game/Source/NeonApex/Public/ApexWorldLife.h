@@ -82,6 +82,7 @@ namespace ApexLife
 		int32 BodyBatch = INDEX_NONE;
 		int32 CabinBatch = INDEX_NONE;                 // procedural fallback only
 		int32 WheelBatch = INDEX_NONE;
+		int32 RimBatch = INDEX_NONE;                  // swept (spinning) rims over WheelBatch
 		FTransform BodyLocal = FTransform::Identity;
 		FTransform CabinLocal = FTransform::Identity;
 		FTransform WheelLocal[4];
@@ -113,6 +114,7 @@ namespace ApexLife
 		TArray<int32> BodyInst;
 		TArray<int32> CabinInst;
 		TArray<int32> WheelInst;                       // first of 4
+		TArray<int32> RimInst;                         // first of 4
 		TArray<int32> LightInst;                       // first of 2 (head, tail), INDEX_NONE if none
 		TArray<uint8> LensHidden;                      // 1: collapsed by the lens clearance at the last update
 		TArray<FRange> Ranges;

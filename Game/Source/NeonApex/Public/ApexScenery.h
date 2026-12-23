@@ -199,6 +199,10 @@ private:
 	/** Hidden static-mesh stand-ins for the track's procedural road, walls, neon edge lines and tunnel, so software
 	 *  Lumen (mesh distance fields; procedural meshes have none) can trace, occlude and bounce neon off them. */
 	void BuildLumenProxies(const AApexTrack* Track);
+	/** Canyon: inside the main loop (the solar basin). The rim walls only climb outside it. */
+	bool InsideLoop(const FVector2D& XY) const;
+	/** Canyon: height share (0..1) of the terraced outer rim at a road distance (three cliffs with benches between them). */
+	static float CanyonRim(float Dist);
 	float NaturalHeight(const FVector2D& XY) const;          // before roads shape it
 	float CoarseDistAt(const FVector2D& XY) const;           // approx. distance to the nearest road edge
 	float CoarseBaseAt(const FVector2D& XY) const;           // smoothed road height (canyon terrain follows it)
@@ -248,6 +252,8 @@ private:
 	int32 CoarseNX = 0;
 	int32 CoarseNY = 0;
 	TArray<float> CoarseDist;
+	TArray<FVector2D> LoopPoly;   // canyon: main loop every ~20 m, for InsideLoop
+	FBox2D LoopBox = FBox2D(ForceInit);
 	TArray<float> CoarseBase;
 
 	// terrain height grid

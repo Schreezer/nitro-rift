@@ -17,7 +17,7 @@ class AApexRaceGameState;
 class SApexPauseMenu;
 class SApexResultsScreen;
 class SWidget;
-class UFont;
+struct FApexHudTextList;
 class UTexture2D;
 struct FApexResultRow;
 
@@ -45,8 +45,8 @@ struct FApexHudFont
 	float Advance[128] = {};
 	float DigitAdvance = 0.f;
 	float Height = 0.f;
-	/** Scale applied to CanvasFont glyphs (0 = draw with the Slate runtime font path). */
-	float CanvasScale = 0.f;
+	/** Same face with a thin dark outline, drawn under the text as a soft edge. */
+	FSlateFontInfo Shadow;
 };
 
 /** Static HUD labels, built once in BeginPlay (no LOCTEXT in the per-frame path). */
@@ -119,7 +119,6 @@ private:
 	void UpdateWrongWay(AApexVehicle* V, const struct FApexRacerStanding* Me, EApexRacePhase Phase);
 
 	// --- Draw passes ---
-	void DrawSpeedLines(AApexVehicle* V);
 	void DrawScreenFlashes(AApexVehicle* V);
 	void DrawPositionBlock(const struct FApexRacerStanding* Me, int32 NumRacers, int32 TotalLaps);
 	void DrawTimeBlock(const struct FApexRacerStanding* Me, float RaceTime);
@@ -179,6 +178,7 @@ private:
 	/** Allocation-free ASCII drawing with tabular digits (for numbers that change every frame). Returns width. */
 	float DrawAscii(const TCHAR* Str, int32 Font, float X, float Y, const FLinearColor& Color, float AlignX = 0.f, float AlignY = 0.f, float Scale = 1.f, bool bShadow = true);
 	float MeasureAscii(const TCHAR* Str, int32 Font, float Scale = 1.f) const;
+	void AddTextRun(const FString& Text, const FApexHudFont& F, float X, float Y, const FVector2D& Size, const FLinearColor& Color, float Scale, bool bShadow);
 
 	// --- Overlays ---
 	void OpenPause();
@@ -209,10 +209,9 @@ private:
 	// --- Fonts / text ---
 	FApexHudFont Fonts[FontNum];
 	float FontScaleBuilt = -1.f;
-	/** Offline distance-field font used for all HUD text. Canvas text through the Slate runtime font cache draws nothing
-	 *  on Metal SM6 here (UE 5.9, verified in PIE and -game), so HUD text goes through a pre-baked UFont instead. */
-	UPROPERTY(Transient) TObjectPtr<UFont> CanvasFont;
-	TArray<FText> AsciiText;          // one FText per printable ASCII char, built once
+	/** This frame's text, drawn over the canvas art by a Slate layer (see ApexHudText.h for why not FCanvas). */
+	TSharedPtr<FApexHudTextList> TextList;
+	TSharedPtr<SWidget> TextLayer;
 
 	FApexHudStrings Str;
 
@@ -251,18 +250,12 @@ private:
 	// --- Speed / nitro ---
 	float DisplaySpeed = 0.f;
 	float DisplayNitro = 0.f;
-	float SpeedLineAmt = 0.f;
 	EApexNitroTier LastTier = EApexNitroTier::Off;
 	double ShockTime = -100.0;
 	double TakedownFlashTime = -100.0;
 	double PerfectFlashTime = -100.0;
 	int32 LastNitroLevel = 0;         // charged thirds of the bar (0..3)
 	double NitroLevelTime = -100.0;
-	static constexpr int32 NumSpeedLines = 56;
-	float LineAngle[NumSpeedLines] = {};
-	float LinePhase[NumSpeedLines] = {};
-	float LineSpeed[NumSpeedLines] = {};
-	float LineLen[NumSpeedLines] = {};
 
 	// --- Drift / air ---
 	float DriftAlpha = 0.f;

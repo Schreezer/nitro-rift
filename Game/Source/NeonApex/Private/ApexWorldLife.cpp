@@ -717,6 +717,8 @@ void AApexWorldLife::InitLightPool()
 		L->CastShadows = false;
 		L->bAffectTranslucentLighting = false;
 		L->VolumetricScatteringIntensity = bNight ? 2.f : 1.f;
+		// A point light mirrored in the wet road is a white blob; the emissive signs give the real reflections.
+		L->SpecularScale = 0.35f;
 		L->SetVisibility(false);
 		L->RegisterComponent();
 		AddInstanceComponent(L);
@@ -986,16 +988,22 @@ FLinearColor AApexWorldLife::SteamTint(const FVector& P) const
 		{
 			continue;
 		}
-		const float W = FMath::Clamp(L.Intensity / 2000.f, 0.2f, 4.f) / (1.f + D2 / FMath::Square(700.f));
+		// Coloured neon counts far more than white lamps: averaged evenly every plume came out grey.
+		const float Sat = (MaxC - FMath::Min3(L.Color.R, L.Color.G, L.Color.B)) / MaxC;
+		const float W = FMath::Clamp(L.Intensity / 1200.f, 0.2f, 4.f) / (1.f + D2 / FMath::Square(700.f)) * (0.08f + Sat * Sat);
 		Sum += L.Color * (W / MaxC);
 		SumW += W;
 	}
-	const FLinearColor Ambient(0.32f, 0.38f, 0.55f);   // moonlit haze when no neon is near
+	const FLinearColor Ambient(0.22f, 0.29f, 0.5f);   // moonlit haze when no neon is near
 	if (SumW <= 1.e-4f)
 	{
 		return Ambient;
 	}
 	FLinearColor Neon = Sum / SumW;
+	// Pink, cyan and amber signs side by side average to grey: take most of the common grey out, so a plume keeps the
+	// hue of whichever sign dominates.
+	const float Grey = 0.75f * FMath::Min3(Neon.R, Neon.G, Neon.B);
+	Neon = FLinearColor(Neon.R - Grey, Neon.G - Grey, Neon.B - Grey);
 	const float MaxN = FMath::Max3(Neon.R, Neon.G, Neon.B);
 	Neon = MaxN > 1.e-3f ? Neon / MaxN : Ambient;
 	const float Strength = SumW / (SumW + 0.5f);
@@ -1067,8 +1075,10 @@ void AApexWorldLife::BuildSteam()
 			const FVector Vent = WorldAnchors.SteamVents[v];
 			const float Yaw0 = Rng.FRandRange(0.f, 90.f);
 			const float Phase = Rng.FRandRange(0.f, 2.f * UE_PI);
-			const float H = Rng.FRandRange(380.f, 560.f);
-			const float HalfW = Rng.FRandRange(90.f, 130.f);
+			// The barrier hides the first metre or so: two in five plumes are tall enough to lean over the road's edge.
+			const bool bBig = bNight && Rng.FRand() < 0.4f;
+			const float H = bBig ? Rng.FRandRange(850.f, 1150.f) : Rng.FRandRange(480.f, 680.f);
+			const float HalfW = bBig ? Rng.FRandRange(210.f, 290.f) : Rng.FRandRange(130.f, 180.f);
 			AddPlume(SteamBatch, Vent, Yaw0, Phase, HalfW, H, SteamTint(Vent + FVector(0.f, 0.f, 150.f)));
 			NumSteam += QuadsPerVent;
 		}

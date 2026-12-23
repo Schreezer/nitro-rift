@@ -13,6 +13,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/SynthComponent.h"
+#include "Sound/SoundEffectSubmix.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Templates/UniquePtr.h"
 #include <atomic>
@@ -69,19 +70,31 @@ namespace ApexSfx
  *   -ApexAudioMute         render everything but send silence to the device (the tap still records).
  *   -ApexAudioCapture=s    record s seconds of every voice (per-stem, pre-device) into
  *                          Saved/AudioCapture/<prefix>_<stem>.wav; implies -ApexAudioMute unless -ApexAudioAudible.
+ *                          The "master" stem is the engine's real output bus after spatialization and the limiter.
  *   -ApexAudioCaptureDelay=s  start the capture s seconds after the world begins play.
  *   -ApexNoMusic / -ApexMusicVolume=x  music off / music level (default 1).
  */
 namespace ApexAudio
 {
-	enum class EStem : uint8 { PlayerEngine, AIEngines, Sfx2D, Sfx3D, Music, Num };
+	enum class EStem : uint8 { PlayerEngine, AIEngines, Sfx2D, Sfx3D, Music, Master, Num };
 
 	NEONAPEX_API bool IsVerbose();
 	NEONAPEX_API bool IsMuted();
 	/** Audio thread: offer a rendered buffer to the capture tap (no-op unless capturing). Interleaved, 1 or 2 channels. */
 	NEONAPEX_API void CaptureSubmit(const void* Producer, EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 SampleRate, float ExtraGain = 1.f);
-	/** Audio thread: zero the buffer if -ApexAudioMute is on. Call after CaptureSubmit. */
+	/** Audio thread: zero the buffer if -ApexAudioMute is on (and the master tap, which mutes the whole bus, is not running). Call after CaptureSubmit. */
 	NEONAPEX_API void ApplyMute(float* Buffer, int32 NumSamples);
+
+	/** Audio thread: times one voice's render call for the stats log (render cost as a share of real time, per stem). */
+	struct NEONAPEX_API FCostScope
+	{
+		FCostScope(EStem InStem, int32 InFrames, int32 InSampleRate);
+		~FCostScope();
+		EStem Stem;
+		int32 Frames;
+		int32 SampleRate;
+		uint64 Start;
+	};
 }
 
 // @portable-begin
@@ -231,6 +244,23 @@ namespace ApexDsp
 	};
 }
 
+/**
+ * Click-free retrigger for a monophonic drum / pluck: when a note cuts off the tail of the previous one, the jump is
+ * faded out over a few ms instead of being heard as a tick.
+ */
+struct FApexDeclick
+{
+	float Last = 0.f;
+	float Residual = 0.f;
+	FORCEINLINE void Retrigger() { Residual = Last; }
+	FORCEINLINE float Process(float V, float Decay)
+	{
+		Residual *= Decay;
+		Last = V + Residual;
+		return Last;
+	}
+};
+
 /** Offline-renderable one-shot voice: Start() a sound, then Render() mono blocks until IsPlaying() is false. */
 struct FApexSfxVoiceCore
 {
@@ -263,6 +293,30 @@ private:
 	ApexDsp::FSvf Svf3;
 	ApexDsp::FRng Rng;
 	int32 ControlCounter = 0;
+	FApexDeclick Steal;           // a stolen voice fades its old sound out over a few ms instead of cutting it
+	float StealDecay = 0.99f;
+};
+
+/**
+ * Make-up gain and a look-ahead peak limiter for the output bus (interleaved, up to 8 channels, all channels share one
+ * gain so the image does not shift). The gain ramps down over the look-ahead, so a peak never passes the ceiling and
+ * never clicks; it recovers over ~150 ms.
+ */
+struct FApexLimiterCore
+{
+	static constexpr int32 MaxChannels = 8;
+	static constexpr int32 MaxLook = 512;
+
+	void Init(float SampleRate, float MakeupDb, float CeilingDb);
+	/** In place. */
+	void Process(float* Samples, int32 NumFrames, int32 NumChannels);
+	/** Lowest gain since the last call (1 = the limiter did nothing). */
+	float TakeMinGain() { const float G = MinGain; MinGain = 1.f; return G; }
+
+private:
+	float Makeup = 1.f, Ceiling = 0.8f, Gain = 1.f, Need = 1.f, Slope = 0.f, Release = 0.f, MinGain = 1.f;
+	int32 Look = 144, Pos = 0, Hold = 0;
+	float Delay[MaxLook * MaxChannels] = {};
 };
 
 /** Inputs of the music renderer; the game thread writes them, the renderer smooths them. */
@@ -282,12 +336,15 @@ struct FApexMusicParams
 
 /**
  * Original synthwave score, synthesized by code: gated-reverb drums, galloping bass, detuned saw pad, pulse arp through
- * a ping-pong delay, a lead hook on the chorus, and a small Schroeder reverb. Two arrangements: Menu (100 BPM, lush)
- * and Race (126 BPM, driving). Fixed-size buffers: no allocation after construction.
+ * a ping-pong delay, a lead hook on the chorus, and a small Schroeder reverb. Three songs, each a seamless 64-bar loop
+ * (verse, verse, chorus, chorus, break, verse, chorus, chorus): Menu (A minor, 100 BPM, lush), Race (Neon Harbor:
+ * A minor, 126 BPM, four on the floor) and Canyon (Solar Canyon: D harmonic minor, 116 BPM, tom groove, plucked-string
+ * arp, hollow lead). Fixed-size buffers: no allocation after construction.
  */
 struct FApexMusicCore
 {
-	enum class EMode : uint8 { Menu, Race };
+	enum class EMode : uint8 { Menu, Race, Canyon };
+	static constexpr int32 SongBars = 64;
 
 	void Init(float InSampleRate, EMode InMode);
 	/** Restart the song at a bar on the next sample (the race "drop" on GO). Crash + kick on the downbeat. */
@@ -296,7 +353,7 @@ struct FApexMusicCore
 	void Render(float* OutStereo, int32 NumFrames, const FApexMusicParams& P);
 
 	int32 GetBar() const { return (int32)(StepIndex / 16); }
-	int32 GetSection() const { return (int32)((StepIndex / 128) % 4); }
+	int32 GetSection() const { return (int32)((StepIndex / 128) % (SongBars / 8)); }
 	float GetBpm() const { return Bpm; }
 	/** Bitmask of the layers currently audible: 1 pad, 2 arp, 4 bass, 8 drums, 16 lead, 32 riser. */
 	uint32 GetLayerMask() const { return LayerMask; }
@@ -332,6 +389,9 @@ private:
 	float TomT = -1.f, TomF = 120.f, TomPh = 0.f;
 	ApexDsp::FSvf SnareSvf;
 	float PumpEnv = 0.f;
+	FApexDeclick KickDc, SnareDc, TomDc, BassDc, ArpDc;
+	float DeclickDecay = 0.99f;
+	float BassLen = 1.f;          // decay stretch of the bass filter envelope (long notes in the break)
 
 	// bass
 	float BassT = -1.f, BassGate = 0.1f, BassHz = 55.f, BassVel = 1.f, BassPh1 = 0.f, BassPh2 = 0.f, BassLp1 = 0.f, BassLp2 = 0.f;
@@ -382,6 +442,39 @@ private:
 	ApexDsp::FRng Rng;
 };
 // @portable-end
+
+USTRUCT()
+struct FApexMasterBusSettings
+{
+	GENERATED_BODY()
+};
+
+/**
+ * The effect on the master submix: make-up gain and the limiter. (The engine's own dynamics processor sat in the chain
+ * without doing anything: the recorded bus was the plain sum of the voices.) In test runs it also records exactly what
+ * would reach the device (the "master" stem), tracks its peak, then silences the bus if muted.
+ */
+class FApexMasterBus : public FSoundEffectSubmix
+{
+public:
+	virtual void Init(const FSoundEffectSubmixInitData& InInitData) override;
+	virtual void OnProcessAudio(const FSoundEffectSubmixInputData& InData, FSoundEffectSubmixOutputData& OutData) override;
+	virtual void OnPresetChanged() override {}
+
+private:
+	int32 SampleRateI = 48000;
+	FApexLimiterCore Limiter;
+};
+
+UCLASS()
+class NEONAPEX_API UApexMasterBusPreset : public USoundEffectSubmixPreset
+{
+	GENERATED_BODY()
+public:
+	EFFECT_PRESET_METHODS(ApexMasterBus)
+
+	UPROPERTY() FApexMasterBusSettings Settings;
+};
 
 /**
  * One procedural one-shot voice. The game thread calls Trigger(); the request is packed into a single
@@ -503,14 +596,15 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UApexOneShotSynth>> Voices3D;
 	UPROPERTY(Transient) TObjectPtr<UApexMusicSynth> Music;
 	UPROPERTY(Transient) TObjectPtr<AActor> VoiceOwner;
-	/** Brick-wall limiter on the master submix while this world plays (removed in Deinitialize). */
-	UPROPERTY(Transient) TObjectPtr<USoundEffectSubmixPreset> MasterLimiter;
+	/** Make-up gain and limiter on the master submix while this world plays (removed in Deinitialize). */
+	UPROPERTY(Transient) TObjectPtr<USoundEffectSubmixPreset> MasterBus;
 
 	double LastPlayTime[(int32)EApexSfx::MAX] = {};
 	uint32 PitchSeed = 0x1234567u;
 	float DuckLevel = 0.f;
 	float DuckHold = 0.f;
 	float StatsTimer = 0.f;
+	float StatsInterval = 2.f;
 	float WorldTime = 0.f;
 	float CaptureStopAt = -1.f;
 	float CaptureStartAt = -1.f;

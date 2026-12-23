@@ -633,6 +633,143 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/formations/meshes/SM_Canyon_Arch_Ember.SM_Canyon_Arch_Ember",
       "source": "environment/canyon/formations/meshes/SM_Canyon_Arch_Ember.fbx"
     },
+    "SM_Canyon_Armco_4m": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustSteel",
+          "M_Canyon_SignFace"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 828
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Armco_4m",
+        "asset": "SM_Canyon_Armco_4m",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_SignFace",
+        "notes": "W-beam on I-posts at 2 m centres (x = +-1), blockouts, rail-top amber reflectors, lapped splice at +X; sockets SOCKET_End (2.00, 0.00, 0.00), SOCKET_Start (-2.00, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.00 \u00d7 0.39 \u00d7 0.82",
+        "tris LOD0/1/2/3": "828 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_Armco_4m.SM_Canyon_Armco_4m",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_Armco_4m.fbx"
+    },
+    "SM_Canyon_Armco_End": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustSteel",
+          "M_Canyon_SignFace",
+          "M_Canyon_Concrete",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End"
+        ],
+        "tris_lod0": 1426
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Armco_End",
+        "asset": "SM_Canyon_Armco_End",
+        "collision (UCX count, drivable?)": "4 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_Concrete, M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "flared terminal with a curled bullnose end, strut and concrete anchor; SOCKET_End joins SOCKET_Start of a 4 m run. For the far end of a run mirror X (scale X = -1); sockets SOCKET_End (2.00, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.33 \u00d7 1.50 \u00d7 0.82",
+        "tris LOD0/1/2/3": "1426 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_Armco_End.SM_Canyon_Armco_End",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_Armco_End.fbx"
+    },
+    "SM_Canyon_Armco_Flex15L": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustSteel",
+          "M_Canyon_SignFace"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 1100
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Armco_Flex15L",
+        "asset": "SM_Canyon_Armco_Flex15L",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_SignFace",
+        "notes": "4 m W-beam bent 15 deg in plan toward +Y (away from the road), R = 15.28 m; sockets SOCKET_End (1.98, 0.52, -0.00), SOCKET_Start (-1.98, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "3.96 \u00d7 0.68 \u00d7 0.82",
+        "tris LOD0/1/2/3": "1100 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_Armco_Flex15L.SM_Canyon_Armco_Flex15L",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_Armco_Flex15L.fbx"
+    },
+    "SM_Canyon_Armco_Flex15R": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustSteel",
+          "M_Canyon_SignFace"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 1100
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Armco_Flex15R",
+        "asset": "SM_Canyon_Armco_Flex15R",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_SignFace",
+        "notes": "4 m W-beam bent 15 deg in plan toward -Y (toward the road), R = 15.28 m; sockets SOCKET_End (1.98, -0.52, 0.00), SOCKET_Start (-1.98, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "3.98 \u00d7 0.88 \u00d7 0.82",
+        "tris LOD0/1/2/3": "1100 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_Armco_Flex15R.SM_Canyon_Armco_Flex15R",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_Armco_Flex15R.fbx"
+    },
     "SM_Canyon_Boulder_L_01": {
       "group": "environment_canyon_boulders",
       "import": {
@@ -1321,6 +1458,235 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/boulders/meshes/SM_Canyon_Boulder_XL_04.SM_Canyon_Boulder_XL_04",
       "source": "environment/canyon/boulders/meshes/SM_Canyon_Boulder_XL_04.fbx"
     },
+    "SM_Canyon_CableBarrier_4m": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Timber",
+          "M_Canyon_SignFace",
+          "M_Canyon_Sand",
+          "M_Canyon_RustSteel"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 816
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_CableBarrier_4m",
+        "asset": "SM_Canyon_CableBarrier_4m",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace, M_Canyon_Timber",
+        "notes": "weathered timber posts at 2 m centres, three 19 mm steel ropes on hook bolts (rope sag periodic, joins seamlessly); sockets SOCKET_End (2.00, 0.00, 0.00), SOCKET_Start (-2.00, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.00 \u00d7 0.60 \u00d7 1.02",
+        "tris LOD0/1/2/3": "816 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_CableBarrier_4m.SM_Canyon_CableBarrier_4m",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_CableBarrier_4m.fbx"
+    },
+    "SM_Canyon_CableSpan_120m": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_120m_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_120m_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_120m_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_SteelDark"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 3072
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_CableSpan_120m",
+        "asset": "SM_Canyon_CableSpan_120m",
+        "collision (UCX count, drivable?)": "0 UCX: none (NoCollision)",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_SteelDark",
+        "notes": "Same as the 80 m span, 120 m long (sag 4.2 m)",
+        "pivot": "span start = pylon pivot (x 0, y 0, z 0 ground); wires at socket heights",
+        "size (m, X\u00d7Y\u00d7Z)": "120.0 \u00d7 18.1 \u00d7 27.8",
+        "tris LOD0/1/2/3": "3072 / 1024 / 384 / 192"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_CableSpan_120m.SM_Canyon_CableSpan_120m",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_120m.fbx"
+    },
+    "SM_Canyon_CableSpan_80m": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_SteelDark"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 3072
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_CableSpan_80m",
+        "asset": "SM_Canyon_CableSpan_80m",
+        "collision (UCX count, drivable?)": "0 UCX: none (NoCollision)",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_SteelDark",
+        "notes": "6 conductors + 2 earth wires from x = 0 to 80 m, parabolic sag 3.5 % (earth wires 2.8 %). Attachment points equal the pylon sockets, so the span placed at a pylon pivot with the same yaw meets the next pylon at +80 m. 6-sided tubes, r 6 cm conductors / 3.5 cm earth (visual thickness)",
+        "pivot": "span start = pylon pivot (x 0, y 0, z 0 ground); wires at socket heights",
+        "size (m, X\u00d7Y\u00d7Z)": "80.0 \u00d7 18.1 \u00d7 26.4",
+        "tris LOD0/1/2/3": "3072 / 1024 / 384 / 192"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m.SM_Canyon_CableSpan_80m",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m.fbx"
+    },
+    "SM_Canyon_CatchFence_10m": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustSteel",
+          "M_Canyon_Concrete",
+          "M_Canyon_Netting",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 792
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_CatchFence_10m",
+        "asset": "SM_Canyon_CatchFence_10m",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_Concrete, M_Canyon_Netting, M_Canyon_RustSteel, M_Canyon_Sand",
+        "notes": "5 m H-posts at 5 m centres leaning 12 deg uphill, masked double-twist net + wire-rope grid (T_Canyon_Netting, two-sided, clip 0.33), upslope anchor ropes with brake elements to y = +4.4 m, talus at the foot; sockets SOCKET_End (5.00, 0.00, 0.00), SOCKET_Start (-5.00, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "10.00 \u00d7 5.47 \u00d7 4.93",
+        "tris LOD0/1/2/3": "792 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_CatchFence_10m.SM_Canyon_CatchFence_10m",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_CatchFence_10m.fbx"
+    },
+    "SM_Canyon_CattleGrid": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Concrete",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 630
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_CattleGrid",
+        "asset": "SM_Canyon_CattleGrid",
+        "collision (UCX count, drivable?)": "drivable: 1 flat slab, top exactly z = 0 (no bump)",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_Concrete, M_Canyon_RustSteel, M_Canyon_Sand",
+        "notes": "3.0 m (X) x 15 m (Y) cattle grid, rails + kerbs flush with the road top (z = 0 = road surface, pivot top centre); pit 0.45 m deep with sand. One flat UCX slab, top exactly z = 0 -> no bump. Road needs a 3.36 x 15 m cut-out",
+        "pivot": "top centre = road surface (z 0 = rail top), min Z -0.45",
+        "size (m, X\u00d7Y\u00d7Z)": "3.36 \u00d7 15.00 \u00d7 0.45",
+        "tris LOD0/1/2/3": "630 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_CattleGrid.SM_Canyon_CattleGrid",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_CattleGrid.fbx"
+    },
+    "SM_Canyon_CattleGrid_Wing": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Timber",
+          "M_Canyon_Sand",
+          "M_Canyon_RustSteel",
+          "M_Canyon_SignFace"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 236
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_CattleGrid_Wing",
+        "asset": "SM_Canyon_CattleGrid_Wing",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace, M_Canyon_Timber",
+        "notes": "cattle-grid wing fence for the road edge (3.5 m): timber posts, 3 steel rails, amber hazard plate facing -Y",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.14 \u00d7 0.64 \u00d7 1.17",
+        "tris LOD0/1/2/3": "236 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_CattleGrid_Wing.SM_Canyon_CattleGrid_Wing",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_CattleGrid_Wing.fbx"
+    },
     "SM_Canyon_CliffCorner_30_Concave": {
       "group": "environment_canyon_cliffs",
       "import": {
@@ -1781,6 +2147,604 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A.SM_Canyon_Cliff_40m_P60_A",
       "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A.fbx"
     },
+    "SM_Canyon_Decal_MudA_Plates": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 54
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_MudA_Plates",
+        "asset": "SM_Canyon_Decal_MudA_Plates",
+        "collision (UCX count, drivable?)": "0 (decal, not collidable)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "large curled plates, loose plates scatter at the margin; atlas cell T_Canyon_DecalMud top-left",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "6 \u00d7 6 \u00d7 0",
+        "tris LOD0/1/2/3": "54"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_MudA_Plates.SM_Canyon_Decal_MudA_Plates",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_MudA_Plates.fbx"
+    },
+    "SM_Canyon_Decal_MudB_Crackle": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 44
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_MudB_Crackle",
+        "asset": "SM_Canyon_Decal_MudB_Crackle",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "fine crackle (13 cm cells)",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "3 \u00d7 3 \u00d7 0",
+        "tris LOD0/1/2/3": "44"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_MudB_Crackle.SM_Canyon_Decal_MudB_Crackle",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_MudB_Crackle.fbx"
+    },
+    "SM_Canyon_Decal_MudC_DriedPond": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 86
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_MudC_DriedPond",
+        "asset": "SM_Canyon_Decal_MudC_DriedPond",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "dried pond: big polygons, darker damp centre, salt bloom",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "8 \u00d7 8 \u00d7 0",
+        "tris LOD0/1/2/3": "86"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_MudC_DriedPond.SM_Canyon_Decal_MudC_DriedPond",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_MudC_DriedPond.fbx"
+    },
+    "SM_Canyon_Decal_MudD_SandBuried": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 30
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_MudD_SandBuried",
+        "asset": "SM_Canyon_Decal_MudD_SandBuried",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "crackle half buried by drifted sand",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "4 \u00d7 4 \u00d7 0",
+        "tris LOD0/1/2/3": "30"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_MudD_SandBuried.SM_Canyon_Decal_MudD_SandBuried",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_MudD_SandBuried.fbx"
+    },
+    "SM_Canyon_Decal_SandDrift_Lane": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 32
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_SandDrift_Lane",
+        "asset": "SM_Canyon_Decal_SandDrift_Lane",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "sand tongue blown from the shoulder across one lane: 8 m along mesh Y, thick end at +Y, streamers + detached wisps at the tip",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "2 \u00d7 8 \u00d7 0",
+        "tris LOD0/1/2/3": "32"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandDrift_Lane.SM_Canyon_Decal_SandDrift_Lane",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandDrift_Lane.fbx"
+    },
+    "SM_Canyon_Decal_SandDrift_Road": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 32
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_SandDrift_Road",
+        "asset": "SM_Canyon_Decal_SandDrift_Road",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "sand band across the whole 15 m road (16 m along mesh Y), thinned in 8 wheel paths (4 lanes \u00d7 3.75 m)",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "4 \u00d7 16 \u00d7 0",
+        "tris LOD0/1/2/3": "32"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandDrift_Road.SM_Canyon_Decal_SandDrift_Road",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandDrift_Road.fbx"
+    },
+    "SM_Canyon_Decal_SandEdge_Tile": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 28
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_SandEdge_Tile",
+        "asset": "SM_Canyon_Decal_SandEdge_Tile",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "road-edge sand, tiles seamlessly along X (wrap seam ratio 0.98 \u2248 1 = invisible), SOCKET_Start (-4,0,0) / SOCKET_End (4,0,0)",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "8 \u00d7 2 \u00d7 0",
+        "tris LOD0/1/2/3": "28"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_Tile.SM_Canyon_Decal_SandEdge_Tile",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_Tile.fbx"
+    },
+    "SM_Canyon_Decal_SandEdge_TileEnd": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 28
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_SandEdge_TileStart / _TileEnd",
+        "asset": "SM_Canyon_Decal_SandEdge_TileStart / _TileEnd",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "same tile with a vertex-alpha fade in (Start: transparent at -X) / fade out (End: transparent at +X) so a run starts and stops without a hard cut",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "8 \u00d7 2 \u00d7 0",
+        "tris LOD0/1/2/3": "28 / 28"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_TileEnd.SM_Canyon_Decal_SandEdge_TileEnd",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_TileEnd.fbx"
+    },
+    "SM_Canyon_Decal_SandEdge_TileStart": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 28
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_SandEdge_TileStart / _TileEnd",
+        "asset": "SM_Canyon_Decal_SandEdge_TileStart / _TileEnd",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "same tile with a vertex-alpha fade in (Start: transparent at -X) / fade out (End: transparent at +X) so a run starts and stops without a hard cut",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "8 \u00d7 2 \u00d7 0",
+        "tris LOD0/1/2/3": "28 / 28"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_TileStart.SM_Canyon_Decal_SandEdge_TileStart",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_TileStart.fbx"
+    },
+    "SM_Canyon_Decal_SandEdge_Tongues": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Decal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 26
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Decal_SandEdge_Tongues",
+        "asset": "SM_Canyon_Decal_SandEdge_Tongues",
+        "collision (UCX count, drivable?)": "0",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "overlay for a Tile run: 3-4 broad tongues reaching 1.2-1.6 m into the lane, oblique downwind lean; the whole drift (shoulder band included) fades to alpha 0 over the last 0.9 m of both ends (not tileable)",
+        "pivot": "plane centre",
+        "size (m, X\u00d7Y\u00d7Z)": "8 \u00d7 2 \u00d7 0",
+        "tris LOD0/1/2/3": "26"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_Tongues.SM_Canyon_Decal_SandEdge_Tongues",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_Tongues.fbx"
+    },
+    "SM_Canyon_Delineator": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 44
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Delineator",
+        "asset": "SM_Canyon_Delineator",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "flexible plastic delineator post; amber prismatic reflector on the -X face, white on +X",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.32 \u00d7 0.32 \u00d7 1.15",
+        "tris LOD0/1/2/3": "44 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_Delineator.SM_Canyon_Delineator",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_Delineator.fbx"
+    },
+    "SM_Canyon_Dune_Barchan": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Barchan_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Barchan_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Barchan_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 7761
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Dune_Barchan",
+        "asset": "SM_Canyon_Dune_Barchan",
+        "collision (UCX count, drivable?)": "28 UCX prism hulls, drivable (hull top vs surface at 0.5 m samples: max over 0.20 m, p95 0.10 m, max under 0.08 m)",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_Sand (use MI_Canyon_Sand_Dune)",
+        "notes": "crescent dune, wind +X: windward stoss toward -X, slip face + horns point +X, grain-flow chutes on the slip face; every slope capped at the 32\u00b0 angle of repose (LOD0 max 32.2\u00b0 on a 0.1 m scan, see checks); UV0 U = downwind",
+        "pivot": "base centre (footprint centre, min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "61.5 \u00d7 58.5 \u00d7 8.52",
+        "tris LOD0/1/2/3": "7761 / 3859 / 1535 / 523"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Dune_Barchan.SM_Canyon_Dune_Barchan",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Barchan.fbx"
+    },
+    "SM_Canyon_Dune_Ridge": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Ridge_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Ridge_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Ridge_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 7859
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Dune_Ridge",
+        "asset": "SM_Canyon_Dune_Ridge",
+        "collision (UCX count, drivable?)": "34 UCX, drivable (max over 0.20 m, p95 0.11 m, max under 0.10 m; 1 of 12053 samples uncovered at the outline)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Sand (MI_Canyon_Sand_Dune)",
+        "notes": "100 m sinuous transverse ridge, slip face faces -Y (the road side), capped at 32\u00b0 (LOD0 max 32.9\u00b0); mirror with scale Y = -1 for the other side",
+        "pivot": "base centre",
+        "size (m, X\u00d7Y\u00d7Z)": "98.85 \u00d7 44.4 \u00d7 8.82",
+        "tris LOD0/1/2/3": "7859 / 3909 / 1563 / 527"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Dune_Ridge.SM_Canyon_Dune_Ridge",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_Ridge.fbx"
+    },
+    "SM_Canyon_Dune_RippleMound_A": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_A_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_A_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 2984
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Dune_RippleMound_A",
+        "asset": "SM_Canyon_Dune_RippleMound_A",
+        "collision (UCX count, drivable?)": "10 UCX, drivable (max over 0.07 m, max under 0.03 m)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Sand (MI_Canyon_Sand_Dune)",
+        "notes": "low mound with modelled 1.1 m / 5 cm ripples; roadside / runoff filler",
+        "pivot": "base centre",
+        "size (m, X\u00d7Y\u00d7Z)": "13.0 \u00d7 9.1 \u00d7 1.84",
+        "tris LOD0/1/2/3": "2984 / 1484 / 593 / 198"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_A.SM_Canyon_Dune_RippleMound_A",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_A.fbx"
+    },
+    "SM_Canyon_Dune_RippleMound_B": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 1889
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Dune_RippleMound_B",
+        "asset": "SM_Canyon_Dune_RippleMound_B",
+        "collision (UCX count, drivable?)": "4 UCX, drivable (max over 0.08 m)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Sand (MI_Canyon_Sand_Dune)",
+        "notes": "twin-lobe hummock with a small lee slip, modelled 0.8 m / 3 cm ripples",
+        "pivot": "base centre",
+        "size (m, X\u00d7Y\u00d7Z)": "7.5 \u00d7 6.2 \u00d7 0.92",
+        "tris LOD0/1/2/3": "1889 (< 2k, no LODs)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_B.SM_Canyon_Dune_RippleMound_B",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_B.fbx"
+    },
+    "SM_Canyon_Heliostat": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_Heliostat_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_Heliostat_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_Heliostat_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_SteelGalv",
+          "M_Canyon_Mirror",
+          "M_SteelDark",
+          "M_SteelMid",
+          "M_Concrete"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Drive",
+          "MirrorCentre"
+        ],
+        "tris_lod0": 1038
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Heliostat",
+        "asset": "SM_Canyon_Heliostat",
+        "collision (UCX count, drivable?)": "2 UCX: pedestal + mirror slab; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_SteelGalv, M_Canyon_Mirror, M_SteelDark, M_SteelMid, M_Concrete",
+        "notes": "Single heliostat, 10 x 7.2 m mirror of 6 x 5 facets (M_Canyon_Mirror front, galvanised back), torque tube, 5 rails + diagonals, 6 purlins, drive box + azimuth drum, elevation actuator, pedestal on flange with bolts and a concrete pile cap, control box + conduit. Mirror normal faces -Y (road) at 55 deg elevation (top edge 7.9 m). SOCKET_Drive at the drive pivot (5.4 m) for a rotating head setup, SOCKET_MirrorCentre",
+        "pivot": "base centre, ground (z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "10.0 \u00d7 5.9 \u00d7 7.9",
+        "tris LOD0/1/2/3": "1038 / 378 / 112 / 18"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_Heliostat.SM_Canyon_Heliostat",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_Heliostat.fbx"
+    },
+    "SM_Canyon_HeliostatField": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_HeliostatField_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_HeliostatField_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_HeliostatField_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_SteelGalv",
+          "M_Canyon_Mirror",
+          "M_SteelDark",
+          "M_SteelMid",
+          "M_Concrete"
+        ],
+        "nanite": false,
+        "sockets": [
+          "TowerAim"
+        ],
+        "tris_lod0": 23424
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_HeliostatField",
+        "asset": "SM_Canyon_HeliostatField",
+        "collision (UCX count, drivable?)": "8 UCX: coarse: one 9 m tall slab per arc half; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_SteelGalv, M_Canyon_Mirror, M_SteelDark, M_SteelMid, M_Concrete",
+        "notes": "64 heliostats in 4 staggered arcs (radii 118/131/144/157 m about the aim point, 12.6 m spacing) as ONE mesh; each mirror tilt baked as the bisector of the direction to the receiver and a fixed design sun (mirrors read as sky-reflecting tilted plates from the road). Field LODs heavy: 5x4 facets -> 3x2 -> 2x1 two-sided -> 1 slab + 3-sided pedestal. SOCKET_TowerAim = receiver point the mirrors aim at (place SM_Canyon_SolarTower with its pivot at that socket's XY)",
+        "pivot": "field bbox centre, ground",
+        "size (m, X\u00d7Y\u00d7Z)": "191.8 \u00d7 86.5 \u00d7 8.2",
+        "tris LOD0/1/2/3": "23424 / 8832 / 2816 / 640"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_HeliostatField.SM_Canyon_HeliostatField",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_HeliostatField.fbx"
+    },
     "SM_Canyon_Hoodoo_Goblin": {
       "group": "environment_canyon_formations",
       "import": {
@@ -2038,6 +3002,526 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/formations/meshes/SM_Canyon_Hoodoo_Trio.SM_Canyon_Hoodoo_Trio",
       "source": "environment/canyon/formations/meshes/SM_Canyon_Hoodoo_Trio.fbx"
+    },
+    "SM_Canyon_Jersey_4m": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Concrete",
+          "M_Canyon_RustSteel",
+          "M_Canyon_SignFace",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 720
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Jersey_4m",
+        "asset": "SM_Canyon_Jersey_4m",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_Concrete, M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "New-Jersey profile (0.61 x 0.81 m) with drain scupper, steel pin loops; sand drift buries 0.2 m (road side) / 0.46 m (back), drift height periodic over 4 m so modules join; barrier road face at y = 0.015 m; sockets SOCKET_End (2.00, 0.00, 0.00), SOCKET_Start (-2.00, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.02 \u00d7 2.65 \u00d7 0.89",
+        "tris LOD0/1/2/3": "720 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_Jersey_4m.SM_Canyon_Jersey_4m",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_Jersey_4m.fbx"
+    },
+    "SM_Canyon_Mesa_Anvil": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Anvil_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Anvil_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Anvil_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 35470
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Anvil",
+        "asset": "SM_Canyon_Mesa_Anvil",
+        "collision (UCX count, drivable?)": "206 (67 cliff/talus + 139 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "flat-topped mesa, thick overhanging caprock, sheer cliff over ledgy/slope formations",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "278.1 \u00d7 231.2 \u00d7 84.4",
+        "tris LOD0/1/2/3": "35470 / 17734 / 7093 / 2481"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Anvil.SM_Canyon_Mesa_Anvil",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Anvil.fbx"
+    },
+    "SM_Canyon_Mesa_Broken": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Broken_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Broken_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Broken_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 37859
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Broken",
+        "asset": "SM_Canyon_Mesa_Broken",
+        "collision (UCX count, drivable?)": "239 (99 cliff/talus + 140 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "broad table with a collapsed flank: notched cap, fresh scar, landslide cone, giant blocks",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "305.5 \u00d7 266.1 \u00d7 60.4",
+        "tris LOD0/1/2/3": "37859 / 18929 / 7571 / 2650"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Broken.SM_Canyon_Mesa_Broken",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Broken.fbx"
+    },
+    "SM_Canyon_Mesa_Fin": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Fin_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Fin_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Fin_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 38332
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Fin",
+        "asset": "SM_Canyon_Mesa_Fin",
+        "collision (UCX count, drivable?)": "184 (100 cliff/talus + 84 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "eroded fin: serrated wall of fused pinnacles on a long plinth; good road-parallel backdrop",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "213.0 \u00d7 85.1 \u00d7 72.4",
+        "tris LOD0/1/2/3": "38332 / 19165 / 7666 / 2682"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Fin.SM_Canyon_Mesa_Fin",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Fin.fbx"
+    },
+    "SM_Canyon_Mesa_Prow": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Prow_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Prow_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Prow_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 38428
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Prow",
+        "asset": "SM_Canyon_Mesa_Prow",
+        "collision (UCX count, drivable?)": "202 (66 cliff/talus + 136 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "tall stepped wedge mesa, long knife-edge prow toward +X",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "307.8 \u00d7 209.5 \u00d7 144.4",
+        "tris LOD0/1/2/3": "38428 / 19214 / 7685 / 2688"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Prow.SM_Canyon_Mesa_Prow",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Prow.fbx"
+    },
+    "SM_Canyon_Mesa_Sentinel": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Sentinel_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Sentinel_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Sentinel_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 26431
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Sentinel",
+        "asset": "SM_Canyon_Mesa_Sentinel",
+        "collision (UCX count, drivable?)": "134 (45 cliff/talus + 89 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "slender needle butte, caprock hat over a waisted neck; asymmetric stepped base with a collapsed sector",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "139.3 \u00d7 130.3 \u00d7 132.4",
+        "tris LOD0/1/2/3": "26431 / 13214 / 5285 / 1849"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Sentinel.SM_Canyon_Mesa_Sentinel",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Sentinel.fbx"
+    },
+    "SM_Canyon_Mesa_Terrace": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Terrace_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Terrace_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Terrace_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 38412
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Terrace",
+        "asset": "SM_Canyon_Mesa_Terrace",
+        "collision (UCX count, drivable?)": "211 (106 cliff/talus + 105 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "stepped mesa, three tiers with debris-covered treads",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "242.6 \u00d7 168.4 \u00d7 108.4",
+        "tris LOD0/1/2/3": "38412 / 19205 / 7682 / 2688"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Terrace.SM_Canyon_Mesa_Terrace",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Terrace.fbx"
+    },
+    "SM_Canyon_Mesa_Twins": {
+      "group": "environment_canyon_mesas",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Twins_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Twins_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Twins_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Rock",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Summit"
+        ],
+        "tris_lod0": 38663
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Mesa_Twins",
+        "asset": "SM_Canyon_Mesa_Twins",
+        "collision (UCX count, drivable?)": "176 (76 cliff/talus + 100 block/pile), not drivable",
+        "format": "FBX (UE cm, USF 1)",
+        "license": "original (CC0-compatible, made here)",
+        "material slots": "M_Canyon_Rock, M_Canyon_Sand",
+        "notes": "two unequal towers on a shared ledgy pedestal",
+        "pivot": "base centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "217.4 \u00d7 131.5 \u00d7 120.4",
+        "tris LOD0/1/2/3": "38663 / 19331 / 7731 / 2706"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/mesas/meshes/SM_Canyon_Mesa_Twins.SM_Canyon_Mesa_Twins",
+      "source": "environment/canyon/mesas/meshes/SM_Canyon_Mesa_Twins.fbx"
+    },
+    "SM_Canyon_MileMarker_12": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 168
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_MileMarker_12",
+        "asset": "SM_Canyon_MileMarker_12",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "invented route shield (stepped mesa badge, low sun, route 7) over mile plate 12",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.40 \u00d7 0.40 \u00d7 1.88",
+        "tris LOD0/1/2/3": "168 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_MileMarker_12.SM_Canyon_MileMarker_12",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_MileMarker_12.fbx"
+    },
+    "SM_Canyon_MileMarker_37": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 168
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_MileMarker_37",
+        "asset": "SM_Canyon_MileMarker_37",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "invented route shield (stepped mesa badge, low sun, route 7) over mile plate 37",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.40 \u00d7 0.40 \u00d7 1.88",
+        "tris LOD0/1/2/3": "168 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_MileMarker_37.SM_Canyon_MileMarker_37",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_MileMarker_37.fbx"
+    },
+    "SM_Canyon_PVBlock_4Row": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_PVBlock_4Row_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_PVBlock_4Row_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_PVBlock_4Row_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_SolarPanel",
+          "M_SteelGalv",
+          "M_Concrete",
+          "M_SteelDark",
+          "M_Canyon_SolarCladding",
+          "M_Canyon_Insulator",
+          "M_ConcreteDark"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 3830
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_PVBlock_4Row",
+        "asset": "SM_Canyon_PVBlock_4Row",
+        "collision (UCX count, drivable?)": "5 UCX: per row + skid; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_Canyon_SolarPanel, M_SteelGalv, M_Concrete, M_SteelDark, M_Canyon_SolarCladding, M_Canyon_Insulator, M_ConcreteDark",
+        "notes": "4 PV rows at 7 m pitch (y = -10.5..10.5) + inverter/transformer skid (louvred enclosure, transformer with radiator fins and bushings) on a pad at +X, cable trench cover",
+        "pivot": "base centre, ground (z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "29.5 \u00d7 25.4 \u00d7 2.9",
+        "tris LOD0/1/2/3": "3830 / 1724 / 766 / 228"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_PVBlock_4Row.SM_Canyon_PVBlock_4Row",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_PVBlock_4Row.fbx"
+    },
+    "SM_Canyon_PVRow_20m": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_PVRow_20m_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_PVRow_20m_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_PVRow_20m_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_SolarPanel",
+          "M_SteelGalv",
+          "M_Concrete",
+          "M_SteelDark"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 852
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_PVRow_20m",
+        "asset": "SM_Canyon_PVRow_20m",
+        "collision (UCX count, drivable?)": "1 UCX: table box; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_Canyon_SolarPanel, M_SteelGalv, M_Concrete, M_SteelDark",
+        "notes": "Fixed-tilt PV table, 17 x 2 portrait modules (1.134 x 2.278 m, T_Canyon_SolarPanel: frame, 6x20 half-cut mono cells, busbars, dust at the lower edge), tilt 25 deg facing -Y (road side), lower edge 0.75 m, top 2.85 m. 5 post pairs on footings, rafters, braces, 3 purlins, cable tray, combiner box bolted to the back of the last rear post (x 8.7..9.3, inside SOCKET_End) with a conduit stub to the ground. SOCKET_Start/End at x = -10/+10 m (chains along X at 20 m pitch)",
+        "pivot": "base centre, ground (z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "20.0 \u00d7 4.4 \u00d7 2.9",
+        "tris LOD0/1/2/3": "852 / 416 / 170 / 52"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_PVRow_20m.SM_Canyon_PVRow_20m",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_PVRow_20m.fbx"
     },
     "SM_Canyon_Plant_Creosote_01": {
       "group": "environment_canyon_flora",
@@ -2685,6 +4169,63 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02.SM_Canyon_Plant_Tumbleweed_02",
       "source": "environment/canyon/flora/meshes/SM_Canyon_Plant_Tumbleweed_02.fbx"
     },
+    "SM_Canyon_Pylon": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_Pylon_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_Pylon_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_Pylon_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_SteelGalv",
+          "M_Canyon_Insulator",
+          "M_SteelDark",
+          "M_Concrete",
+          "M_Canyon_ChainLink",
+          "M_SteelMid"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Cond_L1",
+          "Cond_L2",
+          "Cond_L3",
+          "Cond_R1",
+          "Cond_R2",
+          "Cond_R3",
+          "Earth_L",
+          "Earth_R"
+        ],
+        "tris_lod0": 6876
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Pylon",
+        "asset": "SM_Canyon_Pylon",
+        "collision (UCX count, drivable?)": "6 UCX: lower body, upper body, 4 arm levels; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_SteelGalv, M_Canyon_Insulator, M_SteelDark, M_Concrete, M_Canyon_ChainLink, M_SteelMid",
+        "notes": "Original waisted lattice transmission pylon, 51.3 m. Splayed legs to the 27 m waist, braced body with plan bracing, three cross-arm levels (z 30 / 36.5 / 43 m, reach 7.5 / 9 / 7.5 m), earth-wire peak arms at 50 m, 3.2 m insulator strings with clamps, anti-climb mesh band at 4.5 m, warning plate, concrete chimney footings. Arms run along +-Y (line runs along +X). Sockets: SOCKET_Cond_L1..3 / R1..3 at the clamp under each string, SOCKET_Earth_L/R",
+        "pivot": "base centre, ground (z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "10.5 \u00d7 18.3 \u00d7 51.3",
+        "tris LOD0/1/2/3": "6876 / 3408 / 1040 / 184"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_Pylon.SM_Canyon_Pylon",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_Pylon.fbx"
+    },
     "SM_Canyon_Rockfall_01": {
       "group": "environment_canyon_boulders",
       "import": {
@@ -2813,6 +4354,41 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/boulders/meshes/SM_Canyon_Rockfall_03.SM_Canyon_Rockfall_03",
       "source": "environment/canyon/boulders/meshes/SM_Canyon_Rockfall_03.fbx"
+    },
+    "SM_Canyon_SandFence_6m": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Timber",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 1436
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SandFence_6m",
+        "asset": "SM_Canyon_SandFence_6m",
+        "collision (UCX count, drivable?)": "1 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_Timber",
+        "notes": "snow-fence style lath fence: 59 laths (~50 % porosity, 2 missing / broken), posts at 2 m centres, three twisted wire pairs, sand drift periodic over 6 m; sockets SOCKET_End (3.00, 0.00, 0.00), SOCKET_Start (-3.00, 0.00, 0.00) (m, Blender space)",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "6.00 \u00d7 3.10 \u00d7 1.42",
+        "tris LOD0/1/2/3": "1436 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SandFence_6m.SM_Canyon_SandFence_6m",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SandFence_6m.fbx"
     },
     "SM_Canyon_Scree_01": {
       "group": "environment_canyon_boulders",
@@ -2985,6 +4561,198 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/boulders/meshes/SM_Canyon_Scree_04.SM_Canyon_Scree_04",
       "source": "environment/canyon/boulders/meshes/SM_Canyon_Scree_04.fbx"
+    },
+    "SM_Canyon_SignChevron_L": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 180
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SignChevron_L",
+        "asset": "SM_Canyon_SignChevron_L",
+        "collision (UCX count, drivable?)": "3 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "1.2 x 0.9 m chevron board pointing left on two 60 mm square posts",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.40 \u00d7 1.20 \u00d7 2.00",
+        "tris LOD0/1/2/3": "180 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SignChevron_L.SM_Canyon_SignChevron_L",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SignChevron_L.fbx"
+    },
+    "SM_Canyon_SignChevron_R": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 180
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SignChevron_R",
+        "asset": "SM_Canyon_SignChevron_R",
+        "collision (UCX count, drivable?)": "3 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "1.2 x 0.9 m chevron board pointing right on two 60 mm square posts",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.40 \u00d7 1.20 \u00d7 2.00",
+        "tris LOD0/1/2/3": "180 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SignChevron_R.SM_Canyon_SignChevron_R",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SignChevron_R.fbx"
+    },
+    "SM_Canyon_SignWarn_Cattle": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 184
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SignWarn_Cattle",
+        "asset": "SM_Canyon_SignWarn_Cattle",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "0.88 m amber diamond, pictogram 'cattle' (no words), on a 76 mm galvanised post",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.44 \u00d7 1.24 \u00d7 2.67",
+        "tris LOD0/1/2/3": "184 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Cattle.SM_Canyon_SignWarn_Cattle",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Cattle.fbx"
+    },
+    "SM_Canyon_SignWarn_Curve": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 184
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SignWarn_Curve",
+        "asset": "SM_Canyon_SignWarn_Curve",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "0.88 m amber diamond, pictogram 'curve' (no words), on a 76 mm galvanised post",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.44 \u00d7 1.24 \u00d7 2.67",
+        "tris LOD0/1/2/3": "184 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Curve.SM_Canyon_SignWarn_Curve",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Curve.fbx"
+    },
+    "SM_Canyon_SignWarn_Rockfall": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 184
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SignWarn_Rockfall",
+        "asset": "SM_Canyon_SignWarn_Rockfall",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "0.88 m amber diamond, pictogram 'rockfall' (no words), on a 76 mm galvanised post",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.44 \u00d7 1.24 \u00d7 2.67",
+        "tris LOD0/1/2/3": "184 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Rockfall.SM_Canyon_SignWarn_Rockfall",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Rockfall.fbx"
+    },
+    "SM_Canyon_SignWarn_Wind": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_SignFace",
+          "M_Canyon_RustSteel",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 184
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SignWarn_Wind",
+        "asset": "SM_Canyon_SignWarn_Wind",
+        "collision (UCX count, drivable?)": "2 UCX, solid, not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural); textures derived from CC0 ambientCG",
+        "material slots": "M_Canyon_RustSteel, M_Canyon_Sand, M_Canyon_SignFace",
+        "notes": "0.88 m amber diamond, pictogram 'wind' (no words), on a 76 mm galvanised post",
+        "pivot": "base centre (min Z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.44 \u00d7 1.24 \u00d7 2.67",
+        "tris LOD0/1/2/3": "184 / \u2013 / \u2013 / \u2013 (\u2264 2k, no LODs needed)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Wind.SM_Canyon_SignWarn_Wind",
+      "source": "environment/canyon/roadside/meshes/SM_Canyon_SignWarn_Wind.fbx"
     },
     "SM_Canyon_SkyDome": {
       "group": "environment_canyon_sky",
@@ -3293,6 +5061,354 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/formations/meshes/SM_Canyon_Slot_Wave_R.SM_Canyon_Slot_Wave_R",
       "source": "environment/canyon/formations/meshes/SM_Canyon_Slot_Wave_R.fbx"
+    },
+    "SM_Canyon_SolarGateway": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SolarGateway_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SolarGateway_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SolarGateway_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Concrete",
+          "M_SteelDark",
+          "M_Roof_AviationLight",
+          "M_SteelGalv",
+          "M_Canyon_SolarGlow",
+          "M_Canyon_SolarPanel"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Emblem",
+          "GirderCentre",
+          "TowerBase_L",
+          "TowerBase_R"
+        ],
+        "tris_lod0": 6406
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SolarGateway",
+        "asset": "SM_Canyon_SolarGateway",
+        "collision (UCX count, drivable?)": "4 UCX: 2 towers, girder (hull underside 26.6 m; floodlight heads hang to 26.1 m on hanger bars between the bottom chords), banner; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_Concrete, M_SteelDark, M_Roof_AviationLight, M_SteelGalv, M_Canyon_SolarGlow, M_Canyon_SolarPanel",
+        "notes": "Jump gateway: two 38 m lattice towers on concrete plinths at y = +-19 m (38 m between tower axes, 34 m clear between tower faces, road 15 m), 3 x 3 m box-truss girder from y = -21 to +21 m at z 27-30 m (>= 26.1 m clearance everywhere over the road: floodlight heads 26.1 m, glow strip 26.65 m, chords 27 m), PV banner 15 x 3 double-module cells (35 x 4.7 m) leaning back 12 deg and facing -X (oncoming traffic), sun pictogram emblem (ring + disc + 12 rays on a 6.5 m dark backing plate fixed to the banner) and a girder glow strip in M_Canyon_SolarGlow, glow chevrons on the tower faces, ladder cage, top platforms + beacons. Sockets: SOCKET_TowerBase_L (+Y, left when driving +X) / SOCKET_TowerBase_R at the tower bases, SOCKET_Emblem, SOCKET_GirderCentre",
+        "pivot": "road centre under the girder, ground",
+        "size (m, X\u00d7Y\u00d7Z)": "6.0 \u00d7 44.0 \u00d7 39.0",
+        "tris LOD0/1/2/3": "6406 / 2794 / 1502 / 184"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_SolarGateway.SM_Canyon_SolarGateway",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_SolarGateway.fbx"
+    },
+    "SM_Canyon_SolarTower": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SolarTower_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SolarTower_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SolarTower_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ConcreteDark",
+          "M_Concrete",
+          "M_SteelMid",
+          "M_SteelDark",
+          "M_SteelGalv",
+          "M_Canyon_SolarGlow",
+          "M_Canyon_SolarCladding",
+          "M_Roof_AviationLight",
+          "M_Canyon_SolarPanel",
+          "M_Canyon_Insulator"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Base",
+          "Beacon",
+          "Receiver"
+        ],
+        "tris_lod0": 9292
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SolarTower",
+        "asset": "SM_Canyon_SolarTower",
+        "collision (UCX count, drivable?)": "11 UCX: podium, shaft+receiver, mast, hall+stair tower, 2 tanks, condenser, control bldg, pipe rack; not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_ConcreteDark, M_Concrete, M_SteelMid, M_SteelDark, M_SteelGalv, M_Canyon_SolarGlow, M_Canyon_SolarCladding, M_Roof_AviationLight, M_Canyon_SolarPanel, M_Canyon_Insulator",
+        "notes": "Concentrated-solar power tower, 137.6 m to the beacon (139.4 m to the lightning-rod tips). Stepped octagonal podium, tapered concrete shaft with proud bands every 12 m (strata period), lift/stair core, riser pipes, flared concrete collar with two maintenance platforms, 64-facet receiver drum (r 9 m, M_Canyon_SolarGlow, 101.5-125 m) with 8 buckstays, a mid strap and header ring, white upper heat shield + crown, lattice mast + aviation lights. Base plant on the +Y side: turbine hall (gable roof, roof monitor, louvres, roller doors, rooftop units, stair tower), hot/cold molten-salt tanks with spiral stairs and railings, pipe rack with 3 pipes, air-cooled condenser deck with 12 fan shrouds and wind wall, control building, PV carport (2 x 28 x 2 modules) on the road side of the podium, step-up transformer beside the hall; crown davits + lightning rods; 4 pilaster fins on the shaft. Sockets: SOCKET_Receiver (0,0,113.25 m), SOCKET_Beacon, SOCKET_Base",
+        "pivot": "shaft centre, ground (z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "88.8 \u00d7 83.4 \u00d7 139.4",
+        "tris LOD0/1/2/3": "9292 / 4356 / 1032 / 612"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_SolarTower.SM_Canyon_SolarTower",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_SolarTower.fbx"
+    },
+    "SM_Canyon_SwitchYard": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SwitchYard_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SwitchYard_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/solar/meshes/SM_Canyon_SwitchYard_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ConcreteDark",
+          "M_Concrete",
+          "M_SteelMid",
+          "M_SteelDark",
+          "M_SteelGalv",
+          "M_Canyon_Insulator",
+          "M_Canyon_SolarCladding",
+          "M_Canyon_ChainLink"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Gate",
+          "LineIn"
+        ],
+        "tris_lod0": 11248
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_SwitchYard",
+        "asset": "SM_Canyon_SwitchYard",
+        "collision (UCX count, drivable?)": "11 UCX: gantries, transformers, breakers, house, 5 fence walls (gate open); not drivable",
+        "format": "FBX (UE cm, UnitScaleFactor 1)",
+        "license": "original (procedural, Blender)",
+        "material slots": "M_ConcreteDark, M_Concrete, M_SteelMid, M_SteelDark, M_SteelGalv, M_Canyon_Insulator, M_Canyon_SolarCladding, M_Canyon_ChainLink",
+        "notes": "44 x 32 m fenced switch yard: gravel pad, 2 power transformers (radiator banks, conservator, 3 HV + 3 LV bushings), 2 lattice gantries 14 m with strung 3-phase bus and insulator strings, 4 breaker bays (3 poles each), control house with door/AC, 2.6 m chain-link fence (M_Canyon_ChainLink masked, double-sided geometry) with 3 barbed strands and an open gate on the -Y (road) side. SOCKET_LineIn at the west gantry top",
+        "pivot": "base centre, ground (z 0)",
+        "size (m, X\u00d7Y\u00d7Z)": "44.1 \u00d7 34.6 \u00d7 14.1",
+        "tris LOD0/1/2/3": "11248 / 5168 / 1418 / 452"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_SwitchYard.SM_Canyon_SwitchYard",
+      "source": "environment/canyon/solar/meshes/SM_Canyon_SwitchYard.fbx"
+    },
+    "SM_Canyon_Wash_Channel": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Channel_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Channel_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Channel_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand",
+          "M_Canyon_RockDetail"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 9736
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Wash_Channel",
+        "asset": "SM_Canyon_Wash_Channel",
+        "collision (UCX count, drivable?)": "37 UCX (30 terrain + 7 slump-block hulls), drivable terrain (0.4 m samples: max over 0.24 m, p95 0.11 m, max under 0.10 m; finer sampling finds up to ~0.37 m at isolated points)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Sand, M_Canyon_RockDetail",
+        "notes": "incised sandy channel, flow +X, meander \u00b13 m, outer cut bank (0.35 m vertical lip) / inner point bar, 300 rounded cobbles + 9 angular slump blocks; SOCKET_Start (-16,0,0) / SOCKET_End (16,0,0); chainable symmetric end profile, identical at every LOD (border vertices locked)",
+        "pivot": "tile centre, min Z 0 (rim at local z 1.5)",
+        "size (m, X\u00d7Y\u00d7Z)": "32 \u00d7 24 \u00d7 1.58",
+        "tris LOD0/1/2/3": "9736 / 5002 / 2104 / 750"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_Channel.SM_Canyon_Wash_Channel",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Channel.fbx"
+    },
+    "SM_Canyon_Wash_Crossing": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Crossing_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Crossing_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Crossing_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand",
+          "M_Canyon_RockDetail"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "RoadEnd",
+          "RoadStart",
+          "Start"
+        ],
+        "tris_lod0": 9917
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Wash_Crossing",
+        "asset": "SM_Canyon_Wash_Crossing",
+        "collision (UCX count, drivable?)": "38 UCX (22 terrain + 16 riprap), drivable; road corridor",
+        "format": "FBX",
+        "license": "\u2264 9.5 m: collision within +2.2 / -1.4 cm of the surface (12320 samples)",
+        "material slots": "y",
+        "notes": "M_Canyon_Sand, M_Canyon_RockDetail",
+        "pivot": "tile centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "40 \u00d7 40 \u00d7 1.61",
+        "tris LOD0/1/2/3": "9917 / 5147 / 2241 / 815"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_Crossing.SM_Canyon_Wash_Crossing",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_Crossing.fbx"
+    },
+    "SM_Canyon_Wash_End": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_End_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_End_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_End_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand",
+          "M_Canyon_RockDetail"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Start"
+        ],
+        "tris_lod0": 4729
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Wash_End",
+        "asset": "SM_Canyon_Wash_End",
+        "collision (UCX count, drivable?)": "31 UCX, drivable (max over 0.20 m)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Sand, M_Canyon_RockDetail",
+        "notes": "channel terminus: the wash shoals and spreads into a fan at grade; SOCKET_Start (-10,0,0) takes a Channel / Crossing end",
+        "pivot": "tile centre, min Z 0",
+        "size (m, X\u00d7Y\u00d7Z)": "20 \u00d7 24 \u00d7 1.66",
+        "tris LOD0/1/2/3": "4729 / 2285 / 983 / 391"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_End.SM_Canyon_Wash_End",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_End.fbx"
+    },
+    "SM_Canyon_Wash_GravelBar": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Sand",
+          "M_Canyon_RockDetail"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 7399
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Wash_GravelBar",
+        "asset": "SM_Canyon_Wash_GravelBar",
+        "collision (UCX count, drivable?)": "4 UCX, drivable (max over 0.07 m)",
+        "format": "FBX",
+        "license": "original",
+        "material slots": "M_Canyon_Sand, M_Canyon_RockDetail",
+        "notes": "free-standing gravel bar (sand lens + 430 imbricated cobbles, coarse at the upstream head, thinning and more buried at the margin); drop into a channel bed or on open ground; LOD max Z = LOD0 max Z (0.51 m)",
+        "pivot": "base centre",
+        "size (m, X\u00d7Y\u00d7Z)": "10.95 \u00d7 4.7 \u00d7 0.51",
+        "tris LOD0/1/2/3": "7399 / 3779 / 1531 / 549"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.SM_Canyon_Wash_GravelBar",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.fbx"
     },
     "SM_Env_Bld_BalconyStack01": {
       "group": "environment_city",
@@ -27059,6 +29175,99 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/flora/textures/T_Canyon_Cactus_ORM.T_Canyon_Cactus_ORM",
       "source": "environment/canyon/flora/textures/T_Canyon_Cactus_ORM.png"
     },
+    "T_Canyon_ChainLink_BC": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_ChainLink_BC.T_Canyon_ChainLink_BC",
+      "source": "environment/canyon/solar/textures/T_Canyon_ChainLink_BC.png"
+    },
+    "T_Canyon_ChainLink_N": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_ChainLink_N.T_Canyon_ChainLink_N",
+      "source": "environment/canyon/solar/textures/T_Canyon_ChainLink_N.png"
+    },
+    "T_Canyon_ChainLink_ORM": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_ChainLink_ORM.T_Canyon_ChainLink_ORM",
+      "source": "environment/canyon/solar/textures/T_Canyon_ChainLink_ORM.png"
+    },
+    "T_Canyon_Concrete_BC": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_Concrete_BC / _N / _ORM",
+        "asset": "T_Canyon_Concrete_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, 8-bit",
+        "license": "CC0: derived from ambientCG Concrete047A",
+        "material slots": "M_Canyon_Concrete",
+        "notes": "warm sandy concrete with stains",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "1 UV = 2 m",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Concrete_BC.T_Canyon_Concrete_BC",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Concrete_BC.png"
+    },
+    "T_Canyon_Concrete_N": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Concrete_N.T_Canyon_Concrete_N",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Concrete_N.png"
+    },
+    "T_Canyon_Concrete_ORM": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Concrete_ORM.T_Canyon_Concrete_ORM",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Concrete_ORM.png"
+    },
     "T_Canyon_DeadWood_BC": {
       "group": "environment_canyon_flora",
       "import": {
@@ -27127,6 +29336,131 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/flora/textures/T_Canyon_DeadWood_ORM.T_Canyon_DeadWood_ORM",
       "source": "environment/canyon/flora/textures/T_Canyon_DeadWood_ORM.png"
+    },
+    "T_Canyon_DecalMud_BC": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_DecalMud_BC / _N / _ORM",
+        "asset": "T_Canyon_DecalMud_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, 8-bit (BC RGBA, A = opacity; N OpenGL; ORM = AO/rough/metal)",
+        "license": "original",
+        "material slots": "M_Canyon_Decal",
+        "notes": "texel density 124-331 px/m per cell; UV rects in each decal FBX",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "2\u00d72 cells, 992 px + 16 px gutters",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DecalMud_BC.T_Canyon_DecalMud_BC",
+      "source": "environment/canyon/ground/textures/T_Canyon_DecalMud_BC.png"
+    },
+    "T_Canyon_DecalMud_N": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DecalMud_N.T_Canyon_DecalMud_N",
+      "source": "environment/canyon/ground/textures/T_Canyon_DecalMud_N.png"
+    },
+    "T_Canyon_DecalMud_ORM": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DecalMud_ORM.T_Canyon_DecalMud_ORM",
+      "source": "environment/canyon/ground/textures/T_Canyon_DecalMud_ORM.png"
+    },
+    "T_Canyon_DecalSand_BC": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_DecalSand_BC / _N / _ORM",
+        "asset": "T_Canyon_DecalSand_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, 8-bit (same packing)",
+        "license": "original; sand colour sampled from the shared T_Canyon_Sand_BC (derived from CC0 Poly Haven red_sand)",
+        "material slots": "M_Canyon_Decal",
+        "notes": "opacity is a grain-density coverage: thin sand = sparse grains whose density rises with thickness (mip-averages to a soft gradient), solid above ~55 % thickness; streamers along the wind; ripples 10 cm / 3 mm (\u2248 the landscape sand); plane-edge feathers fade opacity only (no height step in N)",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "4 rows of 2048 \u00d7 480 + gutters",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DecalSand_BC.T_Canyon_DecalSand_BC",
+      "source": "environment/canyon/ground/textures/T_Canyon_DecalSand_BC.png"
+    },
+    "T_Canyon_DecalSand_N": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DecalSand_N.T_Canyon_DecalSand_N",
+      "source": "environment/canyon/ground/textures/T_Canyon_DecalSand_N.png"
+    },
+    "T_Canyon_DecalSand_ORM": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DecalSand_ORM.T_Canyon_DecalSand_ORM",
+      "source": "environment/canyon/ground/textures/T_Canyon_DecalSand_ORM.png"
+    },
+    "T_Canyon_DuneRipple_N": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_DuneRipple_N",
+        "asset": "T_Canyon_DuneRipple_N",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, 8-bit RGB, OpenGL normal",
+        "license": "original",
+        "material slots": "MI_Canyon_Sand_Dune (detail normal on UV0)",
+        "notes": "16 ripples per tile (0.25 m wavelength, 1.1 cm amplitude), three crossing ripple sets blended; U = downwind",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 4 m (= 1 UV0 unit), tiles both ways (seam ratio 0.99)",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/textures/T_Canyon_DuneRipple_N.T_Canyon_DuneRipple_N",
+      "source": "environment/canyon/ground/textures/T_Canyon_DuneRipple_N.png"
     },
     "T_Canyon_Foliage_BC": {
       "group": "environment_canyon_flora",
@@ -27197,6 +29531,141 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/flora/textures/T_Canyon_Foliage_ORM.T_Canyon_Foliage_ORM",
       "source": "environment/canyon/flora/textures/T_Canyon_Foliage_ORM.png"
     },
+    "T_Canyon_Insulator_BC": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_Insulator_BC.T_Canyon_Insulator_BC",
+      "source": "environment/canyon/solar/textures/T_Canyon_Insulator_BC.png"
+    },
+    "T_Canyon_Insulator_N": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_Insulator_N.T_Canyon_Insulator_N",
+      "source": "environment/canyon/solar/textures/T_Canyon_Insulator_N.png"
+    },
+    "T_Canyon_Insulator_ORM": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_Insulator_ORM.T_Canyon_Insulator_ORM",
+      "source": "environment/canyon/solar/textures/T_Canyon_Insulator_ORM.png"
+    },
+    "T_Canyon_Mirror_BC": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_Mirror_BC.T_Canyon_Mirror_BC",
+      "source": "environment/canyon/solar/textures/T_Canyon_Mirror_BC.png"
+    },
+    "T_Canyon_Mirror_N": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_Mirror_N.T_Canyon_Mirror_N",
+      "source": "environment/canyon/solar/textures/T_Canyon_Mirror_N.png"
+    },
+    "T_Canyon_Mirror_ORM": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_Mirror_ORM.T_Canyon_Mirror_ORM",
+      "source": "environment/canyon/solar/textures/T_Canyon_Mirror_ORM.png"
+    },
+    "T_Canyon_Netting_BC": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_Netting_BC / _N / _ORM",
+        "asset": "T_Canyon_Netting_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, BC is RGBA (A = opacity), 8-bit",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_Netting",
+        "notes": "5.3 cm chain-link diamonds (over/under weave) + 0.3 m wire-rope grid with cross clamps; 16.7 % of texels opaque at A > 0.4. UE: Masked, two-sided, opacity mask clip 0.33",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 1.2 m (UV = metres / 1.2)",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Netting_BC.T_Canyon_Netting_BC",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Netting_BC.png"
+    },
+    "T_Canyon_Netting_N": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Netting_N.T_Canyon_Netting_N",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Netting_N.png"
+    },
+    "T_Canyon_Netting_ORM": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Netting_ORM.T_Canyon_Netting_ORM",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Netting_ORM.png"
+    },
     "T_Canyon_RockDetail_BC": {
       "group": "environment_canyon_materials",
       "import": {
@@ -27206,8 +29675,8 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_RockDetail_BC/N/ORM",
-        "asset": "T_Canyon_RockDetail_BC/N/ORM",
+        "Asset": "T_Canyon_RockDetail_BC / _N / _ORM",
+        "asset": "T_Canyon_RockDetail_BC / _N / _ORM",
         "collision (UCX count, drivable?)": "\u2013",
         "format": "PNG 2048\u00b2",
         "license": "derived from CC0 Poly Haven rock_face + sandstone_cracks",
@@ -27229,16 +29698,7 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_RockDetail_BC/N/ORM",
-        "asset": "T_Canyon_RockDetail_BC/N/ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 2048\u00b2",
-        "license": "derived from CC0 Poly Haven rock_face + sandstone_cracks",
-        "material slots": "M_Canyon_Rock, M_Canyon_RockDetail",
-        "notes": "luminance/normals only, both scans at native resolution over the 4 m tile (no 2 m internal repeat: half-tile self-correlation <= 0.04), recoloured; mean linear luminance 0.2902 (= DetailLumMean)",
-        "pivot": "\u2013",
-        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 4 m",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_RockDetail_N.T_Canyon_RockDetail_N",
       "source": "environment/canyon/materials/textures/T_Canyon_RockDetail_N.png"
@@ -27252,19 +29712,61 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_RockDetail_BC/N/ORM",
-        "asset": "T_Canyon_RockDetail_BC/N/ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 2048\u00b2",
-        "license": "derived from CC0 Poly Haven rock_face + sandstone_cracks",
-        "material slots": "M_Canyon_Rock, M_Canyon_RockDetail",
-        "notes": "luminance/normals only, both scans at native resolution over the 4 m tile (no 2 m internal repeat: half-tile self-correlation <= 0.04), recoloured; mean linear luminance 0.2902 (= DetailLumMean)",
-        "pivot": "\u2013",
-        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 4 m",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_RockDetail_ORM.T_Canyon_RockDetail_ORM",
       "source": "environment/canyon/materials/textures/T_Canyon_RockDetail_ORM.png"
+    },
+    "T_Canyon_RustSteel_BC": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_RustSteel_BC / _N / _ORM",
+        "asset": "T_Canyon_RustSteel_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, 8-bit (N OpenGL, ORM = AO/rough/metal)",
+        "license": "CC0: derived from ambientCG Metal046B + Rust009 (third_party/ambientcg, existing)",
+        "material slots": "M_Canyon_RustSteel",
+        "notes": "galvanised zinc grey with rust blooms, streaks and a desert dust film; metal 0.65 on weathered zinc, 0 on rust (rust covers ~25 %)",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "1 UV = 2 m",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_RustSteel_BC.T_Canyon_RustSteel_BC",
+      "source": "environment/canyon/roadside/textures/T_Canyon_RustSteel_BC.png"
+    },
+    "T_Canyon_RustSteel_N": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_RustSteel_N.T_Canyon_RustSteel_N",
+      "source": "environment/canyon/roadside/textures/T_Canyon_RustSteel_N.png"
+    },
+    "T_Canyon_RustSteel_ORM": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_RustSteel_ORM.T_Canyon_RustSteel_ORM",
+      "source": "environment/canyon/roadside/textures/T_Canyon_RustSteel_ORM.png"
     },
     "T_Canyon_SandRock_Blend_M": {
       "group": "environment_canyon_materials",
@@ -27298,8 +29800,8 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Sand_BC/N/ORM",
-        "asset": "T_Canyon_Sand_BC/N/ORM",
+        "Asset": "T_Canyon_Sand_BC / _N / _ORM",
+        "asset": "T_Canyon_Sand_BC / _N / _ORM",
         "collision (UCX count, drivable?)": "\u2013",
         "format": "PNG 2048\u00b2",
         "license": "derived from CC0 Poly Haven red_sand",
@@ -27321,16 +29823,7 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Sand_BC/N/ORM",
-        "asset": "T_Canyon_Sand_BC/N/ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 2048\u00b2",
-        "license": "derived from CC0 Poly Haven red_sand",
-        "material slots": "M_Canyon_Sand, M_Canyon_Rock (sand layer)",
-        "notes": "~10 cm wind ripples with one dominant wind direction (local crest direction deviation mean 6.8 deg, p95 17.6 deg), mean #C99B6A",
-        "pivot": "\u2013",
-        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 4 m",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_Sand_N.T_Canyon_Sand_N",
       "source": "environment/canyon/materials/textures/T_Canyon_Sand_N.png"
@@ -27344,19 +29837,61 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Sand_BC/N/ORM",
-        "asset": "T_Canyon_Sand_BC/N/ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 2048\u00b2",
-        "license": "derived from CC0 Poly Haven red_sand",
-        "material slots": "M_Canyon_Sand, M_Canyon_Rock (sand layer)",
-        "notes": "~10 cm wind ripples with one dominant wind direction (local crest direction deviation mean 6.8 deg, p95 17.6 deg), mean #C99B6A",
-        "pivot": "\u2013",
-        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 4 m",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_Sand_ORM.T_Canyon_Sand_ORM",
       "source": "environment/canyon/materials/textures/T_Canyon_Sand_ORM.png"
+    },
+    "T_Canyon_SignAtlas_BC": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_SignAtlas_BC / _N / _ORM",
+        "asset": "T_Canyon_SignAtlas_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 2048\u00b2, 8-bit, 4\u00d74 cells of 512 px (layout: src/atlas_layout.json)",
+        "license": "original (drawn with ImageMagick); digits set in Chakra Petch Bold (SIL OFL, third_party/fonts/chakrapetch)",
+        "material slots": "M_Canyon_SignFace",
+        "notes": "row 0: warning diamonds rockfall / sharp curve / wind (windsock) / cattle; row 1: chevron L, chevron R, route shield, delineator strips; row 2: mile plates 12 / 37 / 58 / 73; row 3: amber + white prismatic reflector, amber + brown plain plate. Sun fade, bottom grime, dust speckle, scratches; rolled plate edges + prism dimples in N. No words anywhere (pictograms + digits only), so no brand names to check",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "\u2013",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_SignAtlas_BC.T_Canyon_SignAtlas_BC",
+      "source": "environment/canyon/roadside/textures/T_Canyon_SignAtlas_BC.png"
+    },
+    "T_Canyon_SignAtlas_N": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_SignAtlas_N.T_Canyon_SignAtlas_N",
+      "source": "environment/canyon/roadside/textures/T_Canyon_SignAtlas_N.png"
+    },
+    "T_Canyon_SignAtlas_ORM": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_SignAtlas_ORM.T_Canyon_SignAtlas_ORM",
+      "source": "environment/canyon/roadside/textures/T_Canyon_SignAtlas_ORM.png"
     },
     "T_Canyon_Sky_HDR": {
       "group": "environment_canyon_sky",
@@ -27427,6 +29962,146 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/sky/T_Canyon_Sky_SunMask.T_Canyon_Sky_SunMask",
       "source": "environment/canyon/sky/T_Canyon_Sky_SunMask.png"
     },
+    "T_Canyon_SolarCladding_BC": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarCladding_BC.T_Canyon_SolarCladding_BC",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarCladding_BC.png"
+    },
+    "T_Canyon_SolarCladding_N": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarCladding_N.T_Canyon_SolarCladding_N",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarCladding_N.png"
+    },
+    "T_Canyon_SolarCladding_ORM": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarCladding_ORM.T_Canyon_SolarCladding_ORM",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarCladding_ORM.png"
+    },
+    "T_Canyon_SolarGlow_BC": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarGlow_BC.T_Canyon_SolarGlow_BC",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarGlow_BC.png"
+    },
+    "T_Canyon_SolarGlow_E": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarGlow_E.T_Canyon_SolarGlow_E",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarGlow_E.png"
+    },
+    "T_Canyon_SolarGlow_N": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarGlow_N.T_Canyon_SolarGlow_N",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarGlow_N.png"
+    },
+    "T_Canyon_SolarGlow_ORM": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarGlow_ORM.T_Canyon_SolarGlow_ORM",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarGlow_ORM.png"
+    },
+    "T_Canyon_SolarPanel_BC": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarPanel_BC.T_Canyon_SolarPanel_BC",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarPanel_BC.png"
+    },
+    "T_Canyon_SolarPanel_N": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarPanel_N.T_Canyon_SolarPanel_N",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarPanel_N.png"
+    },
+    "T_Canyon_SolarPanel_ORM": {
+      "group": "environment_canyon_solar",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/solar/textures/T_Canyon_SolarPanel_ORM.T_Canyon_SolarPanel_ORM",
+      "source": "environment/canyon/solar/textures/T_Canyon_SolarPanel_ORM.png"
+    },
     "T_Canyon_StrataWarp_M": {
       "group": "environment_canyon_materials",
       "import": {
@@ -27459,8 +30134,8 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Strata_BC/N/ORM",
-        "asset": "T_Canyon_Strata_BC/N/ORM",
+        "Asset": "T_Canyon_Strata_BC / _N / _ORM",
+        "asset": "T_Canyon_Strata_BC / _N / _ORM",
         "collision (UCX count, drivable?)": "\u2013",
         "format": "PNG 4096\u00d72048 (BC sRGB, N OpenGL, ORM linear)",
         "license": "original (procedural)",
@@ -27482,16 +30157,7 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Strata_BC/N/ORM",
-        "asset": "T_Canyon_Strata_BC/N/ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 4096\u00d72048 (BC sRGB, N OpenGL, ORM linear)",
-        "license": "original (procedural)",
-        "material slots": "M_Canyon_Rock, M_Canyon_RockDetail",
-        "notes": "contract bands exact (means renormalised to hex, see textures/stats.json); crisp contacts (2 cm softening, \u00b11-2.5 cm wobble); per-band roughness 0.86/0.80/0.91/0.84/0.76/0.89",
-        "pivot": "bottom row = z 0",
-        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 42 m (U, along the wall) \u00d7 12 m (V)",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_Strata_N.T_Canyon_Strata_N",
       "source": "environment/canyon/materials/textures/T_Canyon_Strata_N.png"
@@ -27505,19 +30171,61 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Strata_BC/N/ORM",
-        "asset": "T_Canyon_Strata_BC/N/ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 4096\u00d72048 (BC sRGB, N OpenGL, ORM linear)",
-        "license": "original (procedural)",
-        "material slots": "M_Canyon_Rock, M_Canyon_RockDetail",
-        "notes": "contract bands exact (means renormalised to hex, see textures/stats.json); crisp contacts (2 cm softening, \u00b11-2.5 cm wobble); per-band roughness 0.86/0.80/0.91/0.84/0.76/0.89",
-        "pivot": "bottom row = z 0",
-        "size (m, X\u00d7Y\u00d7Z)": "1 tile = 42 m (U, along the wall) \u00d7 12 m (V)",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_Strata_ORM.T_Canyon_Strata_ORM",
       "source": "environment/canyon/materials/textures/T_Canyon_Strata_ORM.png"
+    },
+    "T_Canyon_Timber_BC": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "T_Canyon_Timber_BC / _N / _ORM",
+        "asset": "T_Canyon_Timber_BC / _N / _ORM",
+        "collision (UCX count, drivable?)": "\u2013",
+        "format": "PNG 1024\u00b2, 8-bit",
+        "license": "CC0: derived from ambientCG Planks023A",
+        "material slots": "M_Canyon_Timber",
+        "notes": "sun-bleached silver-brown, dust",
+        "pivot": "\u2013",
+        "size (m, X\u00d7Y\u00d7Z)": "1 UV = 1.5 m, grain along U (posts/laths have the long axis on U)",
+        "tris LOD0/1/2/3": "\u2013"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Timber_BC.T_Canyon_Timber_BC",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Timber_BC.png"
+    },
+    "T_Canyon_Timber_N": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Timber_N.T_Canyon_Timber_N",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Timber_N.png"
+    },
+    "T_Canyon_Timber_ORM": {
+      "group": "environment_canyon_roadside",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Timber_ORM.T_Canyon_Timber_ORM",
+      "source": "environment/canyon/roadside/textures/T_Canyon_Timber_ORM.png"
     },
     "T_Canyon_Varnish_M": {
       "group": "environment_canyon_materials",
@@ -71985,6 +74693,11 @@
       "source": "cars/kestrel/car.json",
       "staged": "NeonApex/Data/src/cars_kestrel/kestrel/car.json"
     },
+    "materials.json": {
+      "group": "environment_canyon_materials",
+      "source": "environment/canyon/materials/materials.json",
+      "staged": "NeonApex/Data/src/environment_canyon_materials/materials.json"
+    },
     "modules.json": {
       "group": "environment_facades",
       "source": "environment/facades/modules/modules.json",
@@ -72076,7 +74789,7 @@
       "staged": "NeonApex/Data/src/cars_vanta/vanta/car.json"
     }
   },
-  "generated": "2026-12-16T09:27:15",
+  "generated": "2026-12-23T12:38:37",
   "groups": {
     "cars_aurora": {
       "folder": "cars/aurora/",
@@ -72168,17 +74881,41 @@
       "title": "environment/canyon/formations \u2014 Solar Canyon rock formations (road arch, hoodoos, slot-canyon wall pairs)",
       "usage_notes": "All files: `M_Canyon_Rock` only (world-Z strata material; no UV dependency). UV0 = box projection 1 UV = 4 m, UV1 = lightmap\n(smart project). Smoothing from sharp edges (58\u00b0 organic / 80\u00b0 slot walls). Every LOD chain is LOD0 + 50 / 20 / 7 %\n(measured ratios 0.497-0.501 / 0.199-0.200 /\n0.066-0.071); `_LODGroup.fbx` = Empty with `fbx_type = \"LodGroup\"` \u2192 `<Name>_LOD0..3`, UCX and\nsockets kept under the group / LOD0. Hoodoo and arch LODs keep every loose talus block: a block the decimator would\ndelete is put back as a small convex hull, so the footprint does not jump at the LOD switch.\n\n#### Checks\n`src/validate_fbx.py` re-imports all 66 FBX \u2192 `work/validate.json`: **PASS**. UnitScaleFactor 1.0, min Z = 0 (1 mm),\nonly `M_Canyon_*` slots, 0 non-manifold edges, 0 inverted shells, LodGroup attribute + child order, LOD0 budgets\n(arch \u2264 30k, hoodoos \u2264 4k, slot walls \u2264 15k), UCX hull vertices on the mesh surface and hull volume \u2265 mesh volume,\n\u2264 34 verts per hull, SOCKET_Start / SOCKET_End parented to each slot half at (\u221320, 0, 0) m, clearance boxes re-tested\non the imported FBX (every LOD + UCX), slot chaining: the start and end profiles of all 3 modules are vertex-identical\nper side at every LOD (any end chains to any end). The build also fails on floating shells.\n\n`src/measure_slots.py` (exported FBX \u2192 `work/slot_metrics.json`), slot inner faces (fix round 1):\n- relief along the 40 m module (max - min of the inner-face \\|y\\|, rays every 0.25 m): Narrows L/R 2.65/1.62 m at z 1 m, 3.9/4.59 at 3 m, 3.59/3.47 at 7 m; Chamber L/R 2.83/2.81 m at z 1 m, 4.09/3.26 at 3 m, 3.93/2.88 at 7 m; Wave L/R 4.77/3.29 m at z 1 m, 3.91/4.43 at 3 m, 3.74/4.59 at 7 m.\n- smoothness, edges between two road-facing faces with a dihedral > 30\u00b0: 2.6-7.8 % below 9 m\n  (p90 17.7-26.0\u00b0), 0.9-3.9 % above 9 m (p90 14.0-20.7\u00b0).\n- road clearance box \\|y\\| \u2264 9 m \u00d7 0 \u2264 z \u2264 8 m: 0 hits on every LOD and on the UCX of all 6 halves.\n\n#### Placement notes\n- **Arch**: place on the road centre line with the opening along the road (local X = road direction); keep the road\n  \u2264 34 m wide incl. shoulders under it. It reads best with the -Y tiers toward the camera at golden hour.\n- **Slot pairs**: put `_L` and `_R` at the same transform; the road (15 m) runs along +X on y = 0 (clearance box\n  \\|y\\| \u2264 9 m, 0 \u2264 z \u2264 8 m verified). Chain modules in any order by snapping SOCKET_Start of the next module to\n  SOCKET_End of the previous (every 40 m); the joins are smooth (all module-specific terms fade out with zero slope).\n  The walls are wave-carved from the floor to the lip: corridor meander, broad scoops and a basal scour notch in the\n  lower wall, sweeping flutes with fine laminations above; the walls lean in and overhang the shoulders above ~9 m, the\n  top gap lets sun shafts through (add height fog / volumetric light in UE). `Chamber_L` carries the wedged chockstone\n  and only reads correctly next to `Chamber_R`.\n- **Run ends / back faces**: the end profile and the battered back faces (y \u2248 \u00b121.5-26 m) are plain cut faces. There is\n  no end-cap piece yet: bury the run ends and backs against canyon cliffs / mesas.\n- **Hoodoos**: place at z = 0 (or 12 m steps) so caprocks stay on the cream bands; rotate freely about Z; mirroring is fine.\n- Strata ledges sit on the band boundaries (treads at 4 / 8 / 12 m, overhangs under 3 / 11 m of each 12 m period) on the\n  arch and hoodoos; on the slot walls the world-Z bands cross the inclined flutes like bedding.\n\n#### Previews (`preview/`)\n`contact_sheet.jpg` (all 13 meshes, human bar + car block, tris/size labels), `roadside_driving_height.jpg` (1.5 m camera,\n15 m road, arch + hoodoos, golden hour), `arch_views.jpg`, `arch_clearance_front.jpg` (ortho with the clearance box),\n`slot_driving_height.jpg` (1.5 m camera down a chained run + looking up), `slot_lower_wall.jpg` (both lower walls at\ndriving height), `slot_overview.jpg`, `lods_strip.jpg`. Previews keep the FBX's authored smoothing (no smooth-all override).\n\n#### Build\n`sh src/build_all.sh` (Blender 5.2.1 headless): implicit fields in numpy (`sdf.py`: Perlin/Worley noise, SDF blends,\nsurface nets) \u2192 OpenVDB voxel clean \u2192 collapse decimation to budget (`geo.py`); slot walls are parametric rings\n(`shapes_slot.py`: smooth base curve per column + normal-displaced carve) re-sampled per LOD. `src/measure_slots.py`\nand `src/make_manifest.py` regenerate the numbers above. No downloads; preview textures come from\nenvironment/canyon/materials.\n\n---"
     },
+    "environment_canyon_ground": {
+      "folder": "environment/canyon/ground/",
+      "status": "ready",
+      "title": "environment/canyon/ground \u2014 Solar Canyon ground: dunes, dry wash, cracked-mud + sand-drift decals",
+      "usage_notes": "#### Placement notes\n\n- **Wash tiles are incised.** The rim / terrace of Channel, Crossing and End sits at local z = 1.5 m and the bed at 0.25 m.\n  - Place them at **Z = landscape grade - 150 cm**, so the rim meets the landscape.\n  - Cut a landscape hole (visibility layer) over the tile footprint: 32\u00d724, 40\u00d740 or 20\u00d724 m.\n  - The border skirts are vertical walls down to z = 0. They are hidden when the rim matches grade.\n  - Chain the pieces socket to socket. All open ends share one symmetric profile: bed half-width 3 m, banks rising to 1.5 m over 1.6 m.\n  - Chains used in the previews:\n    - Crossing \u2194 Channel (yaw 90) \u2194 End.\n    - A Channel mirrored (scale Y = -1) breaks up repetition.\n- **Road over the Crossing:** the road ribbon must follow the dip profile in the table between SOCKET_RoadStart and SOCKET_RoadEnd: 1.15 m deep at the centre, \u00b120 m long, max grade 9 %. The corridor |y| \u2264 9.5 m (15 m road + shoulders) has no scatter, and its collision is within 3 cm of the surface.\n- **Dunes:** set on the landscape at z = 0. The outline trims at 4 mm height, so the edges blend into the sand landscape.\n  - Barchan: wind is +X.\n  - Ridge: the slip face looks toward -Y (the road).\n  - Keep drivable dunes \u2265 15 m from the racing line, or use them as runoff. Their collision overshoots the visual surface by up to 0.3-0.4 m at isolated samples (p95 \u2248 0.13 m).\n- **Decals** (mesh decals, slot M_Canyon_Decal): float the planes 1-2 cm above the surface, with 2 mm between stacked overlays.\n  - **Opacity = BC.A \u00d7 VertexColor.A.** Vertex colour is white everywhere except the TileStart/TileEnd fades.\n  - Edge decals (SandEdge_*): U (8 m) runs along +X. The opaque shoulder edge is at local +Y, and the fringes reach toward -Y (road centre).\n    - For the **+Y road edge**: plane centre at y = +6.65 m (0.85 m inside the 7.5 m asphalt edge), yaw 0.\n    - For the **-Y edge**: y = -6.65 m, yaw 180.\n    - The outer 0.15 m lies on the shoulder and feathers out.\n    - A run is TileStart + Tile \u00d7 n + TileEnd, chained by sockets every 8 m (seamless). Tongues overlays go at irregular spots on about 30 % of tiles.\n    - Mirroring with scale X = -1 is fine for variety.\n  - SandDrift_Lane (8 m across the road, along mesh Y, thick end +Y): centre at y = \u00b13.85 m. Yaw 0 when the sand comes off the +Y shoulder, yaw 180 for the -Y shoulder. The thick end overlaps the shoulder by 0.35 m.\n  - SandDrift_Road: centre on the road centreline, yaw 0 or 180, 16 m across the road. The wheel paths assume 4 lanes \u00d7 3.75 m.\n  - Mud: any yaw, on sand or wash beds. Not on asphalt.\n- **Stones use the contract slot `M_Canyon_RockDetail`** (cobbles, slump blocks, riprap; the round-0 `M_Canyon_Pebble` slot is gone).\n  - Colour therefore comes from the shared world-Z strata, so stones take the band colour of their world height like every other rock in the kit. Example: in the previews the wash rim sits at world z 0, so bed cobbles land at z \u2248 -1.25 m (purple-grey band) and higher stones cross into the cream band at -1 m (= 11 m of the period).\n  - Vertex colour follows the materials-group mask convention: R = desert-varnish amount per stone (0.15-1.0, dark lithologies more varnished), G = 0 (no sand on stones), B = A = 1. The terrain faces of the same meshes are white (neutral).\n  - Slump blocks and riprap are angular (chamfered, fracture-clipped hulls, flat-shaded faces). Cobbles stay rounded and smooth-shaded.\n- **MI_Canyon_Sand_Dune:** M_Canyon_Sand plus T_Canyon_DuneRipple_N as a detail normal on UV0 (1 UV = 4 m, U = downwind), strength ~0.55.\n  - Fade the detail normal out on slopes steeper than ~25\u00b0 (world normal Z 0.86 \u2192 0.93), so slip faces stay smooth.\n  - The materials group's M_Canyon_Sand has no such input yet. This needs a parameter from the materials / UE thread; until then the dunes render with the plain sand material.\n- Collision numbers come from `src/validate.py` \u2192 `work/validate.json`, where every UCX is checked convex and closed. The decals carry no collision.\n- **Fix round 1 checks** (`src/check_shape.py` \u2192 `work/check_shape.json`, `src/check_decals.py` \u2192 `work/check_decals.json`):\n  - Dune slopes, from a 0.1 m height-field scan of the exported LOD0: no step steeper than 34\u00b0. Max slope is Barchan 32.2\u00b0, Ridge 32.9\u00b0, RippleMound_A 32.8\u00b0 and RippleMound_B 30.4\u00b0 (round 0 reached 58\u00b0 / 54\u00b0 at the crest brink).\n    - The fix: the windward undulation fades out over the last 3 m before the brink, and a 32\u00b0 angle-of-repose envelope (`gl.slope_limit`) is applied to the dense heightfield.\n    - The envelope only removes sand. On the Ridge it lowers the lee side by up to 1.9 m where the curved brink made the slip face steeper than 32\u00b0 across the brink.\n  - LOD holes (LOD0 has surface, LODk none, 0.1 m grid): 0 m\u00b2 on every wash LOD, including Channel LOD3 (was 9.5 m\u00b2).\n    - Wash LOD1-3 are decimated with the tile-border vertices locked, then re-projected onto the analytic surface.\n    - Dune LOD3 outlines shrink by about 5.5 m\u00b2 at the toe, all where LOD0 is under 5 cm high, so they hide on the landscape. LOD3 toe edges can show steps of up to 0.45 m there.\n  - UCX convexity: worst vertex outside a face plane is 2.9 cm (Wash_End_27, a near-collinear sliver on a flat hull side). All the others are 5 mm or less. Channel UCX_00 is fixed: 6.7 cm \u2192 0.\n  - Decal borders: max alpha in the outer 1 % of every mud cell is 0 (MudD was 0.77). Tongues alpha is 0 at both U ends. SandDrift_Road's long edges are at most 0.012 (now a 0.45 m edge fade).\n\n---"
+    },
     "environment_canyon_materials": {
       "folder": "environment/canyon/materials/",
       "status": "ready",
       "title": "environment/canyon/materials \u2014 Solar Canyon shared materials (helper, textures, UE spec, test fixtures)",
-      "usage_notes": "Third-party downloads (new folders, CC0 1.0, SOURCE.txt in each): `third_party/polyhaven/rock_face/`\n(Greg Zaal / Dario Barresi), `third_party/polyhaven/sandstone_cracks/` (Rob Tuytel), `third_party/polyhaven/red_sand/`\n(Rohit Seervi). Each folder holds the 2k JPG diff, nor_gl, rough and disp maps.\n\n### Placement / usage notes\n- Every canyon mesh uses slot `M_Canyon_Rock` with **no UV dependency**: strata, varnish and detail are all world\n  space. Place pieces at z = 0 or on 4 m / 12 m steps so geometry ledges sit on band boundaries. Rotations and\n  mirroring (scale Y = -1) are fine (`preview/strata_alignment.jpg`).\n- Optional vertex colour: R = varnish amount, G = sand allowance (white = neutral).\n- UE: import N maps with Flip Green; build MM_Canyon_Rock from `materials.json` with *Tangent Space Normal* off.\n  Strata V = -(Z + StrataOffsetZ) / 1200 cm, because the PNG top row is z = 12 m; strata U = horizontal / 4200 cm and\n  varnish U = (horizontal + Wn * 150) / 3400 cm (API 1.3, non-square textures: 4096 x 2048 and 4096 x 1024).\n- Band boundaries undulate smoothly by up to \u00b10.35 m over waves 10-48 m long (world-XY warp from\n  `T_Canyon_StrataWarp_M`, the same for every piece; fades out over the first metre above z = 0). Flat treads drop the\n  warp and take the band just below, so a tread on a 4 m / 12 m boundary is one colour. `StrataWarp` = 0 gives straight\n  bands. The old `StrataWarpFine` parameter is gone (it caused hairy band edges).\n- Geometry groups: give ledge lips hard edges (split normals, ~35 deg) where possible. The material already stops sand\n  at the face normal, but hard edges also keep the lighting crisp.\n- Varnish streaks start near z = 4 / 12 m of every period by design (soft starts, no hard line). On walls with no\n  ledge there, lower `VarnishStrength` or paint vertex colour R = 0 if the streak tops look unmotivated.\n- PNGs are RGB / grey with no alpha channel, compression level 9. The large ones (Strata_N 18.8 MB and Strata_ORM\n  12.2 MB at 4096 x 2048 since fix round 3, RockDetail_BC 9.5 MB; all PNGs about 79 MB) are noisy at the texel level, so PNG compression gains little; UE recompresses them to BC1/BC5 anyway."
+      "usage_notes": "Third-party downloads (new folders, CC0 1.0, SOURCE.txt in each): `third_party/polyhaven/rock_face/`\n(Greg Zaal / Dario Barresi), `third_party/polyhaven/sandstone_cracks/` (Rob Tuytel), `third_party/polyhaven/red_sand/`\n(Rohit Seervi). Each folder holds the 2k JPG diff, nor_gl, rough and disp maps.\n\n#### Placement / usage notes\n- Every canyon mesh uses slot `M_Canyon_Rock` with **no UV dependency**: strata, varnish and detail are all world\n  space. Place pieces at z = 0 or on 4 m / 12 m steps so geometry ledges sit on band boundaries. Rotations and\n  mirroring (scale Y = -1) are fine (`preview/strata_alignment.jpg`).\n- Optional vertex colour: R = varnish amount, G = sand allowance (white = neutral).\n- UE: import N maps with Flip Green; build MM_Canyon_Rock from `materials.json` with *Tangent Space Normal* off.\n  Strata V = -(Z + StrataOffsetZ) / 1200 cm, because the PNG top row is z = 12 m; strata U = horizontal / 4200 cm and\n  varnish U = (horizontal + Wn * 150) / 3400 cm (API 1.3, non-square textures: 4096 x 2048 and 4096 x 1024).\n- Band boundaries undulate smoothly by up to \u00b10.35 m over waves 10-48 m long (world-XY warp from\n  `T_Canyon_StrataWarp_M`, the same for every piece; fades out over the first metre above z = 0). Flat treads drop the\n  warp and take the band just below, so a tread on a 4 m / 12 m boundary is one colour. `StrataWarp` = 0 gives straight\n  bands. The old `StrataWarpFine` parameter is gone (it caused hairy band edges).\n- Geometry groups: give ledge lips hard edges (split normals, ~35 deg) where possible. The material already stops sand\n  at the face normal, but hard edges also keep the lighting crisp.\n- Varnish streaks start near z = 4 / 12 m of every period by design (soft starts, no hard line). On walls with no\n  ledge there, lower `VarnishStrength` or paint vertex colour R = 0 if the streak tops look unmotivated.\n- PNGs are RGB / grey with no alpha channel, compression level 9. The large ones (Strata_N 18.8 MB and Strata_ORM\n  12.2 MB at 4096 x 2048 since fix round 3, RockDetail_BC 9.5 MB; all PNGs about 79 MB) are noisy at the texel level, so PNG compression gains little; UE recompresses them to BC1/BC5 anyway.\n\n---"
+    },
+    "environment_canyon_mesas": {
+      "folder": "environment/canyon/mesas/",
+      "status": "ready",
+      "title": "environment/canyon/mesas \u2014 Solar Canyon hero mesas and buttes",
+      "usage_notes": "Seven original procedural sandstone hero formations (Blender 5.2.1 headless, `src/`). Strata ledges, treads and caprock soffits sit on the 12 m world-Z band boundaries (3/4/7/8/11/12 m). Every piece also has vertical joints, joint-bounded fracture panels (tilted planes that change across crisp joint faces at the facet corners), erosion channels and bays, shelter alcoves (floor and roof on band boundaries, one side on a joint), undercut bases, a caprock lip, and a talus/scree apron with fallen blocks built into the mesh. Ledge depth varies band to band and about a third of the 4 m / 8 m ledges are skipped, so the towers do not repeat one ledge profile. Elevated tiers (Terrace, Twins, Fin) carry tread sand clipped >= 1 m inside the cliff lip of the tier below. Each piece ships LOD0 + `_LOD1/_LOD2/_LOD3` (50/20/7 %) and a `_LODGroup.fbx`. All files are in `environment/canyon/mesas/meshes/`.\n\n\nPreviews: `preview/contact_sheet.jpg` (all pieces with a 15 m road strip, 1.8 m human and 4.5 m car block for scale, plus a plan view), `preview/roadside_near.jpg`, `preview/roadside_close.jpg`, `preview/roadside_vista.jpg` (1.5 m camera beside a 15 m asphalt strip, golden hour), `preview/lods.jpg`, `preview/collision_ucx.jpg`.\n\n#### Placement notes\n- Place at Z = 0 or on 4 m steps, so ledges stay on the world strata bands the shared materials project. Yaw is free. Avoid pitch and roll, which tilt ledges against the world-Z strata.\n- Collision: each LOD0 FBX carries `UCX_<Mesh>_NNN` hulls (134-239, three-digit suffix). They are cliff wedges, talus sectors in 4 radial bands with toe sectors split until they hug the toe within 0.8 m, tread sand on elevated tiers, and one hull per fallen block or tight pile (pieces closer than 1.2 m, pile span <= 12 m) for every block/scree piece >= 0.9 m that reaches below 3 m and is not already >= 90 % inside the cliff/talus hulls (blocks >= 3.5 m always). `src/check_collision.py` results: 100 % of rock blocks 3.5-40 m with their base <= 4 m are covered (0 uncovered of 343). Horizontal rays at 0.5 m and 1.5 m cross at most 0.44-2.92 m of visible rock before a hull (p95 0-1.09 m). The invisible-wall air gap where a hull is hit first is p95 0.55-0.74 m, max 1.32 m. Import with \"Combine Meshes\" and custom collision on. The apron is a hard wall, not drivable: keep the road a few metres clear of the toe.\n- If the hull count is too heavy for a platform, the block/pile hulls are the last `ucx_piece_hulls` entries of each file (count in `work/build_report.json`). They can be dropped, but cars then clip the fallen blocks again.\n- Talus uses slot M_Canyon_Sand. Cliffs, ledges, blocks and scree use M_Canyon_Rock.\n- UV0 is box-projected at 1 UV = 4 m. No UV1 is shipped, to keep the FBX lean: leave UE \"Generate Lightmap UVs\" on.\n- `SOCKET_Summit` sits on the cap centre vertex of the highest column (the mesh top at that point), parented to the mesh. Use it for VFX, beacons or helicopter-cam targets.\n- LOD screen sizes suggested in `mesas.json`: 1.0 / 0.45 / 0.18 / 0.06. Use either the `_LODGroup.fbx` (one import) or LOD0 plus the separate `_LODn.fbx` files. The `_LODGroup` files duplicate LOD0-3 (about half of the ~108 MB of FBX). Ship only one of the two variants if repo size matters.\n- `mesas.json` has UE-space metadata per mesa: bounds (cm, Y mirrored), footprint radius, summit socket and UCX count.\n- Fallen blocks of 2 m and up have chipped corners and 1-3 fracture facets. Scree and blocks under 2 m have 2-4 chipped corners. Scree is placed in clusters: fans below channels, bays and joints, plus debris piles along the toe, with a sparse scatter between. Every block and scree piece is settled: its lower half reaches >= 0.15 m below the slope under it, so nothing hovers.\n- Rebuild with `Blender -b --factory-startup --python-exit-code 1 --python src/build_mesas.py`, then run `src/validate_fbx.py`, `src/check_treads.py`, `src/check_collision.py`, `src/render_previews.py` and `src/make_sheets.sh`.\n- Known: the talus aprons are open sheets and the blocks are buried closed hulls, so the render mesh has 198-857 boundary edges over 0.5 m per mesa. All are buried in rock or sand. Sand creases over 60\u00b0 rose (Terrace 108, Twins 92, Fin 183) because the 0.35 m joint pairs also split the talus sheet at the cliff foot, mostly in shadow at the wall junction.\n\n---"
+    },
+    "environment_canyon_roadside": {
+      "folder": "environment/canyon/roadside/",
+      "status": "ready",
+      "title": "environment/canyon/roadside \u2014 Solar Canyon road-side barrier + sign kit",
+      "usage_notes": "Modular desert road furniture along +X: rusted Armco (4 m, terminal, 15\u00b0 flex L/R), timber-post steel-rope barrier,\njersey barrier drifted with sand, delineators, chevron boards, rockfall catch fence (masked net), lath sand fence,\nmile markers with an invented route shield, four word-free pictogram warning signs and a flush cattle grid.\nAll numbers below are measured by `src/validate.py` on the re-imported FBX (work/validate.json).\n\n\n#### Material slots (UE)\n\n| slot | textures | UE setup |\n|---|---|---|\n| M_Canyon_RustSteel | T_Canyon_RustSteel_BC/N/ORM on UV0 | opaque, default lit. Shared by rails, posts, sign backs, ropes, bolts |\n| M_Canyon_Timber | T_Canyon_Timber_BC/N/ORM on UV0 | opaque |\n| M_Canyon_Concrete | T_Canyon_Concrete_BC/N/ORM on UV0 | opaque (jersey barrier, footings, cattle-grid kerbs and pit) |\n| M_Canyon_Sand | shared canyon sand (environment/canyon/materials), UV0 box 1 UV = 4 m | the drift heaps at barrier/fence/post bases: same material as the ground so they blend in |\n| M_Canyon_Netting | T_Canyon_Netting_BC (A = opacity)/N/ORM | **Masked, two-sided**, clip 0.33 |\n| M_Canyon_SignFace | T_Canyon_SignAtlas_BC/N/ORM on UV0 (atlas cells) | opaque; optional retro-reflective boost: add a Fresnel-inverted emissive term (~0.3 \u00d7 BC) facing the camera so signs pop in headlights / low sun |\n\nNormals are OpenGL (UE: flip green). UV1 is not authored: let UE generate lightmap UVs (all pieces are small, closed or\nnear-closed meshes). All pieces are under 2k tris (largest: Armco_End 1426, SandFence 1436), so no LOD chains are\nshipped; UE auto-LOD or none is fine. The catch fence is 792 tris (budget 1.5k) with the net as 120 masked quads.\n\n#### Placement (road 15 m wide along +X, edges at y = \u00b17.5 m)\n\n- **Facing:** barriers are authored for the +Y side of the road with their road face toward -Y (local y \u2248 0 is the\n  road face line). For the -Y side rotate yaw 180\u00b0. Signs face -X (traffic driving +X); rotate yaw 180\u00b0 for the\n  other direction. (Blender space; in UE the importer mirrors Y, so \"+Y side\" becomes UE -Y.)\n- **Barrier line:** 0.5\u20131.0 m outside the road edge (|y| 8.0\u20138.5 m). Armco runs: `SM_Canyon_Armco_End` \u2192\n  n \u00d7 `SM_Canyon_Armco_4m` (4 m pitch, SOCKET_End \u2192 SOCKET_Start) \u2192 `SM_Canyon_Armco_End` mirrored with scale X = -1.\n  Bends: `Armco_Flex15L` turns the run 15\u00b0 toward +Y (away from the road on a +Y-side run, i.e. the outside of a\n  right-hand bend for the +Y side), `Flex15R` 15\u00b0 toward the road; chain several for tighter bends (each 4 m arc,\n  R 15.3 m, SOCKET_End carries the yaw). Posts sit at 2 m centres in every module, so mixed runs stay regular.\n- **Cable barrier / jersey / sand fence** chain on SOCKET_Start/End (4 m / 4 m / 6 m); drift heights and rope sag\n  are periodic over the module length, so runs read as continuous. The jersey drift spills 0.55 m toward the road\n  (y down to -0.53 m local) and 1.8 m behind; keep the barrier \u2265 0.6 m off the asphalt if sand on the road is not wanted.\n- **Catch fence:** 10 m modules (posts at 5 m centres) at the foot of cliff walls, 12\u201320 m from the centre line,\n  between the road and the P15/P30 cliff toe; anchor ropes reach 4.4 m behind (toward the cliff), so leave \u2265 5 m.\n- **Delineators:** every 16\u201325 m on both edges at |y| \u2248 8.3 m, more densely (8 m) through curves. Chevrons on the\n  outside of curves at 8\u201312 m spacing, |y| \u2248 9.5 m, L/R pointing in the turn direction.\n- **Warning signs / mile markers:** |y| 9.5\u201310.5 m (sign face edge \u2265 1.2 m beyond the barrier line), 60\u2013120 m\n  before the hazard (rockfall: under cliffs / catch fences; curve: before chevron runs; wind: dune sections with sand\n  fences; cattle: before the cattle grid). Mile markers every ~1.6 km of track or at sector splits.\n- **Sand fence:** on the dunes 10\u201325 m from the centre line, parallel to the road (it is what \"holds\" the dunes back).\n- **Cattle grid:** across the full road at z = 0 (top centre pivot): rails + kerbs are flush with the road top and\n  its single UCX slab tops out at exactly z = 0, so the drive-over has no collision bump. The visible pit needs a\n  3.36 m (X) \u00d7 15 m hole in the road mesh (or place it at a road-piece seam with a gap); otherwise the road covers it. Close each end with `SM_Canyon_CattleGrid_Wing` at |y| = 8.1 m (yaw 0 on +Y, 180 on -Y), same x as the grid.\n- **Collision:** barriers have solid box / prism hulls up to 0.95\u20131.02 m (Armco: 0.95 m, above the 0.71 m rail top, so\n  cars bounce instead of climbing); signs and markers have simple post + plate boxes; sand heaps have no collision.\n\n#### Checks run (src/validate.py on the re-imported FBX)\nUnitScaleFactor 1.0 on all 19 files; min Z = 0 (cattle grid: max Z = 0 and UCX top = 0); one render mesh per file\nnamed like the file; tris \u2264 2000 (catch fence \u2264 1500); every UCX named UCX_<Mesh>_NN, closed and convex (max\nplane excess \u2264 0.1 mm); SOCKET_ empties parented to the mesh; slot names in the list above; UV0 present; no\ninside-out closed islands.\n\n---"
     },
     "environment_canyon_sky": {
       "folder": "environment/canyon/sky/",
       "status": "ready",
       "title": "environment/canyon/sky \u2014 Solar Canyon sunset sky (HDR panorama, sun mask, sky dome, lighting recipe)",
       "usage_notes": "#### Equirect convention (all files)\n`u = 0.5 + azimuth_UE/360` (azimuth from UE +X toward +Y, i.e. clockwise seen from above), `v = 0.5 \u2212 elevation/180` (row 0 = zenith).\nThe image centre looks down UE +X, the canyon road direction. This is the same as Blender's equirectangular Environment Texture with default mapping.\nFor a pixel-exact sky in UE, compute the UV from the camera vector in the material:\n`dir = \u2212CameraVector; u = 0.5 + atan2(dir.y, dir.x)/2\u03c0; v = 0.5 \u2212 asin(dir.z)/\u03c0`. Mapping the dome mesh by its UV0 instead is accurate to 0.03\u00b0 on average and 0.26\u00b0 at worst (measured near 76\u00b0 elevation).\n\n#### Sun and lighting (from sky.json)\n- Sun: azimuth_UE \u221238\u00b0 (ahead-left of a car driving +X), elevation 5\u00b0, direction (0.785, \u22120.613, 0.087). Pixel (3230.79, 1933.72) at 8192\u00d74096.\n- DirectionalLight: rotation pitch \u22125\u00b0, yaw 142\u00b0, colour #FFC67A (linear 1.0 / 0.563 / 0.195, about 2700 K), **9.55 lux**. This equals the dome emissive multiplier **5** times the sun illuminance stored in the EXR (1.909), so the light and the panorama keep the same sun/sky ratio. Source angle 0.545\u00b0.\n- Dome material: Unlit, Is Sky, emissive = HDR \u00d7 5. Texture settings: sRGB off, HDR (BC6H) compression, Skybox texture group.\n- SkyLight: Real Time Capture of the dome at intensity 1. Alternatively, use the EXR as a cubemap at intensity scale 5. Multiply by (1 \u2212 SunMask) for the capture so glossy surfaces don't get a second sun. Lower hemisphere solid colour = linear (0.264, 0.113, 0.112), which is the ground fade \u00d7 5.\n- Fog: ExponentialHeightFog density 0.02, height falloff 0.15, start 3000 cm, max opacity 0.85. Inscattering linear (5.76, 2.28, 1.18), directional inscattering exponent 6, start 6000 cm, colour from the sun-side glow. Second fog layer: density 0.006, falloff 0.03.\n- Exposure: manual EV100 **1.17** reproduces the previews (UE scale = 1/(1.2\u00b72^EV100), Apply Physical Camera Exposure off). Auto-exposure range is 0.17\u20132.67. Ratio of horizontal sky to direct sun illuminance: 2.21.\n\n#### Lower hemisphere\nIn the EXR, each azimuth's horizon colour fades into a lit dusk-desert ground radiance (e-folding 2.5\u00b0 below the horizon). About 4\u00b0 of glow is kept under the sun, so the horizon has no seam. Ground fade radiance (EXR linear): 0.0528 / 0.0226 / 0.0225. It displays as **#351B1B** (dusky maroon-brown) at the preview exposure; its normalised chroma is #FFAFAE.\nThe dome itself ends at the horizon. Terrain, backdrop cards or the height fog must cover any view below it. If a gap shows on jumps, sink the dome actor by up to 200 m: that moves the painted horizon only 1.1\u00b0.\n\n#### Placement\nPlace SM_Canyon_SkyDome at the track's average ground height with uniform scale 1. The 10 km radius sits outside all canyon kit pieces. Yaw it only together with the DirectionalLight. A slow pan of \u2264 0.3\u00b0/s still reads as static clouds.\n\n#### Build (reproducible, headless Blender 5.2.1, \u2248 6 min total)\n`src/render_atmosphere.py -- 8192` (Cycles world render, sun probe, orientation self-test) \u2192 `src/build_sky.py -- 8192 --ldr` (clouds, sun, lower hemisphere, outputs) \u2192 `src/build_dome.py` \u2192 `src/write_sky_json.py` \u2192 `src/validate.py` \u2192 `src/render_previews.py` \u2192 `src/contact_sheet.py`.\n\n#### Previews\n`preview/contact_sheet.jpg` (every deliverable plus swatches). `preview/sky_panorama.jpg`. `preview/sky_view_{sun,away,side,overhead}.jpg` (perspective re-projections of the EXR). `preview/roadside_{sun,away,side}.jpg`: EEVEE at 1.5 m eye height beside a 15 m road with a 4.5 m car block and a 1.8 m human bar. These are lit only by the EXR (sun removed with the SunMask) plus a Sun lamp built from sky.json; the strata mesas in them are crude stand-ins, not deliverables. `preview/dome_check.jpg`: the re-imported FBX dome rendered from its pivot (left) next to the exact equirect re-projection (right). Mean difference is 0.8\u20131.3 / 255 above the horizon.\n\n---"
+    },
+    "environment_canyon_solar": {
+      "folder": "environment/canyon/solar/",
+      "status": "ready",
+      "title": "environment/canyon/solar \u2014 Solar Canyon solar hero dressing (power tower, heliostats, PV, switch yard, pylons, jump gateway)",
+      "usage_notes": "All FBX: UE centimetres, UnitScaleFactor 1, no root scale, Blender X = UE X, Blender Y = UE -Y (FBX import mirror).\nEvery mesh ships `_LOD1/_LOD2/_LOD3` and `_LODGroup.fbx` (Empty `<Name>` with `fbx_type = \"LodGroup\"`, children\n`<Name>_LOD0..3`, UCX at the root, sockets under LOD0) \u2014 also the ones under 2k tris, so every piece imports the same way.\nLODs are authored (fewer segments, bracing simplified, small parts dropped, facets merged); only `SM_Canyon_PVRow_20m` /\n`SM_Canyon_PVBlock_4Row` LOD2 got an extra collapse decimate (see `work/build_report.json` \"steps\"). Slot order is identical\non every LOD (unused slots kept). Suggested screen sizes 1.0 / 0.35 / 0.12 / 0.04 (field and gateway: 1.0 / 0.25 / 0.08 / 0.02).\nUV0: explicit atlas UVs on panels, mirror facets and receiver panels; everything else box-projected at 1 UV = 4 m\n(chain-link 1 UV = 2 m). UV1: none \u2014 let UE generate lightmap UVs (or use Lumen / no static lighting).\n\n#### Material slots\n| slot | new / reused | textures | notes |\n|---|---|---|---|\n| M_Canyon_SolarGlow | new, emissive | `textures/T_Canyon_SolarGlow_BC/N/ORM/E` (1024\u00b2, one receiver panel of 31 tubes; tiles 16x around the receiver, U wrap) | Emissive = E \u00d7 **EmissiveStrength 12-15 by day** (previews now render at 12 at the sky's exposure EV100 1.17 so the receiver reads as the hot landmark; 15-25 at night). Flat parts (gateway emblem, glow strip, chevrons, floodlight lenses) sample one hot texel (UV 0.5, 0.5) = solid hot colour. Optional subtle flicker/heat shimmer via a panner on E |\n| M_Canyon_Mirror | new | `T_Canyon_Mirror_BC/N/ORM` (1024\u00b2, one facet: silvered glass, dark sealant rim, dust) | metallic 1, roughness 0.025 (dust raises it). Give it SSR / Lumen reflections; the field reads as sky-reflecting plates |\n| M_Canyon_SolarPanel | new | `T_Canyon_SolarPanel_BC/N/ORM` (1024\u00d72048, one portrait module: aluminium frame, 6\u00d720 half-cut mono cells, busbars, desert dust toward the lower edge) | Backs and edges of every module sample the frame border (UV 0.008, 0.5) |\n| M_Canyon_SolarCladding | new | `T_Canyon_SolarCladding_BC/N/ORM` (2048\u00b2, 4 m tile: trapezoidal profiled sheet, 0.25 m ribs, laps every 2 m, dust streaks) | buildings, tanks, crown shroud, wind wall, skid |\n| M_Canyon_Insulator | new | `T_Canyon_Insulator_BC/N/ORM` (512\u00b2) | glazed brown-grey ceramic, roughness ~0.25 |\n| M_Canyon_ChainLink | new, **masked** | `T_Canyon_ChainLink_BC` (RGBA, alpha = wire) + `_N/_ORM` (1024\u00b2, 2 m tile, 50 mm diamonds) | Masked, clip 0.4, two-sided (geometry is also double-sided) |\n| M_Concrete / M_ConcreteDark | reused (track_kit/roadside) | T_RoadsideConcrete_BC/N/ORM | podium, shaft, plinths, footings, pads |\n| M_SteelGalv / M_SteelDark / M_SteelMid | reused (track_kit/roadside) | constants | lattice steel = SteelGalv (pylon) / SteelDark (gateway); cables = SteelDark |\n| M_Roof_AviationLight | reused (rooftops) | constant red emissive | tower / gateway beacons (preview strength 25) |\n\nTextures are 8-bit PNG, normals OpenGL (+Y; tick Flip Green in UE), ORM = R AO / G roughness / B metallic. All procedural\n(`src/build_textures.py`), no downloads. No text, logos or brand names anywhere: the only graphic is an original sun\npictogram (ring + disc + 12 rays) on the gateway, so no name search was needed.\n\n#### Placement (road 15 m wide along +X, centre line y = 0; cliffs 12-40 m off the centre line)\n- **Solar plant vista (behind the cliffs or on open desert, left or right):** `SM_Canyon_HeliostatField` with its near edge\n  >= 25 m off the centre line (field centre ~70 m), then `SM_Canyon_SolarTower` with its pivot exactly at the field's\n  `SOCKET_TowerAim` XY (local (-3.1, 119.6) m from the field pivot, receiver height 113.25 m = tower `SOCKET_Receiver`; i.e. behind the field, away from the road) so all 64 mirrors aim at\n  the receiver. Repeat the field mirrored in X (scale X = -1) or yawed by +-25 deg around the tower for a larger ring.\n  The tower base plant sits on the tower's +Y side; yaw the tower so it faces away from the road. The receiver glow reads\n  from 2+ km: use it as the track's landmark (keep a sight line from the main straight).\n- **Shoulder dressing:** `SM_Canyon_PVBlock_4Row` / chains of `SM_Canyon_PVRow_20m` (SOCKET_Start/End, 20 m pitch) from\n  15 m off the centre line outward; panels face -Y (toward the road) as authored \u2014 mirror (scale Y = -1) on the other side\n  so they still face the road, or yaw 180 to show the backs. `SM_Canyon_Heliostat` single modules 12-20 m off the centre line\n  as close-up hero props (rotate the head in UE around SOCKET_Drive if you split it later).\n- **Power line:** `SM_Canyon_Pylon` every 80 or 120 m along a line parallel to the road, 25-60 m off the centre line\n  (arms span +-9 m), with `SM_Canyon_CableSpan_80m` / `_120m` placed at each pylon's pivot with the same yaw. Lowest\n  conductor at mid-span: 22.4 m (120 m span), so the line may cross over the road anywhere. The line can terminate at\n  `SM_Canyon_SwitchYard` (place 40+ m off the road; gate faces -Y) \u2014 its `SOCKET_LineIn` is the incoming bus height.\n- **Jump gateway:** `SM_Canyon_SolarGateway` straddles the road, pivot on the centre line, girder across the road (along Y),\n  banner and emblem facing -X (oncoming cars). Clear width between tower faces 34 m, clearance 26.1 m under the floodlight\n  heads, 26.65 m under the glow strip, 27 m under the girder chords. Replace the procedural box gateway by attaching at `SOCKET_TowerBase_L/R`\n  (y = +-19 m, z 0). A ramp launch about 60-90 m before it puts airborne cars at 8-20 m, well under the girder.\n- Collision: everything blocks (UCX); the field uses only 8 coarse slabs, PV rows one box each, cable spans NoCollision.\n  Nothing here is drivable.\n\n#### Build (headless Blender 5.2.1, reproducible)\n`src/build_all.py` (geometry + LODs + UCX + sockets + FBX, ~1 min) \u2192 `src/validate_fbx.py` \u2192 (inside\n`scripts/editor_lock.sh`) `src/build_textures.py`, `src/solar_render.py` \u2192 `python3 src/make_sheets.py` \u2192\n`python3 src/make_manifest.py`. Geometry lives in `src/assets.py` (one builder per asset, `lod` 0..3), helpers in `src/solar_lib.py`.\n\n#### Checks (`work/validate.json`, re-import of every FBX)\nUnitScaleFactor 1.0 on all files; LOD0 min Z 0.000 (cable spans exempt); tris per LOD equal to the build report;\nLOD0 within budget; UCX count and `UCX_<Name>_NN` naming; every `SOCKET_` parented to the mesh and at the expected\nposition; slot names from the allowed list and identical order on every LOD; LODGroup node attribute + child order;\nno inside-out closed islands.\n\n#### Previews (`preview/`)\n`contact_sheet.jpg` (every piece with a 1.8 m human bar and a 4.5 m car block), `roadside_a..d.jpg` (EEVEE, camera 1.5 m\nabove a 15 m asphalt road, golden hour lit by the Solar Canyon sky HDR + matching sun lamp, HDR yawed so the low sun rakes\nthe road-facing sides), `lod_chains.jpg`.\n\n#### Review fix round (status)\n\nDone: PV combiner box re-mounted on the x = 9 rear post (was floating 0.63 m off the frame and 0.25 m past SOCKET_End); gateway floodlight heads hang from bars between the bottom chords; gateway emblem ring/disc/rays sit on a dark backing plate fixed to the banner (0 floating parts at the reviewer's 6 cm island tolerance in PVRow, PVBlock, Gateway LOD0/LOD1); preview SolarGlow strength 5 -> 12.\nNot done (minor, left as is): second dust-streak variant for M_Canyon_SolarCladding (use a world-space breakup mask in UE); beams/fan rings under the condenser deck of SM_Canyon_SolarTower; receiver drum colour still reads pale at golden-hour exposure in Blender previews (needs a hotter/orange E texture, not re-baked); PVBlock LOD2 file size (> LOD1, cosmetic); tower pivot stays at the shaft centre (needed for SOCKET_TowerAim)."
     },
     "environment_city": {
       "folder": "environment/city/",

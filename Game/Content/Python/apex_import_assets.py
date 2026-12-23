@@ -181,7 +181,7 @@ SCREEN_SIZE_OVERRIDES = {
 # Meshes without UCX that must not get auto-generated box collision (sky, backdrops, holograms, cards, wheels).
 NO_COLLISION_PATTERNS = ["SM_Env_SkyDome", "SM_Env_Skyline*", "SM_Env_Mountain*", "*HoloRing*", "*_Beam",
                          "*CrowdCard*", "*GrandstandCrowd*", "SM_Env_HarborWater", "*_Wheel", "SM_VFX_*",
-                         "SM_UI_*"]
+                         "SM_UI_*", "SM_Canyon_Decal_*", "SM_Canyon_CableSpan_*"]
 # Auto LODs requested in the roadside usage notes ("LOD Group LevelArchitecture").
 MESH_LOD_GROUP = {
     "SM_Roadside_TireWall_10m": "LevelArchitecture",
@@ -744,6 +744,41 @@ CANYON_SCREEN_SIZES = {"environment_canyon_formations": [1.0, 0.45, 0.2, 0.07]}
 CANYON_DEPENDENCIES = {"materials": lambda rel: rel.lower().endswith(".png") and "/textures/t_canyon_" in rel.lower()}
 
 
+def canyon_path_cell(path_cell, folder):
+    """Canyon manifests write paths three ways the generic resolver does not know: relative to the group folder
+    ("meshes/SM_X.fbx (+_LOD1-3, _LODGroup)"), without the extension ("environment/.../SM_X(.fbx, _LOD1-3)") and with
+    the folder elided (".../meshes/SM_X.fbx, _TileEnd.fbx"). Rewritten here to plain assets-src paths."""
+    text = clean_md(path_cell)
+    text = re.sub(r"\(\s*(\.fbx)\b[^)]*\)", r"\1", text)             # "SM_X(.fbx, _LOD1-3, _LODGroup)"
+    text = re.sub(r"(/meshes/[A-Za-z0-9_]+)\(\.\.\.\)", r"\1.fbx", text)   # "SM_X(...)"
+    folder = folder.strip().strip("/")
+    out = []
+    prev = None
+    for item in split_top_level(re.sub(r"\([^)]*\)", "", text)):
+        if item.startswith(".../"):
+            item = folder + item[3:]
+        elif re.match(r"^(meshes|textures)/", item):
+            item = folder + "/" + item
+        elif item.startswith("_") and prev is not None and item.lower().endswith(".fbx"):
+            # "SM_X_TileStart.fbx, _TileEnd.fbx": the suffix replaces the last _part of the previous file name.
+            item = os.path.splitext(prev)[0].rsplit("_", 1)[0] + item
+        prev = item
+        out.append(item)
+    return ", ".join(out)
+
+
+def add_canyon_textures(plan, assets_src, g):
+    """Every textures/T_Canyon_*.png of a ready canyon group: some manifests (solar) name them only in the slot table."""
+    tdir = os.path.join(assets_src, *(g.folder.strip().strip("/") + "/textures").split("/"))
+    if not os.path.isdir(tdir):
+        return
+    for n in sorted(os.listdir(tdir)):
+        rel = "{}/textures/{}".format(g.folder.strip().strip("/"), n)
+        if not re.match(r"^T_Canyon_\w+\.png$", n) or rel in plan.by_rel:
+            continue
+        add_entry(plan, Entry(os.path.join(tdir, n), rel, g.slug, asset_label="canyon group texture", status="ready"))
+
+
 def canyon_part_groups(assets_src, groups, opts):
     root = os.path.join(assets_src, *CANYON_ROOT.split("/"))
     if not os.path.isdir(root):
@@ -870,6 +905,11 @@ def collect(assets_src, opts):
                 if "not for import" in label.lower():
                     plan.skipped.append((clean_md(path_cell), "marked 'not for import'", g.slug))
                     continue
+                if g.folder.strip().strip("/").startswith(CANYON_ROOT + "/"):
+                    if "MatTest" in label:
+                        plan.skipped.append((clean_md(path_cell), "canyon material test fixture", g.slug))
+                        continue
+                    path_cell = canyon_path_cell(path_cell, g.folder)
                 files, problems = resolve_path_cell(path_cell, row.get("asset", ""), assets_src)
                 for p in problems:
                     plan.unresolved.append((g.slug, label, p))
@@ -907,6 +947,8 @@ def collect(assets_src, opts):
                     e = Entry(f, rel, g.slug, cells=notes, asset_label=label, status=status,
                               group_notes=g.section.notes)
                     add_entry(plan, e)
+        if g.ready and g.folder.strip().strip("/").startswith(CANYON_ROOT + "/"):
+            add_canyon_textures(plan, assets_src, g)
 
     attach_lods(plan)
     sizes_by_name, sizes_by_group = collect_screen_sizes(groups, opts)

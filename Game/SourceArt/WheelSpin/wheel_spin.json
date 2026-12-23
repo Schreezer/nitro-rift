@@ -1,0 +1,419 @@
+{
+ "band_pad": 8,
+ "band_rows": 128,
+ "levels_deg": [
+  1.5,
+  3.0,
+  6.0,
+  12.0,
+  24.0,
+  48.0,
+  96.0,
+  360.0
+ ],
+ "wheels": {
+  "Aurora_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4264,
+   "knobs": 0,
+   "mean_coverage": 0.225,
+   "r_max": 25.477,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1920,
+   "spokes": 12
+  },
+  "Aurora_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4264,
+   "knobs": 0,
+   "mean_coverage": 0.225,
+   "r_max": 25.477,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1920,
+   "spokes": 12
+  },
+  "Bulldog_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4824,
+   "knobs": 0,
+   "mean_coverage": 0.186,
+   "r_max": 24.234,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1792,
+   "spokes": 5
+  },
+  "Bulldog_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4824,
+   "knobs": 0,
+   "mean_coverage": 0.183,
+   "r_max": 25.502,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1920,
+   "spokes": 5
+  },
+  "Hexrunner_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4544,
+   "knobs": 0,
+   "mean_coverage": 0.278,
+   "r_max": 22.949,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1664,
+   "spokes": 10
+  },
+  "Hexrunner_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4544,
+   "knobs": 0,
+   "mean_coverage": 0.278,
+   "r_max": 22.949,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1664,
+   "spokes": 10
+  },
+  "Ironclad_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4648,
+   "knobs": 0,
+   "mean_coverage": 0.209,
+   "r_max": 26.48,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2048,
+   "spokes": 8
+  },
+  "Ironclad_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4648,
+   "knobs": 0,
+   "mean_coverage": 0.209,
+   "r_max": 26.48,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2048,
+   "spokes": 8
+  },
+  "Kestrel_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4264,
+   "knobs": 0,
+   "mean_coverage": 0.501,
+   "r_max": 23.43,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2112,
+   "spokes": 16
+  },
+  "Kestrel_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4264,
+   "knobs": 0,
+   "mean_coverage": 0.489,
+   "r_max": 24.7,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2240,
+   "spokes": 16
+  },
+  "NovaZero_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4648,
+   "knobs": 0,
+   "mean_coverage": 0.521,
+   "r_max": 24.6,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2240,
+   "spokes": 6
+  },
+  "NovaZero_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4648,
+   "knobs": 0,
+   "mean_coverage": 0.521,
+   "r_max": 24.6,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2240,
+   "spokes": 6
+  },
+  "PhantomX_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake",
+    "M_Headlight"
+   ],
+   "base_tris": 4232,
+   "knobs": 0,
+   "mean_coverage": 0.492,
+   "r_max": 21.5,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1856,
+   "spokes": 6
+  },
+  "PhantomX_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake",
+    "M_Headlight"
+   ],
+   "base_tris": 4232,
+   "knobs": 0,
+   "mean_coverage": 0.495,
+   "r_max": 21.5,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1856,
+   "spokes": 6
+  },
+  "Sparrow_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 6440,
+   "knobs": 112,
+   "mean_coverage": 0.237,
+   "r_max": 20.408,
+   "right_is_mirror": 1.0,
+   "rim_tris": 1408,
+   "spokes": 16
+  },
+  "Spectre_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4824,
+   "knobs": 0,
+   "mean_coverage": 0.347,
+   "r_max": 24.234,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2112,
+   "spokes": 5
+  },
+  "Spectre_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4824,
+   "knobs": 0,
+   "mean_coverage": 0.324,
+   "r_max": 26.77,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2368,
+   "spokes": 5
+  },
+  "Traffic_BoxTruck_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim",
+    "M_Rim"
+   ],
+   "base_tris": 316,
+   "knobs": 0,
+   "mean_coverage": 0.512,
+   "r_max": 27.836,
+   "right_is_mirror": null,
+   "rim_tris": 2496,
+   "spokes": 6
+  },
+  "Traffic_Bus_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim"
+   ],
+   "base_tris": 188,
+   "knobs": 0,
+   "mean_coverage": 0.573,
+   "r_max": 33.99,
+   "right_is_mirror": null,
+   "rim_tris": 3008,
+   "spokes": 6
+  },
+  "Traffic_Hatchback_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim",
+    "M_Rim"
+   ],
+   "base_tris": 316,
+   "knobs": 0,
+   "mean_coverage": 0.542,
+   "r_max": 18.043,
+   "right_is_mirror": null,
+   "rim_tris": 1600,
+   "spokes": 5
+  },
+  "Traffic_Police_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim",
+    "M_Rim"
+   ],
+   "base_tris": 316,
+   "knobs": 0,
+   "mean_coverage": 0.542,
+   "r_max": 19.79,
+   "right_is_mirror": null,
+   "rim_tris": 1728,
+   "spokes": 5
+  },
+  "Traffic_Sedan_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim",
+    "M_Rim"
+   ],
+   "base_tris": 316,
+   "knobs": 0,
+   "mean_coverage": 0.542,
+   "r_max": 19.208,
+   "right_is_mirror": null,
+   "rim_tris": 1728,
+   "spokes": 5
+  },
+  "Traffic_Taxi_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim",
+    "M_Rim"
+   ],
+   "base_tris": 316,
+   "knobs": 0,
+   "mean_coverage": 0.542,
+   "r_max": 19.208,
+   "right_is_mirror": null,
+   "rim_tris": 1728,
+   "spokes": 5
+  },
+  "Traffic_Van_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Trim",
+    "M_Rim"
+   ],
+   "base_tris": 316,
+   "knobs": 0,
+   "mean_coverage": 0.512,
+   "r_max": 20.877,
+   "right_is_mirror": null,
+   "rim_tris": 1856,
+   "spokes": 6
+  },
+  "Vanta_Wheel": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4824,
+   "knobs": 0,
+   "mean_coverage": 0.479,
+   "r_max": 24.254,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2112,
+   "spokes": 14
+  },
+  "Vanta_WheelRear": {
+   "base_slots": [
+    "M_Tire",
+    "M_Chrome",
+    "M_Rim",
+    "M_Trim",
+    "M_Brake"
+   ],
+   "base_tris": 4824,
+   "knobs": 0,
+   "mean_coverage": 0.467,
+   "r_max": 25.521,
+   "right_is_mirror": 1.0,
+   "rim_tris": 2240,
+   "spokes": 14
+  }
+ }
+}

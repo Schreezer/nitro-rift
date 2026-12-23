@@ -692,8 +692,10 @@ def mi_specs():
               e="T_Street_Trim_E", emis=8.0, wet=1.0, streak=0.2, grime=0.25, grime_h=60.0),
         ksurf(n("M_Street_Prints", STREET), STREET, bc="T_Street_Prints_BC", orm="T_Street_Prints_ORM",
               e="T_Street_Prints_E", emis=4.0, wet=0.4),
-        ksurf(n("M_Street_Cards", STREET), STREET, bc="T_Street_Cards_BC", orm="T_Street_Cards_ORM", spec=0.22,
-              wet=0.4, masked=True, clip=0.5, sss=1.0, sss_color=AWM.lin("#2E5A14")),
+        # Foliage: the sign lights a few metres away turned the crowns white and lime; night trees are dark
+        # shapes with a few lit leaves.
+        ksurf(n("M_Street_Cards", STREET), STREET, bc="T_Street_Cards_BC", orm="T_Street_Cards_ORM", spec=0.08,
+              color=(0.2, 0.22, 0.22), wet=0.2, masked=True, clip=0.5, sss=0.09, sss_color=AWM.lin("#2E5A14")),
         ksurf(n("M_Street_Glass", STREET), STREET, color=(0.05, 0.07, 0.09), rough=0.04, metal=0.1, spec=1.0, wet=0.0),
     ]
 
@@ -837,6 +839,18 @@ def main():
         else:
             error("{} failed".format(spec["name"]))
     log("city kit material instances: {}/{} saved".format(made, attempted))
+
+    # Street-level harbor materials: overrides for environment_city plus the city ground (apex_harbor_look.py).
+    try:
+        import importlib
+        import sys
+        import apex_harbor_look
+        importlib.reload(apex_harbor_look)
+        n_err = apex_harbor_look.main(ctx, awm, sys.modules[__name__])
+        if n_err:
+            error("apex_harbor_look: {} errors".format(n_err))
+    except Exception as exc:  # noqa: BLE001
+        error("apex_harbor_look: {}\n{}".format(exc, traceback.format_exc()))
 
     for group, slot in TWO_SIDED_SLOTS:
         name = awm.slot_mi_name(slot, group)

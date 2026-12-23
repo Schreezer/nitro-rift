@@ -95,6 +95,7 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexNoTraffic` | no race traffic cars (the world's side traffic still runs) |
 | `-ApexAutoplay` | an AI drives the player car. Also turns on the set-piece logs below. |
 | `-ApexShotEvery=<s>` / `-ApexShotPrefix=<p>` | take a screenshot every few seconds, named `<p>_race_000.png` and so on |
+| `-ApexSeqAt=<m,m,..>` / `-ApexSeqTime=<s,s,..>` | save consecutive frames (`<p>_seq<i>_<nnn>.png`) when the player passes those lap distances, or at those seconds, on a fixed step. `-ApexSeqFrames=<n>` (60) and `-ApexSeqFps=<f>` (60) set the length. For checking flicker and motion. |
 | `-ApexShotRes=<W>x<H>` | screenshot size, for example `2560x1440`. Defaults to `-ResX`/`-ResY`. When the window is not that size, shots go through `HighResShot`, which renders the view at exactly that size. |
 | `-ApexBeautyShots` | fly 12 fixed cameras per track (the hero car posed in each), hide the HUD, take one shot each, then quit. Shots are `<p>_<track>_<nn>_<camera>.png`. |
 | `-ApexBeautyOnly=<a,b>` | shoot only the named beauty cameras (for tuning one shot) |
@@ -102,12 +103,19 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexBeautyProbe` | beauty run diagnostics: log every mesh the camera sits inside, what blocks the line to the car or the look target, and the pooled lights lit at each shot |
 | `-ApexLensTest` | beauty run: after the cameras, four more shots (`<p>_lens_{flyer,car}_{on,off}.png`) that chase a flyer and a side-traffic car with the lens clearance on and off. The log says how many updates were hidden and how many instances were restored. |
 | `-ApexSetPieceLog` | log the set-piece gates (road probes at each lip and landing, boost and launch governors), AI wrecks, and takeoff and landing lines. `-ApexAirLog` adds player flight samples every 0.1 s. |
-| `-ApexPerfLog` | log `ApexPerf:` frame, game, render and GPU times every 5 s, and dump a `ProfileGPU` pass breakdown at 30 s and on slow frames |
+| `-ApexPerfLog` | log `ApexPerf:` frame, game, render and GPU times every 5 s, and dump a `ProfileGPU` pass breakdown at 30 s and on slow frames. `gpu` includes MetalFX; `render` includes waiting for the GPU. The summary has the best quartile (p25), which is the number to compare on a shared Mac. |
+| `-ApexPerfAB=<file>` | with `-ApexPerfLog`: interleaved A-B-B-A comparison of console-variable changes (`label \| apply \| undo \| frames per block`). The way to prove a 0.2 ms saving on a busy Mac: accept a line only if its 95% interval excludes 0 and `[null]` reads within 0.1 ms. |
+| `-ApexPerfNoDump` | with `-ApexPerfLog`: no `ProfileGPU` dumps. Use it for pass/fail runs, at the size people play: `-ResX=2992 -ResY=1870 -ForceRes -ApexVideoMode=2`. |
 | `-ApexQuitAfter=<s>` | quit after that many seconds |
 | `-ApexTimeDilation=<x>` | run the game faster or slower (soak tests) |
 | `-ApexRain` | start with rain on (`apex.World.Rain` -1 honours it) |
 | `-ApexWorldDensity=<x>` | sets `apex.World.Density` at startup |
 | `-ApexNoRoadDecals` | no road decals or drains (same as `apex.RoadDecals 0`) |
+| `-ApexWheelTest[=<steps>]` | wheel close-ups: drives the player car through scripted wheel states (`rest`, `<n>kmh`, `launch`, `nitro`, `brake`, `stop`, `lock`, `drift`, `air`, `reverse`, `wreck`, `ai`, `traffic`, `side`, `ramp`, `probe`) with a camera beside one wheel, takes consecutive frames of each, then quits. Add `-ApexWheelCars=<id,id\|all>`, `-ApexWheelIndex=<0..3>`, `-ApexWheelDist=<cm>`, `-ApexWheelNoShots`. `drift@0` films wheel 0 in that step. `probe` films an AI car (`-ApexWheelProbe=<car id>`) and hides one more part touching its wheel in every shot. Use `-UseFixedTimeStep -FPS=60` so the shots are one frame apart. |
+| `-ApexWheelCsv=<file>` / `-ApexWheelLog=<s>` | every frame of every wheel (road speed / radius, drawn turn rate, slip, blur, steer, height); with `-ApexWheelLog` it records all cars of a normal race; add `-ApexWheelPerf` to toggle the spinning rims every 12 frames and log their GPU cost |
+| `-ApexAudioCapture=<s>` (`-ApexAudioCaptureDelay=<s>`) | record that many seconds of audio to `Game/Saved/AudioCapture/<prefix>_<map>_<stem>.wav`: one file per stem (player engine, AI engines, 2D and 3D effects, music) and `master`, the real output bus after spatialization and the limiter. The speakers stay silent unless `-ApexAudioAudible` is given. When the window is not focused, add `"-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0"`. Works with `-nullrhi`. |
+| `-ApexAudioLog` | log every one-shot, engine voice start and stop, and every 2 s the voice counts, render cost and master peak |
+| `-ApexAudioMute` / `-ApexNoMusic` / `-ApexMusicVolume=<x>` | silence the device (capture still works) / no music / music level |
 | `-ApexMenuScreen=<main\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
 | `-ApexGarageCycle=<s>` | menu map, on the garage screen: step to the next car every few seconds |
 
@@ -120,6 +128,25 @@ again once the game is up (`r.setres`, which skips that fit), and logs `ApexDire
 it asked for. If the window still is not the right size, shots fall back to `HighResShot`. Adding `-ForceRes` to
 the command line skips the fit from the start. Perf numbers are only comparable at the same window size.
 
+### Video modes and the image lab
+
+The window always uses the display's real pixels, so the HUD and menus are drawn at native size. Settings > 3D RESOLUTION
+picks how the 3D view is made (`ApexVideo.cpp`): it is shaded at a fixed number of lines (Sharp: 1040), rebuilt to the
+window by the MetalFX temporal scaler (`ApexUpscaler.cpp`; Unreal's TSR is the fallback on Macs without it), and drops in
+5% steps toward a floor while the GPU misses 60 fps. The choice is saved in `GameUserSettings.ini` `[ApexVideo]`.
+
+| Flag / variable | Effect |
+|---|---|
+| `-ApexVideoMode=<0-3>` | Fast, Balanced, Sharp, Ultra for this run only |
+| `apex.Video.Set <mode> <quality> <fullscreen>` | what the settings menu does (0-3, 0-3, 0/1; -1 skips one), and logs what was really applied. It saves the choice: use a scratch file, `-GameUserSettingsINI=<abs path>` |
+| `apex.Video.DynamicRes` | 1; 0 pins the 3D resolution (use 0 for A/B runs) |
+| `apex.Video.MetalFX` | 1; 0 uses TSR |
+| `apex.Video.MotionBlur` | 0; the menu's MOTION BLUR switch sets 1 |
+| `-ApexImageLab=<file>` | image lab: same metre of road, same speed, fixed time step, one shot and one GPU time per settings variant. The file format is at the top of `ApexImageLab.h`. |
+
+`RHIGetGPUFrameCycles` (the `gpu` number in `ApexPerf` lines) does not include MetalFX's own command buffer, about 2.7 ms at
+2992x1870; the lab prints it as `upscaler`.
+
 ### Console variables
 
 Set them with `-ExecCmds="apex.World.Flights 0"` on the command line, or in the console. "Build" means the value
@@ -131,6 +158,9 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.Life` | 1 | 0 hides all world life (side traffic, flights, crowds, steam, rain, pooled lights) at runtime |
 | `apex.World.Traffic` | 1 | build: side-traffic density multiplier (0 = none) |
 | `apex.World.LightPool` | 24 | pooled unshadowed point lights that follow the best light anchors near the camera (8 at most by day) |
+| `apex.World.HarborScreens` | 1 | build: LED screens in the harbor towers' blank sign frames, on end walls and on tower faces. 0 leaves them out. |
+| `apex.World.Steam` | 1 | 0 hides the street steam plumes at runtime |
+| `apex.World.SteamDebug` | 0 | build, diagnostic: four test quads 12 m ahead of the camera (opaque card, plume coordinates turned and flat, the real plume) and a log of one vent |
 | `apex.World.Rain` | -1 | -1 auto (on with `-ApexRain` or when the game asks), 0 off, 1 on |
 | `apex.World.Flights` | 1 | build: traffic drones, airships, helicopters, balloons, birds, dust devils and the metro train. 0 skips them. |
 | `apex.World.DroneShow` | 1 | build: the harbor's night drone show over the bay. 0 skips it. |
@@ -262,6 +292,13 @@ headless (`-run=pythonscript -script=<file>`).
   `KitScreen`, `KitScreenAdd`) and an `MI_W_<group>__<slot>` for every slot of the facades, signage, rooftops,
   street and set-piece meshes. Wet surfaces follow `MPC_ApexWorld` Wetness and RainAmount; neon flickers and
   pulses with NeonPulse; LED screens play flipbooks chosen by the screen's own aspect.
+- `apex_wheel_materials.py` imports the spinning-wheel art of `Game/SourceArt/WheelSpin` to `/Game/NeonApex/Wheels` and
+  builds `M_Apex_WheelBlur`. The art is baked from each car's own wheel mesh by `scripts/bake_wheel_spin.py` (Blender;
+  re-run it when a wheel mesh changes): the round parts stay sharp, the spokes become a see-through disc smeared by the
+  angle turned during one exposure. `ApexWheelMotion` (C++) spins the wheels and picks the blur; it does not use motion
+  blur. `apex.Wheel.Blur 0` shows the modelled wheel at every speed.
+  It ends by running `apex_harbor_look.py`: street-level overrides for `environment_city` (parallax rooms in the
+  tower windows, shopfront rooms and blade words, wet sidewalk) and `MI_W_HarborGround`, the harbor's city floor.
 - `apex_road_detail_materials.py` builds `M_Apex_RoadDecal` (a DBuffer mesh-decal master, so road decals can be
   instanced) and one `MI_W_environment_road_detail__Decal_*` per decal atlas. Puddles follow Wetness.
 - `apex_car_materials.py` builds the car masters (paint with flakes and a clear coat, glass, chrome, carbon,

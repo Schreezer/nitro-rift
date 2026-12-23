@@ -9,6 +9,7 @@
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
 #include "ApexTypes.h"
+#include "ApexWheelMotion.h"
 #include "ApexSignage.h"
 #include "Algo/BinarySearch.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -306,7 +307,19 @@ void AApexWorldLife::InitCarTypes()
 			}
 			if (Wheel)
 			{
-				CT.WheelBatch = NewBatch(Wheel, nullptr, Group, true, 100000.f, TEXT("LifeCarWheel"));
+				// Side traffic always cruises, so its wheels are drawn turning: the baked spinning wheel (round parts plus a
+				// see-through swept rim, scripts/bake_wheel_spin.py) looks the same at every angle and needs no spin.
+				UStaticMesh* SpinRim = nullptr;
+				if (UStaticMesh* SpinBase = ApexWheelArt::Load(Wheel, SpinRim))
+				{
+					CT.WheelBatch = NewBatch(SpinBase, nullptr, Group, true, 100000.f, TEXT("LifeCarWheel"));
+					CT.RimBatch = NewBatch(SpinRim, nullptr, NAME_None, true, 15000.f, TEXT("LifeCarRim"));
+					ApexWheelArt::ShowFullySwept(Batches[CT.RimBatch].ISM);
+				}
+				else
+				{
+					CT.WheelBatch = NewBatch(Wheel, nullptr, Group, true, 100000.f, TEXT("LifeCarWheel"));
+				}
 				FVector Hubs[4];
 				const bool bHubs = bInfo && !Info.WheelHubs[0].IsNearlyZero() && !Info.WheelHubs[3].IsNearlyZero();
 				if (bHubs)
@@ -444,6 +457,7 @@ void AApexWorldLife::BuildTraffic()
 		L.BodyInst.Init(INDEX_NONE, Count);
 		L.CabinInst.Init(INDEX_NONE, Count);
 		L.WheelInst.Init(INDEX_NONE, Count);
+		L.RimInst.Init(INDEX_NONE, Count);
 		L.LightInst.Init(INDEX_NONE, Count);
 		L.LensHidden.Init(0, Count);
 
@@ -481,6 +495,14 @@ void AApexWorldLife::BuildTraffic()
 				for (int32 k = 1; k < 4; ++k)
 				{
 					AddInstance(CT.WheelBatch, FTransform::Identity);
+				}
+			}
+			if (CT.RimBatch != INDEX_NONE)
+			{
+				L.RimInst[c] = AddInstance(CT.RimBatch, FTransform::Identity);
+				for (int32 k = 1; k < 4; ++k)
+				{
+					AddInstance(CT.RimBatch, FTransform::Identity);
 				}
 			}
 			if (CT.bProcedural)
@@ -574,6 +596,7 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 					for (int32 k = 0; k < 4; ++k)
 					{
 						Batches[HT.WheelBatch].Xforms[L.WheelInst[c] + k] = Hidden;
+						if (L.RimInst[c] != INDEX_NONE) { Batches[HT.RimBatch].Xforms[L.RimInst[c] + k] = Hidden; }
 					}
 				}
 			}
@@ -612,6 +635,7 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 			for (int32 k = 0; k < 4; ++k)
 			{
 				W[L.WheelInst[c] + k] = CT.WheelLocal[k] * Car;
+				if (L.RimInst[c] != INDEX_NONE) { Batches[CT.RimBatch].Xforms[L.RimInst[c] + k] = CT.WheelLocal[k] * Car; }
 			}
 		}
 		if (LightBatch && L.LightInst[c] != INDEX_NONE)
@@ -1578,7 +1602,8 @@ void AApexWorldLife::BuildHeli()
 	Rotor.RateDegPerSec = FRotator(0.f, 1080.f, 0.f);
 	WorldAnchors.Rotators.Add(Rotor);
 
-	if (UMaterialInterface* BeamMat = SoftBeamMaterial(FLinearColor(1.f, 0.95f, 0.85f), 0.1f, 2.5f))
+	// Night only: in daylight the searchlight cone is a milky veil that follows the player's car and hides its shadow.
+	if (UMaterialInterface* BeamMat = bNight ? SoftBeamMaterial(FLinearColor(1.f, 0.95f, 0.85f), 0.1f, 2.5f) : nullptr)
 	{
 		// Pivot X aims at the player each tick; the cone (tip +Z, 100 cm, centred) lies along +X from the pivot.
 		HeliBeamPivot = NewPivot(HeliRoot, FTransform(FVector(150.f, 0.f, -100.f)), TEXT("LifeHeliBeam"), false);

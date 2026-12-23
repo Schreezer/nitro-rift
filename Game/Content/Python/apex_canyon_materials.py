@@ -61,6 +61,12 @@ WARNINGS = []
 ROCK = "M_Canyon_RockMaster"
 SAND = "M_Canyon_SandMaster"
 FOLIAGE = "M_Canyon_FoliageMaster"
+ROCK_FAR = "M_Canyon_RockFarMaster"
+TERRAIN = "M_Canyon_TerrainMaster"
+ROADSIDE = "environment_canyon_roadside"
+SOLAR = "environment_canyon_solar"
+KIT_MASKED = "M_Apex_KitSurfaceMasked"
+NEON = "M_Apex_Neon"
 KIT_SURFACE = "M_Apex_KitSurface"
 ROAD_DECAL = "M_Apex_RoadDecal"
 
@@ -181,6 +187,14 @@ float wsum = 0.0;
 }
 sbc /= max(wsum, 1e-4);
 var /= max(wsum, 1e-4);
+// The kit's raw palette (white, violet, red) reads as candy stripes at road scale: pull every band toward one sunburnt
+// sandstone hue, keeping most of its brightness step.
+float ul = dot(sbc, float3(0.2126, 0.7152, 0.0722));
+// The strata texture repeats every 12 m: give each repeat its own band contrast and brightness (the change falls on a band
+// edge, so it reads as another bed), else a 60 m butte is the same stripes five times over.
+float2 cyc = frac(sin(floor(zz) * float2(12.9898, 78.233) + 1.7) * float2(43758.55, 24634.63));
+sbc = lerp(sbc, UnifyColor * pow(max(ul, 1e-3) / 0.28, lerp(UnifyContrast, 0.22, cyc.x)), lerp(StrataUnify, 0.92, cyc.x));
+sbc *= lerp(0.84, 1.08, cyc.y);
 // Per-band roughness (materials.json strata table): rust, dark rust, cream, ochre, purple-grey, cream cap.
 float bz = fz * 12.0;
 float rough = bz < 3.0 ? 0.86 : (bz < 4.0 ? 0.80 : (bz < 7.0 ? 0.91 : (bz < 8.0 ? 0.84 : (bz < 11.0 ? 0.76 : 0.89))));
@@ -336,6 +350,151 @@ n = normalize(n + (Tw * dr.x + Bw * dr.y) * dk);
 return n;
 """
 
+# ----------------------------------------------------------------------------------------- HLSL: far rock
+
+# materials.json M_Canyon_Rock_Far: same warp / strata / varnish lookups as the near rock (bands meet exactly), one
+# detail projection, flat sand colour, no normal maps. rgb = albedo, a = roughness.
+ROCK_FAR_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float per = max(StrataPeriod, 1.0);
+float z0 = P.z + StrataOffsetZ;
+float wn = (Warp.Sample(WarpSampler, P.xy / StrataWarpTile).r - 0.5) * 2.0;
+float warp = wn * StrataWarp * smoothstep(0.0, 100.0, z0);
+float an = abs(N.z);
+float zz = (z0 + warp) / per;
+float zt = (z0 + warp * (1.0 - smoothstep(0.8, 0.97, an)) - 5.0 * sign(N.z)) / per;
+float fz = clamp(frac(zz), 0.0045, 0.9955);
+float ft = clamp(frac(zt), 0.0045, 0.9955);
+float tu = max(StrataTileU, 1.0);
+float2 cx = float2(P.y / tu, -zz);
+float2 cy = float2(P.x / tu, -zz);
+float2 gx0 = ddx(cx), gx1 = ddy(cx), gy0 = ddx(cy), gy1 = ddy(cy);
+float2 gz0 = float2(0.0, ddx(-zt)), gz1 = float2(0.0, ddy(-zt));
+float vtu = max(VarnishTileU, 1.0);
+float2 vx = float2((P.y + wn * VarnishOffset) / vtu, -zz);
+float2 vy = float2((P.x + wn * VarnishOffset) / vtu, -zz);
+float2 hx0 = ddx(vx), hx1 = ddy(vx), hy0 = ddx(vy), hy1 = ddy(vy);
+float3 w = N * N;
+w /= max(w.x + w.y + w.z, 1e-5);
+float3 sbc = float3(0.0, 0.0, 0.0);
+float var = 0.0;
+float ws = 0.0;
+[branch] if (w.x > 0.03)
+{
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, 1.0 - fz), gx0, gx1).rgb * w.x;
+    var += Varnish.SampleGrad(VarnishSampler, float2(vx.x, 1.0 - fz), hx0, hx1).r * w.x;
+    ws += w.x;
+}
+[branch] if (w.y > 0.03)
+{
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, 1.0 - fz), gy0, gy1).rgb * w.y;
+    var += Varnish.SampleGrad(VarnishSampler, float2(vy.x, 1.0 - fz), hy0, hy1).r * w.y;
+    ws += w.y;
+}
+[branch] if (w.z > 0.03)
+{
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(StrataTopU, 1.0 - ft), gz0, gz1).rgb * w.z;
+    ws += w.z;
+}
+sbc /= max(ws, 1e-4);
+var /= max(ws, 1e-4);
+// The kit's raw palette (white, violet, red) reads as candy stripes at road scale: pull every band toward one sunburnt
+// sandstone hue, keeping most of its brightness step.
+float ul = dot(sbc, float3(0.2126, 0.7152, 0.0722));
+// The strata texture repeats every 12 m: give each repeat its own band contrast and brightness (the change falls on a band
+// edge, so it reads as another bed), else a 60 m butte is the same stripes five times over.
+float2 cyc = frac(sin(floor(zz) * float2(12.9898, 78.233) + 1.7) * float2(43758.55, 24634.63));
+sbc = lerp(sbc, UnifyColor * pow(max(ul, 1e-3) / 0.28, lerp(UnifyContrast, 0.22, cyc.x)), lerp(StrataUnify, 0.92, cyc.x));
+sbc *= lerp(0.84, 1.08, cyc.y);
+float2 ud = an > 0.7 ? P.xy : (abs(N.x) > abs(N.y) ? float2(P.y, -P.z) : float2(P.x, -P.z));
+float3 dbc = DetailBC.SampleLevel(DetailBCSampler, ud / DetailTile, 3.0).rgb;
+float lum = dot(dbc, float3(0.2126, 0.7152, 0.0722));
+float3 alb = sbc * (1.0 + (lum / max(DetailLumMean, 1e-3) - 1.0) * DetailAlbedoStrength);
+float m = BlendM.Sample(BlendMSampler, float2(P.x + P.y, P.z + P.y) / MacroTile).g;
+alb *= 1.0 + (m - 0.5) * 2.0 * MacroStrength;
+float v = saturate(var * (1.0 - smoothstep(0.45, 0.8, an)) * VC.r * VarnishStrength);
+alb = lerp(alb, lerp(VarnishColor, alb * VarnishDarken, 0.35), v);
+float bz = fz * 12.0;
+float rough = bz < 3.0 ? 0.86 : (bz < 4.0 ? 0.80 : (bz < 7.0 ? 0.91 : (bz < 8.0 ? 0.84 : (bz < 11.0 ? 0.76 : 0.89))));
+rough = lerp(rough, 0.58, v);
+float s = smoothstep(0.68, 0.92, N.z) * smoothstep(0.55, 0.75, N.z) * VC.g * SandAmount;
+alb = lerp(alb, SandFarColor, s);
+rough = lerp(rough, 0.93, s);
+alb = lerp(dot(alb, float3(0.2126, 0.7152, 0.0722)).xxx, alb, Saturation);
+return float4(max(alb * Tint, 0.0), saturate(rough));
+"""
+
+# ----------------------------------------------------------------------------------------- HLSL: terrain
+
+# The canyon terrain grid and ground ring (procedural meshes, no useful UVs, world Z = height). Three layers: rippled
+# wind sand, gravelly hardpan (rock detail texture tinted dusty red) in noise patches and along the road shoulder
+# (vertex alpha = 1 at the road), and the kit's world strata on steep ground (ravine walls, road cuts, embankments).
+# rgb = albedo, a = roughness.
+TERRAIN_COLOR_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float a = radians(8.0);
+float2 u1 = P.xy / SandTile;
+float2 u2 = float2(P.x * cos(a) - P.y * sin(a), P.x * sin(a) + P.y * cos(a)) / SandTile + float2(0.37, 0.61);
+float3 b13 = BlendM.Sample(BlendMSampler, P.xy / 1300.0).rgb;
+float3 b57 = BlendM.Sample(BlendMSampler, P.yx / 5700.0 + 0.31).rgb;
+float3 b310 = BlendM.Sample(BlendMSampler, P.xy / 31000.0 + 0.17).rgb;
+float bomb = smoothstep(0.3, 0.7, b13.b);
+float3 sand = lerp(SandBC.Sample(SandBCSampler, u1).rgb, SandBC.Sample(SandBCSampler, u2).rgb, bomb) * SandTint;
+sand *= 1.0 + (b57.g - 0.5) * 0.5 + (b310.g - 0.5) * 0.55;
+float3 dt = DetailBC.Sample(DetailBCSampler, P.xy / GravelTile).rgb;
+float dl = dot(dt, float3(0.2126, 0.7152, 0.0722)) / 0.2902;
+float3 grav = GravelTint * (0.25 + 0.75 * dl) * (1.0 + (b57.r - 0.5) * 0.4);
+float g = smoothstep(0.46, 0.62, b57.b * 0.55 + b310.r * 0.45 + (dl - 1.0) * 0.08 + VC.a * ShoulderGravel + (b13.r - 0.5) * 0.25);
+float3 alb = lerp(sand, grav, g * GravelAmount);
+float rough = lerp(0.9, 0.95, g);
+float steep = 1.0 - smoothstep(StrataNzMin, StrataNzMax, N.z + (b13.r - 0.5) * 0.10);
+float zz = P.z / 1200.0;
+float2 cx = float2(P.y / 4200.0, -zz), cy = float2(P.x / 4200.0, -zz);
+float2 g0 = ddx(cx), g1 = ddy(cx), g2 = ddx(cy), g3 = ddy(cy);
+[branch] if (steep > 0.01)
+{
+    float2 w = N.xy * N.xy + 1e-4;
+    w /= w.x + w.y;
+    float fz = 1.0 - clamp(frac(zz), 0.0045, 0.9955);
+    float3 st = StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, fz), g0, g1).rgb * w.x
+              + StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, fz), g2, g3).rgb * w.y;
+    // The kit's raw palette (white, violet, red) reads as candy stripes at road scale: pull every band toward one sunburnt
+    // sandstone hue, keeping most of its brightness step.
+    float ul = dot(st, float3(0.2126, 0.7152, 0.0722));
+    float2 cyc = frac(sin(floor(zz) * float2(12.9898, 78.233) + 1.7) * float2(43758.55, 24634.63));   // see the rock master
+    st = lerp(st, UnifyColor * pow(max(ul, 1e-3) / 0.28, lerp(UnifyContrast, 0.22, cyc.x)), lerp(StrataUnify, 0.92, cyc.x));
+    st *= lerp(0.84, 1.08, cyc.y);
+    st *= 0.6 + 0.4 * dl;
+    alb = lerp(alb, st, steep);
+    rough = lerp(rough, 0.86, steep);
+}
+return float4(max(alb * Tint, 0.0), rough);
+"""
+
+TERRAIN_NORMAL_HLSL = r"""
+float3 N = normalize(Nws);
+float3 P = WP;
+float a = radians(8.0);
+float ca = cos(a), sa = sin(a);
+float2 u1 = P.xy / SandTile;
+float2 u2 = float2(P.x * ca - P.y * sa, P.x * sa + P.y * ca) / SandTile + float2(0.37, 0.61);
+float bomb = smoothstep(0.3, 0.7, BlendM.Sample(BlendMSampler, P.xy / 1300.0).b);
+float2 t1 = SandN.Sample(SandNSampler, u1).xy * 2.0 - 1.0;
+float2 t2 = SandN.Sample(SandNSampler, u2).xy * 2.0 - 1.0;
+float2 ts = lerp(t1, float2(t2.x * ca + t2.y * sa, t2.y * ca - t2.x * sa), bomb) * SandNormalStrength;
+float2 tg = (DetailN.Sample(DetailNSampler, P.xy / GravelTile).xy * 2.0 - 1.0) * GravelNormalStrength;
+// Undulation the 10 m grid cannot carry: a cheap slope from the 57 m noise breaks the flat plane at grazing sun.
+float2 bu = P.yx / 5700.0 + 0.31;
+float h0 = BlendM.Sample(BlendMSampler, bu).g;
+float hx = BlendM.Sample(BlendMSampler, bu + float2(0.0, 0.012)).g;
+float hy = BlendM.Sample(BlendMSampler, bu + float2(0.012, 0.0)).g;
+float2 und = float2(h0 - hx, h0 - hy) * UndulationStrength;
+float g = saturate(VC.a * 0.8 + 0.35);
+return normalize(N + float3(lerp(ts, tg, g) + und, 0.0));
+"""
+
 # ----------------------------------------------------------------------------------------- HLSL: foliage
 
 FOL_BASE_HLSL = "return BC.rgb * lerp(float3(1.0, 1.0, 1.0), Tint, TintAmount);"
@@ -448,10 +607,11 @@ def build_rock(ctx, mat, w):
         ("FlatMax", w.scalar("StrataTopFlatNzMax", 0.97)), ("TopBias", w.scalar("StrataTopBias", 5.0)),
         p(w, "DetailAlbedoStrength", 0.55), ("DetailLumMean", lummean), p(w, "RoughnessOffset", 0.0),
         p(w, "MacroTile", 4800.0), p(w, "MacroStrength", 0.12), p(w, "VarnishStrength", 0.9),
-        ("VarnishColor", w.vector("VarnishColor", (0x2B / 255.0, 0x1B / 255.0, 0x15 / 255.0))),
+        ("VarnishColor", w.vector("VarnishColor", "#2B1B15")),
         p(w, "VarnishDarken", 0.25), p(w, "VarnishRoughness", 0.58),
         ("SandTile", sand_tile), ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot),
         ("SandBombScale", bomb_scale), ("SandTint", w.vector("SandTint", (1.0, 1.0, 1.0))),
+        p(w, "StrataUnify", 0.5), p(w, "UnifyContrast", 0.62), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
         p(w, "SandRoughness", 0.9), ("Tint", w.vector("Tint", (1.0, 1.0, 1.0))), p(w, "Saturation", 1.0)], 4, col=1)
     normal = w.custom("CanyonRockNormal", ROCK_NORMAL_HLSL, [
         ("WP", wp), ("Nws", nws), ("T", terms), ("DetailN", t_dn), ("SandN", t_sandn), ("BlendM", t_blend),
@@ -532,8 +692,67 @@ def build_foliage(ctx, mat, w):
     w.out(wpo, "MP_WORLD_POSITION_OFFSET")
 
 
-MASTERS = ((ROCK, build_rock), (SAND, build_sand), (FOLIAGE, build_foliage))
-REUSED = (KIT_SURFACE, ROAD_DECAL)
+def build_rock_far(ctx, mat, w):
+    AWM.configure_world(mat, blend="opaque", shading="lit", nanite=True)
+    world_space_normal(mat)
+    color = w.custom("CanyonRockFar", ROCK_FAR_HLSL, [
+        ("WP", w.wp()), ("Nws", w.vnormal()), ("VC", w.vcolor()),
+        ("Warp", tex_object(w, "StrataWarp_M", ("T_Canyon_StrataWarp_M",), ENGINE_GREY)),
+        ("StrataBC", tex_object(w, "StrataBC", ("T_Canyon_Strata_BC",), ENGINE_WHITE)),
+        ("Varnish", tex_object(w, "VarnishM", ("T_Canyon_Varnish_M",), ENGINE_GREY)),
+        ("DetailBC", tex_object(w, "DetailBC", ("T_Canyon_RockDetail_BC",), ENGINE_WHITE)),
+        ("BlendM", tex_object(w, "BlendM", ("T_Canyon_SandRock_Blend_M",), ENGINE_GREY)),
+        p(w, "StrataOffsetZ", 0.0), p(w, "StrataPeriod", 1200.0), p(w, "StrataTileU", 4200.0),
+        p(w, "StrataTopU", 0.2777), p(w, "StrataWarp", 35.0), p(w, "StrataWarpTile", 4800.0),
+        p(w, "VarnishTileU", 3400.0), p(w, "VarnishOffset", 150.0), p(w, "VarnishStrength", 0.9),
+        ("VarnishColor", w.vector("VarnishColor", "#2B1B15")),
+        p(w, "VarnishDarken", 0.25), p(w, "DetailTile", 400.0), p(w, "DetailLumMean", 0.2902),
+        p(w, "DetailAlbedoStrength", 0.33), p(w, "MacroTile", 4800.0), p(w, "MacroStrength", 0.12),
+        p(w, "StrataUnify", 0.5), p(w, "UnifyContrast", 0.62), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "SandAmount", 1.0), ("SandFarColor", w.vector("SandFarColor", "#C99A6A")),
+        ("Tint", w.vector("Tint", (1.0, 1.0, 1.0))), p(w, "Saturation", 1.0)], 4, col=1)
+    rgb, rough = split_rgb_a(w, color)
+    w.out(rgb, "MP_BASE_COLOR")
+    w.out(rough, "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.35), "MP_SPECULAR")
+    w.out(w.custom("CanyonRockFarN", "return normalize(Nws);", [("Nws", w.vnormal())], 3, col=1), "MP_NORMAL")
+
+
+def build_terrain(ctx, mat, w):
+    AWM.configure_world(mat, blend="opaque", shading="lit", nanite=False)
+    world_space_normal(mat)
+    wp, nws, vc = w.wp(), w.vnormal(), w.vcolor()
+    # The colour node's output is a float3, so ask for RGBA explicitly (alpha = road proximity).
+    vca = w.custom("TerrainVC", "return float4(C, A);", [("C", vc), ("A", (vc, "A"))], 4, col=5)
+    t_blend = tex_object(w, "BlendM", ("T_Canyon_SandRock_Blend_M",), ENGINE_GREY)
+    sand_tile = w.scalar("SandTile", 400.0)
+    grav_tile = w.scalar("GravelTile", 330.0)
+    color = w.custom("CanyonTerrainColor", TERRAIN_COLOR_HLSL, [
+        ("WP", wp), ("Nws", nws), ("VC", vca), ("BlendM", t_blend),
+        ("SandBC", tex_object(w, "SandBC", ("T_Canyon_Sand_BC",), ENGINE_WHITE)),
+        ("DetailBC", tex_object(w, "DetailBC", ("T_Canyon_RockDetail_BC",), ENGINE_WHITE)),
+        ("StrataBC", tex_object(w, "StrataBC", ("T_Canyon_Strata_BC",), ENGINE_WHITE)),
+        ("SandTile", sand_tile), ("GravelTile", grav_tile),
+        ("SandTint", w.vector("SandTint", (1.0, 1.0, 1.0))), ("GravelTint", w.vector("GravelTint", (0.6, 0.45, 0.36))),
+        p(w, "StrataUnify", 0.5), p(w, "UnifyContrast", 0.62), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "GravelAmount", 0.85), p(w, "ShoulderGravel", 0.22), p(w, "StrataNzMin", 0.80), p(w, "StrataNzMax", 0.90),
+        ("Tint", w.vector("Tint", (1.0, 1.0, 1.0)))], 4, col=1)
+    normal = w.custom("CanyonTerrainNormal", TERRAIN_NORMAL_HLSL, [
+        ("WP", wp), ("Nws", nws), ("VC", vca), ("BlendM", t_blend),
+        ("SandN", tex_object(w, "SandN", ("T_Canyon_Sand_N",), ENGINE_FLAT_N)),
+        ("DetailN", tex_object(w, "DetailN", ("T_Canyon_RockDetail_N",), ENGINE_FLAT_N)),
+        ("SandTile", sand_tile), ("GravelTile", grav_tile), p(w, "SandNormalStrength", 0.8),
+        p(w, "GravelNormalStrength", 1.0), p(w, "UndulationStrength", 0.8)], 3, col=1)
+    rgb, rough = split_rgb_a(w, color)
+    w.out(rgb, "MP_BASE_COLOR")
+    w.out(rough, "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.25), "MP_SPECULAR")
+    w.out(normal, "MP_NORMAL")
+
+
+MASTERS = ((ROCK, build_rock), (ROCK_FAR, build_rock_far), (SAND, build_sand), (TERRAIN, build_terrain),
+           (FOLIAGE, build_foliage))
+REUSED = (KIT_SURFACE, KIT_MASKED, NEON, ROAD_DECAL)
 
 
 def register_existing_master(ctx, name):
@@ -573,17 +792,42 @@ ROCK_TEX = {"StrataBC": "T_Canyon_Strata_BC", "VarnishM": "T_Canyon_Varnish_M", 
 SAND_TEX = {"SandBC": "T_Canyon_Sand_BC", "SandN": "T_Canyon_Sand_N", "BlendM": "T_Canyon_SandRock_Blend_M"}
 
 
-def kit_surface(name, bc, n, orm, rough=1.0, color=(1.0, 1.0, 1.0), normal=1.0, req=None):
-    s = {"UVScale": 1.0, "BaseTexAmount": 1.0, "ORMAmount": 1.0, "Roughness": rough, "Metallic": 0.0,
-         "MetallicScale": 0.0, "AOAmount": 1.0, "Specular": 0.4, "EmissiveStrength": 0.0, "NeonResponse": 0.0,
-         "WetAmount": 0.0, "StreakAmount": 0.0, "MacroVariation": 0.0, "GrimeAmount": 0.0, "NormalStrength": normal,
-         "NormalUVScale": 1.0}
-    return AWM.mi(name, KIT_SURFACE, s, {"Color": color}, {"KitBC": bc, "KitN": n, "KitORM": orm}, {"UseKitE": False},
-                  req)
+def kit_surface(name, bc=None, n=None, orm=None, rough=1.0, color=(1.0, 1.0, 1.0), normal=1.0, req=None, metal=0.0,
+                metal_scale=0.0, e=None, emis=0.0, masked=False, clip=0.4, spec=0.4, macro=0.0):
+    """City-kit surface MI without its city extras (no wetness, streaks or grime in the desert)."""
+    s = {"UVScale": 1.0, "BaseTexAmount": 1.0 if bc else 0.0, "ORMAmount": 1.0 if orm else 0.0, "Roughness": rough,
+         "Metallic": metal, "MetallicScale": metal_scale, "AOAmount": 1.0, "Specular": spec, "EmissiveStrength": emis,
+         "NeonResponse": 0.0, "WetAmount": 0.0, "StreakAmount": 0.0, "MacroVariation": macro, "GrimeAmount": 0.0}
+    t = {}
+    if bc:
+        t["KitBC"] = bc
+    if orm:
+        t["KitORM"] = orm
+    if e:
+        t["KitE"] = e
+    if masked:
+        s.update({"AlphaClip": clip, "MaskFromEmissive": 0.0, "SubsurfaceAmount": 0.0, "Opacity": 1.0})
+    else:
+        s.update({"NormalStrength": normal if n else 0.0, "NormalUVScale": 1.0})
+        if n:
+            t["KitN"] = n
+    return AWM.mi(name, KIT_MASKED if masked else KIT_SURFACE, s, {"Color": color}, t, {"UseKitE": bool(e)}, req)
+
+
+def tset(base, *parts):
+    """("T_Canyon_X_BC", "T_Canyon_X_N", "T_Canyon_X_ORM") for kit_surface(*tset("X"))."""
+    return tuple("T_Canyon_{}_{}".format(base, k) for k in (parts or ("BC", "N", "ORM")))
 
 
 # Textures of canyon groups still pending review (ground): a fallback for them is expected, not a warning.
 PENDING_GROUP_TEXTURES = ("T_Canyon_DuneRipple_N", "T_Canyon_DecalSand_BC", "T_Canyon_DecalMud_BC")
+FAR_TEX = {k: ROCK_TEX[k] for k in ("StrataBC", "VarnishM", "StrataWarp_M", "DetailBC", "BlendM")}
+TERRAIN_TEX = {"StrataBC": "T_Canyon_Strata_BC", "DetailBC": "T_Canyon_RockDetail_BC", "DetailN": "T_Canyon_RockDetail_N",
+               "BlendM": "T_Canyon_SandRock_Blend_M", "SandBC": "T_Canyon_Sand_BC", "SandN": "T_Canyon_Sand_N"}
+
+
+# cliffs MANIFEST suggests 1.8 / 0.08 for its previews; softened, the walls went near-black in the shade.
+CLIFF_VARNISH = {"VarnishStrength": 1.25, "VarnishDarken": 0.18}
 
 
 def mi_specs():
@@ -591,15 +835,18 @@ def mi_specs():
     specs = [
         m("MI_W_Canyon_Rock", ROCK, {}, None, dict(ROCK_TEX)),
         # cliffs MANIFEST: "Previews use VarnishStrength 1.8 / VarnishDarken 0.08 ... suggested for the cliff MI in UE".
-        m(AWM.slot_mi_name("M_Canyon_Rock", CLIFFS), ROCK, {"VarnishStrength": 1.8, "VarnishDarken": 0.08}, None,
+        m(AWM.slot_mi_name("M_Canyon_Rock", CLIFFS), ROCK, dict(CLIFF_VARNISH), None,
           dict(ROCK_TEX)),
         # Close-up trim (README): same strata colour, full detail, stronger normal, no sand, varnish 0.5.
         m("MI_W_Canyon_RockDetail", ROCK, {"DetailAlbedoStrength": 0.9, "DetailNormalStrength": 1.5, "VarnishStrength": 0.5,
                                            "SandAmount": 0.0}, None, dict(ROCK_TEX)),
-        # Far horizon band (C++ sets it on far instances): flatter detail, no sand.
-        m("MI_W_Canyon_RockFar", ROCK, {"DetailAlbedoStrength": 0.3, "DetailNormalStrength": 0.4, "SandAmount": 0.0,
-                                        "MacroStrength": 0.18, "VarnishStrength": 1.2,
-                                        "Saturation": 0.72}, None, dict(ROCK_TEX)),
+        # Distance variant (materials.json M_Canyon_Rock_Far): bound to LOD2+ of the cliffs, mesas and formations
+        # (apex_bind_slots.py) and set by the C++ placement on far instances.
+        m("MI_W_Canyon_Rock_Far", ROCK_FAR, {}, None, dict(FAR_TEX)),
+        m(AWM.slot_mi_name("M_Canyon_Rock_Far", CLIFFS), ROCK_FAR, dict(CLIFF_VARNISH), None, dict(FAR_TEX)),
+        m("MI_W_Canyon_RockFar", ROCK_FAR, {"MacroStrength": 0.18}, None, dict(FAR_TEX)),
+        # Terrain grid + ground ring (AApexScenery::CreateMaterials).
+        m("MI_W_Canyon_Terrain", TERRAIN, {}, None, dict(TERRAIN_TEX)),
         m("MI_W_Canyon_Sand", SAND, {}, None, dict(SAND_TEX)),
         m(AWM.slot_mi_name("M_Canyon_Sand", GROUND), SAND, {"DuneNormalStrength": 0.55}, None,
           dict(SAND_TEX, DuneN="T_Canyon_DuneRipple_N")),
@@ -613,6 +860,35 @@ def mi_specs():
         m("MI_W_Canyon_DecalMud", ROAD_DECAL, {"Opacity": 1.0, "RoughnessScale": 1.0}, None,
           {"DecalBC": "T_Canyon_DecalMud_BC", "DecalN": "T_Canyon_DecalMud_N", "DecalORM": "T_Canyon_DecalMud_ORM"},
           None, "tex:T_Canyon_DecalMud_BC"),
+    ]
+    n = AWM.slot_mi_name
+    # ---- roadside kit
+    specs += [
+        kit_surface(n("M_Canyon_RustSteel", ROADSIDE), *tset("RustSteel"), metal_scale=1.0, req=ROADSIDE),
+        kit_surface(n("M_Canyon_Concrete", ROADSIDE), *tset("Concrete"), req=ROADSIDE),
+        kit_surface(n("M_Canyon_Timber", ROADSIDE), *tset("Timber"), req=ROADSIDE),
+        kit_surface(n("M_Canyon_SignFace", ROADSIDE), *tset("SignAtlas"), metal_scale=1.0, req=ROADSIDE),
+        kit_surface(n("M_Canyon_Netting", ROADSIDE), "T_Canyon_Netting_BC", None, "T_Canyon_Netting_ORM", metal_scale=1.0,
+                    masked=True, clip=0.33, req=ROADSIDE),
+    ]
+    # ---- solar farm. The reused slots get their own dry versions: the track kit's are tuned for the wet harbor.
+    specs += [
+        kit_surface(n("M_Canyon_SolarGlow", SOLAR), *tset("SolarGlow"), e="T_Canyon_SolarGlow_E", emis=60.0, req=SOLAR),
+        kit_surface(n("M_Canyon_Mirror", SOLAR), *tset("Mirror"), metal_scale=1.0, spec=0.5, req=SOLAR),
+        kit_surface(n("M_Canyon_SolarPanel", SOLAR), *tset("SolarPanel"), metal_scale=1.0, spec=0.5, req=SOLAR),
+        kit_surface(n("M_Canyon_SolarCladding", SOLAR), *tset("SolarCladding"), metal_scale=0.6, macro=0.3, req=SOLAR),
+        kit_surface(n("M_Canyon_Insulator", SOLAR), *tset("Insulator"), req=SOLAR),
+        kit_surface(n("M_Canyon_ChainLink", SOLAR), "T_Canyon_ChainLink_BC", None, "T_Canyon_ChainLink_ORM", metal_scale=1.0,
+                    masked=True, clip=0.4, req=SOLAR),
+        kit_surface(n("M_Concrete", SOLAR), "T_Canyon_Concrete_BC", "T_Canyon_Concrete_N", "T_Canyon_Concrete_ORM",
+                    macro=0.35, req=SOLAR),
+        kit_surface(n("M_ConcreteDark", SOLAR), "T_Canyon_Concrete_BC", "T_Canyon_Concrete_N", "T_Canyon_Concrete_ORM",
+                    color=(0.55, 0.52, 0.5), macro=0.35, req=SOLAR),
+        kit_surface(n("M_SteelGalv", SOLAR), color=(0.42, 0.42, 0.42), rough=0.5, metal=0.8, req=SOLAR),
+        kit_surface(n("M_SteelMid", SOLAR), color=(0.2, 0.2, 0.21), rough=0.5, metal=0.7, req=SOLAR),
+        kit_surface(n("M_SteelDark", SOLAR), color=(0.07, 0.07, 0.075), rough=0.55, metal=0.5, req=SOLAR),
+        AWM.mi(n("M_Roof_AviationLight", SOLAR), NEON, {"EmissiveStrength": 60.0, "BlinkHz": 0.7, "BlinkDuty": 0.5,
+                                                         "BlinkLow": 0.05}, {"Color": (1.0, 0.03, 0.01)}, None, None, SOLAR),
     ]
     return specs
 

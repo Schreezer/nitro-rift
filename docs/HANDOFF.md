@@ -1,5 +1,11 @@
 # NITRO RIFT handoff (2026-12-16, 10:15 IST)
 
+> **Update 2026-12-23: work has resumed (round 6).** Chirag wants a result that would impress a professional. **Read
+> [REFERENCE.md](REFERENCE.md) before building or reviewing anything visual, and score against it.** It has the photo study, the
+> Asphalt 8/9 craft study and the 12-point scorecard. For flicker and motion, capture consecutive frames with
+> `-ApexSeqAt=<metres,..>` (see README) and look at neighbouring frames, not only stills. The sections below are the state at
+> the 16 December stop.
+
 All agent work stopped at 10:12 IST for the hard stop. The editor build compiles cleanly (`scripts/build_editor.sh`, Result: Succeeded at 10:13). Everything is committed locally. Nothing has been pushed.
 
 ## Where things stand

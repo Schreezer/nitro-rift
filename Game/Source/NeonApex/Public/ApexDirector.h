@@ -7,6 +7,9 @@
 //   -ApexLaps=<n>            lap override
 //   -ApexNoTraffic           no race traffic cars
 //   -ApexShotEvery=<sec>     take a screenshot every N seconds (Saved/Screenshots/...)
+//   -ApexSeqAt=<m,m,..>      race: when the player passes these lap distances (metres), save -ApexSeqFrames=<n> (default 60)
+//                            consecutive frames on a fixed -ApexSeqFps=<f> (default 60) step, for flicker / motion checks.
+//   -ApexSeqTime=<s,s,..>    the same, triggered by seconds since the race map loaded
 //   -ApexShotPrefix=<name>   screenshot filename prefix (default "apex")
 //   -ApexShotRes=<W>x<H>     screenshot size (e.g. 2560x1440). Default: -ResX/-ResY. When the window is not that size
 //                            the shot goes through HighResShot, which renders the view at exactly W x H.
@@ -20,6 +23,10 @@
 //                            cvar the apply line set to its previous value). Slots of 3 s alternate
 //                            baseline, variant 1, baseline, variant 2, ... and each variant's GPU / frame delta
 //                            against the two baseline slots around it is logged ("ApexPerfSweep:")
+//   -ApexPerfAB=<file>       with -ApexPerfLog: the same file, compared a few frames at a time in A-B-B-A groups
+//                            (optional 4th field: frames per block, default 12; use 40 for Lumen, lights and anything
+//                            that rebuilds components). The summary logs "ApexPerfAB: RESULT" with 95% intervals. Trust
+//                            a line only when its interval excludes 0 and [null] reads within 0.1 ms.
 //   -ApexBeautyShots         race: fly a fixed list of cameras (defined from track points, so before/after
 //                            shots match), screenshot each without HUD, then quit
 //   -ApexBeautyOnly=a,b      beauty run: shoot only the named cameras
@@ -70,6 +77,20 @@ private:
 
 	void TryAttachAutoplay();
 
+	// Consecutive-frame capture (-ApexSeqAt / -ApexSeqTime): every rendered frame is saved while the game runs on a fixed step
+	struct FSequence { bool bMetres = true; float At = 0.f; bool bDone = false; };
+	TArray<FSequence> Sequences;
+	int32 SeqFrames = 60;
+	float SeqFps = 60.f;
+	int32 SeqActive = INDEX_NONE;
+	int32 SeqFrame = 0;
+	int32 SeqSkip = 0;
+	float SeqLastMetres = -1.f;
+	float SeqSavedMinDt = 0.0005f, SeqSavedMaxDt = 0.4f;
+	void LoadSequences();
+	void SetSequenceStep(bool bOn);
+	void TickSequences();
+
 	// Beauty shots
 	bool bBeauty = false;
 	bool bBeautyDone = false;
@@ -106,23 +127,33 @@ private:
 	float PerfWindowStartM = -1.f;
 	bool bPerfStarted = false;
 	bool bPerfSummaryLogged = false;
+	TArray<float> PerfAllGpuMs;                  // GPU + upscaler, whole run
+	float PerfIgnoreUntil = 0.f;                 // no samples while a dump or a screenshot is in flight
 	void TickPerf(float RealDt);
 	void LogPerfSummary();
 	/** Player car's distance along the main loop in metres, or -1. */
 	float PlayerLapMetres() const;
 
 	// Perf sweep (-ApexPerfSweep)
-	struct FSweepVariant { FString Label; TArray<FString> Apply; TArray<FString> Undo; };
+	struct FSweepVariant { FString Label; TArray<FString> Apply; TArray<FString> Undo; int32 BlockFrames = 12; int32 Rejected = 0; TArray<float> Diff[4]; TArray<float> BaseGpu; };
 	TArray<FString> SweepAutoUndo;              // "cvar value" lines that restore what an empty-undo variant changed
 	TArray<FSweepVariant> SweepVariants;
 	int32 SweepSlot = -1;                         // even = baseline, odd = variant (SweepSlot / 2) % Num
 	float SweepSlotTime = 0.f;
-	double SweepGpuSum = 0.0, SweepFrameSum = 0.0;
-	int32 SweepSamples = 0;
+	TArray<float> SweepGpu, SweepFrame;
 	float SweepPrevBaseGpu = -1.f, SweepPrevBaseFrame = -1.f;
 	int32 SweepPendingVariant = -1;              // variant waiting for the next baseline slot
 	float SweepPendingGpu = 0.f, SweepPendingFrame = 0.f, SweepPendingM = 0.f;
 	void LoadSweep();
 	void TickSweep(float RealDt);
+
+	// Interleaved A/B (-ApexPerfAB): same variants, a few frames at a time
+	bool bPerfAB = false;
+	int32 ABLine = 0, ABBlock = 0, ABFrame = 0;
+	TArray<float> ABSamples[4];                  // gpu, frame, rhi thread, game thread
+	float ABBlockGpu[4] = { 0.f, 0.f, 0.f, 0.f };
+	TArray<float> ABValue;                       // [side * 4 + metric], mean of the side's two blocks
+	void TickPerfAB(float RealDt, float GpuTotalMs);
+	void LogPerfAB();
 	void RunCommands(const TArray<FString>& Cmds);
 };

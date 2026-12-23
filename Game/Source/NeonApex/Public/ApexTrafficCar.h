@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "ApexCarGround.h"
 #include "ApexTrafficCar.generated.h"
 
 class UBoxComponent;
@@ -29,6 +30,7 @@ public:
 	AApexTrafficCar();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	/** Kinematic velocity while cruising (so near-miss relative speed works), physics velocity once smashed. */
 	virtual FVector GetVelocity() const override;
@@ -84,6 +86,11 @@ private:
 	void SetLightsOn(bool bOn);
 	void RestoreCollision();
 	FTransform ComputeTrackTransform() const;
+	/** Imported body + wheels (assets-src props, the same kit the side traffic uses). False = keep the engine-cube car. */
+	bool ApplyImportedLook(const FLinearColor& Paint);
+	void SetImportedWrecked(bool bWrecked);
+	void PlaceWheels(float Dt);
+	void UpdateGround();
 
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Chassis;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Cabin;     // greenhouse (sedan) / window band (van) / cab (truck)
@@ -94,6 +101,20 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> TailLightR;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> HeadLightL;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> HeadLightR;
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> ImportBody;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ImportWheels;
+	UPROPERTY() TObjectPtr<UStaticMesh> ImportMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> ImportWreckMesh;
+	UPROPERTY() FApexCarGroundDecal GroundDecal;
+	FVector ImportHubs[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
+	FVector WreckHubs[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
+	float ImportWheelRadius = 33.f;
+	bool bImported = false;
+	bool bNight = true;
+	FName ImportName;
+	UPROPERTY() TObjectPtr<class UApexWheelMotionComponent> WheelMotion;
+	FQuat WheelHubRot[4] = { FQuat::Identity, FQuat::Identity, FQuat::Identity, FQuat::Identity };
 
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PaintMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CargoMID;

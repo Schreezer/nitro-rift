@@ -6,21 +6,71 @@
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
 #include "ApexTypes.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
 #include "UObject/UObjectGlobals.h"
+#include "UObject/UObjectIterator.h"
 
 namespace ApexCanyonKitImpl
 {
+	/** apex.Canyon.Show 0|1 [name filter]: hides / shows the desert kit's meshes, for GPU cost A/B (-ApexPerfSweep). */
+	static FAutoConsoleCommandWithWorldAndArgs CmdCanyonShow(
+		TEXT("apex.Canyon.Show"),
+		TEXT("0/1 [filter]: hide or show the Solar Canyon kit's meshes (only those whose path contains the filter)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+		{
+			const bool bShow = Args.Num() == 0 || Args[0] != TEXT("0");
+			for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+			{
+				if (It->GetWorld() != World || !It->GetStaticMesh())
+				{
+					continue;
+				}
+				const FString Path = It->GetStaticMesh()->GetPathName();
+				if (Path.Contains(TEXT("/environment/canyon/")) && !Path.Contains(TEXT("/sky/")) && !Path.Contains(TEXT("SkyDome")) && (Args.Num() < 2 || Path.Contains(Args[1])))
+				{
+					It->SetVisibility(bShow);
+				}
+			}
+		}));
+
 	const FName GCliffs(TEXT("environment_canyon_cliffs"));
 	const FName GForm(TEXT("environment_canyon_formations"));
 	const FName GBoulders(TEXT("environment_canyon_boulders"));
 	const FName GFlora(TEXT("environment_canyon_flora"));
 	const FName GMesas(TEXT("environment_canyon_mesas"));
 	const FName GGround(TEXT("environment_canyon_ground"));
+	const FName GSolar(TEXT("environment_canyon_solar"));
+	const FName GRoadside(TEXT("environment_canyon_roadside"));
+
+	/** Authored wall stretches of the main road, by control point index of MakeSolarCanyon (fractions interpolate). The
+	 *  low sun shines toward +X +Y, so tall faces go where they catch it (outside of the first sweepers, the inland side of the
+	 *  west straight, the right side of the climb to the rim) and the other side stays open: lit rock, long shadows that
+	 *  mostly fall away from the road, and vistas over the solar basin. Gap = wall face to road wall beyond the talus. */
+	struct FWallSpan { float P0; float P1; float Side; int32 Prof; float Gap; };
+	const FWallSpan WallSpans[] = {
+		{ 3.3f, 5.0f, -1.f, 1, 450.f }, { 5.0f, 7.1f, -1.f, 2, 350.f }, { 7.1f, 8.3f, -1.f, 1, 700.f },    // first sweeper: lit wall ahead
+		{ 4.6f, 6.2f, 1.f, 0, 1400.f },
+		{ 11.0f, 12.1f, -1.f, 1, 1100.f },
+		{ 12.0f, 12.9f, 1.f, 1, 500.f }, { 12.9f, 15.0f, 1.f, 2, 350.f }, { 15.0f, 15.6f, 1.f, 1, 900.f },  // left sweeper off mesa one
+		{ 13.0f, 15.4f, -1.f, 0, 1100.f },
+		{ 16.9f, 18.4f, -1.f, 1, 500.f }, { 18.4f, 22.4f, -1.f, 2, 300.f }, { 22.4f, 24.0f, -1.f, 1, 800.f }, { 24.0f, 26.7f, -1.f, 2, 400.f },
+		{ 17.6f, 21.0f, 1.f, 1, 350.f }, { 21.6f, 25.2f, 1.f, 0, 700.f },                                    // round the quarry mesa
+		{ 30.6f, 31.4f, -1.f, 1, 700.f }, { 31.4f, 33.4f, -1.f, 2, 400.f },                                  // west straight
+		{ 33.4f, 36.2f, -1.f, 1, 260.f }, { 33.2f, 36.1f, 1.f, 1, 260.f },                                   // the cut up to mesa two
+		{ 36.2f, 37.9f, -1.f, 0, 1300.f },
+		{ 41.0f, 42.0f, -1.f, 1, 700.f }, { 42.0f, 44.6f, -1.f, 2, 600.f }, { 42.4f, 44.0f, 1.f, 0, 1200.f },
+		{ 45.0f, 46.5f, 1.f, 2, 350.f }, { 46.5f, 47.3f, 1.f, 1, 700.f },                                    // climb to the rim, west side open
+		{ 49.2f, 51.6f, 1.f, 2, 400.f }, { 50.3f, 51.5f, -1.f, 1, 350.f },
+		{ 52.4f, 54.2f, 1.f, 1, 800.f }, { 54.4f, 55.9f, 1.f, 1, 450.f }, { 54.2f, 55.6f, -1.f, 1, 900.f },  // canyon mouth over the town
+	};
 
 	enum EProf : int32 { P15 = 0, P30 = 1, P60 = 2 };
 
@@ -81,6 +131,7 @@ namespace ApexCanyonKitImpl
 		int32 ProfStart = P30;
 		int32 ProfEnd = P30;
 		bool bCorner = false;
+		bool bMirror = false;      // drawn with X scale -1: a transition that steps the other way (cliffs MANIFEST, Chaining)
 		FBox Box = FBox(ForceInit);
 	};
 
@@ -138,9 +189,10 @@ struct FApexCanyonKit::FImpl
 	// cliff kit
 	TArray<FCliffPiece> Pieces;
 	const FCliffPiece* Straight[3][2] = { { nullptr, nullptr }, { nullptr, nullptr }, { nullptr, nullptr } };   // [profile][long, short]
-	const FCliffPiece* Up[2] = { nullptr, nullptr };   // P15->P30, P30->P60
+	const FCliffPiece* Up[4] = { nullptr, nullptr, nullptr, nullptr };   // P15->P30, P30->P60, and their mirrors P30->P15, P60->P30
 	TArray<const FCliffPiece*> Corners;
 	const FCliffPiece* Convex60 = nullptr;
+	const FCliffPiece* Convex30 = nullptr;
 
 	FImpl(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWall)
 		: Ctx(InCtx), Ravines(InRavines), Wall(InWall), Track(InCtx.Track), Q(InCtx.Query), Sink(InCtx.Sink), Reg(InCtx.Registry)
@@ -163,11 +215,111 @@ struct FApexCanyonKit::FImpl
 		K.CullDistance = Cull;
 		K.ForcedLod = ForcedLod;
 		K.bLumen = bLumen;
+		if (M && Layer != EApexWorldLayer::Far && (bCollision || bShadow))
+		{
+			Audits.Add({ M, X, Group, bCollision });
+		}
 		FApexInstanceDesc I;
 		I.Xform = X;
 		I.CD[ApexWorldCD::Variant] = Variant;
 		I.CD[ApexWorldCD::Phase] = FMath::Frac(float(X.GetLocation().X * 0.00013 + X.GetLocation().Y * 0.00029));
 		Sink->Add(K, I);
+	}
+
+	struct FAudit { UStaticMesh* Mesh; FTransform X; FName Group; bool bCollision; };
+	TArray<FAudit> Audits;               // every rock / plant / panel with collision or a shadow, for AuditPlacement
+
+	/** Self-check after the build, one log line per group: pieces whose base hangs over the ground, pieces whose footprint
+	 *  comes too close to a road, pieces inside a jump's flight envelope. */
+	void AuditPlacement() const
+	{
+		struct FRow { int32 Num = 0; int32 Floating = 0; float WorstGap = -1.e9f; FString WorstName; int32 OnRoad = 0; float MinClear = 1.e9f; int32 InFlight = 0; };
+		TMap<FName, FRow> Rows;
+		for (const FAudit& A : Audits)
+		{
+			FRow& R = Rows.FindOrAdd(A.Group);
+			++R.Num;
+			const FBox B = A.Mesh->GetBoundingBox();
+			const FObb O = ObbOf(B, A.X);
+			const FVector2D AY(-O.AX.Y, O.AX.X);
+			const bool bArch = A.Mesh->GetName().Contains(TEXT("Arch"));
+			const float BaseZ = (float)(A.X.GetLocation().Z + B.Min.Z * A.X.GetScale3D().Z);
+			// Gap: the base over the lowest ground inside the inner 70 % of the footprint (the rim is feathered talus). Cliff
+			// pieces are open behind: only their front half counts.
+			const bool bStem = A.Group == GFlora || A.Mesh->GetName().Contains(TEXT("Heliostat"));   // stands on its pivot
+			const float Sp = bStem ? 0.05f : 0.35f;
+			float GMin = TNumericLimits<float>::Max();
+			for (int32 I = -2; I <= 2; ++I)
+			{
+				for (int32 J = -2; J <= 2; ++J)
+				{
+					const FVector2D P = (bStem ? To2(A.X.GetLocation()) : O.C) + O.AX * (O.Half.X * I * Sp) + AY * (O.Half.Y * J * Sp);
+					const bool bLeg = !bArch || FMath::Abs(J) == 2;
+					if (bLeg && !(A.Group == GCliffs && J < 0))
+					{
+						GMin = FMath::Min(GMin, Q->GroundHeight(P));
+					}
+				}
+			}
+			const float Gap = BaseZ - GMin;
+			R.Floating += Gap > 15.f ? 1 : 0;
+			if (Gap > R.WorstGap)
+			{
+				R.WorstGap = Gap;
+				R.WorstName = FString::Printf(TEXT("%s (%.0f, %.0f)"), *A.Mesh->GetName(), A.X.GetLocation().X / 100.0, A.X.GetLocation().Y / 100.0);
+			}
+			if (!A.bCollision || bArch)
+			{
+				continue;
+			}
+			const int32 Nx = FMath::Clamp(FMath::CeilToInt((float)O.Half.X / 400.f), 1, 20);
+			const int32 Ny = FMath::Clamp(FMath::CeilToInt((float)O.Half.Y / 400.f), 1, 20);
+			float Clear = TNumericLimits<float>::Max();
+			bool bFlight = false;
+			for (int32 I = -Nx; I <= Nx; ++I)
+			{
+				for (int32 J = -Ny; J <= Ny; ++J)
+				{
+					const FVector2D P = O.C + O.AX * (O.Half.X * I / Nx) + AY * (O.Half.Y * J / Ny);
+					Clear = FMath::Min(Clear, Q->RoadClearance(P, 3000.f));
+					bFlight |= Q->InFlightEnvelope(To3(P, BaseZ + (float)B.GetSize().Z * 0.6f), 0.f);
+				}
+			}
+			for (const FCliffPiece* Corner : Corners)
+			{
+				if (Corner->Mesh == A.Mesh && Corner->End.GetLocation().Y < 0.0)
+				{
+					Clear = ArcClearance(*Corner, A.X);   // convex: the box overstates it on the road side
+				}
+			}
+			R.OnRoad += Clear < 40.f ? 1 : 0;
+			R.MinClear = FMath::Min(R.MinClear, Clear);
+			R.InFlight += bFlight ? 1 : 0;
+		}
+		for (const TPair<FName, FRow>& It : Rows)
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: audit %s: %d pieces, %d over the ground by > 15 cm (worst %.0f cm, %s), %d within 40 cm of a road wall (min %.0f cm), %d in a flight envelope."),
+				*It.Key.ToString(), It.Value.Num, It.Value.Floating, It.Value.WorstGap, *It.Value.WorstName, It.Value.OnRoad, It.Value.MinClear, It.Value.InFlight);
+		}
+	}
+
+	void EmitCliff(const FPlaced& P, float Variant)
+	{
+		if (!P.Piece->bMirror)
+		{
+			Emit(P.Piece->Mesh, GCliffs, P.X, EApexWorldLayer::Near, true, true, 0.f, true, Variant);
+			return;
+		}
+		// Instances cannot flip their winding one by one: a mirrored piece is a component of its own.
+		FApexDrawKey K;
+		K.Mesh = P.Piece->Mesh;
+		K.Group = GCliffs;
+		K.Layer = EApexWorldLayer::Near;
+		K.bCollision = true;
+		K.bShadow = true;
+		Audits.Add({ K.Mesh, P.X, GCliffs, true });
+		Sink->AddMovable(K, FTransform(P.X.GetRotation(), P.X.GetLocation(), FVector(-1.f, 1.f, 1.f)));
+		++Res.WallMirrored;
 	}
 
 	bool InSolid(const FVector2D& P, float Margin) const
@@ -194,6 +346,85 @@ struct FApexCanyonKit::FImpl
 		}
 		const int32 I = FMath::Clamp(FMath::RoundToInt(Dd / FMath::Max(Road.Spacing, 1.f)), 0, Road.Samples.Num() - 1);
 		return Road.Samples[I];
+	}
+
+	/** Lowest ground under the inner part of a mesh footprint (nothing on a slope or a ravine lip may hang over). */
+	float FootGround(const FBox& B, const FVector2D& P, float Yaw, float S, float Inner = 0.75f) const
+	{
+		float G = Q->GroundHeight(P);
+		const FVector2D Ax = DirOf(Yaw);
+		const FVector2D Ay(-Ax.Y, Ax.X);
+		for (int32 I = -1; I <= 1; ++I)
+		{
+			for (int32 J = -1; J <= 1; ++J)
+			{
+				const float Lx = (float)(B.GetCenter().X + B.GetExtent().X * Inner * I) * S;
+				const float Ly = (float)(B.GetCenter().Y + B.GetExtent().Y * Inner * J) * S;
+				G = FMath::Min(G, Q->GroundHeight(P + Ax * Lx + Ay * Ly));
+			}
+		}
+		return G;
+	}
+
+	/** Main-road distance of a (fractional) control point index, -1 when the layout has changed. */
+	float PointD(float Index) const
+	{
+		const TArray<float>& C = Track->GetRoad(0).ControlDistances;
+		const int32 I = FMath::FloorToInt(Index);
+		if (!C.IsValidIndex(I) || !C.IsValidIndex(I + 1))
+		{
+			return C.IsValidIndex(I) ? C[I] : -1.f;
+		}
+		return FMath::Lerp(C[I], C[I + 1], Index - (float)I);
+	}
+
+	const FWallSpan* SpanAt(float Side, float D) const
+	{
+		for (const FWallSpan& W : WallSpans)
+		{
+			if (W.Side * Side > 0.f && D >= PointD(W.P0) && D < PointD(W.P1))
+			{
+				return &W;
+			}
+		}
+		return nullptr;
+	}
+
+	/** FootprintClear for big masses: samples every ~12 m, so no road can slip between the probes. */
+	bool BigFootprintClear(const FVector2D& C, const FVector2D& AxisX, float HalfX, float HalfY, float Margin) const
+	{
+		const FVector2D AY(-AxisX.Y, AxisX.X);
+		const int32 Nx = FMath::Max(2, FMath::CeilToInt(HalfX / 1200.f)) * 2;
+		const int32 Ny = FMath::Max(2, FMath::CeilToInt(HalfY / 1200.f)) * 2;
+		for (int32 I = 0; I <= Nx; ++I)
+		{
+			for (int32 J = 0; J <= Ny; ++J)
+			{
+				const FVector2D P = C + AxisX * (HalfX * (2.f * I / Nx - 1.f)) + AY * (HalfY * (2.f * J / Ny - 1.f));
+				if (Q->RoadClearance(P, Margin + 2000.f) < Margin)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/** Lowest and highest ground under a rectangle (6x6 probes). */
+	void GroundRange(const FVector2D& C, const FVector2D& AxisX, float HalfX, float HalfY, float& OutMin, float& OutMax) const
+	{
+		const FVector2D AY(-AxisX.Y, AxisX.X);
+		OutMin = TNumericLimits<float>::Max();
+		OutMax = -TNumericLimits<float>::Max();
+		for (int32 I = 0; I < 6; ++I)
+		{
+			for (int32 J = 0; J < 6; ++J)
+			{
+				const float G = Q->GroundHeight(C + AxisX * (HalfX * (I / 2.5f - 1.f)) + AY * (HalfY * (J / 2.5f - 1.f)));
+				OutMin = FMath::Min(OutMin, G);
+				OutMax = FMath::Max(OutMax, G);
+			}
+		}
 	}
 
 	/** Main-road distance window of the town ("Strip": control points 57..3, the start straight) plus a margin. */
@@ -294,7 +525,7 @@ struct FApexCanyonKit::FImpl
 
 	bool LoadCliffKit()
 	{
-		Pieces.Reserve(12);
+		Pieces.Reserve(16);   // pointers into it are kept
 		AddPiece(TEXT("SM_Canyon_Cliff_30m_P15_A"), P15, P15, false, 3000.f);
 		AddPiece(TEXT("SM_Canyon_Cliff_40m_P30_A"), P30, P30, false, 4000.f);
 		AddPiece(TEXT("SM_Canyon_Cliff_20m_P30_B"), P30, P30, false, 2000.f);
@@ -305,6 +536,17 @@ struct FApexCanyonKit::FImpl
 		AddPiece(TEXT("SM_Canyon_CliffCorner_30_Convex"), P30, P30, true, 2277.6f, -30.f, -149.93f);
 		AddPiece(TEXT("SM_Canyon_CliffCorner_60_Concave"), P30, P30, true, 3600.f, 60.f, 482.31f);
 		AddPiece(TEXT("SM_Canyon_CliffCorner_60_Convex"), P30, P30, true, 3600.f, -60.f, -482.31f);
+		for (int32 I = 0, Num = Pieces.Num(); I < Num; ++I)
+		{
+			if (!Pieces[I].bCorner && Pieces[I].ProfStart != Pieces[I].ProfEnd)
+			{
+				FCliffPiece M = Pieces[I];   // a straight piece: the sockets sit at -L/2 and +L/2, so only the profiles swap
+				M.bMirror = true;
+				Swap(M.ProfStart, M.ProfEnd);
+				M.Box = FBox(FVector(-M.Box.Max.X, M.Box.Min.Y, M.Box.Min.Z), FVector(-M.Box.Min.X, M.Box.Max.Y, M.Box.Max.Z));
+				Pieces.Add(M);
+			}
+		}
 		for (const FCliffPiece& P : Pieces)
 		{
 			const FString N = P.Mesh->GetName();
@@ -318,10 +560,14 @@ struct FApexCanyonKit::FImpl
 				{
 					Convex60 = &P;
 				}
+				if (N.Contains(TEXT("30_Convex")))
+				{
+					Convex30 = &P;
+				}
 			}
 			else if (P.ProfStart != P.ProfEnd)
 			{
-				Up[P.ProfStart] = &P;
+				Up[P.bMirror ? 2 + P.ProfEnd : P.ProfStart] = &P;
 			}
 			else
 			{
@@ -342,7 +588,22 @@ struct FApexCanyonKit::FImpl
 	{
 		const FApexTrackSample& S = SampleAt(Rd, D);
 		const float N = 0.5f + 0.5f * FMath::PerlinNoise1D(D / 21000.f + Side * 13.1f + float(Ctx.TrackSeed % 97));
-		const float Gap = bShortcut ? 850.f + 450.f * N : 160.f + 1100.f * N * N;
+		float Gap = 850.f + 450.f * N;
+		if (!bShortcut)
+		{
+			// The span's gap, eased over 60 m toward the neighbouring span so a run never kinks where the gap changes.
+			float Sum = 0.f;
+			int32 Num = 0;
+			for (float Dd = D - 6000.f; Dd <= D + 6000.f; Dd += 2000.f)
+			{
+				if (const FWallSpan* W = SpanAt(Side, Dd))
+				{
+					Sum += W->Gap;
+					++Num;
+				}
+			}
+			Gap = (Num > 0 ? Sum / Num : 900.f) + 260.f * N;
+		}
 		return S.HalfWidth + Wall + Gap + 340.f;
 	}
 
@@ -367,19 +628,27 @@ struct FApexCanyonKit::FImpl
 		{
 			return false;
 		}
-		// Long walled stretches on each side, sometimes both (a corridor), sometimes neither (open vistas).
-		const float N = FMath::PerlinNoise1D(D / 46000.f + Side * 31.7f + float(Ctx.TrackSeed % 53) * 0.37f);
-		return N > -0.12f;
+		return SpanAt(Side, D) != nullptr;
 	}
 
 	int32 WantProfile(float Side, float D, bool bShortcut) const
 	{
-		const float N = FMath::PerlinNoise1D(D / 30000.f + Side * 7.3f + 40.f);
 		if (bShortcut)
 		{
-			return N > 0.05f ? P60 : P30;   // the quarry ledge runs under a high face
+			return FMath::PerlinNoise1D(D / 30000.f + Side * 7.3f + 40.f) > 0.05f ? P60 : P30;   // the quarry ledge runs under a high face
 		}
-		return N < -0.15f ? P15 : (N < 0.3f ? P30 : P60);
+		const FWallSpan* W = SpanAt(Side, D);
+		int32 Prof = W ? W->Prof : P30;
+		// A wall steps down toward its open ends (60 -> 30 -> 15 m): a tall piece ending in the open shows its flat cut end.
+		if (!SpanAt(Side, D + 5000.f) || !SpanAt(Side, D - 3000.f))
+		{
+			Prof = FMath::Min(Prof, (int32)P15);
+		}
+		else if (!SpanAt(Side, D + 11000.f) || !SpanAt(Side, D - 8000.f))
+		{
+			Prof = FMath::Min(Prof, (int32)P30);
+		}
+		return Prof;
 	}
 
 	struct FCand
@@ -414,7 +683,7 @@ struct FApexCanyonKit::FImpl
 			}
 			if (RunLen >= 7000.f)
 			{
-				FinishRun(Run, Side, bShortcut);
+				FinishRun(Run, Side, bShortcut, ShadesStart);
 			}
 			else if (Run.Num() > 0)
 			{
@@ -435,7 +704,7 @@ struct FApexCanyonKit::FImpl
 			{
 				JPos = WallTarget(Rd, Side, D, bShortcut);
 				Heading = YawOf(Flat(SampleAt(Rd, D).Forward));
-				Prof = WantProfile(Side, D, bShortcut);
+				Prof = bShortcut ? WantProfile(Side, D, bShortcut) : FMath::Max(WantProfile(Side, D, bShortcut) - 1, (int32)P15);
 				bRun = true;
 			}
 			const int32 Want = WantProfile(Side, D, bShortcut);
@@ -465,7 +734,7 @@ struct FApexCanyonKit::FImpl
 			{
 				const int32 Step = Want > Prof ? 1 : -1;
 				// A transition piece when one runs this way on this side, else a plain step (the end caps close it).
-				for (int32 U = 0; U < 2; ++U)
+				for (int32 U = 0; U < 4; ++U)
 				{
 					if (Up[U])
 					{
@@ -476,7 +745,7 @@ struct FApexCanyonKit::FImpl
 						}
 					}
 				}
-				AddStraights(Prof + Step, 0.5f);
+				AddStraights(Prof + Step, 16.f);   // a plain step shows the taller piece's flat end: only when nothing else follows the road
 				AddStraights(Prof, 3.f);
 			}
 			if (Prof == P30 || Want == P30)
@@ -488,7 +757,7 @@ struct FApexCanyonKit::FImpl
 			}
 			if (Prof != P30)
 			{
-				AddStraights(P30, 6.f);   // tight bends: the short P30 piece follows them best
+				AddStraights(P30, 14.f);   // tight bends: the short P30 piece follows them best
 			}
 
 			// Score each candidate: kink at the joint, heading error at its exit, profile preference.
@@ -539,7 +808,10 @@ struct FApexCanyonKit::FImpl
 				continue;
 			}
 			const FTraversal T = Traverse(*Best, bReverse);
-			const FTransform J(FRotator(0.f, BestHeading, 0.f), To3(JPos, 0.f));
+			// Pull each piece back into the one before it: butted edges show pinholes of sky along the seam, and where the wall
+			// bends away from the road the faces (up to 3 m in front of the joint) open a wedge.
+			const float Overlap = Run.Num() == 0 ? 0.f : 8.f + 300.f * FMath::Sin(FMath::DegreesToRadians(FMath::Abs(NormDeg(BestHeading - Heading))));
+			const FTransform J(FRotator(0.f, BestHeading, 0.f), To3(JPos - DirOf(BestHeading) * Overlap, 0.f));
 			FTransform W = T.Entry.Inverse() * J;
 			W.SetScale3D(FVector::OneVector);
 
@@ -567,7 +839,7 @@ struct FApexCanyonKit::FImpl
 			{
 				Z = ZPrev;   // keep the run level while the ground allows
 			}
-			bool bOk = (GToeMax - Z) < Height * 0.6f && (Z - GBackMin) < 700.f;
+			bool bOk = (GToeMax - Z) < Height * 0.6f && (Z - GBackMin) < 350.f;
 			if (!bOk)
 			{
 				++Rej[0];
@@ -634,13 +906,197 @@ struct FApexCanyonKit::FImpl
 			Rd, Side, Res.WallPieces - PiecesBefore, Rej[0], Rej[1], Rej[2], Rej[3], Rej[4], Rej[5], Rej[6]);
 	}
 
+	/** Road clearance of a convex corner along its real arc: its bounding box pokes out toward the road where the rock curves away. */
+	float ArcClearance(const FCliffPiece& P, const FTransform& X) const
+	{
+		float Min = 4000.f;
+		const FVector S = P.Start.GetLocation();
+		const FVector E = P.End.GetLocation();
+		const float Half = FMath::DegreesToRadians(FMath::Abs(NormDeg((float)(P.End.Rotator().Yaw - P.Start.Rotator().Yaw)))) * 0.5f;
+		const float R = (float)(E.X - S.X) * 0.5f / FMath::Max(FMath::Sin(Half), 0.05f);
+		for (int32 I = -4; I <= 4; ++I)
+		{
+			const float A = Half * I / 4.f;
+			const FVector N(FMath::Sin(A), FMath::Cos(A), 0.f);
+			for (const float Out : { 330.f, -700.f, -1800.f })
+			{
+				const FVector L = FVector(0.f, -R, 0.f) + N * (R + Out);
+				Min = FMath::Min(Min, Q->RoadClearance(To2(X.TransformPosition(L)), 4000.f));
+			}
+		}
+		return Min;
+	}
+
+	/** How much of a flat cut (facing Face) the cars on the main road see ahead of them from 30-500 m: a sum of the view
+	 *  cosines, weighted down with distance. 0 = never seen. */
+	float CutSeen(const FVector2D& Cut, const FVector2D& Face) const
+	{
+		const FApexTrackRoad& Main = Track->GetRoad(0);
+		const int32 Step = FMath::Max(1, FMath::RoundToInt(2000.f / FMath::Max(Main.Spacing, 1.f)));
+		float Sum = 0.f;
+		for (int32 I = 0; I < Main.Samples.Num(); I += Step)
+		{
+			const FApexTrackSample& S = Main.Samples[I];
+			const FVector2D To = Cut - To2(S.Location);
+			const float Dist = (float)To.Size();
+			if (Dist < 3000.f || Dist > 50000.f || FVector2D::DotProduct(To, Flat(S.Forward)) < Dist * 0.6f)
+			{
+				continue;
+			}
+			Sum += FMath::Max(0.f, (float)-FVector2D::DotProduct(To, Face) / Dist) * (3000.f / Dist);
+		}
+		return Sum;
+	}
+
+	/** A cliff piece's end is a flat cut, 21 m deep. Where the next piece is lower (or there is none) and the traffic can see
+	 *  it, the wall turns the corner away from the road. P30: the kit's convex corners, chained on the sockets (60 + 60, 60 + 30,
+	 *  60, 30 + 30 or 30 deg). P15 / P60 have no corners: one or two straights of the same height turn away from the road,
+	 *  45 deg each. End = -1 / +1: local X. */
+	void WrapEnd(const FPlaced& P, int32 End, FApexCanyonShadeTest ShadesStart, TArray<FPlaced>& Out)
+	{
+		const int32 Pr = End < 0 ? P.Piece->ProfStart : P.Piece->ProfEnd;
+		const FTransform Sock = End < 0 ? P.Piece->Start : P.Piece->End;
+		const FTransform EndW = Sock * P.X;
+		const FVector Outward = EndW.TransformVectorNoScale(FVector((float)End, 0.f, 0.f));
+		const float Bare = CutSeen(To2(EndW.GetLocation()), To2(Outward));
+		if (Bare < 0.15f)
+		{
+			return;
+		}
+		const float Zw = (float)P.X.GetLocation().Z;
+		struct FOption { TArray<FPlaced, TInlineAllocator<2>> Set; float Score = 0.f; };
+		TArray<FOption> Options;
+		int32 Why = 0;
+		// Ground, road, flight and start-light checks; lowers the whole set together. 0 = fits.
+		auto Fit = [&](FOption& Opt)
+		{
+			float GMin = TNumericLimits<float>::Max();
+			for (const FPlaced& C : Opt.Set)
+			{
+				const float H2 = (float)C.Piece->Box.GetExtent().X;
+				for (int32 K = 0; K <= 4; ++K)
+				{
+					for (const float Ly : { 200.f, -100.f, -1200.f })
+					{
+						GMin = FMath::Min(GMin, Q->GroundHeight(To2(C.X.TransformPosition(FVector((K / 2.f - 1.f) * (H2 - 150.f), Ly, 0.f)))));
+					}
+				}
+			}
+			const float Z = FMath::Min(Zw, SnapDown4m(GMin - 60.f));
+			if (Zw - Z > (Pr == P60 ? 2100.f : (Pr == P30 ? 1300.f : 450.f)))
+			{
+				return 1;
+			}
+			Opt.Score += (Zw - Z) * 0.002f;   // a lower corner leaves the top of the cut bare
+			for (FPlaced& C : Opt.Set)
+			{
+				C.X.SetLocation(FVector(C.X.GetLocation().X, C.X.GetLocation().Y, Z));
+				const FObb O = ObbOf(C.Piece->Box, C.X);
+				const float Top = Z + (float)C.Piece->Box.Max.Z;
+				if (!(C.Piece->bCorner ? ArcClearance(*C.Piece, C.X) >= 120.f : BigFootprintClear(O.C, O.AX, (float)O.Half.X, (float)O.Half.Y, 120.f)))
+				{
+					return 2;
+				}
+				if (Q->InFlightEnvelope(To3(O.C, Z + 800.f), 1200.f) || Q->InFlightEnvelope(To3(O.C, Top), 1200.f))
+				{
+					return 3;
+				}
+				if (ShadesStart(O.C, (float)O.Half.GetMax(), Top))
+				{
+					return 4;
+				}
+			}
+			return 0;
+		};
+		if (Pr == P30 && Convex60)
+		{
+			const FCliffPiece* Chains[5][2] = { { Convex60, Convex60 }, { Convex60, Convex30 }, { Convex60, nullptr }, { Convex30, Convex30 }, { Convex30, nullptr } };
+			for (int32 K = 0; K < (Convex30 ? 5 : 1); ++K)
+			{
+				FOption Opt;
+				FTransform At = EndW;
+				for (const FCliffPiece* C : Chains[K])
+				{
+					if (C)
+					{
+						// 8 cm into the rock before it, like the joints of the run.
+						At.AddToTranslation(At.TransformVectorNoScale(FVector(-8.f * End, 0.f, 0.f)));
+						const FTransform W = (End > 0 ? C->Start : C->End).Inverse() * At;
+						Opt.Set.Add({ C, W });
+						At = (End > 0 ? C->End : C->Start) * W;
+					}
+				}
+				Opt.Score = CutSeen(To2(At.GetLocation()), To2(At.TransformVectorNoScale(FVector((float)End, 0.f, 0.f)))) + 0.02f * Opt.Set.Num();
+				const int32 Bad = Fit(Opt);
+				if (Bad == 0)
+				{
+					Options.Add(Opt);
+				}
+				else
+				{
+					Why = Bad;
+				}
+			}
+		}
+		if (Options.Num() == 0)
+		{
+			const FCliffPiece* Ret = Straight[Pr][Pr == P30 && Straight[Pr][1] ? 1 : 0];
+			const float Lean = Pr == P60 ? 1295.f : (Pr == P30 ? 705.f : 355.f);   // lip setback, profiles.json
+			for (const float Turn : { 45.f, 36.f, 54.f })
+			{
+				for (int32 Num = 2; Num >= 1 && Ret; --Num)
+				{
+					const float H2 = (float)Ret->Box.GetExtent().X;
+					const float Rad = FMath::DegreesToRadians(Turn);
+					const FVector2D Dir(End * FMath::Cos(Rad), -FMath::Sin(Rad));
+					FOption Opt;
+					FTransform At = EndW;
+					for (int32 K = 0; K < Num; ++K)
+					{
+						// Out by the lean, so its face covers the cut, and back by part of it, so its own near end stays inside the rock.
+						const FVector C(End * Lean * FMath::Sin(Rad) + Dir.X * H2, -0.42f * Lean + Dir.Y * H2, 0.f);
+						const FTransform W(FRotator(0.f, At.Rotator().Yaw - End * Turn, 0.f), At.TransformPosition(C));
+						Opt.Set.Add({ Ret, W });
+						At = (End < 0 ? Ret->Start : Ret->End) * W;
+					}
+					Opt.Score = CutSeen(To2(At.GetLocation()), To2(At.TransformVectorNoScale(FVector((float)End, 0.f, 0.f)))) + 0.02f * Num;
+					const int32 Bad = Fit(Opt);
+					if (Bad == 0)
+					{
+						Options.Add(Opt);
+					}
+					else
+					{
+						Why = Bad;
+					}
+				}
+			}
+		}
+		const FOption* Best = nullptr;
+		for (const FOption& O : Options)
+		{
+			if (!Best || O.Score < Best->Score - 0.03f)
+			{
+				Best = &O;
+			}
+		}
+		if (Best)
+		{
+			Out.Append(Best->Set);
+			return;
+		}
+		++Res.WallBareCuts;
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: bare cut left at (%.0f, %.0f) m, profile %d, seen %.2f: last reason %s."), EndW.GetLocation().X / 100.0, EndW.GetLocation().Y / 100.0, Pr, Bare,
+			Why == 1 ? TEXT("ground falls away") : Why == 2 ? TEXT("road") : Why == 3 ? TEXT("flight") : TEXT("shades the start"));
+	}
+
 	/** Emits a finished run, dresses its toe and caps, and records it for scatter. */
-	void FinishRun(const TArray<FPlaced>& Run, float Side, bool bShortcut)
+	void FinishRun(const TArray<FPlaced>& Run, float Side, bool bShortcut, FApexCanyonShadeTest ShadesStart)
 	{
 		FRandomStream R = Ctx.MakeRng(0x5C1EE0u + uint32(Run.Num()) * 977u + uint32(FMath::Abs(Run[0].X.GetLocation().X)) % 65521u);
 		for (const FPlaced& P : Run)
 		{
-			Emit(P.Piece->Mesh, GCliffs, P.X, EApexWorldLayer::Near, true, true, 0.f, true, R.FRand());
+			EmitCliff(P, R.FRand());
 			Solids.Add(ObbOf(P.Piece->Box, P.X));
 			FToe T;
 			T.X = P.X;
@@ -660,6 +1116,47 @@ struct FApexCanyonKit::FImpl
 		else
 		{
 			Res.bRoadWalls = true;
+		}
+		// Corners round every exposed cut: run ends and plain height steps.
+		{
+			TArray<FPlaced> Wraps;
+			const int32 Ahead = Side > 0.f ? -1 : 1;   // right-side walls are yawed 180: their Start is the far end
+			for (int32 I = 0; I < Run.Num(); ++I)
+			{
+				for (const int32 Dir : { -1, 1 })
+				{
+					const int32 End = Dir * Ahead;
+					const int32 Pr = End < 0 ? Run[I].Piece->ProfStart : Run[I].Piece->ProfEnd;
+					if (Run.IsValidIndex(I + Dir))
+					{
+						const FPlaced& N = Run[I + Dir];
+						if ((End > 0 ? N.Piece->ProfStart : N.Piece->ProfEnd) >= Pr)
+						{
+							continue;
+						}
+					}
+					WrapEnd(Run[I], End, ShadesStart, Wraps);
+				}
+			}
+			if (FParse::Param(FCommandLine::Get(), TEXT("ApexCanyonDump")))
+			{
+				// Plan of the walls for offline checks: piece, x y z (m), yaw, wrap.
+				auto Dump = [this](const FPlaced& P, int32 bWrap)
+				{
+					const FVector L = P.X.GetLocation() / 100.0;
+					UE_LOG(LogApex, Log, TEXT("ApexCanyonDump: %s %.1f %.1f %.1f %.1f %d"), *P.Piece->Mesh->GetName(), L.X, L.Y, L.Z, P.X.Rotator().Yaw, bWrap);
+				};
+				for (const FPlaced& P : Run) { Dump(P, 0); }
+				for (const FPlaced& P : Wraps) { Dump(P, 1); }
+			}
+			for (const FPlaced& P : Wraps)
+			{
+				EmitCliff(P, R.FRand());
+				Solids.Add(ObbOf(P.Piece->Box, P.X));
+				Q->TryOccupy(To2(P.X.TransformPosition(FVector(0.f, -900.f, 0.f))), 900.f);
+				++Res.WallPieces;
+				++Res.WallCorners;
+			}
 		}
 		// Rockfall at the run ends: a run start faces the player head on.
 		static const TCHAR* Falls[3] = { TEXT("SM_Canyon_Rockfall_01"), TEXT("SM_Canyon_Rockfall_02"), TEXT("SM_Canyon_Rockfall_03") };
@@ -682,7 +1179,7 @@ struct FApexCanyonKit::FImpl
 			{
 				continue;
 			}
-			const FTransform X(FRotator(0.f, Yaw, 0.f), To3(B2, Q->GroundHeight(B2) - 20.f));
+			const FTransform X(FRotator(0.f, Yaw, 0.f), To3(B2, FootGround(MB, B2, Yaw, 1.f) - 20.f));
 			Emit(M, GBoulders, X, EApexWorldLayer::Near, Q->RoadClearance(B2, 4000.f) < 2500.f, true, 60000.f, true);
 			Solids.Add(ObbOf(MB, X));
 		}
@@ -731,7 +1228,7 @@ struct FApexCanyonKit::FImpl
 					continue;
 				}
 				const float S = R.FRandRange(0.85f, 1.25f);
-				Emit(M, GBoulders, FTransform(FRotator(0.f, Yaw, 0.f), To3(P2, Q->GroundHeight(P2) - 6.f), FVector(S)), EApexWorldLayer::Near, false, false, 30000.f, false);
+				Emit(M, GBoulders, FTransform(FRotator(0.f, Yaw, 0.f), To3(P2, FootGround(MB, P2, Yaw, S) - 6.f), FVector(S)), EApexWorldLayer::Near, false, false, 30000.f, false);
 			}
 			// A fallen block now and then.
 			if (Big.Num() > 0 && R.FRand() < 0.45f)
@@ -748,7 +1245,7 @@ struct FApexCanyonKit::FImpl
 					{
 						continue;
 					}
-					const FTransform X(FRotator(R.FRandRange(-5.f, 5.f), Yaw, R.FRandRange(-5.f, 5.f)), To3(P2, Q->GroundHeight(P2) - (float)MB.GetSize().Z * 0.12f));
+					const FTransform X(FRotator(R.FRandRange(-5.f, 5.f), Yaw, R.FRandRange(-5.f, 5.f)), To3(P2, FootGround(MB, P2, Yaw, 1.f) - (float)MB.GetSize().Z * 0.12f));
 					Emit(M, GBoulders, X, EApexWorldLayer::Near, Q->RoadClearance(P2, 3000.f) < 1500.f, true, 60000.f, true);
 					BoulderSpots.Add(P2);
 					++Res.Boulders;
@@ -780,9 +1277,15 @@ struct FApexCanyonKit::FImpl
 			{
 				continue;
 			}
+			// The barrel-roll set piece has its own arch (ApexSetPiecesCanyon ArchRoll): keep this one half a lap away.
+			const float DRoll = PointD(28.5f);
+			if (DRoll > 0.f && FMath::Abs(D - DRoll) < 60000.f)
+			{
+				continue;
+			}
 			// Straight, level road under the span, and a straight approach so it reads from far away.
 			float MaxK = 0.f;
-			for (float Dd = D - 25000.f; Dd <= D + 6000.f; Dd += 1000.f)
+			for (float Dd = D - 9000.f; Dd <= D + 4000.f; Dd += 1000.f)
 			{
 				MaxK = FMath::Max(MaxK, FMath::Abs(SampleAt(0, Dd).Curvature));
 			}
@@ -818,7 +1321,7 @@ struct FApexCanyonKit::FImpl
 			{
 				continue;
 			}
-			const float Score = -MaxK * 1.0e6f - FMath::Abs(D / Main.Length - 0.55f) * 0.5f;
+			const float Score = -FMath::Abs(D - PointD(45.9f));   // the climb to the rim, sun full on its west face
 			if (Score > BestScore)
 			{
 				BestScore = Score;
@@ -896,6 +1399,12 @@ struct FApexCanyonKit::FImpl
 	bool PlaceHoodoo(const FHoodoo& H, const FVector2D& P, float Yaw, float S, float BaseZ, bool bClaim)
 	{
 		const FBox B = H.Mesh->GetBoundingBox();
+		const float Low = FootGround(B, P, Yaw, S) - 30.f;
+		if (BaseZ - Low > H.H * S * 0.3f)
+		{
+			return false;   // half over a ravine lip
+		}
+		BaseZ = FMath::Min(BaseZ, Low);
 		const FTransform X(FRotator(0.f, Yaw, 0.f), To3(P, BaseZ), FVector(S));
 		const FObb O = ObbOf(B, X);
 		if (!Q->FootprintClear(O.C, O.AX, (float)O.Half.X, (float)O.Half.Y, 150.f) || InSolid(O.C, (float)O.Half.GetMax() * 0.6f))
@@ -1247,70 +1756,469 @@ struct FApexCanyonKit::FImpl
 		Res.bFarMesas = Far >= 10;
 	}
 
+	bool PlaceMesa(UStaticMesh* M, const FVector2D& P, float Yaw, float S, bool bForceSite, FApexCanyonShadeTest ShadesStart)
+	{
+		const FBox B = M->GetBoundingBox();
+		const FVector2D Ax = DirOf(Yaw);
+		const FVector2D C = P + Ax * (float)(B.GetCenter().X * S) + FVector2D(-Ax.Y, Ax.X) * (float)(B.GetCenter().Y * S);
+		const float Hx = (float)B.GetExtent().X * S;
+		const float Hy = (float)B.GetExtent().Y * S;
+		if (!BigFootprintClear(C, Ax, Hx, Hy, 2500.f) || InSolid(C, FMath::Min(Hx, Hy)))
+		{
+			return false;
+		}
+		if (Ctx.Anchors && Ctx.Anchors->LandmarkHeight > 0.f && FVector2D::Distance(C, To2(Ctx.Anchors->LandmarkLocation)) < FMath::Max(Hx, Hy) + 20000.f)
+		{
+			return false;   // the solar farm
+		}
+		float GMin = 0.f;
+		float GMax = 0.f;
+		GroundRange(C, Ax, Hx, Hy, GMin, GMax);
+		const float H = (float)B.Max.Z * S;
+		if (GMax - GMin > H * (bForceSite ? 0.55f : 0.35f) || ShadesStart(C, FMath::Max(Hx, Hy), GMin + H))
+		{
+			return false;
+		}
+		for (int32 K = 0; K <= 4; ++K)
+		{
+			if (Q->InFlightEnvelope(To3(C + Ax * (Hx * (K / 2.f - 1.f)), GMin + H * 0.4f), Hy))
+			{
+				return false;
+			}
+		}
+		// On the lowest ground under it (4 m steps keep the ledges on the strata): higher ground buries its talus, no gap.
+		const FTransform X(FRotator(0.f, Yaw, 0.f), To3(P, SnapDown4m(GMin - 40.f)), FVector(S));
+		Emit(M, GMesas, X, EApexWorldLayer::Mid, Q->RoadClearance(C, Hx + Hy + 4000.f) < FMath::Max(Hx, Hy) + 3000.f, true, 0.f, true);
+		Solids.Add(ObbOf(B, X));
+		const float R = FMath::Min(Hx, Hy) * 0.7f;
+		for (float U = -Hx * 0.7f; U <= Hx * 0.7f; U += R)
+		{
+			Q->TryOccupy(C + Ax * U, R * 0.5f);
+		}
+		return true;
+	}
+
 	void BuildMesas(FApexCanyonShadeTest ShadesStart)
 	{
+		static const TCHAR* Names[7] = { TEXT("SM_Canyon_Mesa_Anvil"), TEXT("SM_Canyon_Mesa_Sentinel"), TEXT("SM_Canyon_Mesa_Terrace"), TEXT("SM_Canyon_Mesa_Twins"),
+			TEXT("SM_Canyon_Mesa_Fin"), TEXT("SM_Canyon_Mesa_Broken"), TEXT("SM_Canyon_Mesa_Prow") };
+		enum { Anvil = 0, Sentinel, Terrace, Twins, Fin, Broken, Prow };
+		UStaticMesh* ByName[7];
 		TArray<UStaticMesh*> Mesas;
-		for (const TCHAR* N : { TEXT("SM_Canyon_Mesa_Anvil"), TEXT("SM_Canyon_Mesa_Sentinel"), TEXT("SM_Canyon_Mesa_Terrace"), TEXT("SM_Canyon_Mesa_Twins"),
-			TEXT("SM_Canyon_Mesa_Fin"), TEXT("SM_Canyon_Mesa_Broken"), TEXT("SM_Canyon_Mesa_Prow") })
+		for (int32 K = 0; K < 7; ++K)
 		{
-			if (UStaticMesh* M = Mesh(N))
+			ByName[K] = Mesh(Names[K]);
+			if (ByName[K])
 			{
-				Mesas.Add(M);
+				Mesas.Add(ByName[K]);
 			}
 		}
 		if (Mesas.Num() == 0)
 		{
 			return;
 		}
+		// Hero sites (metres, track space): each closes a straight's vanishing point or stands over the solar basin.
+		struct FSite { int32 M; float X; float Y; float Yaw; float S; };
+		static const FSite Sites[] = {
+			{ Prow, 1010.f, -40.f, 180.f, 1.f },       // down the start straight, its prow toward the cars, sun full on it
+			{ Twins, 600.f, 1440.f, 20.f, 1.f },       // over the landing of mesa jump one
+			{ Anvil, 1560.f, 1190.f, 200.f, 1.f },     // end of the quarry straight
+			{ Sentinel, 1010.f, 1420.f, 60.f, 1.f },   // inside the quarry loop
+			{ Fin, 1520.f, 1560.f, 110.f, 1.f },
+			{ Prow, -1290.f, 1660.f, 10.f, 1.f },      // end of the west straight, against the sunset
+			{ Terrace, -560.f, 1920.f, 175.f, 1.f },   // north of mesa jump two
+			{ Broken, 260.f, 1960.f, 5.f, 1.f },
+			{ Broken, -1330.f, 820.f, 80.f, 1.f },     // across the open west side of the rim climb
+			{ Twins, -1230.f, 1250.f, 100.f, 1.f },
+			{ Sentinel, -1190.f, 520.f, 30.f, 1.f },
+			{ Terrace, -940.f, -330.f, 95.f, 1.f },    // ahead on the climb
+			{ Sentinel, -660.f, 640.f, 0.f, 1.f },     // inside the rim
+			{ Twins, 860.f, 760.f, 70.f, 1.f },        // behind mesa jump one
+			{ Fin, 330.f, 640.f, 95.f, 1.f },
+			{ Anvil, 250.f, -520.f, 30.f, 1.f },       // over the town
+			{ Sentinel, 700.f, -330.f, 0.f, 1.f } };
 		FRandomStream R = Ctx.MakeRng(0x3E5Au);
-		// Mid band: 200-800 m out, full detail, shadows.
 		int32 Mid = 0;
-		for (int32 A = 0; A < 600 && Mid < 7; ++A)
+		for (const FSite& St : Sites)
 		{
-			UStaticMesh* M = Mesas[R.RandRange(0, Mesas.Num() - 1)];
-			const FBox B = M->GetBoundingBox();
-			const float Rad = (float)B.GetExtent().Size2D();
-			FVector2D P;
-			if (!RoadBandPoint(R, 20000.f + Rad, 80000.f, 1.f, P))
+			if (!ByName[St.M])
 			{
 				continue;
 			}
-			const float Yaw = R.FRandRange(0.f, 360.f);
-			if (Q->RoadClearance(P, 100000.f) < Rad + 8000.f || InSolid(P, Rad) || !Q->FootprintClear(P, DirOf(Yaw), (float)B.GetExtent().X, (float)B.GetExtent().Y, 6000.f))
+			// The site first, then a few nudges around it.
+			bool bPlaced = false;
+			for (int32 Try = 0; Try < 13 && !bPlaced; ++Try)
 			{
-				continue;
+				const float A = Try * 1.047f;
+				const float Off = Try == 0 ? 0.f : (Try <= 6 ? 5000.f : 10000.f);
+				bPlaced = PlaceMesa(ByName[St.M], FVector2D(St.X * 100.f, St.Y * 100.f) + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Off, St.Yaw, St.S, true, ShadesStart);
 			}
-			const float G = Q->GroundHeight(P);
-			if (ShadesStart(P, Rad, G + (float)B.Max.Z) || !Q->TryOccupy(P, Rad))
+			Mid += bPlaced ? 1 : 0;
+			if (!bPlaced)
 			{
-				continue;
+				UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: no room for %s at (%.0f, %.0f) m."), Names[St.M], St.X, St.Y);
 			}
-			const FTransform X(FRotator(0.f, Yaw, 0.f), To3(P, SnapDown4m(G - 300.f)));
-			Emit(M, GMesas, X, EApexWorldLayer::Mid, false, true, 0.f, true);
-			Solids.Add(ObbOf(B, X));
-			++Mid;
 		}
-		// Far band: on the horizon ring outside the terrain, scaled up, LOD1 forced, no shadows.
+		const int32 Heroes = Mid;
+		for (int32 A = 0; A < 400 && Mid < Heroes + 5; ++A)
+		{
+			FVector2D P;
+			UStaticMesh* M = Mesas[R.RandRange(0, Mesas.Num() - 1)];
+			if (RoadBandPoint(R, 26000.f, 55000.f, 1.f, P) && PlaceMesa(M, P, R.FRandRange(0.f, 360.f), R.FRandRange(0.85f, 1.1f), false, ShadesStart))
+			{
+				++Mid;
+			}
+		}
+		// Far band: on the ground ring outside the terrain, scaled up, LOD2 forced, the cheap far rock, no shadows.
+		UMaterialInterface* FarRock = StrataMaterial(Reg, true);
 		const FBox2D TB = Q->GetTerrainBounds();
 		const FVector2D C = TB.GetCenter();
-		const float Rh = 0.5f * (float)TB.GetSize().Size();
+		const FVector2D Half = TB.GetExtent();
 		int32 Far = 0;
-		for (int32 K = 0; K < 22; ++K)
+		for (int32 K = 0; K < 44; ++K)
 		{
 			UStaticMesh* M = Mesas[R.RandRange(0, Mesas.Num() - 1)];
-			const float Ang = 2.f * UE_PI * (K + R.FRandRange(-0.3f, 0.3f)) / 22.f;
-			const FVector2D P = C + FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * (Rh + R.FRandRange(20000.f, 160000.f));
-			const float S = R.FRandRange(1.6f, 3.2f);
-			if (ShadesStart(P, (float)M->GetBoundingBox().GetExtent().Size2D() * S, Ctx.Layout ? Ctx.Layout->GroundZ + (float)M->GetBoundingBox().Max.Z * S : 0.f))
+			const float Ang = 2.f * UE_PI * (K + R.FRandRange(-0.4f, 0.4f)) / 44.f;
+			const bool bNear = (K & 1) == 0;
+			const FVector2D Dir(FMath::Cos(Ang), FMath::Sin(Ang));
+			const float Edge = (float)FMath::Min(Half.X / FMath::Max(FMath::Abs(Dir.X), 1e-3), Half.Y / FMath::Max(FMath::Abs(Dir.Y), 1e-3));
+			const float S = bNear ? R.FRandRange(1.3f, 2.f) : R.FRandRange(2.4f, 4.2f);
+			const FVector2D P = C + Dir * (Edge + (bNear ? R.FRandRange(15000.f, 60000.f) : R.FRandRange(110000.f, 260000.f)));
+			const float Rad = (float)M->GetBoundingBox().GetExtent().Size2D() * S;
+			float GMin = 0.f;
+			float GMax = 0.f;
+			GroundRange(P, FVector2D(1.f, 0.f), Rad * 0.7f, Rad * 0.7f, GMin, GMax);
+			if (ShadesStart(P, Rad, GMin + (float)M->GetBoundingBox().Max.Z * S))
 			{
 				continue;
 			}
-			const float Z = (Ctx.Layout ? Ctx.Layout->GroundZ : 0.f) - 1500.f;
-			Emit(M, GMesas, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, Z), FVector(S)), EApexWorldLayer::Far, false, false, 0.f, false, 0.f, nullptr, 2);
+			Emit(M, GMesas, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, GMin - 200.f), FVector(S)), EApexWorldLayer::Far, false, false, 0.f, false, 0.f,
+				FarRock, 3);
 			++Far;
 		}
 		Res.Mesas = Mid + Far;
 		Res.bMesas = Mid >= 3;
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: mesas: %d of %d hero sites, %d random, %d far."), Heroes, (int32)UE_ARRAY_COUNT(Sites), Mid - Heroes, Far);
+	}
+
+	// ------------------------------------------------------------------------------------------------ solar farm
+	/** Heliostats around the power tower (the city's landmark stage placed it), PV rows in the basin, a switch yard and a
+	 *  power line that leaves the plant across the road. */
+	void BuildSolarFarm()
+	{
+		const FApexWorldAnchors* An = Ctx.Anchors;
+		UStaticMesh* Helio = Mesh(TEXT("SM_Canyon_Heliostat"));
+		UStaticMesh* Row = Mesh(TEXT("SM_Canyon_PVRow_20m"));
+		if (!An || An->LandmarkHeight <= 0.f || !Helio)
+		{
+			return;
+		}
+		const FVector2D Tower = To2(An->LandmarkLocation);
+		FRandomStream R = Ctx.MakeRng(0x501A2u);
+		int32 NHelio = 0;
+		auto Flatish = [this](const FVector2D& P, float Reach, float MaxStep)
+		{
+			const float G = Q->GroundHeight(P);
+			return FMath::Abs(Q->GroundHeight(P + FVector2D(Reach, 0.f)) - G) < MaxStep && FMath::Abs(Q->GroundHeight(P + FVector2D(0.f, Reach)) - G) < MaxStep;
+		};
+		// Staggered rings 90-330 m out; every mirror (local -Y) turns to the tower. Aisles every 60 deg.
+		const int32 Target = FMath::RoundToInt(620.f * FMath::Clamp(Ctx.Density, 0.3f, 1.5f));
+		int32 Ring = 0;
+		for (float Rr = 9000.f; Rr <= 33000.f && NHelio < Target; Rr += Rr < 18000.f ? 1500.f : 1900.f, ++Ring)
+		{
+			const int32 N = FMath::FloorToInt(2.f * UE_PI * Rr / 1450.f);
+			for (int32 K = 0; K < N && NHelio < Target; ++K)
+			{
+				const float A = 2.f * UE_PI * (K + 0.5f * (Ring & 1)) / N;
+				const float Aisle = FMath::Abs(FMath::Fmod(A + 0.52f, UE_PI / 3.f) - UE_PI / 6.f) * Rr;
+				if (Aisle < 700.f)
+				{
+					continue;
+				}
+				const FVector2D P = Tower + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Rr;
+				if (Q->RoadClearance(P, 4000.f) < 1500.f || Q->IsOccupied(P) || InSolid(P, 600.f) || !Flatish(P, 500.f, 160.f) || Q->InFlightEnvelope(To3(P, Q->GroundHeight(P) + 400.f), 500.f))
+				{
+					continue;
+				}
+				const FVector2D ToTower = (Tower - P).GetSafeNormal();
+				Emit(Helio, GSolar, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(-ToTower) + R.FRandRange(-4.f, 4.f), 0.f), To3(P, Q->GroundHeight(P) - 15.f)),
+					EApexWorldLayer::Mid, false, Rr < 24000.f, 140000.f, false, R.FRand());
+				++NHelio;
+			}
+		}
+		// PV rows (20 m tables, 7 m pitch) in rectangular blocks: they follow the ground along the row.
+		int32 NRows = 0;
+		if (Row)
+		{
+			const float SunYaw = Ctx.Layout ? Ctx.Layout->Theme.SunAzimuthDeg : 0.f;   // light travels this way
+			const float RowYaw = ApexWorldMath::YawForLocalY(DirOf(SunYaw));            // local -Y looks into the sun
+			const FVector2D Ax = DirOf(RowYaw);
+			const FVector2D Ay(-Ax.Y, Ax.X);
+			const int32 WantBlocks = FMath::RoundToInt(22.f * FMath::Clamp(Ctx.Density, 0.3f, 1.5f));
+			int32 Blocks = 0;
+			for (int32 A = 0; A < 700 && Blocks < WantBlocks; ++A)
+			{
+				FVector2D C;
+				if (!RoadBandPoint(R, 4500.f, 42000.f, 1.2f, C) || FVector2D::Distance(C, Tower) < 36000.f || InStripXY(C))
+				{
+					continue;
+				}
+				const int32 Cols = R.RandRange(2, 4);
+				const int32 Rows = R.RandRange(4, 7);
+				const float Hx = Cols * 1050.f;
+				const float Hy = Rows * 380.f;
+				if (!BigFootprintClear(C, Ax, Hx, Hy, 1200.f) || InSolid(C, FMath::Max(Hx, Hy)))
+				{
+					continue;
+				}
+				float GMin = 0.f;
+				float GMax = 0.f;
+				GroundRange(C, Ax, Hx, Hy, GMin, GMax);
+				if (GMax - GMin > 450.f || Q->IsOccupied(C) || Q->InFlightEnvelope(To3(C, GMax + 300.f), FMath::Max(Hx, Hy)))
+				{
+					continue;
+				}
+				for (int32 I = 0; I < Cols; ++I)
+				{
+					for (int32 J = 0; J < Rows; ++J)
+					{
+						const FVector2D P = C + Ax * ((I - (Cols - 1) * 0.5f) * 2060.f) + Ay * ((J - (Rows - 1) * 0.5f) * 720.f);
+						const float G0 = Q->GroundHeight(P - Ax * 900.f);
+						const float G1 = Q->GroundHeight(P + Ax * 900.f);
+						const float Slope = (G1 - G0) / 1800.f;
+						const float Pitch = FMath::RadiansToDegrees(FMath::Atan(Slope));
+						// Every post reaches the ground: the table sits on the lowest point along the row.
+						float Base = Q->GroundHeight(P);
+						for (int32 K = -2; K <= 2; ++K)
+						{
+							for (int32 E = -1; E <= 1; ++E)
+							{
+								Base = FMath::Min(Base, Q->GroundHeight(P + Ax * (450.f * K) + Ay * (150.f * E)) - Slope * 450.f * K);
+							}
+						}
+						if (Q->GroundHeight(P) - Base > 70.f)
+						{
+							continue;   // a hump would swallow the lower panel edge
+						}
+						Emit(Row, GSolar, FTransform(FRotator(Pitch, RowYaw, 0.f), To3(P, Base - 10.f)),
+							EApexWorldLayer::Mid, false, true, 90000.f, false, R.FRand());
+						++NRows;
+					}
+				}
+				FObb O;
+				O.C = C;
+				O.AX = Ax;
+				O.Half = FVector2D(Hx, Hy);
+				Solids.Add(O);
+				Q->TryOccupy(C, FMath::Min(Hx, Hy) * 0.7f);
+				++Blocks;
+			}
+		}
+		const int32 NPylons = BuildPowerLine(Tower);
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: solar farm: %d heliostats, %d PV rows, %d pylons, tower at (%.0f, %.0f) m."),
+			NHelio, NRows, NPylons, Tower.X / 100.f, Tower.Y / 100.f);
+	}
+
+	/** The town's ground (start straight +-150 m either side). */
+	bool InStripXY(const FVector2D& P) const
+	{
+		const FApexTrackSample& S = SampleAt(0, 0.f);
+		const FVector2D V = P - To2(S.Location);
+		return FMath::Abs((float)FVector2D::DotProduct(V, Flat(S.Right))) < 22000.f && FMath::Abs((float)FVector2D::DotProduct(V, Flat(S.Forward))) < 55000.f;
+	}
+
+	/** A straight 120 m pitch line from a switch yard beside the heliostats out over the rim; the heading with the most legal towers wins. */
+	int32 BuildPowerLine(const FVector2D& Tower)
+	{
+		UStaticMesh* Pylon = Mesh(TEXT("SM_Canyon_Pylon"));
+		UStaticMesh* Span = Mesh(TEXT("SM_Canyon_CableSpan_120m"));
+		if (!Pylon || !Span)
+		{
+			return 0;
+		}
+		const float Pitch = 12000.f;
+		const FBox2D TB = Q->GetTerrainBounds();
+		const FBox PB = Pylon->GetBoundingBox();
+		auto PylonOk = [this, &PB](const FVector2D& P, const FVector2D& Dir)
+		{
+			// The four legs stand on one level: no ravine lips or terrace edges.
+			float GMin = 0.f;
+			float GMax = 0.f;
+			GroundRange(P, Dir, (float)PB.GetExtent().X * 0.5f, (float)PB.GetExtent().Y * 0.5f, GMin, GMax);
+			if (GMax - GMin > 120.f)
+			{
+				return false;
+			}
+			if (Q->RoadClearance(P, 3000.f) < 1200.f || Q->IsOccupied(P) || InSolid(P, 900.f))
+			{
+				return false;
+			}
+			const float G = Q->GroundHeight(P);
+			return !Q->InFlightEnvelope(To3(P, G + 2500.f), 2600.f);
+		};
+		auto SpanOk = [this](const FVector2D& A, const FVector2D& B)
+		{
+			const float Ga = Q->GroundHeight(A);
+			const float Gb = Q->GroundHeight(B);
+			for (int32 K = 1; K < 24; ++K)
+			{
+				const float U = K / 24.f;
+				const FVector2D P = FMath::Lerp(A, B, U);
+				const float Zc = FMath::Lerp(Ga, Gb, U) + 2660.f - 4.f * U * (1.f - U) * 420.f;   // lowest conductor
+				if (Zc < Q->GroundHeight(P) + 900.f || Q->InFlightEnvelope(To3(P, Zc), 900.f))
+				{
+					return false;
+				}
+			}
+			return true;
+		};
+		float BestScore = 0.f;
+		TArray<FVector2D> Best;
+		for (int32 H = 0; H < 48; ++H)
+		{
+			const FVector2D Dir = DirOf(H * 7.5f);
+			for (int32 Sh = 0; Sh < 6; ++Sh)
+			{
+				TArray<FVector2D> Line;
+				FVector2D P = Tower + Dir * (36000.f + Sh * 2000.f);
+				while (Line.Num() < 16 && TB.IsInside(P) && PylonOk(P, Dir) && (Line.Num() == 0 || SpanOk(Line.Last(), P)))
+				{
+					Line.Add(P);
+					P += Dir * Pitch;
+				}
+				if (Line.Num() > BestScore)
+				{
+					BestScore = Line.Num();
+					Best = Line;
+				}
+			}
+		}
+		if (Best.Num() < 3)
+		{
+			return 0;
+		}
+		const FVector2D Dir = (Best[1] - Best[0]).GetSafeNormal();
+		const float Yaw = YawOf(Dir);
+		for (int32 K = 0; K < Best.Num(); ++K)
+		{
+			const float G = FootGround(PB, Best[K], Yaw, 1.f, 0.6f) - 30.f;
+			Emit(Pylon, GSolar, FTransform(FRotator(0.f, Yaw, 0.f), To3(Best[K], G)), EApexWorldLayer::Mid, Q->RoadClearance(Best[K], 3000.f) < 2500.f, true, 0.f, false);
+			Q->TryOccupy(Best[K], 700.f);
+			if (K + 1 < Best.Num())
+			{
+				const float G1 = FootGround(PB, Best[K + 1], Yaw, 1.f, 0.6f) - 30.f;
+				const float Len = FMath::Sqrt(Pitch * Pitch + FMath::Square(G1 - G));
+				// Shear is not available: pitching about the pylon foot moves the wires by z * sin, corrected by the offset.
+				const float Pt = FMath::Atan2(G1 - G, Pitch);
+				const float WireZ = 3600.f;
+				const FVector Foot = To3(Best[K], G) + To3(Dir, 0.f) * (WireZ * FMath::Sin(Pt)) + FVector(0.f, 0.f, WireZ * (1.f - FMath::Cos(Pt)));
+				Emit(Span, GSolar, FTransform(FRotator(FMath::RadiansToDegrees(Pt), Yaw, 0.f), Foot, FVector(Len / Pitch, 1.f, 1.f)), EApexWorldLayer::Mid, false, false, 0.f, false);
+			}
+		}
+		if (UStaticMesh* Yard = Mesh(TEXT("SM_Canyon_SwitchYard")))
+		{
+			const FBox B = Yard->GetBoundingBox();
+			for (int32 T = 0; T < 6; ++T)
+			{
+				const FVector2D P = Best[0] - Dir * (4500.f + 600.f * T);
+				float GMin = 0.f;
+				float GMax = 0.f;
+				GroundRange(P, Dir, (float)B.GetExtent().X, (float)B.GetExtent().Y, GMin, GMax);
+				if (GMax - GMin < 180.f && BigFootprintClear(P, Dir, (float)B.GetExtent().X, (float)B.GetExtent().Y, 1500.f) && !Q->IsOccupied(P) && !InSolid(P, 2000.f))
+				{
+					const FTransform X(FRotator(0.f, Yaw, 0.f), To3(P, GMin + 30.f));
+					Emit(Yard, GSolar, X, EApexWorldLayer::Mid, false, true, 0.f, false);
+					Solids.Add(ObbOf(B, X));
+					break;
+				}
+			}
+		}
+		return Best.Num();
+	}
+
+	// ------------------------------------------------------------------------------------------------ roadside kit
+	/** Rockfall fences at the foot of the tall walls, sand fences on open desert, a few warning signs. All behind the road walls. */
+	void BuildRoadside()
+	{
+		FRandomStream R = Ctx.MakeRng(0x20AD5u);
+		int32 NFence = 0;
+		int32 NSand = 0;
+		int32 NSigns = 0;
+		if (UStaticMesh* Sand = Mesh(TEXT("SM_Canyon_SandFence_6m")))
+		{
+			for (int32 A = 0; A < 400 && NSand < 90; ++A)
+			{
+				FVector2D P;
+				if (!RoadBandPoint(R, 700.f, 3500.f, 1.f, P) || InStripXY(P))
+				{
+					continue;
+				}
+				const float Yaw = R.FRandRange(0.f, 360.f);
+				const int32 N = R.RandRange(3, 6);
+				for (int32 K = 0; K < N; ++K)
+				{
+					const FVector2D C = P + DirOf(Yaw) * (K * 600.f);
+					if (Q->RoadClearance(C, 3000.f) < 500.f || Q->IsOccupied(C) || InSolid(C, 250.f))
+					{
+						continue;
+					}
+					Emit(Sand, GRoadside, FTransform(FRotator(0.f, Yaw, 0.f), To3(C, FMath::Min(Q->GroundHeight(C - DirOf(Yaw) * 280.f), Q->GroundHeight(C + DirOf(Yaw) * 280.f)) - 12.f)),
+						EApexWorldLayer::Street, false, false, 16000.f, false);
+					++NSand;
+				}
+			}
+		}
+		if (UStaticMesh* Fence = Mesh(TEXT("SM_Canyon_CatchFence_10m")))
+		{
+			// The net leans uphill (+Y = away from the road); cliff local +Y is toward the road, so it is yawed 180 from the cliff.
+			for (const FToe& T : Toes)
+			{
+				if (T.HalfLen < 1800.f || R.FRand() > 0.28f)
+				{
+					continue;
+				}
+				for (int32 K = -1; K <= 1; ++K)
+				{
+					const FVector P = T.X.TransformPosition(FVector(K * 1000.f, 620.f, 0.f));
+					const FVector2D P2 = To2(P);
+					const float Yaw = (float)T.X.Rotator().Yaw + 180.f;
+					if (Q->RoadClearance(P2, 3000.f) < 180.f || Q->IsOccupied(P2))
+					{
+						continue;
+					}
+					Emit(Fence, GRoadside, FTransform(FRotator(0.f, Yaw, 0.f), To3(P2, FootGround(Fence->GetBoundingBox(), P2, Yaw, 1.f, 0.9f) - 10.f)), EApexWorldLayer::Street, false, true, 22000.f, false);
+					++NFence;
+				}
+			}
+		}
+		// Pictogram signs just behind the road wall, 90 m before what they warn about.
+		const TPair<const TCHAR*, float> Signs[] = { { TEXT("SM_Canyon_SignWarn_Curve"), 3.0f }, { TEXT("SM_Canyon_SignWarn_Rockfall"), 11.6f }, { TEXT("SM_Canyon_SignWarn_Rockfall"), 17.5f },
+			{ TEXT("SM_Canyon_SignWarn_Cattle"), 27.6f }, { TEXT("SM_Canyon_SignWarn_Rockfall"), 32.9f }, { TEXT("SM_Canyon_SignWarn_Curve"), 40.8f }, { TEXT("SM_Canyon_SignWarn_Wind"), 47.4f },
+			{ TEXT("SM_Canyon_MileMarker_12"), 8.0f }, { TEXT("SM_Canyon_MileMarker_37"), 36.9f } };
+		for (const TPair<const TCHAR*, float>& Sg : Signs)
+		{
+			UStaticMesh* M = Mesh(Sg.Key);
+			const float D = PointD(Sg.Value);
+			if (!M || D < 0.f)
+			{
+				continue;
+			}
+			const FApexTrackSample& S = SampleAt(0, D);
+			for (const float Sd : { 1.f, -1.f })
+			{
+				const FVector2D P = To2(S.Location) + Flat(S.Right) * (Sd * (S.HalfWidth + Wall + 160.f));
+				if (Q->IsOccupied(P) || Q->RoadClearance(P, 2000.f) < 100.f)
+				{
+					continue;
+				}
+				// Faces look along local -X (delineator note): local +X follows the road. Scaled so they read over the wall at speed.
+				Emit(M, GRoadside, FTransform(FRotator(0.f, YawOf(Flat(S.Forward)), 0.f), To3(P, FMath::Min(Q->GroundHeight(P), (float)S.Location.Z) - 10.f), FVector(1.7f)),
+					EApexWorldLayer::Street, false, true, 40000.f, false);
+				++NSigns;
+				break;
+			}
+		}
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: roadside: %d catch fences, %d sand fences, %d signs."), NFence, NSand, NSigns);
 	}
 
 	// ------------------------------------------------------------------------------------------------ boulders
@@ -1350,7 +2258,7 @@ struct FApexCanyonKit::FImpl
 			{
 				return false;
 			}
-			const float G = Q->GroundHeight(P);
+			const float G = FootGround(B, P, Yaw, S);
 			const FTransform X(FRotator(R.FRandRange(-6.f, 6.f), Yaw, R.FRandRange(-6.f, 6.f)), To3(P, G - (float)B.GetSize().Z * S * R.FRandRange(0.06f, 0.16f)), FVector(S));
 			const bool bColl = Cls >= 2 && Clear < 2000.f;
 			Emit(M, GBoulders, X, EApexWorldLayer::Near, bColl, Cls >= 1, Cull[Cls], Cls >= 2, R.FRand());
@@ -1459,7 +2367,9 @@ struct FApexCanyonKit::FImpl
 				UStaticMesh* M = Ms[R.RandRange(0, Ms.Num() - 1)];
 				const float S = R.FRandRange(Sp.SMin, Sp.SMax);
 				const FBox B = M->GetBoundingBox();
-				if (Clear < (float)B.GetExtent().Size2D() * S)
+				const float Gp = Q->GroundHeight(P);
+				if (Clear < (float)B.GetExtent().Size2D() * S || (Sp.bCollideNear && Q->InFlightEnvelope(To3(P, Gp + 200.f), 300.f))
+					|| FMath::Abs(Q->GroundHeight(P + FVector2D(250.f, 0.f)) - Gp) > 110.f || FMath::Abs(Q->GroundHeight(P + FVector2D(0.f, 250.f)) - Gp) > 110.f)
 				{
 					continue;
 				}
@@ -1510,7 +2420,7 @@ struct FApexCanyonKit::FImpl
 			}
 			if (Drift)
 			{
-				for (int32 K = 0; K < 14; ++K)
+				for (int32 K = 0; K < 26; ++K)
 				{
 					const float D = R.FRandRange(0.f, Main.Length);
 					const FApexTrackSample& S = SampleAt(0, D);
@@ -1518,9 +2428,10 @@ struct FApexCanyonKit::FImpl
 					{
 						continue;
 					}
-					const FTransform RT = Track->GetRoadTransform(0, D, R.FRandRange(-0.5f, 0.5f) * S.HalfWidth);
-					const FQuat Rq = RT.GetRotation() * FQuat(FVector::UpVector, FMath::DegreesToRadians(R.FRandRange(-20.f, 20.f)));
-					Emit(Drift, GGround, FTransform(Rq, RT.GetLocation() + RT.GetRotation().GetAxisZ() * 3.f), EApexWorldLayer::Street, false, false, 25000.f, false);
+					// The mesh spans a 15 m road along its local Y: stretched to this one and centred, wall to wall.
+					const FTransform RT = Track->GetRoadTransform(0, D, 0.f);
+					const FQuat Rq = RT.GetRotation() * FQuat(FVector::UpVector, K % 2 ? UE_PI : 0.f);
+					Emit(Drift, GGround, FTransform(Rq, RT.GetLocation() + RT.GetRotation().GetAxisZ() * 3.f, FVector(R.FRandRange(1.2f, 2.2f), 2.f * S.HalfWidth / 1600.f, 1.f)), EApexWorldLayer::Street, false, false, 25000.f, false);
 					++Res.Decals;
 				}
 			}
@@ -1534,7 +2445,8 @@ struct FApexCanyonKit::FImpl
 				Mud.Add(M);
 			}
 		}
-		for (int32 A = 0; A < 900 && Mud.Num() > 0 && Res.Decals < 400; ++A)
+		UMaterialInterface* MudMat = Reg->GetSlotMaterial(FName(TEXT("M_Canyon_DecalMud")), NAME_None);   // the slot's own MI is the sand atlas
+		for (int32 A = 0; A < 900 && Mud.Num() > 0 && MudMat && Res.Decals < 700; ++A)
 		{
 			FVector2D P;
 			if (!RoadBandPoint(R, 1500.f, 15000.f, 1.5f, P) || Q->IsOccupied(P) || InSolid(P, 400.f))
@@ -1547,7 +2459,7 @@ struct FApexCanyonKit::FImpl
 				continue;
 			}
 			Emit(Mud[R.RandRange(0, Mud.Num() - 1)], GGround, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, G + 4.f), FVector(R.FRandRange(0.8f, 1.6f))),
-				EApexWorldLayer::Street, false, false, 15000.f, false);
+				EApexWorldLayer::Street, false, false, 15000.f, false, 0.f, MudMat);
 			++Res.Decals;
 		}
 		// Dunes and ripple mounds in the open.
@@ -1613,7 +2525,8 @@ struct FApexCanyonKit::FImpl
 		}
 		BuildRavineHoodoos();
 		BuildMesas(ShadesStart);
-		if (bCliffs)
+		BuildSolarFarm();
+		if (bCliffs && !Res.bMesas)
 		{
 			BuildButtes(ShadesStart, StrataMaterial(Reg, false), StrataMaterial(Reg, true));
 		}
@@ -1622,8 +2535,10 @@ struct FApexCanyonKit::FImpl
 		BuildBoulders();
 		BuildFlora();
 		BuildGround();
-		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: walls %d pieces (road %d, shortcut %d), arch %d, buttes %d, mesas %d, hoodoos %d, boulders %d, plants %d, decals %d, dunes %d in %.0f ms."),
-			Res.WallPieces, Res.bRoadWalls ? 1 : 0, Res.bShortcutWalls ? 1 : 0, Res.bArch ? 1 : 0, Res.Buttes, Res.Mesas, Res.Hoodoos, Res.Boulders, Res.Plants, Res.Decals, Res.Dunes,
+		BuildRoadside();
+		AuditPlacement();
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: walls %d pieces (%d in corners, %d mirrored, %d bare cuts, road %d, shortcut %d), arch %d, buttes %d, mesas %d, hoodoos %d, boulders %d, plants %d, decals %d, dunes %d in %.0f ms."),
+			Res.WallPieces, Res.WallCorners, Res.WallMirrored, Res.WallBareCuts, Res.bRoadWalls ? 1 : 0, Res.bShortcutWalls ? 1 : 0, Res.bArch ? 1 : 0, Res.Buttes, Res.Mesas, Res.Hoodoos, Res.Boulders, Res.Plants, Res.Decals, Res.Dunes,
 			(FPlatformTime::Seconds() - T0) * 1000.0);
 		return Res;
 	}

@@ -49,6 +49,9 @@ public:
 	/** Re-light the world for a track theme. Safe to call at any time after spawn (the track calls it after a build). */
 	void ApplyTheme(const FApexTrackTheme& Theme);
 
+	/** Lumen or fast lighting (apex.World.FullGI); also after a change of the quality preset. */
+	void ApplyLightingPath();
+
 	/** Theme currently applied. */
 	const FApexTrackTheme& GetAppliedTheme() const { return Applied; }
 
@@ -109,9 +112,14 @@ private:
 	bool bMapHasSkyLight = false;
 	bool bMapHasFog = false;
 	bool bSkyLightFromCubemap = false;
+	float AuthoredSkyIntensity = 0.f;   // the theme's sky light before the lighting path scales it
 	bool bDayDome = false;          // the day sunset dome replaces the atmosphere and clouds (set by ApplyTheme)
 	FTimerHandle SkyFreezeTimer;
 	FTimerHandle SkyVerifyTimer;
+	int32 SkyCaptureTries = 0;
+
+	/** Take the one static sky capture after a delay, then check it (VerifyStaticSkyCapture). */
+	void FreezeSkyIn(float Seconds);
 
 	void ScheduleStaticSkyCapture(const FApexTrackTheme& T);
 };

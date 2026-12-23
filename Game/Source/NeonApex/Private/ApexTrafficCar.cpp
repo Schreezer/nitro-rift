@@ -1,15 +1,21 @@
 #include "ApexTrafficCar.h"
+#include "ApexAssetRegistry.h"
 #include "ApexTrafficManager.h"
 #include "ApexTrack.h"
 #include "ApexVehicle.h"
+#include "ApexWheelMotion.h"
 #include "ApexSfx.h"
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
 
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Dom/JsonObject.h"
 #include "Engine/CollisionProfile.h"
+#include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -81,6 +87,7 @@ AApexTrafficCar::AApexTrafficCar()
 	TailLightR->SetCastShadow(false);
 	HeadLightL->SetCastShadow(false);
 	HeadLightR->SetCastShadow(false);
+	WheelMotion = CreateDefaultSubobject<UApexWheelMotionComponent>(TEXT("WheelMotion"));
 
 	ApplyLayout();
 }
@@ -96,6 +103,7 @@ UStaticMeshComponent* AApexTrafficCar::MakePart(const TCHAR* Name, UStaticMesh* 
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetGenerateOverlapEvents(false);
 	C->SetCanEverAffectNavigation(false);
+	C->bReceivesDecals = false;   // the car's own ground decal must not climb its sills
 	return C;
 }
 
@@ -109,6 +117,7 @@ void AApexTrafficCar::BeginPlay()
 	{
 		Track = AApexTrack::Get(this);
 	}
+	bNight = !Track || Track->GetTheme().bNight;
 	// A lone car placed by hand (no manager): start cruising from where it stands.
 	if (!Manager.IsValid() && !bActive && Track && Track->GetLapLength() > 0.f)
 	{
@@ -165,6 +174,256 @@ void AApexTrafficCar::Configure(EApexTrafficVariant InVariant, const FLinearColo
 		CargoMID->SetVectorParameterValue(ApexConst::ParamColor, Pale);
 	}
 	ApplyLayout();
+	ApplyImportedLook(Paint);
+
+	FApexCarFootprint Foot;
+	Foot.HalfLength = HalfExtent.X - 4.f;
+	Foot.HalfWidth = HalfExtent.Y - 2.f;
+	if (bImported)
+	{
+		Foot.FrontAxleX = ImportHubs[0].X;
+		Foot.RearAxleX = ImportHubs[2].X;
+		Foot.FrontTrackY = FMath::Abs(ImportHubs[0].Y);
+		Foot.RearTrackY = FMath::Abs(ImportHubs[2].Y);
+		Foot.TyreHalfWidth = Variant == EApexTrafficVariant::Truck ? 15.f : 11.f;
+	}
+	else if (Wheels.Num() == 4 && Wheels[0] && Wheels[2])
+	{
+		Foot.FrontAxleX = Wheels[0]->GetRelativeLocation().X;
+		Foot.RearAxleX = Wheels[2]->GetRelativeLocation().X;
+		Foot.FrontTrackY = Foot.RearTrackY = FMath::Abs(Wheels[0]->GetRelativeLocation().Y);
+		Foot.TyreHalfWidth = 12.f;
+	}
+	GroundDecal.Create(this, Foot, false);
+}
+
+void AApexTrafficCar::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GroundDecal.Destroy();
+	Super::EndPlay(EndPlayReason);
+}
+
+bool AApexTrafficCar::ApplyImportedLook(const FLinearColor& Paint)
+{
+	static const FName Group(TEXT("environment_props"));
+	UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this);
+	FName Name;
+	switch (Variant)
+	{
+	case EApexTrafficVariant::Van:   Name = TEXT("SM_Traffic_Van"); break;
+	case EApexTrafficVariant::Truck: Name = TEXT("SM_Traffic_BoxTruck"); break;
+	default:
+	{
+		// Mostly private cars, now and then a taxi.
+		const float R = FMath::FRand();
+		Name = R < 0.45f ? TEXT("SM_Traffic_Sedan") : (R < 0.82f ? TEXT("SM_Traffic_Hatchback") : TEXT("SM_Traffic_Taxi"));
+		break;
+	}
+	}
+	FApexTrafficVehicleInfo Info;
+	bImported = Registry && Registry->GetTrafficInfo(Name, Info) && Info.Body && Info.Wheel;
+	auto ShowBoxes = [this](bool bShow)
+	{
+		for (UStaticMeshComponent* C : { Chassis.Get(), Cabin.Get(), Glass.Get(), TailLightL.Get(), TailLightR.Get(), HeadLightL.Get(), HeadLightR.Get() })
+		{
+			if (C) { C->SetVisibility(bShow); }
+		}
+		for (UStaticMeshComponent* C : Wheels) { if (C) { C->SetVisibility(bShow); } }
+		if (Cargo && !bShow) { Cargo->SetVisibility(false); }
+	};
+	if (!bImported)
+	{
+		if (ImportBody) { ImportBody->SetVisibility(false); }
+		for (UStaticMeshComponent* C : ImportWheels) { if (C) { C->SetVisibility(false); } }
+		WheelMotion->ClearWheels(); // or the last body's spinning rims would stay behind
+		return false;
+	}
+	ShowBoxes(false);
+	ImportName = Name;
+	ImportMesh = Info.Body;
+	ImportWreckMesh = Info.Wrecked;
+	ImportWheelRadius = Info.WheelRadius;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		ImportHubs[i] = WreckHubs[i] = Info.WheelHubs[i];
+	}
+	// Wrecked bodies have pushed-back front hubs (traffic.json vehicles.<name>.wrecked.wheel_hubs_cm).
+	if (const TSharedPtr<FJsonObject> Doc = Registry->GetDataFile(TEXT("traffic.json")))
+	{
+		const TSharedPtr<FJsonObject>* Vehicles = nullptr;
+		const TSharedPtr<FJsonObject>* V = nullptr;
+		const TSharedPtr<FJsonObject>* W = nullptr;
+		const TSharedPtr<FJsonObject>* Hubs = nullptr;
+		if (Doc->TryGetObjectField(TEXT("vehicles"), Vehicles) && (*Vehicles)->TryGetObjectField(Name.ToString(), V)
+			&& (*V)->TryGetObjectField(TEXT("wrecked"), W) && (*W)->TryGetObjectField(TEXT("wheel_hubs_cm"), Hubs))
+		{
+			const TCHAR* Keys[4] = { TEXT("FL"), TEXT("FR"), TEXT("RL"), TEXT("RR") };
+			for (int32 i = 0; i < 4; ++i)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+				if ((*Hubs)->TryGetArrayField(Keys[i], A) && A->Num() == 3)
+				{
+					WreckHubs[i] = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber());
+				}
+			}
+		}
+	}
+
+	auto NewPart = [this](const TCHAR* PartName)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), PartName));
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->bReceivesDecals = false;
+		C->SetupAttachment(Body);
+		C->RegisterComponent();
+		return C;
+	};
+	if (!ImportBody) { ImportBody = NewPart(TEXT("TrafficBody")); }
+	while (ImportWheels.Num() < 4) { ImportWheels.Add(NewPart(TEXT("TrafficWheel"))); }
+
+	const FBox B = ImportMesh->GetBoundingBox();
+	HalfExtent = FVector(0.485f * B.GetSize().X, FMath::Min(0.47f * B.GetSize().Y, HalfExtent.Y + 8.f), 0.5f * B.Max.Z);
+	Body->SetBoxExtent(HalfExtent, false);
+
+	for (UStaticMeshComponent* C : ImportWheels)
+	{
+		C->SetStaticMesh(Info.Wheel);
+		C->EmptyOverrideMaterials();
+		Registry->ApplySlotMaterials(C, Group);
+		C->SetVisibility(true);
+	}
+	ImportBody->SetVisibility(true);
+	if (PaintMID)
+	{
+		PaintMID->SetVectorParameterValue(ApexConst::ParamColor, Name == TEXT("SM_Traffic_Taxi") && Info.Paints.Num() > 0 ? Info.Paints[0] : Paint);
+	}
+	WheelMotion->ClearWheels();
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FApexWheelSetup Setup;
+		Setup.Modelled = ImportWheels[i];
+		Setup.StillParent = Body;
+		Setup.Radius = ImportWheelRadius;
+		Setup.SpinSign = ImportHubs[i].Y > 0.f ? -1.f : 1.f;
+		Setup.bLiteral = true;
+		WheelMotion->AddWheel(Setup);
+	}
+	SetImportedWrecked(false);
+	return true;
+}
+
+void AApexTrafficCar::SetImportedWrecked(bool bWrecked)
+{
+	if (!bImported || !ImportBody)
+	{
+		return;
+	}
+	UStaticMesh* Mesh = bWrecked && ImportWreckMesh ? ImportWreckMesh.Get() : ImportMesh.Get();
+	if (ImportBody->GetStaticMesh() != Mesh)
+	{
+		ImportBody->SetStaticMesh(Mesh);
+	}
+	ImportBody->EmptyOverrideMaterials();
+	UApexAssetRegistry::Get(this)->ApplySlotMaterials(ImportBody, FName(TEXT("environment_props")));
+	const int32 PaintSlot = ImportBody->GetMaterialIndex(FName(TEXT("M_Paint")));
+	if (PaintSlot != INDEX_NONE && PaintMID)
+	{
+		ImportBody->SetMaterial(PaintSlot, PaintMID);
+	}
+	ImportBody->SetRelativeLocation(FVector(0.f, 0.f, -HalfExtent.Z));   // mesh pivot is on the ground
+	const FVector* Hubs = bWrecked && ImportWreckMesh ? WreckHubs : ImportHubs;
+	for (int32 i = 0; i < 4 && i < ImportWheels.Num(); ++i)
+	{
+		const bool bRight = Hubs[i].Y > 0.f;
+		const FRotator Bent = bWrecked && i < 2 ? FRotator(0.f, bRight ? -12.f : 12.f, bRight ? -8.f : 8.f) : FRotator::ZeroRotator;
+		WheelHubRot[i] = (FRotator(0.f, bRight ? 180.f : 0.f, 0.f) + Bent).Quaternion();
+		const FVector Hub = Hubs[i] - FVector(0.f, 0.f, HalfExtent.Z);
+		ImportWheels[i]->SetRelativeLocationAndRotation(Hub, WheelHubRot[i]);
+		WheelMotion->SetStillTransform(i, FTransform(WheelHubRot[i], Hub));
+	}
+}
+
+void AApexTrafficCar::PlaceWheels(float Dt)
+{
+	if (!bImported)
+	{
+		return;
+	}
+	// True speed over the wheel's own radius; the spinning-rim art takes over from the modelled spokes (ApexWheelMotion).
+	FApexWheelDrive D;
+	D.Dt = Dt;
+	D.TimeDilation = FMath::Max(GetActorTimeDilation(), 0.01f);
+	D.bPowered = !bSmashed;
+	D.bWrecked = bSmashed;   // tumbling: the wheels spin on and wind down
+	FApexWheelContact C[4];
+	for (FApexWheelContact& W : C)
+	{
+		W.bGrounded = !bSmashed;
+		W.GroundSpeed = CurrentSpeed;
+	}
+	WheelMotion->Update(D, C, 4);
+	for (int32 i = 0; i < 4 && i < ImportWheels.Num(); ++i)
+	{
+		// One left-hand wheel mesh, turned round for the right side: its spin runs the other way there.
+		const float Turn = WheelMotion->GetAngleDeg(i);
+		ImportWheels[i]->SetRelativeRotation(WheelHubRot[i] * FRotator(ImportHubs[i].Y > 0.f ? Turn : -Turn, 0.f, 0.f).Quaternion());
+	}
+}
+
+void AApexTrafficCar::UpdateGround()
+{
+	if (!GroundDecal.IsValidDecal())
+	{
+		return;
+	}
+	FApexCarGroundState S;
+	const FTransform T = GetActorTransform();
+	S.Forward = T.GetUnitAxis(EAxis::X);
+	S.bVisible = bActive;
+	if (!bSmashed)
+	{
+		S.GroundNormal = T.GetUnitAxis(EAxis::Z);
+		S.GroundPoint = T.GetLocation() - S.GroundNormal * HalfExtent.Z;
+		S.TailStrength = bNight ? 0.3f : 0.f;
+	}
+	else
+	{
+		// Tumbling: a soft blob on the road that tightens as the wreck comes down.
+		FHitResult Hit;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ApexTrafficGround), false, this);
+		const FVector Start = T.GetLocation() + FVector(0.f, 0.f, 20.f);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start - FVector(0.f, 0.f, 1200.f), ECC_Visibility, Q) && Hit.ImpactNormal.Z > 0.5f)
+		{
+			S.GroundPoint = Hit.ImpactPoint;
+			S.GroundNormal = Hit.ImpactNormal;
+			S.HeightCm = FMath::Max(8.f, (float)Hit.Distance - HalfExtent.Z - 20.f);
+			S.TyreContact = FVector4f(0.f, 0.f, 0.f, 0.f);
+		}
+		else
+		{
+			S.bVisible = false;
+		}
+	}
+	GroundDecal.Update(S);
+
+	if (ApexGroundLog::IsOn() && bActive && !bSmashed)
+	{
+		ApexGroundLog::FCarSample C;
+		C.Car = this;
+		// Within 160 m of the camera the wheels are traced on to the real surface; beyond it the car follows the road line.
+		const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		C.Kind = PCM && FVector::DistSquared(PCM->GetCameraLocation(), T.GetLocation()) < FMath::Square(15500.f) ? TEXT("traffic") : TEXT("traffic>160m");
+		C.SpeedKmh = CurrentSpeed * ApexConst::CmsToKmh;
+		C.bGrounded = true;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			if (bImported) { ApexGroundLog::SampleWheel(C, i, ImportWheels[i], true, false); }
+			else if (Wheels.IsValidIndex(i)) { ApexGroundLog::SampleWheel(C, i, Wheels[i], true, true); }
+		}
+	}
 }
 
 void AApexTrafficCar::ApplyLayout()
@@ -275,7 +534,50 @@ FTransform AApexTrafficCar::ComputeTrackTransform() const
 {
 	FTransform T = Track->GetTransformAtDistance(Distance, Lateral);
 	T.SetScale3D(FVector::OneVector);
-	T.SetLocation(T.GetLocation() + T.GetRotation().GetUpVector() * (HalfExtent.Z + 3.f));
+	// Stand on the road under the four tyres (crown, bank and grade), not on the centre line: a flat car at the centre
+	// sample floated up to 3 cm and its corners cut into crests.
+	float WX = 145.f, WY = 80.f;
+	if (bImported)
+	{
+		WX = ImportHubs[0].X;
+		WY = FMath::Abs(ImportHubs[0].Y);
+	}
+	else if (Wheels.Num() == 4 && Wheels[0])
+	{
+		WX = FMath::Abs(Wheels[0]->GetRelativeLocation().X);
+		WY = FMath::Abs(Wheels[0]->GetRelativeLocation().Y);
+	}
+	FVector FL = Track->GetTransformAtDistance(Distance + WX, Lateral - WY).GetLocation();
+	FVector FR = Track->GetTransformAtDistance(Distance + WX, Lateral + WY).GetLocation();
+	FVector RL = Track->GetTransformAtDistance(Distance - WX, Lateral - WY).GetLocation();
+	FVector RR = Track->GetTransformAtDistance(Distance - WX, Lateral + WY).GetLocation();
+	// Near the camera, stand on what is really there: set-piece decks sit a few cm above the road line.
+	const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (PCM && FVector::DistSquared(PCM->GetCameraLocation(), FL) < FMath::Square(16000.f))
+	{
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ApexTrafficWheel), false, this);
+		for (FVector* P : { &FL, &FR, &RL, &RR })
+		{
+			FHitResult Hit;
+			if (GetWorld()->LineTraceSingleByChannel(Hit, *P + FVector(0.f, 0.f, 60.f), *P - FVector(0.f, 0.f, 60.f), ECC_Visibility, Q)
+				&& !Hit.bStartPenetrating && Hit.ImpactNormal.Z > 0.7f && !(Hit.GetActor() && (Hit.GetActor()->IsA<AApexVehicle>() || Hit.GetActor()->IsA<AApexTrafficCar>())))
+			{
+				*P = Hit.ImpactPoint;
+			}
+		}
+	}
+	const FVector Fwd = (FL + FR - RL - RR).GetSafeNormal();
+	const FVector Right = (FR + RR - FL - RL).GetSafeNormal();
+	const FVector Up = FVector::CrossProduct(Fwd, Right).GetSafeNormal();
+	if (!Fwd.IsNearlyZero() && Up.Z > 0.3f)
+	{
+		T.SetRotation(FRotationMatrix::MakeFromXZ(Fwd, Up).ToQuat());
+		T.SetLocation(0.25f * (FL + FR + RL + RR) + Up * (HalfExtent.Z - 0.3f));
+	}
+	else
+	{
+		T.SetLocation(T.GetLocation() + T.GetRotation().GetUpVector() * HalfExtent.Z);
+	}
 	return T;
 }
 
@@ -292,6 +594,8 @@ void AApexTrafficCar::PlaceOnTrack(float InDistance, float LaneOffset, float Cru
 	CruiseSpeed = CurrentSpeed = FMath::Max(CruiseKmh, 20.f) * ApexConst::KmhToCms;
 	SpeedLimit = 1.e6f;
 	bSmashed = false;
+	SetImportedWrecked(false);
+	WheelMotion->Snap();
 	bWantsRecycle = false;
 	DespawnTimer = 0.f;
 	JumpCheckTimer = FMath::FRandRange(0.f, 0.25f);
@@ -330,6 +634,7 @@ void AApexTrafficCar::Deactivate()
 	SetActorHiddenInGame(true);
 	SetActorEnableCollision(false);
 	SetActorLocationAndRotation(ParkLocation, FRotator::ZeroRotator, false, nullptr, ETeleportType::TeleportPhysics);
+	UpdateGround();
 	SetActorTickEnabled(false);
 }
 
@@ -356,6 +661,8 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 
 	if (bSmashed)
 	{
+		PlaceWheels(DeltaSeconds);
+		UpdateGround();
 		DespawnTimer -= DeltaSeconds;
 		if (DespawnTimer <= 0.f)
 		{
@@ -415,6 +722,8 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 	bHasLastLocation = true;
 	// ETeleportType::None so Chaos treats this as a kinematic target with velocity: contacts push cars realistically.
 	SetActorLocationAndRotation(NewLoc, T.GetRotation(), false, nullptr, ETeleportType::None);
+	PlaceWheels(Dt);
+	UpdateGround();
 
 	// Jumps: far from the player the manager recycles us (bWantsRecycle); near the player we launch off the ramp for real.
 	if (bWantsRecycle)
@@ -514,5 +823,6 @@ void AApexTrafficCar::Smash(AActor* By, FVector Impulse)
 	Body->AddAngularImpulseInDegrees(Spin * MassScale, NAME_None, true);
 
 	SetLightsOn(false);
+	SetImportedWrecked(true);
 	ApexSfx::Play(this, EApexSfx::Crash, GetActorLocation(), 0.9f);
 }

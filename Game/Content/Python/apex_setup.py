@@ -7,7 +7,7 @@ Creates:
   /Game/NeonApex/Materials/M_Apex_Glass     dark translucent glass    (Color, Opacity, Roughness, ...)
   /Game/NeonApex/Materials/M_Apex_Smoke     translucent unlit puffs   (Color, Opacity; ISM custom data 0-2 RGB, 3 alpha)
   /Game/NeonApex/Materials/M_Apex_Ground    dark ground + neon grid   (Color, GlowColor, EmissiveStrength, GridSize)
-  /Game/NeonApex/Materials/M_Apex_SpeedPP   post process radial blur, speed lines, nitro split (SpeedAmount, NitroAmount)
+  /Game/NeonApex/Materials/M_Apex_SpeedPP   post process outer-edge radial blur, speed lines, nitro edge tint (SpeedAmount, NitroAmount)
   /Game/Maps/MainMenu   GameMode override = /Script/NeonApex.ApexMenuGameMode, one PlayerStart
   /Game/Maps/Race       GameMode override = /Script/NeonApex.ApexRaceGameMode, one PlayerStart
 
@@ -515,20 +515,13 @@ def build_ground(mat, g):
 # ----------------------------------------------------------------------------------------- M_Apex_SpeedPP
 
 TAP_HLSL = r"""
-// Move this pixel's sample toward the screen centre. Centre stays sharp, edges smear.
+// Move this pixel's sample toward the screen centre. r is in screen heights: 0.5 is the bottom centre (the car), 0.89
+// the side edge, 1.02 the corner. Everything inside EdgeStart stays untouched.
 float2 d = UV - 0.5;
 float aspect = InvSize.y / max(InvSize.x, 1e-6);
 float r = length(d * float2(aspect, 1.0));
-float edge = smoothstep(0.12, 0.75, r);
+float edge = smoothstep(EdgeStart, EdgeEnd, r);
 return UV - d * ({k} * Amount * edge);
-"""
-
-CHROMA_HLSL = r"""
-float2 d = UV - 0.5;
-float aspect = InvSize.y / max(InvSize.x, 1e-6);
-float r = length(d * float2(aspect, 1.0));
-float edge = smoothstep(0.1, 0.8, r);
-return UV + d * ({sign} * Amount * edge);
 """
 
 COMBINE_HLSL = r"""
@@ -536,19 +529,14 @@ float2 d = UV - 0.5;
 float aspect = InvSize.y / max(InvSize.x, 1e-6);
 float2 da = d * float2(aspect, 1.0);
 float r = length(da);
-float edge = smoothstep(0.12, 0.75, r);
+float edge = smoothstep(EdgeStart, EdgeEnd, r);
 float spd = saturate(Speed);
 float nit = saturate(Nitro);
 
 // Radial blur: average of taps pulled toward the centre.
 float3 col = Base.rgb;
-float3 blur = (Base.rgb + T1.rgb + T2.rgb + T3.rgb + T4.rgb + T5.rgb + T6.rgb) * (1.0 / 7.0);
+float3 blur = (Base.rgb + T1.rgb + T2.rgb + T3.rgb + T4.rgb ) * (1.0 / 5.0);
 col = lerp(col, blur, saturate(spd * 1.25) * edge);
-
-// Nitro: red/blue split toward the edges.
-float ch = nit * edge;
-col.r = lerp(col.r, CR.r, ch);
-col.b = lerp(col.b, CB.b, ch);
 
 // Speed lines: angular bins, each with a streak that races outward.
 float ang = atan2(da.y, da.x);
@@ -567,7 +555,7 @@ float streak = smoothstep(head - tail, head, rr) * (1.0 - smoothstep(head, head 
 float density = lerp(0.2, 0.75, max(spd, nit));
 float active = step(1.0 - density, h3);
 float amount = saturate(max(spd, nit) * 1.5 - 0.3);
-float lines = lineMask * streak * active * smoothstep(0.22, 0.6, r) * amount;
+float lines = lineMask * streak * active * smoothstep(EdgeStart - 0.15, EdgeEnd, r) * amount;
 float3 lc = lerp(LineColor, NitroTint, nit);
 col += lc * (lines * LineIntensity);
 
@@ -587,7 +575,9 @@ def build_speed_pp(mat, g):
     speed = g.scalar("SpeedAmount", 0.0, -2000, -600)
     nitro = g.scalar("NitroAmount", 0.0, -2000, -500)
     blur_strength = g.scalar("BlurStrength", 0.08, -2000, -400)
-    chroma_strength = g.scalar("ChromaStrength", 0.012, -2000, -300)
+    edge_start = g.scalar("EdgeStart", 0.55, -2000, -800)
+    edge_end = g.scalar("EdgeEnd", 1.0, -2000, -700)
+    edge_in = [("EdgeStart", edge_start), ("EdgeEnd", edge_end)]
     # In post process materials TexCoord 0 is the viewport UV, which is what SceneTexture UVs expect.
     uv = g.texcoord(0, -2000, -150)  # UE-API-CHECK: SceneTexture 'UVs' pin takes viewport UV in PP domain
     pp_id = enum_value(unreal.SceneTextureId, "PPI_POST_PROCESS_INPUT0")
@@ -602,34 +592,25 @@ def build_speed_pp(mat, g):
     base = scene(-1200, -700)
     inv_size_src = scene(-2000, 0)  # its InvSize output gives 1/viewport size for the aspect ratio
     amount = g.mul(speed, blur_strength, -1700, -450)
-    chroma_amount = g.mul(nitro, chroma_strength, -1700, -300)
 
     taps = []
-    for i, k in enumerate((0.15, 0.3, 0.45, 0.6, 0.78, 1.0)):
+    for i, k in enumerate((0.25, 0.5, 0.75, 1.0)):
         y = -550 + i * 160
         tap_uv = g.custom("BlurTapUV{}".format(i + 1), TAP_HLSL.replace("{k}", repr(k)),
-                          [("UV", uv), ("Amount", amount), ("InvSize", inv_size_src, "InvSize")],
+                          [("UV", uv), ("Amount", amount), ("InvSize", inv_size_src, "InvSize")] + edge_in,
                           out_type(2), -1500, y)
         taps.append(scene(-1200, y, tap_uv))
-
-    chroma = []
-    for i, sign in enumerate(("1.0", "-1.0")):  # red pushed outward, blue pulled inward
-        y = 450 + i * 160
-        cuv = g.custom("ChromaUV{}".format("R" if i == 0 else "B"), CHROMA_HLSL.replace("{sign}", sign),
-                       [("UV", uv), ("Amount", chroma_amount), ("InvSize", inv_size_src, "InvSize")],
-                       out_type(2), -1500, y)
-        chroma.append(scene(-1200, y, cuv))
 
     time = g.expr(unreal.MaterialExpressionTime, -1200, 800)
     inputs = [("Base", base, "Color")]
     inputs += [("T{}".format(i + 1), t, "Color") for i, t in enumerate(taps)]
-    inputs += [("CR", chroma[0], "Color"), ("CB", chroma[1], "Color"),
-               ("UV", uv), ("InvSize", inv_size_src, "InvSize"), ("Time", time),
+    inputs += [("UV", uv), ("InvSize", inv_size_src, "InvSize"), ("Time", time),
                ("Speed", speed), ("Nitro", nitro),
                ("LineColor", g.vector("LineColor", (0.75, 0.95, 1.0), -1200, 900)),
                ("NitroTint", g.vector("NitroTint", (0.3, 0.6, 1.0), -1200, 1050)),
                ("LineCount", g.scalar("LineCount", 72.0, -1200, 1200)),
                ("LineIntensity", g.scalar("LineIntensity", 0.55, -1200, 1300))]
+    inputs += edge_in
     combined = g.custom("SpeedFX", COMBINE_HLSL, inputs, out_type(3), -700, 0)
     g.out(combined, MP.MP_EMISSIVE_COLOR)
 
@@ -785,7 +766,7 @@ def main():
         except Exception as exc:  # noqa: BLE001
             error("{}: {}\n{}".format(mod_name, exc, traceback.format_exc()))
 
-    for mod_name in ("apex_car_materials", "apex_bind_slots"):
+    for mod_name in ("apex_car_materials", "apex_wheel_materials", "apex_bind_slots"):
         try:
             import importlib
             mod = importlib.import_module(mod_name)

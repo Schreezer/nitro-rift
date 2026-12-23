@@ -1,0 +1,670 @@
+{
+ "version": "1.3",
+ "units": "UE cm, world space, Z up. Blender reference: environment/canyon/materials/src/canyon_shader.py",
+ "strata": {
+  "period_cm": 1200,
+  "bands_from_z0": [
+   {
+    "z0_cm": 0,
+    "z1_cm": 300,
+    "name": "rust",
+    "srgb_hex": "#9C4A2A",
+    "roughness": 0.86
+   },
+   {
+    "z0_cm": 300,
+    "z1_cm": 400,
+    "name": "dark_rust",
+    "srgb_hex": "#6E3220",
+    "roughness": 0.8
+   },
+   {
+    "z0_cm": 400,
+    "z1_cm": 700,
+    "name": "cream",
+    "srgb_hex": "#E3C9A0",
+    "roughness": 0.91
+   },
+   {
+    "z0_cm": 700,
+    "z1_cm": 800,
+    "name": "ochre",
+    "srgb_hex": "#C08A4E",
+    "roughness": 0.84
+   },
+   {
+    "z0_cm": 800,
+    "z1_cm": 1100,
+    "name": "purple_grey",
+    "srgb_hex": "#7A6670",
+    "roughness": 0.76
+   },
+   {
+    "z0_cm": 1100,
+    "z1_cm": 1200,
+    "name": "cream_cap",
+    "srgb_hex": "#D9BD92",
+    "roughness": 0.89
+   }
+  ],
+  "texture_rows": "T_Canyon_Strata_*: bottom row = z 0 (UE V = 1), top row = z 1200 cm (UE V = 0)",
+  "measured_band_means": {
+   "rust": {
+    "want": "#9C4A2A",
+    "got": "#9C4A2A",
+    "rough_mean": 0.861,
+    "rows_m": [
+     0.0,
+     3.0
+    ]
+   },
+   "dark_rust": {
+    "want": "#6E3220",
+    "got": "#6E3220",
+    "rough_mean": 0.802,
+    "rows_m": [
+     3.0,
+     4.0
+    ]
+   },
+   "cream": {
+    "want": "#E3C9A0",
+    "got": "#E3C9A0",
+    "rough_mean": 0.911,
+    "rows_m": [
+     4.0,
+     7.0
+    ]
+   },
+   "ochre": {
+    "want": "#C08A4E",
+    "got": "#C08A4E",
+    "rough_mean": 0.835,
+    "rows_m": [
+     7.0,
+     8.0
+    ]
+   },
+   "purple_grey": {
+    "want": "#7A6670",
+    "got": "#7A6670",
+    "rough_mean": 0.761,
+    "rows_m": [
+     8.0,
+     11.0
+    ]
+   },
+   "cream_cap": {
+    "want": "#D9BD92",
+    "got": "#D9BD92",
+    "rough_mean": 0.893,
+    "rows_m": [
+     11.0,
+     12.0
+    ]
+   }
+  }
+ },
+ "textures": [
+  {
+   "name": "T_Canyon_Strata_BC",
+   "file": "environment/canyon/materials/textures/T_Canyon_Strata_BC.png",
+   "sampler": "Color",
+   "sRGB": true,
+   "tile_cm": [
+    4200,
+    1200
+   ],
+   "compression": "Default (DXT1/BC1)",
+   "note": "4096 x 2048 = 42 m along the wall (U) x 12 m (V), world-aligned (see graph). API 1.3: was 12 x 12 m (repeated every 12 m along a wall)",
+   "size_px": [
+    4096,
+    2048
+   ]
+  },
+  {
+   "name": "T_Canyon_Strata_N",
+   "file": "environment/canyon/materials/textures/T_Canyon_Strata_N.png",
+   "sampler": "Normal",
+   "sRGB": false,
+   "tile_cm": [
+    4200,
+    1200
+   ],
+   "compression": "Normalmap (BC5)",
+   "flip_green_on_import": true,
+   "note": "OpenGL; band relief (resistant beds +, soft beds -), laminae, joints; 4096 x 2048 like the BC",
+   "size_px": [
+    4096,
+    2048
+   ]
+  },
+  {
+   "name": "T_Canyon_Strata_ORM",
+   "file": "environment/canyon/materials/textures/T_Canyon_Strata_ORM.png",
+   "sampler": "Masks",
+   "sRGB": false,
+   "tile_cm": [
+    4200,
+    1200
+   ],
+   "compression": "Masks (no sRGB)",
+   "note": "G = per-band roughness; 4096 x 2048",
+   "size_px": [
+    4096,
+    2048
+   ]
+  },
+  {
+   "name": "T_Canyon_Varnish_M",
+   "file": "environment/canyon/materials/textures/T_Canyon_Varnish_M.png",
+   "sampler": "Grayscale",
+   "sRGB": false,
+   "tile_cm": [
+    3400,
+    1200
+   ],
+   "compression": "Grayscale / Alpha (linear)",
+   "note": "4096 x 1024 = 34 m (U) x 12 m (V, = strata V). API 1.3: many narrow streaks (5-45 cm) whose density and strength drift smoothly along the wall (no curtain blotches, no 12 m repeat); streaks hanging from the ledge lines at z = 12 m (up to 10 m long) and 4 m (up to 4.5 m, into the dark-rust and rust beds) of each period, a few faint ones from 8 m; soft dark sheet under 4 and 12 m. Every streak has its own start depth (0-0.8 m) and soft rounded fade-in, so walls without a ledge at 4 / 12 m show no hard start line (V-wrap seam ratio 0.286)",
+   "size_px": [
+    4096,
+    1024
+   ]
+  },
+  {
+   "name": "T_Canyon_RockDetail_BC",
+   "file": "environment/canyon/materials/textures/T_Canyon_RockDetail_BC.png",
+   "sampler": "Color",
+   "sRGB": true,
+   "tile_cm": 400,
+   "compression": "Default (DXT1/BC1)"
+  },
+  {
+   "name": "T_Canyon_RockDetail_N",
+   "file": "environment/canyon/materials/textures/T_Canyon_RockDetail_N.png",
+   "sampler": "Normal",
+   "sRGB": false,
+   "tile_cm": 400,
+   "compression": "Normalmap (BC5)",
+   "flip_green_on_import": true
+  },
+  {
+   "name": "T_Canyon_RockDetail_ORM",
+   "file": "environment/canyon/materials/textures/T_Canyon_RockDetail_ORM.png",
+   "sampler": "Masks",
+   "sRGB": false,
+   "tile_cm": 400,
+   "compression": "Masks (no sRGB)"
+  },
+  {
+   "name": "T_Canyon_Sand_BC",
+   "file": "environment/canyon/materials/textures/T_Canyon_Sand_BC.png",
+   "sampler": "Color",
+   "sRGB": true,
+   "tile_cm": 400,
+   "compression": "Default (DXT1/BC1)",
+   "note": "wind ripples ~10 cm wavelength"
+  },
+  {
+   "name": "T_Canyon_Sand_N",
+   "file": "environment/canyon/materials/textures/T_Canyon_Sand_N.png",
+   "sampler": "Normal",
+   "sRGB": false,
+   "tile_cm": 400,
+   "compression": "Normalmap (BC5)",
+   "flip_green_on_import": true
+  },
+  {
+   "name": "T_Canyon_Sand_ORM",
+   "file": "environment/canyon/materials/textures/T_Canyon_Sand_ORM.png",
+   "sampler": "Masks",
+   "sRGB": false,
+   "tile_cm": 400,
+   "compression": "Masks (no sRGB)"
+  },
+  {
+   "name": "T_Canyon_SandRock_Blend_M",
+   "file": "environment/canyon/materials/textures/T_Canyon_SandRock_Blend_M.png",
+   "sampler": "Masks",
+   "sRGB": false,
+   "tile_cm": null,
+   "compression": "Masks (no sRGB)",
+   "note": "R breakup fBm (sand 1600 cm), G macro tone (4800 cm rock / 4000 cm sand), B patches (sand tint 800 cm, sand bomb mask 1300 cm). No longer used for the strata warp (API 1.2)."
+  },
+  {
+   "name": "T_Canyon_StrataWarp_M",
+   "file": "environment/canyon/materials/textures/T_Canyon_StrataWarp_M.png",
+   "sampler": "Grayscale",
+   "sRGB": false,
+   "tile_cm": 4800,
+   "compression": "Grayscale / Alpha (linear)",
+   "note": "smooth band-boundary undulation, 512^2, wavelengths 9.6-48 m only; 0.5 = no offset (API 1.2)"
+  }
+ ],
+ "materials": {
+  "M_Canyon_Rock": {
+   "ue_master": "MM_Canyon_Rock",
+   "blend_mode": "Opaque",
+   "shading_model": "DefaultLit",
+   "two_sided": false,
+   "tangent_space_normal": false,
+   "textures": [
+    "T_Canyon_Strata_BC",
+    "T_Canyon_Strata_N",
+    "T_Canyon_Strata_ORM",
+    "T_Canyon_Varnish_M",
+    "T_Canyon_RockDetail_BC",
+    "T_Canyon_RockDetail_N",
+    "T_Canyon_RockDetail_ORM",
+    "T_Canyon_Sand_BC",
+    "T_Canyon_Sand_N",
+    "T_Canyon_Sand_ORM",
+    "T_Canyon_SandRock_Blend_M",
+    "T_Canyon_StrataWarp_M"
+   ],
+   "params": {
+    "StrataPeriod": {
+     "default": 1200.0,
+     "unit": "cm",
+     "note": "do not change: contract"
+    },
+    "StrataOffsetZ": {
+     "default": 0.0,
+     "unit": "cm",
+     "note": "added to Absolute World Z before the lookup; keep 0 so all pieces line up"
+    },
+    "StrataBlendSharpness": {
+     "default": 2.0,
+     "note": "exponent on |N.x|, |N.y|, |N.z| for the 3-way strata projection"
+    },
+    "StrataTileU": {
+     "default": 4200.0,
+     "unit": "cm",
+     "note": "API 1.3: world length of one T_Canyon_Strata_* tile ALONG the wall (U). V stays StrataPeriod (1200 cm). 4200 is no multiple of 400 / 1200 / 4800 cm, so the strata no longer repeats every 12 m along a wall"
+    },
+    "StrataTopU": {
+     "default": 0.2777,
+     "note": "fixed U of the Z-facing strata sample (treads, mesa tops, overhang undersides); a texture column without joints (re-picked for the 4200 cm texture, was 0.582)"
+    },
+    "StrataWarp": {
+     "default": 35.0,
+     "unit": "cm",
+     "note": "smooth band-boundary undulation amplitude (T_Canyon_StrataWarp_M; waves 10-48 m long, max slope 0.088 = 5.0 deg, no cm jitter); 0 = ruler-straight bands"
+    },
+    "StrataWarpTile": {
+     "default": 4800.0,
+     "unit": "cm",
+     "note": "tile of T_Canyon_StrataWarp_M"
+    },
+    "StrataWarpGroundFade": {
+     "default": 100.0,
+     "unit": "cm",
+     "note": "warp *= smoothstep(0, this, P.z + StrataOffsetZ): rock standing on z = 0 shows its base band down to the ground"
+    },
+    "StrataTopFlatNzMin": {
+     "default": 0.8,
+     "note": "Z-facing strata sample: warp fades out between these |N.z| values (flat treads take ONE band)"
+    },
+    "StrataTopFlatNzMax": {
+     "default": 0.97
+    },
+    "StrataTopBias": {
+     "default": 5.0,
+     "unit": "cm",
+     "note": "Z-facing sample reads z - bias * sign(N.z): treads = band below the face, overhang undersides = band above"
+    },
+    "DetailTile": {
+     "default": 400.0,
+     "unit": "cm"
+    },
+    "DetailOffset": {
+     "default": 100.0,
+     "unit": "cm",
+     "note": "API 1.3: the horizontal U of the X-/Y-facing detail projections is shifted by Wn * DetailOffset (Wn = the StrataWarp sample remapped to -1..1, the same sample as the band warp), so the 400 cm detail does not repeat exactly every 4 / 12 m along a wall; 0 = off"
+    },
+    "TriplanarSharpness": {
+     "default": 3.0
+    },
+    "DetailAlbedoStrength": {
+     "default": 0.55
+    },
+    "DetailLumMean": {
+     "default": 0.2902,
+     "note": "mean linear luminance of T_Canyon_RockDetail_BC (textures/stats.json)"
+    },
+    "DetailNormalStrength": {
+     "default": 1.5
+    },
+    "StrataNormalStrength": {
+     "default": 1.0
+    },
+    "MacroTile": {
+     "default": 4800.0,
+     "unit": "cm"
+    },
+    "MacroStrength": {
+     "default": 0.12
+    },
+    "VarnishStrength": {
+     "default": 0.9
+    },
+    "VarnishTileU": {
+     "default": 3400.0,
+     "unit": "cm",
+     "note": "API 1.3: world length of one T_Canyon_Varnish_M tile along the wall (U); V = the strata V (streaks stay locked to the 4 / 12 m lines)"
+    },
+    "VarnishOffset": {
+     "default": 150.0,
+     "unit": "cm",
+     "note": "API 1.3: varnish U shifted by Wn * VarnishOffset (same warp sample): streaks stay vertical, the 3400 cm tile does not repeat exactly"
+    },
+    "VarnishColor": {
+     "default": "#2B1B15",
+     "type": "LinearColor (enter as sRGB hex)"
+    },
+    "VarnishDarken": {
+     "default": 0.25
+    },
+    "VarnishRoughness": {
+     "default": 0.58
+    },
+    "SandNzMin": {
+     "default": 0.68
+    },
+    "SandNzMax": {
+     "default": 0.92
+    },
+    "SandBreakup": {
+     "default": 0.22
+    },
+    "SandBreakupTile": {
+     "default": 1600.0,
+     "unit": "cm"
+    },
+    "SandHeightInfluence": {
+     "default": 0.4
+    },
+    "SandSharpness": {
+     "default": 1.7
+    },
+    "SandGateMin": {
+     "default": 0.55,
+     "note": "hard N.z gate: no sand on ledge lips / steep faces"
+    },
+    "SandGateMax": {
+     "default": 0.75
+    },
+    "SandTrueNormalMargin": {
+     "default": 0.12,
+     "note": "gate uses min(N.z, FlatN.z + margin), FlatN = per-triangle normal from DDX/DDY of world position: smoothed vertex normals across a ledge lip no longer pull sand 0.3-0.5 m down the riser; >= 2 disables"
+    },
+    "SandAmount": {
+     "default": 1.0
+    },
+    "SandBombTile": {
+     "default": 1300.0,
+     "unit": "cm",
+     "note": "mask tile for the rotated 2nd top-projection sand sample"
+    },
+    "SandBombRotation": {
+     "default": 8.0,
+     "unit": "deg"
+    },
+    "SandBombScale": {
+     "default": 1.0
+    },
+    "SandTile": {
+     "default": 400.0,
+     "unit": "cm"
+    }
+   },
+   "graph": [
+    "P = AbsoluteWorldPosition (cm); N = VertexNormalWS (geometric normal for masks); work in UE space",
+    "Strata warp (world XY only, so separately placed / rotated / mirrored pieces still match; ONE smooth sample, no fine/second warp - a high-frequency warp turns every band edge into a hairy fringe): z0 = P.z + StrataOffsetZ; warp = (Sample(T_Canyon_StrataWarp_M, P.xy / StrataWarpTile).R - 0.5) * 2 * StrataWarp * smoothstep(0, StrataWarpGroundFade, z0).",
+    "Wn = (Sample(T_Canyon_StrataWarp_M, P.xy / StrataWarpTile).R - 0.5) * 2 (the SAME sample; drives warp, DetailOffset, VarnishOffset).",
+    "Strata UVs: zz = (z0 + warp) / StrataPeriod; UV_X = float2(P.y / StrataTileU, -zz) [X-facing faces]; UV_Y = float2(P.x / StrataTileU, -zz) [Y-facing faces] (API 1.3: U is divided by StrataTileU = 4200 cm, V by StrataPeriod = 1200 cm); zt = (z0 + warp * (1 - smoothstep(StrataTopFlatNzMin, StrataTopFlatNzMax, |N.z|)) - StrataTopBias * sign(N.z)) / StrataPeriod; UV_Z = float2(StrataTopU, -zt) [Z-facing faces: treads, mesa tops, overhang undersides; the strata is constant in X/Y so a fixed U gives the band colour without streaks; flat faces drop the warp and take the band below (treads) / above (undersides), so a tread exactly on a 4 m / 12 m boundary is one colour]. V is negated because the PNG top row is z = 12 m (texture V = 1 - frac(zz)); wrap sampler.",
+    "Strata weights (3-way, never all zero): wx = |N.x|^k, wy = |N.y|^k, wz = |N.z|^k with k = StrataBlendSharpness; w = (wx, wy, wz) / (wx + wy + wz). Do NOT drop wz: a 2-way X/Y blend returns 0 (black albedo, roughness 0) on horizontal faces.",
+    "StrataBC/ORM = wx * Sample(UV_X) + wy * Sample(UV_Y) + wz * Sample(UV_Z). Varnish (API 1.3, own U tile, same V): VUV_X = float2((P.y + Wn * VarnishOffset) / VarnishTileU, -zz), VUV_Y = float2((P.x + Wn * VarnishOffset) / VarnishTileU, -zz), VUV_Z = float2(0.5, -zt); StrataVarnish = wx * Sample(VUV_X) + wy * Sample(VUV_Y) + wz * Sample(VUV_Z). Strata normal perturbation (world, the Z sample adds none): P_s = wx * (tx*[0,1,0] + ty*[0,0,-1]) + wy * (tx*[1,0,0] + ty*[0,0,-1]) where (tx, ty) = N-texture xy after the import flip-green (DirectX); general rule: perturbation = tx * dir(U) + ty * dir(V).",
+    "Detail triplanar: UVx = float2(P.y + Wn * DetailOffset, -P.z)/DetailTile, UVy = float2(P.x + Wn * DetailOffset, -P.z)/DetailTile, UVz = float2(P.x, P.y)/DetailTile; w = |N|^TriplanarSharpness normalised; DetailBC/ORM = sum(w_i * Sample_i); detail perturbation P_d = w.x*(tx*[0,1,0]+ty*[0,0,-1]) + w.y*(tx*[1,0,0]+ty*[0,0,-1]) + w.z*(tx*[1,0,0]+ty*[0,1,0]).",
+    "Detail albedo: lum = dot(DetailBC, [0.2126, 0.7152, 0.0722]); Albedo = StrataBC * (1 + (lum/DetailLumMean - 1) * DetailAlbedoStrength).",
+    "Macro: m = Sample(T_Canyon_SandRock_Blend_M, float2(P.x + P.y, P.z + P.y) / MacroTile).G; Albedo *= 1 + (m - 0.5) * 2 * MacroStrength.",
+    "Roughness = StrataORM.G + (DetailORM.G - 0.5) * 0.6; AO = StrataORM.R * DetailORM.R; Metallic = 0; Specular 0.35.",
+    "Rock normal (world) = normalize(N_pixel_geom + StrataNormalStrength * P_s + DetailNormalStrength * P_d). Material property 'Tangent Space Normal' = false (world-space normal output), or transform with TransformVector(World->Tangent).",
+    "Varnish: wall = 1 - smoothstep(0.45, 0.8, |N.z|); v = StrataVarnish.R * wall * VertexColor.R * VarnishStrength; vc = lerp(VarnishColor, Albedo * VarnishDarken, 0.35); Albedo = lerp(Albedo, vc, v); Roughness = lerp(Roughness, VarnishRoughness, v).",
+    "Sand: b = Sample(T_Canyon_SandRock_Blend_M, P.xy / SandBreakupTile).R; s = smoothstep(SandNzMin, SandNzMax, N.z + (b - 0.5) * 2 * SandBreakup); s = saturate((s + (0.5 - lum / (2 * DetailLumMean)) * SandHeightInfluence - 0.5) * SandSharpness + 0.5); FlatN = normalize(cross(ddy(P), ddx(P))) flipped to agree with N (sign(dot(FlatN, N))); gz = min(N.z, FlatN.z + SandTrueNormalMargin); s *= smoothstep(SandGateMin, SandGateMax, gz) * VertexColor.G * SandAmount (saturate).",
+    "Sand layer = triplanar T_Canyon_Sand_BC/N/ORM at SandTile with sharpness 8 (top projection dominant). Top projection is bombed against the 400 cm grid: UVz1 = P.xy / SandTile; UVz2 = rot(P.xy, SandBombRotation) / (SandTile * SandBombScale) + (0.37, 0.61) with rot(p, a) = (p.x cos a - p.y sin a, p.x sin a + p.y cos a); bomb = smoothstep(0.3, 0.7, Sample(Blend_M, P.xy / SandBombTile).B); TopBC/ORM = lerp(S(UVz1), S(UVz2), bomb); top perturbation = lerp((tx1, ty1, 0), (tx2 cos a + ty2 sin a, ty2 cos a - tx2 sin a, 0), bomb). Final: Albedo = lerp(Albedo, SandBC, s); Roughness = lerp(Roughness, SandORM.G, s); AO = lerp(AO, SandORM.R, s); Normal = normalize(lerp(RockNormal, normalize(N + P_sand), s)).",
+    "Vertex colour (optional): R = varnish amount, G = sand allowance; white = neutral (UE default when a mesh has no colours)."
+   ],
+   "blender": "CS.make_rock_material()",
+   "notes": "UV0 is NOT used (all world projection) so meshes from any group match; Nanite-safe; 36 texture samples in the full Blender graph (strata 12 incl. 1 warp, detail 9, macro 1, sand 14 incl. bombing + breakup) - use shared samplers (Wrap). Use M_Canyon_Rock_Far (below) on distant mesas / LOD2+.",
+   "repetition_check": {
+    "test": "flat 120 x 30 m wall, default M_Canyon_Rock, camera 70 m, 35 mm, sun 13 deg az -120; autocorrelation of the band's column means at a 12 m lag (target < 0.3)",
+    "before_api_1_2": {
+     "purple 8-11": 0.79,
+     "purple 20-23": 0.8,
+     "rust 0-3": 0.74,
+     "cream 4-7": 0.76,
+     "purple 8-11 varnish off": 0.6
+    },
+    "after_api_1_3": {
+     "purple 8-11": 0.036,
+     "purple 20-23": -0.008,
+     "rust 0-3": -0.07,
+     "cream 4-7": -0.058,
+     "purple 8-11 varnish off": 0.115
+    },
+    "after_api_1_3_second_window_x110_230": {
+     "purple 8-11": 0.087,
+     "purple 20-23": 0.051,
+     "rust 0-3": 0.027,
+     "cream 4-7": -0.043
+    },
+    "after_api_1_3_highest_peak_3_40m": "0.25 (rust, 5 m lag: the 4 m detail tile) / 0.15-0.18 at 34 m (varnish tile, offset by the warp)"
+   }
+  },
+  "M_Canyon_Rock_Far": {
+   "ue_master": "MI of MM_Canyon_Rock with static switches Far = true (or a separate MM_Canyon_Rock_Far)",
+   "use_for": "distant mesas / backdrop rock and LOD2-LOD3 of cliff pieces (UE: per-LOD material override, or Nanite fallback material); swap distance about 150-200 m",
+   "blend_mode": "Opaque",
+   "shading_model": "DefaultLit",
+   "tangent_space_normal": false,
+   "textures": [
+    "T_Canyon_Strata_BC",
+    "T_Canyon_Strata_ORM",
+    "T_Canyon_Varnish_M",
+    "T_Canyon_RockDetail_BC",
+    "T_Canyon_SandRock_Blend_M",
+    "T_Canyon_StrataWarp_M"
+   ],
+   "samples": 10,
+   "graph": [
+    "Same P/N, warp, Wn, strata UVs and weights as M_Canyon_Rock (colours and band heights must match the near material exactly).",
+    "Strata BC + ORM: 3-way (6 samples). No Strata_N (band relief is sub-pixel at that distance).",
+    "Varnish: 2-way X/Y only (VUV_X, VUV_Y; the Z term is masked by the wall gate anyway) = 2 samples.",
+    "Detail: ONE projection chosen by the dominant |N| axis (UVx if |N.x| > |N.y| else UVy; flat faces use UVz), BC only, albedo modulation at DetailAlbedoStrength * 0.6; no detail normal / ORM (Roughness = StrataORM.G) = 1 sample.",
+    "Macro tone (Blend_M.G) as near = 1 sample.",
+    "Sand: no sand textures. s = smoothstep(SandNzMin, SandNzMax, N.z) * smoothstep(SandGateMin, SandGateMax, N.z) * VertexColor.G * SandAmount (no breakup sample, no FlatN term); Albedo = lerp(Albedo, SandFarColor #C99A6A, s); Roughness = lerp(Roughness, 0.93, s).",
+    "Normal = N (vertex normal) - Tangent Space Normal off, no normal input.",
+    "Total 10 samples (strata 6 + varnish 2 + detail 1 + macro 1; the warp sample is shared) vs 36 near."
+   ],
+   "params": "same names / defaults as M_Canyon_Rock (+ SandFarColor #C99A6A)",
+   "blender": "CS.make_rock_material(sand=False, detail_normal_strength=0, strata_normal_strength=0) is the closest Blender preview (Blender keeps 3 detail projections)"
+  },
+  "M_Canyon_RockDetail": {
+   "ue_master": "MI of MM_Canyon_Rock (static switch UseUV0Detail = true, Sand = false)",
+   "blend_mode": "Opaque",
+   "shading_model": "DefaultLit",
+   "params": {
+    "DetailAlbedoStrength": {
+     "default": 0.9
+    },
+    "DetailNormalStrength": {
+     "default": 1.5
+    },
+    "StrataNormalStrength": {
+     "default": 0.6
+    },
+    "VarnishStrength": {
+     "default": 0.5
+    },
+    "SandAmount": {
+     "default": 0.0
+    }
+   },
+   "graph": [
+    "Same strata colour/roughness lookup as M_Canyon_Rock (so it meets rock faces seamlessly).",
+    "Detail BC/N/ORM sampled on UV0 (contract: box-projected, 1 UV unit = 400 cm), tangent-space normal.",
+    "No sand layer; varnish at 0.5."
+   ],
+   "blender": "CS.make_rock_detail_material(use_uv=True) (default use_uv=False = world triplanar)"
+  },
+  "M_Canyon_Sand": {
+   "ue_master": "MM_Canyon_Sand",
+   "blend_mode": "Opaque",
+   "shading_model": "DefaultLit",
+   "params": {
+    "SandTile": {
+     "default": 400.0,
+     "unit": "cm"
+    },
+    "MacroTile": {
+     "default": 4000.0,
+     "unit": "cm"
+    },
+    "MacroStrength": {
+     "default": 0.34
+    },
+    "PatchTile": {
+     "default": 800.0,
+     "unit": "cm"
+    },
+    "PatchTint": {
+     "default": [
+      0.86,
+      0.74,
+      0.66
+     ]
+    },
+    "PatchStrength": {
+     "default": 0.35
+    },
+    "RippleNormalStrength": {
+     "default": 1.0
+    },
+    "Tint": {
+     "default": "#FFFFFF"
+    },
+    "RockShowThrough": {
+     "default": 0.0,
+     "note": "> 0 shows the strata rock on steep faces"
+    }
+   },
+   "graph": [
+    "Triplanar T_Canyon_Sand_BC/N/ORM at SandTile (sharpness 8), top projection bombed exactly as in M_Canyon_Rock's sand layer (SandBombTile 1300 cm, rotation 8 deg, scale 1: small rotation keeps one dominant ripple direction) so the 400 cm ripple grid does not show from above.",
+    "Albedo *= 1 + (Sample(Blend_M, P.xy / MacroTile).G - 0.5) * MacroStrength; Albedo = lerp(Albedo, Albedo * PatchTint, Sample(Blend_M, P.xy / PatchTile).B * PatchStrength).",
+    "Normal = normalize(N + P_sand * RippleNormalStrength); Roughness = SandORM.G (~0.9); AO = SandORM.R.",
+    "Optional RockShowThrough: steep = (1 - smoothstep(0.55, 0.8, N.z + (Blend_M.R - 0.5) * 0.5)) * RockShowThrough; lerp to the strata colour/roughness."
+   ],
+   "measured_mean_srgb": "#C99B6A",
+   "blender": "CS.make_sand_material()"
+  },
+  "M_Canyon_Foliage": {
+   "ue_master": "MM_Canyon_Foliage",
+   "blend_mode": "Masked",
+   "opacity_mask_clip": 0.4,
+   "shading_model": "TwoSidedFoliage",
+   "two_sided": true,
+   "params": {
+    "BaseColor": {
+     "default": "#6E7748"
+    },
+    "TipColor": {
+     "default": "#A7A169"
+    },
+    "Roughness": {
+     "default": 0.62
+    },
+    "SubsurfaceColor": {
+     "default": "#8C8A4A",
+     "note": "= base * 0.9 ~ translucency 0.3 in Blender"
+    },
+    "UseVertexTint": {
+     "default": false
+    }
+   },
+   "graph": [
+    "Colour = lerp(BaseColor, TipColor, saturate(UV0.y)) (or the plant group's own atlas BC) * optional VertexColor.",
+    "Opacity mask from the plant group's atlas (if any); wind via SimpleGrassWind / PivotPainter is the plant group's call."
+   ],
+   "blender": "CS.make_foliage_material(color_texture=..., opacity_texture=..., normal_texture=...)"
+  },
+  "M_Canyon_Decal": {
+   "ue_master": "MM_Canyon_Decal",
+   "domain": "Deferred Decal (or mesh decal: Translucent, DBuffer)",
+   "blend_mode": "Translucent",
+   "decal_blend": "DBuffer Translucent Color, Normal, Roughness",
+   "params": {
+    "Color": {
+     "default": "#5A3A28"
+    },
+    "Opacity": {
+     "default": 0.85
+    },
+    "Roughness": {
+     "default": 0.9
+    },
+    "Procedural": {
+     "default": "stain | sand_drift",
+     "note": "sand_drift uses colour #C99A6A"
+    }
+   },
+   "graph": [
+    "Mask from the decal atlas (if any) else procedural: stain = smoothstep(0.5, 0.15, length(UV - 0.5) + noise*0.25); sand_drift = tongue thick at U=0, thinning to U=1, ragged edge (noise 0.25).",
+    "Opacity = mask * Opacity."
+   ],
+   "blender": "CS.make_decal_material(procedural='stain' | 'sand_drift' | None, color_texture=..., opacity_texture=...)"
+  },
+  "M_Canyon_Sky": {
+   "ue_master": "MM_Canyon_Sky",
+   "blend_mode": "Opaque",
+   "shading_model": "Unlit",
+   "two_sided": true,
+   "params": {
+    "HorizonColor": {
+     "default": "#FFB46E"
+    },
+    "MidColor": {
+     "default": "#F6C892",
+     "pos": 0.08
+    },
+    "HazeColor": {
+     "default": "#D2C6B8",
+     "pos": 0.32
+    },
+    "ZenithColor": {
+     "default": "#6A90C4"
+    },
+    "Strength": {
+     "default": 1.0
+    }
+   },
+   "graph": [
+    "d = normalize(LocalPosition); t = pow(saturate(d.z), 0.6); Emissive = ramp(t: 0 Horizon, 0.08 Mid, 0.32 Haze, 1 Zenith) * Strength.",
+    "For a backdrop card instead of a dome use UV0.y as d.z. In-game sky lighting stays SkyAtmosphere / directional light."
+   ],
+   "blender": "CS.make_sky_material()"
+  }
+ },
+ "preview_lighting": {
+  "sun_elevation_deg": "8-16",
+  "sun_hex": "#FFC08A",
+  "sun_strength_blender": 7.0,
+  "sky_gradient": [
+   "#7A5038 ground",
+   "#F2A56B horizon",
+   "#5C7FB0 zenith"
+  ],
+  "view_transform": "AgX Medium High Contrast",
+  "blender": "CS.setup_golden_hour(sun_elevation_deg=, sun_azimuth_deg=)"
+ }
+}

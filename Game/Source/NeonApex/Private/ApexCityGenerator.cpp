@@ -9,6 +9,7 @@
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -42,6 +43,11 @@ namespace ApexCityGen
 
 	inline FName GroupCity() { static const FName N(TEXT("environment_city")); return N; }
 	inline FName GroupProps() { static const FName N(TEXT("environment_props")); return N; }
+
+	TAutoConsoleVariable<int32> CVarHarborScreens(
+		TEXT("apex.World.HarborScreens"), 1,
+		TEXT("Neon Harbor, build: LED screens in the towers' blank sign frames, on end walls and on tower faces. 0 leaves them out (A/B, low end)."),
+		ECVF_Default);
 
 	constexpr float SidewalkDepth = 500.f;
 	constexpr float SidewalkTop = 18.f;
@@ -132,7 +138,10 @@ FApexCityStats FApexCityGenerator::Build(FApexWorldContext& Ctx)
 		Kit->AddCraneRow();
 	}
 
+	FacadeEnds.Reset();
 	BuildFrontage();
+	PlaceEndWallScreens();
+	BuildShoulderSteam();
 	FlushClaims();
 	UE_LOG(LogApex, Log, TEXT("ApexCity: frontage kit: modular buildings %d (%d modules), scaffolds %d, roadworks %d, hedges %d, socket steam %d / dust %d"),
 		StatModular, StatModules, StatScaffolds, StatRoadworks, StatHedges, StatSocketSteam, StatSocketDust);
@@ -154,7 +163,9 @@ FApexCityStats FApexCityGenerator::Build(FApexWorldContext& Ctx)
 		Kit->AddContainerYardsNearQuays();
 	}
 
+	FacadeEnds.Reset();
 	BuildNearBand();
+	PlaceEndWallScreens();
 	FlushClaims();
 	BuildFarBand();
 	BuildBackdrop();
@@ -1244,7 +1255,13 @@ FVector FApexCityGenerator::ChooseLandmarkSite(const FApexWorldContext& Ctx, flo
 void FApexCityGenerator::BuildLandmark()
 {
 	const float FootR = bHarborStyle ? 10000.f : 4000.f;
-	const FVector Site = ChooseLandmarkSite(*WC, FootR, 15000.f);
+	FVector Site = ChooseLandmarkSite(*WC, FootR, 15000.f);
+	// Solar Canyon: the authored plant stands in the open basin inside the loop, where half the lap looks over it.
+	const FVector2D Basin(8000.f, 98000.f);
+	if (!bHarborStyle && Reg && Reg->GetMesh(FName(TEXT("SM_Canyon_SolarTower"))) && Terrain.IsInside(Basin) && Query->RoadClearance(Basin, 40000.f) > 30000.f)
+	{
+		Site = FVector(Basin.X, Basin.Y, Query->GroundHeight(Basin));
+	}
 	if (Site.IsNearlyZero())
 	{
 		UE_LOG(LogApex, Warning, TEXT("ApexCity: no landmark site found for %s."), *LayoutPtr->Id.ToString());
@@ -1627,7 +1644,7 @@ bool FApexCityGenerator::BuildOverpassAt(int32 SampleIndex)
 		const float L = Len2(B - A);
 		for (float T = 0.f; T <= L + 1.f; T += 2500.f)
 		{
-			Lane.Points.Add(To3(A + Dv * T + Off, DeckZ + 30.f));
+			Lane.Points.Add(To3(A + Dv * T + Off, DeckZ));   // the deck pieces' road top is z 0: +30 had these cars hovering
 		}
 		Anchors->Lanes.Add(Lane);
 	}
@@ -1764,7 +1781,7 @@ void FApexCityGenerator::BuildSkyway()
 				const int32 Nx = FMath::Clamp(Dirn == 0 ? I + 1 : I - 1, 0, P3.Num() - 1);
 				const int32 Pv = FMath::Clamp(Dirn == 0 ? I - 1 : I + 1, 0, P3.Num() - 1);
 				const FVector2D Dv = (To2(P3[Nx]) - To2(P3[Pv])).GetSafeNormal();
-				Lane.Points.Add(P3[I] + To3(Rot90(Dv) * 350.f, 30.f));
+				Lane.Points.Add(P3[I] + To3(Rot90(Dv) * 350.f, 0.f));
 			}
 			Anchors->Lanes.Add(Lane);
 		}
@@ -2403,7 +2420,12 @@ void FApexCityGenerator::PlaceShopModule(const FRunPt& P0, const FRunPt& P1, Ape
 	{
 		// Neighbours differ: step through the variants with a random start per block.
 		const FPick& Pk = PkShopfront[(Serial + Stream.RandRange(0, 1) + (int32)Zone) % PkShopfront.Num()];
-		AddPiece(Pk, PlaceFront(Pk, A, B, -N, Z, 1.f), Shop);
+		// Custom data 4 = 7 marks a shopfront for M_Apex_CityNeon: the blade box shows a word instead of a blank slab.
+		// The neon runs at under half strength here, or the 3D letters bloom into a white bar.
+		// (own stream: the city layout after this must not depend on it)
+		FRandomStream Look(Serial * 7919 + int32(A.X));
+		float CD[ApexWorldCD::Num] = { 1.f, 1.f, 1.f, Look.FRandRange(0.36f, 0.5f), 7.f, Look.FRand(), 0.3f, 0.f };
+		AddPiece(Pk, PlaceFront(Pk, A, B, -N, Z, 1.f), Shop, CD);
 	}
 	else
 	{
@@ -2417,7 +2439,7 @@ void FApexCityGenerator::PlaceShopModule(const FRunPt& P0, const FRunPt& P1, Ape
 	}
 	if (Serial % 3 == 1)
 	{
-		Light(To3(Mid - N * 250.f, Z + 300.f), FLinearColor(1.f, 0.85f, 0.65f), 1800.f, 1200.f, 1);
+		Light(To3(Mid - N * 430.f, Z + 380.f), FLinearColor(1.f, 0.8f, 0.58f), 750.f, 1500.f, 1);
 	}
 	FObb O;
 	O.C = Mid + N * (ShopDepth * 0.5f);
@@ -2491,6 +2513,7 @@ float FApexCityGenerator::PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const T
 			{
 				PlaceFacadeRoof(*Pk, X, -N, Zone);
 				PlaceFacadeSigns(*Pk, X, Zone);
+				FacadeEnds.Add({ O.C, Along, N, O.Half, Z, Fr.RoofZ });
 				// Now and then a building under repair: scaffolding up its front, over the sidewalk.
 				const float ScaffoldChance = Zone == ApexCity::EZone::Downtown ? 0.06f : (Zone == ApexCity::EZone::Strip ? 0.f : 0.12f);
 				if (Stream.FRand() < ScaffoldChance)
@@ -2501,7 +2524,7 @@ float FApexCityGenerator::PlaceFacadeBuilding(const TArray<FRunPt>& Pts, const T
 				if ((Result.Buildings & 1) == 0)
 				{
 					// Warm spill from the ground-floor shops onto the sidewalk.
-					Light(To3(O.C - N * (Dp * 0.5f + 250.f), Z + 280.f), FLinearColor(1.f, 0.82f, 0.6f), 1800.f, 1300.f, 1);
+					Light(To3(O.C - N * (Dp * 0.5f + 430.f), Z + 380.f), FLinearColor(1.f, 0.8f, 0.58f), 750.f, 1500.f, 1);
 				}
 			}
 			else
@@ -2648,7 +2671,8 @@ void FApexCityGenerator::PlaceFacadeSigns(const FPick& P, const FTransform& X, A
 		if ((Lit++ & 1) == 0)
 		{
 			const int32 Col = Stream.RandRange(0, ApexCity::NumSignColors() - 1);
-			Light(W + To3(Face) * 250.f + FVector(0.f, 0.f, (float)Pk->Box.Max.Z * Scale * 0.5f), ApexCity::SignColor(Col), 2200.f, 1800.f, 1);
+			const float Out = FMath::Max(380.f, (float)Pk->Box.Max.Y * Scale + 230.f);
+			Light(W + To3(Face) * Out + FVector(0.f, 0.f, (float)Pk->Box.Max.Z * Scale * 0.5f), ApexCity::SignColor(Col), 1100.f, 1800.f, 1);
 		}
 	}
 }
@@ -2971,7 +2995,7 @@ bool FApexCityGenerator::PlaceModularBuilding(const FVector2D& FrontLeft, const 
 		Put(Fac(Blades[Stream.RandRange(0, 5)]), bLeft ? 70.f : W - 70.f, 0.f, Zb, 0.f, Glow);
 		if ((SignSerial++ & 1) == 0)
 		{
-			Light(B.TransformPosition(FVector(bLeft ? 70.f : W - 70.f, 250.f, Zb + 250.f)), ApexCity::SignColor(Stream.RandRange(0, 2)), 2000.f, 1500.f, 1);
+			Light(B.TransformPosition(FVector(bLeft ? 70.f : W - 70.f, 380.f, Zb + 250.f)), ApexCity::SignColor(Stream.RandRange(0, 2)), 1000.f, 1600.f, 1);
 		}
 	}
 	if ((Zone == EZone::Downtown || Ms.bNeon) && Floors >= 4 && Stream.FRand() < 0.3f)
@@ -2999,6 +3023,24 @@ bool FApexCityGenerator::PlaceModularBuilding(const FVector2D& FrontLeft, const 
 		}
 		Put(Fac(Ms.Top), 0.f, -(J + 1) * 400.f, H, 90.f, Skin);
 		Put(Fac(Ms.Top), W, -J * 400.f, H, 270.f, Skin);
+	}
+	// The plain second bay of each side is a big blank wall from the driving line: hang an LED screen on it.
+	if (Floors >= 4 && SideBays == 2)
+	{
+		FRandomStream Look(int32(FrontLeft.X * 0.41 + FrontLeft.Y * 0.67));   // own stream: the layout stays put
+		const FPick* Tall = Named(TEXT("SM_Screen_Portrait_S"));
+		for (int32 K = 0; K < 2 && Tall && ApexCityGen::CVarHarborScreens.GetValueOnGameThread() != 0; ++K)
+		{
+			if (Look.FRand() < 0.35f)
+			{
+				continue;
+			}
+			// Left face looks along -X (yaw 90 turns local +Y to it), right face along +X.
+			const FTransform Local(FRotator(0.f, K == 0 ? 90.f : -90.f, 0.f), FVector(K == 0 ? -12.f : W + 12.f, -600.f, 560.f), FVector(1.02f));
+			float ScCD[ApexWorldCD::Num] = { 1.f, 1.f, 1.f, 0.8f, (float)Look.RandRange(1, 2), Look.FRand(), 0.3f, 0.f };
+			AddPiece(*Tall, Local * B, Glow, ScCD);
+			++StatModules;
+		}
 	}
 	// Front corners up the full height (front-left yaw 90, front-right yaw 0) and their cornice / parapet caps.
 	const FPick* Corner = Fac(Ms.Corner);
@@ -3049,7 +3091,9 @@ bool FApexCityGenerator::PlaceModularBuilding(const FVector2D& FrontLeft, const 
 		if (const FPick* Sign = PickFrom(PkRoofSign, Stream))
 		{
 			const FVector2D Face = Rot90(AX);
-			AddPiece(*Sign, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(Face), 0.f), B.TransformPosition(FVector(W * 0.5f, -150.f, H))), Roof);
+			const FTransform SignX(FRotator(0.f, ApexWorldMath::YawForLocalY(Face), 0.f), B.TransformPosition(FVector(W * 0.5f, -150.f, H)));
+			AddPiece(*Sign, SignX, Roof);
+			FillSignFrame(*Sign, SignX);
 			Light(B.TransformPosition(FVector(W * 0.5f, 400.f, H + 500.f)), ApexCity::SignColor(Stream.RandRange(0, 2)), 5000.f, 3000.f, 2);
 			++Result.Props;
 		}
@@ -3181,7 +3225,35 @@ void FApexCityGenerator::PlaceBuildingSigns(const FVector2D& FaceCenter, const F
 			const float Zc = BaseZ + FMath::Clamp(Stream.FRandRange(1000.f, Height - Size), 900.f + Size * 0.5f, FMath::Max(900.f + Size * 0.5f, Height - Size * 0.6f));
 			const float U = Stream.FRandRange(-1.f, 1.f) * FMath::Max(0.f, FaceWidth * 0.5f - Size * 0.6f);
 			P = To3(FaceCenter + FaceAlong * U + FaceN * 45.f, Zc);
-			Kit->AddGlyph(P, To3(FaceN), Size, Stream.RandRange(0, 7), Col % 3, true);
+			// An LED screen that fits the wall (up to a 20 x 40 m media facade); the stroke glyph only without the kit.
+			const FPick* Screen = nullptr;
+			const TCHAR* const ScreenNames[] = { TEXT("SM_Screen_MediaFacade_20x40"), TEXT("SM_Screen_Wall16x9_L"), TEXT("SM_Screen_Portrait_S"), TEXT("SM_Screen_Wall16x9_S") };
+			const int32 GlyphType = Stream.RandRange(0, 7);
+			FRandomStream Look(SignSerial * 6271 + int32(FaceCenter.X));   // own stream: keeps the city layout as it was
+			for (int32 T = Look.FRand() < 0.4f ? 0 : 1; T < 4 && !Screen && ApexCityGen::CVarHarborScreens.GetValueOnGameThread() != 0; ++T)
+			{
+				const FPick* Cand = Named(ScreenNames[T]);
+				if (Cand && (float)(Cand->Box.Max.X - Cand->Box.Min.X) < FaceWidth * 0.85f && (float)Cand->Box.Max.Z < Height - 1100.f)
+				{
+					Screen = Cand;
+				}
+			}
+			if (Screen)
+			{
+				const float ScW = (float)(Screen->Box.Max.X - Screen->Box.Min.X);
+				const float ScH = (float)Screen->Box.Max.Z;
+				const float Us = Look.FRandRange(-1.f, 1.f) * FMath::Max(0.f, (FaceWidth - ScW) * 0.5f - 100.f);
+				const float Zs = BaseZ + Look.FRandRange(900.f, FMath::Max(901.f, FMath::Min(Height - ScH - 200.f, 2600.f)));
+				// The towers' ledges and fins stand up to 0.9 m proud of the glass.
+				const FVector At = To3(FaceCenter + FaceAlong * Us + FaceN * 95.f, Zs);
+				float CD[ApexWorldCD::Num] = { 1.f, 1.f, 1.f, 1.f, (float)(1 + (SignSerial % 4)), Look.FRand(), 0.3f, 0.f };
+				AddPiece(*Screen, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(FaceN), 0.f), At), Sign, CD);
+				P = At + FVector(0.f, 0.f, ScH * 0.5f);
+			}
+			else
+			{
+				Kit->AddGlyph(P, To3(FaceN), Size, GlyphType, Col % 3, true);
+			}
 		}
 		else if (Roll < 0.8f && Height > 1200.f)
 		{
@@ -3190,7 +3262,10 @@ void FApexCityGenerator::PlaceBuildingSigns(const FVector2D& FaceCenter, const F
 			const float Bot = BaseZ + Stream.FRandRange(500.f, 1200.f);
 			const float U = (Stream.FRand() < 0.5f ? -1.f : 1.f) * FMath::Max(0.f, FaceWidth * 0.5f - 150.f);
 			P = To3(FaceCenter + FaceAlong * U + FaceN * 30.f, (Top + Bot) * 0.5f);
-			Box(NeonMatFor(Col), P, To3(FaceAlong), Up, FVector(80.f, 30.f, FMath::Max(Top - Bot, 300.f)), Glow);
+			// A slim tube on a dark fin: the old 80 cm bars read as flat white slabs.
+			const float StripH = FMath::Max(Top - Bot, 300.f);
+			Box(CM_Dark, P, To3(FaceAlong), Up, FVector(90.f, 40.f, StripH + 60.f), Sign);
+			Box(NeonMatFor(Col), P + To3(FaceN) * 28.f, To3(FaceAlong), Up, FVector(22.f, 16.f, StripH), Glow);
 		}
 		else
 		{
@@ -3218,13 +3293,52 @@ void FApexCityGenerator::PlaceBuildingSigns(const FVector2D& FaceCenter, const F
 		++Result.Props;
 		if ((SignSerial++ & 1) == 0)
 		{
-			Light(P + To3(FaceN) * 300.f, ApexCity::SignColor(Col), 2500.f, 2200.f, 1);
+			Light(P + To3(FaceN) * 500.f, ApexCity::SignColor(Col), 1600.f, 2200.f, 1);
+		}
+	}
+}
+
+void FApexCityGenerator::FillSignFrame(const FPick& P, const FTransform& X)
+{
+	// Blank sign panels modelled into the city kit (mesh space, cm): left X, width, front face Y, bottom Z, screens side
+	// by side and their scale. SM_Screen_Wall16x9_L is 17.0 x 9.9 m, pivot bottom centre on the wall plane, facing +Y.
+	struct FFrame { const TCHAR* Name; float X0; float W; float Y; float Z; int32 Num; float Scale; };
+	static const FFrame Frames[] = {
+		{ TEXT("SM_Env_Bld_MidriseWide01"), -2300.f, 3400.f, 590.f, 5255.f, 2, 0.96f },
+		{ TEXT("SM_Env_Bld_MidriseL01"), -2900.f, 1400.f, 1390.f, 6430.f, 1, 0.78f },
+		{ TEXT("SM_Env_Bld_LowBlock01"), -1300.f, 2600.f, 390.f, 3430.f, 2, 0.75f },
+		{ TEXT("SM_Env_Roof_SignFrame01"), -1000.f, 2000.f, -10.f, 330.f, 2, 0.57f },
+	};
+	const FPick* Screen = Named(TEXT("SM_Screen_Wall16x9_L"));
+	if (!Screen || !bHarborStyle || ApexCityGen::CVarHarborScreens.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	for (const FFrame& F : Frames)
+	{
+		if (P.Name != FName(F.Name))
+		{
+			continue;
+		}
+		FRandomStream Look(int32(X.GetLocation().X * 0.37 + X.GetLocation().Y * 0.71));   // own stream: the layout stays put
+		const int32 Clip = Look.RandRange(0, 3);
+		const float Phase = Look.FRand();
+		for (int32 K = 0; K < F.Num; ++K)
+		{
+			const FTransform Local(FRotator::ZeroRotator, FVector(F.X0 + F.W * (K + 0.5f) / F.Num, F.Y, F.Z), FVector(F.Scale));
+			float CD[ApexWorldCD::Num] = { 1.f, 1.f, 1.f, 0.7f, (float)(1 + (Clip + K) % 4), Phase + K * 0.37f, 0.3f, 0.f };
+			AddPiece(*Screen, Local * X, FStyle{ EApexWorldLayer::Near, false, false, 90000.f, false, 0 }, CD);
+			++Result.Props;
 		}
 	}
 }
 
 void FApexCityGenerator::PlaceRoofDressing(const FPick& P, const FTransform& X, const FVector2D& ToRoad, float RoadDist)
 {
+	if (RoadDist < 60000.f)
+	{
+		FillSignFrame(P, X);
+	}
 	const FVector Scale = X.GetScale3D();
 	const float TopZ = (float)X.GetLocation().Z + (float)P.Box.Max.Z * (float)Scale.Z;
 	const float BaseZ = (float)X.GetLocation().Z + (float)P.Box.Min.Z * (float)Scale.Z;
@@ -3312,7 +3426,9 @@ void FApexCityGenerator::PlaceRoofDressing(const FPick& P, const FTransform& X, 
 		const int32 Col = Stream.RandRange(0, ApexCity::NumSignColors() - 1);
 		if (const FPick* Sign = PickFrom(PkRoofSign, Stream))
 		{
-			AddPiece(*Sign, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(ToRoad), 0.f), W), FStyle{ EApexWorldLayer::Near, false, false, 0.f, true, 0 });
+			const FTransform SignX(FRotator(0.f, ApexWorldMath::YawForLocalY(ToRoad), 0.f), W);
+			AddPiece(*Sign, SignX, FStyle{ EApexWorldLayer::Near, false, false, 0.f, true, 0 });
+			FillSignFrame(*Sign, SignX);
 			Light(W + FVector(0.f, 0.f, 500.f) + To3(ToRoad) * 400.f, ApexCity::SignColor(1), 6000.f, 3500.f, 2);
 		}
 		else
@@ -3851,7 +3967,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			const bool bStart = Road == 0 && Samples.IsValidIndex(P.Sample) && FMath::Min(Samples[P.Sample].Distance, Lap - Samples[P.Sample].Distance) < 25000.f;
 			if ((LightSerial++ % 3) == 0 || bStart)
 			{
-				Light(X.TransformPosition(FVector(255.f, 0.f, 849.f)), FLinearColor(FColor(255, 227, 176)), 2600.f, 1800.f, bStart ? 3 : 1);
+				Light(X.TransformPosition(FVector(255.f, 0.f, 849.f)), FLinearColor(FColor(255, 214, 156)), 1700.f, 1900.f, bStart ? 3 : 1);
 			}
 			for (int32 J = -8; J <= 8; ++J)
 			{
@@ -3902,7 +4018,9 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			{
 				AddPiece(PkTreePit, FTransform(FRotator(0.f, Yaw, 0.f), Base), Small);
 			}
-			AddPiece(*Pk, FTransform(FRotator(0.f, Yaw + Stream.FRandRange(-40.f, 40.f), 0.f), Base, FVector(Stream.FRandRange(0.9f, 1.12f))), Tree);
+			// Wet bark at night is dark: at full albedo a trunk 2 m from a lamp shone like bone (the tint darkens leaves too).
+			const float TreeCD[ApexWorldCD::Num] = { 0.55f, 0.53f, 0.5f, 1.f, 0.f, 0.f, 0.3f, 0.f };
+			AddPiece(*Pk, FTransform(FRotator(0.f, Yaw + Stream.FRandRange(-40.f, 40.f), 0.f), Base, FVector(Stream.FRandRange(0.9f, 1.12f))), Tree, TreeCD);
 			RunReserved.Add(FVector2D(A - 250.f, A + 250.f));
 			Result.Props += 2;
 		}
@@ -4056,7 +4174,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			}
 			if ((Cnt++ & 1) == 0)
 			{
-				Light(Base + Up * 250.f, ApexCity::SignColor(0), 2000.f, 1200.f, 1);
+				Light(Base + Up * 250.f, ApexCity::SignColor(0), 900.f, 1200.f, 1);
 			}
 			++Result.Props;
 		}
@@ -4081,7 +4199,8 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 		const FVector2D Along = Rot90(P.N);
 		const int32 Col = Stream.RandRange(0, ApexCity::NumSignColors() - 1);
 		const float Z = P.Z + SidewalkTop + Stream.FRandRange(450.f, 750.f);
-		FVector LightPos = To3(Wall - P.N * 150.f, Z + 150.f);
+		// Clear of the sign: a light 1.5 m off the wall sat inside the blade and burned a white spot into its edge.
+		FVector LightPos = To3(Wall - P.N * 430.f, Z + 150.f);
 		if (const FPick* Pk = PickFrom(PkBlade, Stream))
 		{
 			if (StartsWith(Pk->Name, TEXT("SM_Prop_NeonPoleSign")))
@@ -4089,7 +4208,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 				// Ground pole sign on the sidewalk, blade toward the road.
 				const FVector Base = To3(P.P + P.N * 120.f, P.Z + SidewalkTop);
 				AddPiece(*Pk, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(P.N), 0.f), Base), Sign);
-				LightPos = Base + Up * 500.f;
+				LightPos = Base - To3(P.N) * 280.f + Up * 500.f;
 			}
 			else
 			{
@@ -4102,7 +4221,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 		}
 		if ((SignCount++ & 1) == 0)
 		{
-			Light(LightPos, ApexCity::SignColor(Col), 2400.f, 1600.f, 1);
+			Light(LightPos, ApexCity::SignColor(Col), 1200.f, 1600.f, 1);
 		}
 		++Result.Props;
 	}
@@ -4162,6 +4281,97 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			Box(CM_Steel, V, To3(Rot90(P.N)), Up, FVector(120.f, 60.f, 6.f), Prop);
 		}
 	}
+	// One plume every 60..120 m never landed in front of the camera at 200+ km/h: grates every 26..44 m in between
+	// (own stream, so the city layout does not change).
+	if (bHarborStyle)
+	{
+		FRandomStream Look(int32(A0 * 3.7f + Arc.Num() * 131 + Pts[0].P.X));
+		const FPick* Grate = Named(TEXT("SM_Street_SteamVent_Grate"));
+		for (float A = A0 + Look.FRandRange(600.f, 2200.f); A < A1 - 200.f; A += Look.FRandRange(2600.f, 4400.f))
+		{
+			const FRunPt P = RunAt(Pts, Arc, A);
+			const FVector V = To3(P.P + P.N * 110.f, P.Z + SidewalkTop);
+			if (AddSteamAnchor(V + Up * 2.f, 900.f) && Grate)
+			{
+				FApexDrawKey Key;   // placed directly: AddPiece would add the socket's plume a second time
+				Key.Mesh = Grate->Mesh;
+				Key.Group = Grate->Group;
+				Key.Layer = Prop.Layer;
+				Key.bShadow = false;
+				Key.CullDistance = 8000.f;
+				Key.bLumen = false;
+				FApexInstanceDesc Inst;
+				Inst.Xform = FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(Rot90(P.N)), 0.f), V);
+				Sink->Add(Key, Inst);
+			}
+		}
+	}
+}
+
+void FApexCityGenerator::PlaceEndWallScreens()
+{
+	// The side walls of the facade buildings are plain concrete. Where no neighbour hides one (block ends, cross
+	// streets) it is a dark slab in front of the driver: hang a portrait LED screen near its street corner.
+	const FPick* Tall = Named(TEXT("SM_Screen_Portrait_S"));
+	if (!bHarborStyle || !Tall || ApexCityGen::CVarHarborScreens.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	int32 Num = 0;
+	for (const FFacadeEnd& E : FacadeEnds)
+	{
+		FRandomStream Look(int32(E.C.X * 0.53 + E.C.Y * 0.29));   // own stream: the layout stays put
+		for (int32 Side = -1; Side <= 1; Side += 2)
+		{
+			const FVector2D Out = E.Along * (float)Side;
+			const FVector2D Wall = E.C - E.N * FMath::Max(0.f, (float)E.Half.Y - 480.f) + Out * E.Half.X;
+			FObb O;
+			O.C = Wall + Out * 260.f;
+			O.AX = E.Along;
+			O.Half = FVector2D(200.f, 350.f);
+			if (!ObbFree(O, 0.f) || Look.FRand() < 0.15f)
+			{
+				continue;
+			}
+			const float Scale = E.Height >= 2400.f ? 1.45f : 1.f;
+			float CD[ApexWorldCD::Num] = { 1.f, 1.f, 1.f, 0.75f, (float)Look.RandRange(1, 2), Look.FRand(), 0.3f, 0.f };
+			AddPiece(*Tall, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(Out), 0.f), To3(Wall + Out * 15.f, E.Z + (E.Height >= 2400.f ? 900.f : 480.f)), FVector(Scale)),
+				FStyle{ EApexWorldLayer::Street, false, false, 60000.f, false, 0 }, CD);
+			++Num;
+		}
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexCity: end-wall screens %d on %d facade buildings"), Num, FacadeEnds.Num());
+}
+
+void FApexCityGenerator::BuildShoulderSteam()
+{
+	if (!bHarborStyle || !bNightTime)
+	{
+		return;
+	}
+	// Bends and ramps have no frontage: drains just outside the barrier steam there, where the ground is at road level.
+	FRandomStream Look(int32(0x57EA1));
+	const FApexTrackRoad& Rd = TrackPtr->GetRoad(0);
+	float Next = 3000.f;
+	int32 Num = 0;
+	for (int32 I = 0; I < Rd.Samples.Num(); ++I)
+	{
+		const FApexTrackSample& S = Rd.Samples[I];
+		if (S.Distance < Next || !S.bRoad || S.bTunnel || Query->NearTrackFeature(0, S.Distance, 3000.f))
+		{
+			continue;
+		}
+		const float Side = Look.FRand() < 0.5f ? -1.f : 1.f;
+		const FVector2D P = To2(S.Location) + Flat(S.Right) * Side * (S.HalfWidth + WallT + 220.f);
+		// (the clearance keeps the vents off shortcut and ramp lanes that run beside the main road)
+		if (!AtGrade(Query->GroundHeight(P), (float)S.Location.Z) || Query->InWater(P, 200.f) || Query->RoadClearance(P, 1500.f) < 120.f)
+		{
+			continue;
+		}
+		Num += AddSteamAnchor(To3(P, (float)S.Location.Z), 1800.f) ? 1 : 0;
+		Next = S.Distance + Look.FRandRange(4500.f, 8000.f);
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexCity: steam vents %d (%d on the shoulder)"), Anchors ? Anchors->SteamVents.Num() : 0, Num);
 }
 
 void FApexCityGenerator::PlaceUtilityPoles(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1)
@@ -4846,6 +5056,11 @@ void FApexCityGenerator::BuildNearBand()
 			const FTransform X = PlaceCentered(*Pk, C, Yaw, GZ, FVector(S, S, SZ));
 			AddPiece(*Pk, X, FStyle{ D < 12000.f ? EApexWorldLayer::Near : EApexWorldLayer::Mid, D < 6000.f, D < 40000.f, 0.f, true, 0 }, CD);
 			PlaceRoofDressing(*Pk, X, ToRoad, D);
+			ApexCity::FFacadeRoof Fr;
+			if (D < 9000.f && ApexCity::GetFacadeRoof(Pk->Name, Fr))
+			{
+				FacadeEnds.Add({ C, AX, -Rot90(AX), O.Half, GZ + 100.f, Fr.RoofZ * SZ });
+			}
 		}
 		else
 		{
@@ -4953,7 +5168,7 @@ void FApexCityGenerator::BuildBackdrop()
 		}
 		return;
 	}
-	if (!PkMountainCard.IsValid())
+	if (!PkMountainCard.IsValid() || (Reg && Reg->HasGroup(FName(TEXT("environment_canyon_mesas")))))
 	{
 		return;   // BuildCanyon's far mesas carry the horizon
 	}

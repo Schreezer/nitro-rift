@@ -7,6 +7,7 @@
 #include "ApexCatalog.h"
 #include "ApexUIStyle.h"
 #include "ApexMenuWidgets.h"
+#include "ApexHudText.h"
 
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
@@ -128,11 +129,6 @@ void AApexHUD::BeginPlay()
 {
 	Super::BeginPlay();
 
-	AsciiText.SetNum(128);
-	for (int32 C = 32; C < 127; ++C)
-	{
-		AsciiText[C] = FText::AsCultureInvariant(FString::Chr(TCHAR(C)));
-	}
 	BuildStrings();
 
 	TriBatch.Reserve(4096);
@@ -141,14 +137,11 @@ void AApexHUD::BeginPlay()
 	MapPoints.Reserve(256);
 	MapScratch.Reserve(256);
 
-	// Deterministic speed-line layout; animation is pure maths after this (no per-frame RNG or allocation).
-	FRandomStream Rng(0x5EED);
-	for (int32 i = 0; i < NumSpeedLines; ++i)
+	TextList = MakeShared<FApexHudTextList>();
+	if (GEngine && GEngine->GameViewport)
 	{
-		LineAngle[i] = (float(i) + Rng.FRandRange(-0.4f, 0.4f)) / float(NumSpeedLines) * 2.f * PI;
-		LinePhase[i] = Rng.FRand();
-		LineSpeed[i] = Rng.FRandRange(0.9f, 1.8f);
-		LineLen[i] = Rng.FRandRange(0.12f, 0.32f);
+		TextLayer = SNew(SApexHudText, TextList.ToSharedRef());
+		GEngine->GameViewport->AddViewportWidgetContent(TextLayer.ToSharedRef(), -20);   // under every menu overlay
 	}
 
 	PhaseStartTime = 0.0;
@@ -160,8 +153,10 @@ void AApexHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	UnbindAll();
 	RemoveOverlay(PauseMenu);
 	RemoveOverlay(ResultsScreen);
+	RemoveOverlay(TextLayer);
 	PauseMenu.Reset();
 	ResultsScreen.Reset();
+	TextLayer.Reset();
 	bPauseOpen = false;
 	bResultsOpen = false;
 	Super::EndPlay(EndPlayReason);
@@ -251,20 +246,6 @@ void AApexHUD::BuildFonts()
 		}
 	}
 
-	if (!CanvasFont)
-	{
-		// RobotoDistanceField is an offline (pre-baked) distance-field font: scales cleanly and avoids the runtime font cache.
-		UFont* DF = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/RobotoDistanceField.RobotoDistanceField"));
-		if (!DF && GEngine)
-		{
-			DF = GEngine->GetLargeFont();
-		}
-		if (DF && DF->FontCacheType == EFontCacheType::Offline && DF->GetMaxCharHeight() > 1.f)
-		{
-			CanvasFont = DF;
-		}
-	}
-
 	for (int32 F = 0; F < FontNum; ++F)
 	{
 		// Rasterise at the real pixel size (crisp at any resolution); Item.Scale is only used for animation.
@@ -272,30 +253,18 @@ void AApexHUD::BuildFonts()
 		FApexHudFont& Font = Fonts[F];
 		Font.Info = ApexUI::Font(Defs[F].Face, Size);
 		Font.DigitAdvance = 0.f;
-		Font.CanvasScale = 0.f;
+		Font.Shadow = Font.Info;
+		Font.Shadow.OutlineSettings.OutlineSize = FMath::Max(1, FMath::RoundToInt((Size >= 24 ? 1.6f : 1.f) * S));
+		Font.Shadow.OutlineSettings.OutlineColor = FLinearColor(0.f, 0.f, 0.012f, 0.35f);
 		for (int32 C = 0; C < 128; ++C)
 		{
 			Font.Advance[C] = 0.f;
 		}
-		if (CanvasFont)
-		{
-			// Slate sizes are points at 96 dpi; a line is about 1.33 px per point.
-			const float Native = CanvasFont->GetMaxCharHeight();
-			Font.CanvasScale = (float(Size) * 1.33f) / Native;
-			// Measure with the advances the Canvas really draws with, so centring and right-alignment are exact.
-			for (int32 C = 32; C < 127; ++C)
-			{
-				float GlyphW = 0.f, GlyphH = 0.f;
-				CanvasFont->GetCharSize(TCHAR(C), GlyphW, GlyphH);
-				Font.Advance[C] = GlyphW * Font.CanvasScale;
-			}
-			Font.Height = Native * Font.CanvasScale;
-		}
-		else if (Measure.IsValid())
+		if (Measure.IsValid())
 		{
 			for (int32 C = 32; C < 127; ++C)
 			{
-				const FVector2D Sz(Measure->Measure(AsciiText[C].ToString(), Font.Info)); // UE-API-CHECK: FSlateFontMeasure::Measure return type (FVector2D/FVector2f)
+				const FVector2D Sz(Measure->Measure(FString::Chr(TCHAR(C)), Font.Info)); // UE-API-CHECK: FSlateFontMeasure::Measure return type (FVector2D/FVector2f)
 				Font.Advance[C] = float(Sz.X);
 			}
 			Font.Height = float(Measure->GetMaxCharacterHeight(Font.Info));
@@ -826,6 +795,11 @@ void AApexHUD::DrawHUD()
 
 	W = Canvas->ClipX;
 	H = Canvas->ClipY;
+	if (TextList.IsValid())
+	{
+		TextList->Begin(GFrameCounter);
+		TextList->ShadowDrop = FMath::Max(1.f, 1.4f * H / 1080.f);
+	}
 	if (W < 16.f || H < 16.f)
 	{
 		return;
@@ -867,7 +841,6 @@ void AApexHUD::DrawHUD()
 
 	if (V)
 	{
-		DrawSpeedLines(V);
 		DrawScreenFlashes(V);
 	}
 	DrawPreRace(Phase);
@@ -924,8 +897,43 @@ void AApexHUD::AddTri(const FVector2D& PA, const FVector2D& PB, const FVector2D&
 
 void AApexHUD::AddQuad(const FVector2D& PA, const FVector2D& PB, const FVector2D& PC, const FVector2D& PD, const FLinearColor& Col)
 {
-	AddTri(PA, PB, PC, Col, Col, Col);
-	AddTri(PA, PC, PD, Col, Col, Col);
+	// Canvas triangles have no anti-aliasing, so every slanted panel edge was a staircase. Give each quad a one-pixel
+	// coverage ramp: the solid part pulled in half a pixel, a strip to zero alpha half a pixel outside.
+	const FVector2D P[4] = { PA, PB, PC, PD };
+	FVector2D N[4];
+	double Shortest = UE_BIG_NUMBER;
+	const double Area = FVector2D::CrossProduct(PC - PA, PD - PB);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FVector2D E = P[(i + 1) % 4] - P[i];
+		const double Len = E.Size();
+		Shortest = FMath::Min(Shortest, Len);
+		N[i] = Len > 1e-4 ? FVector2D(E.Y, -E.X) * ((Area >= 0.0 ? 1.0 : -1.0) / Len) : FVector2D::ZeroVector;   // outward
+	}
+	if (Shortest < 0.75)
+	{
+		AddTri(PA, PB, PC, Col, Col, Col);
+		AddTri(PA, PC, PD, Col, Col, Col);
+		return;
+	}
+	const double In = FMath::Min(0.5, Shortest * 0.25);
+	FVector2D Inner[4], Outer[4];
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FVector2D& N0 = N[(i + 3) % 4];
+		const FVector2D& N1 = N[i];
+		const FVector2D Miter = (N0 + N1) / FMath::Max(0.35, 1.0 + FVector2D::DotProduct(N0, N1));
+		Inner[i] = P[i] - Miter * In;
+		Outer[i] = P[i] + Miter * 0.5;
+	}
+	AddTri(Inner[0], Inner[1], Inner[2], Col, Col, Col);
+	AddTri(Inner[0], Inner[2], Inner[3], Col, Col, Col);
+	const FLinearColor Clear(Col.R, Col.G, Col.B, 0.f);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const int32 j = (i + 1) % 4;
+		AddQuadGradient(Inner[i], Inner[j], Outer[j], Outer[i], Col, Col, Clear, Clear);
+	}
 }
 
 void AApexHUD::AddQuadGradient(const FVector2D& PA, const FVector2D& PB, const FVector2D& PC, const FVector2D& PD,
@@ -981,7 +989,17 @@ void AApexHUD::AddArc(const FVector2D& Center, float InnerR, float OuterR, float
 		const FVector2D D1(FMath::Cos(A1), FMath::Sin(A1));
 		const FLinearColor C0 = FLinearColor::LerpUsingHSV(ColA, ColB, float(i) / float(Segments));
 		const FLinearColor C1 = FLinearColor::LerpUsingHSV(ColA, ColB, float(i + 1) / float(Segments));
-		AddQuadGradient(Center + D0 * InnerR, Center + D0 * OuterR, Center + D1 * OuterR, Center + D1 * InnerR, C0, C0, C1, C1);
+		// Same one-pixel ramp on the two round edges.
+		const float R0 = InnerR > 0.5f ? InnerR + 0.5f : InnerR;
+		const float R1 = FMath::Max(OuterR - 0.5f, R0);
+		const FLinearColor Z0 = WithA(C0, 0.f);
+		const FLinearColor Z1 = WithA(C1, 0.f);
+		AddQuadGradient(Center + D0 * R0, Center + D0 * R1, Center + D1 * R1, Center + D1 * R0, C0, C0, C1, C1);
+		AddQuadGradient(Center + D0 * R1, Center + D0 * (OuterR + 0.5f), Center + D1 * (OuterR + 0.5f), Center + D1 * R1, C0, Z0, Z1, C1);
+		if (InnerR > 0.5f)
+		{
+			AddQuadGradient(Center + D0 * (InnerR - 0.5f), Center + D0 * R0, Center + D1 * R0, Center + D1 * (InnerR - 0.5f), Z0, C0, C1, Z1);
+		}
 		D0 = D1;
 	}
 }
@@ -1117,26 +1135,6 @@ void AApexHUD::DrawTexWedge(int32 Id, const FVector2D& Center, float Scale, floa
 FVector2D AApexHUD::MeasureText(const FText& Text, int32 Font) const
 {
 	const FApexHudFont& F = Fonts[FMath::Clamp(Font, 0, FontNum - 1)];
-	if (CanvasFont && F.CanvasScale > 0.f)
-	{
-		const FString TextStr = Text.ToString();
-		float TextW = 0.f;
-		for (const TCHAR Ch : TextStr)
-		{
-			const int32 C = int32(Ch);
-			if (C >= 32 && C < 127)
-			{
-				TextW += F.Advance[C];
-			}
-			else
-			{
-				float GlyphW = 0.f, GlyphH = 0.f;
-				CanvasFont->GetCharSize(Ch, GlyphW, GlyphH);
-				TextW += GlyphW * F.CanvasScale;
-			}
-		}
-		return FVector2D(TextW, F.Height);
-	}
 	if (FSlateApplication::IsInitialized())
 	{
 		if (FSlateRenderer* Renderer = FSlateApplication::Get().GetRenderer())
@@ -1156,21 +1154,24 @@ void AApexHUD::DrawTextAt(const FText& Text, int32 Font, float X, float Y, const
 	}
 	const FApexHudFont& F = Fonts[FMath::Clamp(Font, 0, FontNum - 1)];
 	const FVector2D Size = MeasureText(Text, Font) * Scale;
-	// UE-API-CHECK: FCanvasTextItem(FVector2D, FText, FSlateFontInfo, FLinearColor) ctor (runtime-font path)
-	FCanvasTextItem Item(FVector2D(X - Size.X * AlignX, Y - Size.Y * AlignY), Text, F.Info, Color);
-	Item.Scale = FVector2D(Scale, Scale);
-	if (CanvasFont && F.CanvasScale > 0.f)
+	AddTextRun(Text.ToString(), F, X - float(Size.X) * AlignX, Y - float(Size.Y) * AlignY, Size / FMath::Max(Scale, 0.01f), Color, Scale, bShadow);
+}
+
+void AApexHUD::AddTextRun(const FString& Text, const FApexHudFont& F, float X, float Y, const FVector2D& Size, const FLinearColor& Color, float Scale, bool bShadow)
+{
+	if (!TextList.IsValid())
 	{
-		Item.Font = CanvasFont;
-		Item.SlateFontInfo.Reset();
-		Item.Scale = FVector2D(Scale * F.CanvasScale, Scale * F.CanvasScale);
-		Item.BlendMode = CanvasFont->ImportOptions.bUseDistanceFieldAlpha ? SE_BLEND_MaskedDistanceField : SE_BLEND_Translucent;
+		return;
 	}
-	if (bShadow)
-	{
-		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.02f, 0.75f * Color.A), FVector2D(2.f, 2.f) * S);
-	}
-	Canvas->DrawItem(Item);
+	FApexHudTextRun& R = TextList->Add();
+	R.Text = Text;
+	R.Font = &F.Info;
+	R.ShadowFont = &F.Shadow;
+	R.Pos = FVector2f(X, Y);
+	R.Size = FVector2f(Size);
+	R.Scale = Scale;
+	R.Color = Color;
+	R.bShadow = bShadow;
 }
 
 float AApexHUD::MeasureAscii(const TCHAR* Text, int32 Font, float Scale) const
@@ -1191,7 +1192,7 @@ float AApexHUD::MeasureAscii(const TCHAR* Text, int32 Font, float Scale) const
 
 float AApexHUD::DrawAscii(const TCHAR* Text, int32 Font, float X, float Y, const FLinearColor& Color, float AlignX, float AlignY, float Scale, bool bShadow)
 {
-	if (!Canvas || !Text || Color.A <= 0.004f || AsciiText.Num() < 128)
+	if (!Canvas || !Text || Color.A <= 0.004f || !TextList.IsValid())
 	{
 		return 0.f;
 	}
@@ -1199,7 +1200,6 @@ float AApexHUD::DrawAscii(const TCHAR* Text, int32 Font, float X, float Y, const
 	const float TotalW = MeasureAscii(Text, Font, Scale);
 	float PX = X - TotalW * AlignX;
 	const float PY = Y - F.Height * Scale * AlignY;
-	const FLinearColor ShadowCol(0.f, 0.f, 0.02f, 0.75f * Color.A);
 	for (const TCHAR* P = Text; *P; ++P)
 	{
 		const int32 C = int32(*P);
@@ -1213,20 +1213,16 @@ float AApexHUD::DrawAscii(const TCHAR* Text, int32 Font, float X, float Y, const
 		{
 			// Tabular digits: centre each glyph in a fixed cell so numbers never jitter.
 			const float Off = bDigit ? (Adv - F.Advance[C] * Scale) * 0.5f : 0.f;
-			FCanvasTextItem Item(FVector2D(PX + Off, PY), AsciiText[C], F.Info, Color);
-			Item.Scale = FVector2D(Scale, Scale);
-			if (CanvasFont && F.CanvasScale > 0.f)
-			{
-				Item.Font = CanvasFont;
-				Item.SlateFontInfo.Reset();
-				Item.Scale = FVector2D(Scale * F.CanvasScale, Scale * F.CanvasScale);
-				Item.BlendMode = CanvasFont->ImportOptions.bUseDistanceFieldAlpha ? SE_BLEND_MaskedDistanceField : SE_BLEND_Translucent;
-			}
-			if (bShadow)
-			{
-				Item.EnableShadow(ShadowCol, FVector2D(2.f, 2.f) * S);
-			}
-			Canvas->DrawItem(Item);
+			const TCHAR Glyph[2] = { *P, 0 };
+			FApexHudTextRun& R = TextList->Add();
+			R.Text = Glyph;   // the run keeps its string buffer from frame to frame
+			R.Font = &F.Info;
+			R.ShadowFont = &F.Shadow;
+			R.Pos = FVector2f(PX + Off, PY);
+			R.Size = FVector2f(F.Advance[C], F.Height);
+			R.Scale = Scale;
+			R.Color = Color;
+			R.bShadow = bShadow;
 		}
 		PX += Adv;
 	}
@@ -1236,57 +1232,6 @@ float AApexHUD::DrawAscii(const TCHAR* Text, int32 Font, float X, float Y, const
 // =================================================================================================
 // Draw passes
 // =================================================================================================
-
-void AApexHUD::DrawSpeedLines(AApexVehicle* V)
-{
-	const float Speed = V->GetSpeedKmh();
-	const EApexNitroTier Tier = V->GetNitroTier();
-	float Target = Saturate((Speed - 250.f) / 110.f);
-	switch (Tier)
-	{
-	case EApexNitroTier::Normal:    Target = FMath::Max(Target, 0.55f); break;
-	case EApexNitroTier::Perfect:   Target = FMath::Max(Target, 0.8f); break;
-	case EApexNitroTier::Shockwave: Target = 1.f; break;
-	default: break;
-	}
-	if (V->IsWrecked())
-	{
-		Target = 0.f;
-	}
-	SpeedLineAmt = FMath::FInterpTo(SpeedLineAmt, Target, Dt, Target > SpeedLineAmt ? 6.f : 3.f);
-	if (SpeedLineAmt < 0.02f)
-	{
-		return;
-	}
-
-	FLinearColor Tint = FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::Cyan, 0.35f);
-	if (Tier == EApexNitroTier::Normal) { Tint = FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::Orange, 0.4f); }
-	else if (Tier == EApexNitroTier::Perfect) { Tint = FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::NitroBlue, 0.6f); }
-	else if (Tier == EApexNitroTier::Shockwave) { Tint = FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::Magenta, 0.6f); }
-
-	const FVector2D C(W * 0.5f, H * 0.5f);
-	const float HX = W * 0.5f;
-	const float HY = H * 0.5f;
-	const float Width = (1.5f + 3.f * SpeedLineAmt) * S;
-	for (int32 i = 0; i < NumSpeedLines; ++i)
-	{
-		const float Rate = LineSpeed[i] * (0.6f + SpeedLineAmt * 1.4f);
-		const float T = FMath::Frac(LinePhase[i] + float(Now) * Rate);
-		const FVector2D Dir(FMath::Cos(LineAngle[i]), FMath::Sin(LineAngle[i]));
-		const float ROut = 1.18f - 0.5f * T;
-		const float RIn = FMath::Max(ROut - LineLen[i] * (0.4f + 0.6f * SpeedLineAmt), 0.58f);
-		if (ROut <= RIn + 0.01f)
-		{
-			continue;
-		}
-		const float Alpha = SpeedLineAmt * FMath::Sin(PI * T) * 0.55f;
-		const FVector2D POut(C.X + Dir.X * HX * ROut, C.Y + Dir.Y * HY * ROut);
-		const FVector2D PIn(C.X + Dir.X * HX * RIn, C.Y + Dir.Y * HY * RIn);
-		const FVector2D N(-Dir.Y * Width, Dir.X * Width);
-		AddTri(POut + N, POut - N, PIn, Premul(Tint, Alpha), Premul(Tint, Alpha), Premul(Tint, 0.f));
-	}
-	FlushTris(SE_BLEND_Additive);
-}
 
 void AApexHUD::DrawScreenFlashes(AApexVehicle* V)
 {
@@ -1308,9 +1253,9 @@ void AApexHUD::DrawScreenFlashes(AApexVehicle* V)
 	const float Flicker = 0.85f + 0.15f * FMath::Sin(float(Now) * 31.f);
 	switch (Tier)
 	{
-	case EApexNitroTier::Normal:    AddEdgeGlow(Sy(150), WithA(ApexUI::Orange, 0.10f * Flicker)); break;
-	case EApexNitroTier::Perfect:   AddEdgeGlow(Sy(170), WithA(ApexUI::NitroBlue, 0.16f * Flicker)); break;
-	case EApexNitroTier::Shockwave: AddEdgeGlow(Sy(200), WithA(ApexUI::Magenta, 0.22f * Flicker)); break;
+	case EApexNitroTier::Normal:    AddEdgeGlow(Sy(90), WithA(ApexUI::Orange, 0.08f * Flicker)); break;
+	case EApexNitroTier::Perfect:   AddEdgeGlow(Sy(100), WithA(ApexUI::NitroBlue, 0.11f * Flicker)); break;
+	case EApexNitroTier::Shockwave: AddEdgeGlow(Sy(110), WithA(ApexUI::Magenta, 0.14f * Flicker)); break;
 	default: break;
 	}
 
@@ -1329,12 +1274,13 @@ void AApexHUD::DrawScreenFlashes(AApexVehicle* V)
 	const float ST = float(Now - ShockTime);
 	if (ST >= 0.f && ST < 0.9f)
 	{
-		if (ST < 0.3f)
+		// A two-frame pop, not a white-out: the road ahead has to stay readable through it.
+		if (ST < 0.12f)
 		{
-			const float K = 1.f - ST / 0.3f;
-			AddRect(0.f, 0.f, W, H, WithA(FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::Magenta, ST / 0.3f), 0.55f * K * K));
+			const float K = 1.f - ST / 0.12f;
+			AddRect(0.f, 0.f, W, H, WithA(FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::Magenta, ST / 0.12f), 0.22f * K));
 		}
-		AddEdgeGlow(Sy(260), WithA(ApexUI::Magenta, 0.5f * (1.f - ST / 0.9f)));
+		AddEdgeGlow(Sy(160), WithA(ApexUI::Magenta, 0.35f * (1.f - ST / 0.9f)));
 		FlushTris();
 		const float E = ApexUI::EaseOutCubic(ST / 0.9f);
 		const float R = E * W * 0.8f;

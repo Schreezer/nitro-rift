@@ -10,7 +10,8 @@ Recipe (assets-src/environment/canyon/sky/MANIFEST.part.md and sky.json):
     The importer gives both its defaults (TC_HDR / sRGB colour); this script re-applies the manifest settings.
 
 Creates under /Game/NeonApex/Materials/World/:
-  M_Apex_CanyonSky   unlit, Is Sky, opaque, one-sided (the dome faces inward). UV0 = the equirect convention.
+  M_Apex_CanyonSky   unlit, Is Sky, opaque, one-sided (the dome faces inward). UV0 = the equirect convention, with the
+                     elevation stretched near the horizon so the painted sun stands 12 deg up (STRETCH_HLSL).
                        c       = SkyTex(UV0).rgb                              (HDR radiance, sun disc peaks ~5e4)
                        disc    = saturate((SunMask(UV0).r - 0.9) * 10)        (1 on the disc, 0 on the glow)
                        visible = c * lerp(1, SunDiscScale, disc), saturation, * Tint * Strength
@@ -18,7 +19,8 @@ Creates under /Game/NeonApex/Materials/World/:
                      ReflectionCapturePassSwitch picks "capture" for sky light / reflection captures, so the
                      captured sky light gets no second, sharp sun (the directional light is the sun).
   MI_W_environment_canyon_sky__Canyon_Sky   the dome slot M_Canyon_Sky (binder contract MI_W_<group>__<slot>).
-                     Strength 12 = sky.json emissive x5 scaled by 2^(2.5 - 1.17) for the game's EV100 2.5 exposure.
+                     Strength 8: the panorama's own sun / sky ratio (x12 at this exposure) lit the ground 5:1 from the sky, so
+                     nothing cast a visible shadow. Darker sky, stronger sun. Tint takes some magenta out of the clouds.
 
 AApexEnvironment shows the dome on the canyon (apex.World.DaySkyDome) yawed so its sun sits on the directional
 light, hides the SkyAtmosphere (no second sun disc), cuts the height fog before the dome and captures it once.
@@ -44,6 +46,16 @@ float3 v = c * lerp(1.0, SunDiscScale, disc);
 float l = dot(v, float3(0.2126, 0.7152, 0.0722));
 v = lerp(float3(l, l, l), v, Saturation);
 return v * Tint * Strength;
+"""
+# The panorama's sun is painted 5 deg up; a key light that low leaves the road and every flat face in shadow. The lookup
+# compresses elevation near the horizon (HorizonStretch at 0 deg, back to 1:1 at 40 deg), which lifts the painted sun to 12
+# deg (the theme's SunElevationDeg) and widens the golden horizon band with it. Monotonic, so nothing folds.
+STRETCH_HLSL = r"""
+float e = (0.5 - UV.y) * 180.0;
+float k = saturate(HorizonStretch);
+float s = saturate(e / 40.0);
+s = s * s * (3.0 - 2.0 * s);
+return float2(UV.x, 0.5 - e * lerp(k, 1.0, s) / 180.0);
 """
 CAPTURE_HLSL = r"""
 float3 c = max(T.rgb, 0.0);
@@ -133,10 +145,11 @@ def build_master(ctx, mat, w):
     S = AWM.S
     AWM.configure_world(mat, blend="opaque", shading="unlit", two_sided=False, nanite=False)
     S.set_prop(mat, "is_sky", True, required=False)  # UE-API-CHECK: UMaterial::bIsSky python name
-    uv = w.uv(0)
+    uv = w.custom("CanyonSkyStretch", STRETCH_HLSL, [("UV", w.uv(0)), ("HorizonStretch", w.scalar("HorizonStretch", 0.256))],
+                  2, col=5)
     sky = w.tex("SkyTex", (HDR,), uv, (0.3, 0.15, 0.2, 1.0))
     mask = w.tex("SunMaskTex", (SUNMASK,), uv, (0.0, 0.0, 0.0, 1.0))
-    strength = w.scalar("Strength", 12.0)
+    strength = w.scalar("Strength", 8.0)
     tint = w.vector("Tint", (1.0, 1.0, 1.0))
     sat = w.scalar("Saturation", 1.0)
     common = [("T", sky), ("M", mask), ("Strength", strength), ("Tint", tint), ("Saturation", sat)]
@@ -160,8 +173,8 @@ def build_master(ctx, mat, w):
 def sky_mis():
     return [
         AWM.mi(AWM.slot_mi_name("M_Canyon_Sky", GROUP), MASTER,
-               {"Strength": 12.0, "Saturation": 1.0, "SunDiscScale": 0.02, "CaptureScale": 1.0, "CaptureClamp": 400.0},
-               {"Tint": (1.0, 1.0, 1.0)}, {"SkyTex": HDR, "SunMaskTex": SUNMASK}),
+               {"Strength": 8.0, "HorizonStretch": 0.256, "Saturation": 0.95, "SunDiscScale": 0.02, "CaptureScale": 1.0, "CaptureClamp": 400.0},
+               {"Tint": (0.97, 1.08, 1.0)}, {"SkyTex": HDR, "SunMaskTex": SUNMASK}),
     ]
 
 

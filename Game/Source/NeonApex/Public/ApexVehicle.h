@@ -176,6 +176,19 @@ public:
 	USceneComponent* GetVisualRoot() const { return VisualRoot; }
 	/** Body shell root (child of VisualRoot): carries the visual pitch/roll lean and, on imported cars, the ride-height lift. */
 	USceneComponent* GetLeanRoot() const { return LeanRoot; }
+	/** Turning wheels: spin speed, slip ratio and the spinning-rim art per wheel (ApexWheelMotion.h). */
+	class UApexWheelMotionComponent* GetWheelMotion() const { return WheelMotion; }
+	/** Wheel as drawn: steer angle (deg) and height of its centre over the rest position (cm). */
+	TTuple<float, float> GetWheelPose(int32 i) const { return MakeTuple(Wheels[i].SteerDeg, Wheels[i].VisualZ - Wheels[i].RestZ); }
+	/** Drawn wheel centre, actor space. */
+	FVector GetWheelHubLocal(int32 i) const { return FVector(Wheels[i].AttachLocal.X, Wheels[i].AttachLocal.Y, Wheels[i].VisualZ); }
+	/** Places the wheels and the body shell on the road for this frame. The FX component calls it after physics (its own
+	 *  tick is TG_PostPhysics), so what is drawn matches the pose that is drawn, not last frame's. */
+	void UpdateStance(float DeltaSeconds);
+	/** Road under tyre i this frame: false when the tyre is off the ground (Gap = cm under the tyre, up to the trace reach). */
+	bool GetTyreGround(int32 i, FVector& OutPoint, FVector& OutNormal) const;
+	/** Night tracks: car paint, glass and rims pick up the city's lights (scalar NightEnv on the car masters). */
+	void SetNightReflections(float Amount);
 	/** Signed drift direction: +1 right, -1 left, 0 when not drifting. */
 	float GetDriftDirection() const { return bDrifting ? DriftDir : 0.f; }
 
@@ -241,6 +254,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
 	TObjectPtr<UApexEngineAudioComponent> EngineAudio;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Apex")
+	TObjectPtr<class UApexWheelMotionComponent> WheelMotion;
+
 private:
 	// ------------------------------------------------------------------ per-tick frame cache
 	struct FApexDriveFrame
@@ -299,6 +315,10 @@ private:
 	void UpdateWreck(const FApexDriveFrame& F);
 	void UpdateGhost(const FApexDriveFrame& F);
 	void UpdateVisuals(const FApexDriveFrame& F);
+	void UpdateWheelMotion(const FApexDriveFrame& F);
+	void UpdateStanceOld(const FApexDriveFrame& F);
+	void LogStance(bool bOld);
+	void SettleOnGround();
 	void UpdateCamera(const FApexDriveFrame& F);
 	void UpdateEngineRPM(const FApexDriveFrame& F);
 	void UpdateSlowMo();
@@ -359,6 +379,15 @@ private:
 	bool bBrakelightFromMI = false;  // authored M_Apex_CarLight instance: drive "Braking" instead of EmissiveStrength
 	float ExhaustHeat = -1.f;
 	float BodyLift = 0.f;            // imported cars: visual ride-height lift that hides the downforce sag (cm)
+	float LeanPitchDeg = 0.f;        // shell lean from acceleration (UpdateVisuals), applied with the lift in UpdateStance
+	float LeanRollDeg = 0.f;
+	float NightReflections = -1.f;
+	bool bOldStance = false;         // -ApexOldStance(AB) test switch: pre-fix wheel / shell placement
+	bool bSettled = false;           // stood on its wheels once after spawning
+	bool bTyreHit[4] = { false, false, false, false };
+	FVector TyrePoint[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
+	FVector TyreNormal[4] = { FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector };
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> TyreMeshes;   // imported wheel meshes, wheel order (null = placeholder)
 	float PaintPearl = 0.f;
 	float DiscHeat[2] = { -1.f, -1.f };
 	float BrakelightBase = 12.f;     // EmissiveStrength at rest

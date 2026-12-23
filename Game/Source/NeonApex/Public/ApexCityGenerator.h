@@ -289,6 +289,20 @@ private:
 	void PlaceFacadeSigns(const FPick& P, const FTransform& X, ApexCity::EZone Zone);
 	void PlaceFacadeRoof(const FPick& P, const FTransform& X, const FVector2D& ToRoad, ApexCity::EZone Zone);
 	void PlaceCorners(int32 Road, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, bool bAtStart, ApexCity::EZone Zone);
+	/** Facade buildings of the frontage, kept for PlaceEndWallScreens once every neighbour stands. */
+	struct FFacadeEnd
+	{
+		FVector2D C = FVector2D::ZeroVector;
+		FVector2D Along = FVector2D(1.f, 0.f);
+		FVector2D N = FVector2D(0.f, 1.f);        // into the block
+		FVector2D Half = FVector2D::ZeroVector;
+		float Z = 0.f;
+		float Height = 0.f;
+	};
+	TArray<FFacadeEnd> FacadeEnds;
+	void PlaceEndWallScreens();
+	/** Steam anchors just outside the barrier on stretches without frontage (harbor, night). */
+	void BuildShoulderSteam();
 	void PlaceUtilityPoles(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1);
 	/** Hangs a span mesh (pivot = start attach point, far end at local +X, length from its name) from A to B. */
 	void PlaceSpan(const FPick& Span, const FVector& A, const FVector& B, const FStyle& St);
@@ -299,6 +313,8 @@ private:
 	bool PlaceCrossStreet(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone, bool bValidateOnly);
 	void PlaceStreetDressing(int32 Road, const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone, float FacadeZTop);
 	void PlaceBuildingSigns(const FVector2D& FaceCenter, const FVector2D& FaceN, const FVector2D& FaceAlong, float FaceWidth, float BaseZ, float Height, int32 Count);
+	/** LED screens in the blank sign panels modelled into the city buildings and roof sign frames. */
+	void FillSignFrame(const FPick& P, const FTransform& X);
 	void PlaceRoofDressing(const FPick& P, const FTransform& X, const FVector2D& ToRoad, float RoadDist);
 	void BuildCables();
 	/** One imported pole-and-span crossing near a main-road sample (slides up to 10 m). True = a span was hung. */

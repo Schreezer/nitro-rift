@@ -10,6 +10,9 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "UObject/UObjectIterator.h"
+#include "ApexVideo.h"
+#include "HAL/IConsoleManager.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -44,6 +47,39 @@ namespace ApexEnvLocal
 	constexpr float NightLumenDistance = 30000.f;     // Lumen scene view + max trace distance at night (city depth)
 	constexpr float DayLumenDistance = 20000.f;       // canyon
 	constexpr float NightVolumetricFogDistance = 12000.f;
+	/** How bounced light is made. Lumen's bounce and reflections were a third of the frame (harbor shops 13.7 ms of GPU
+	 *  with, 9.9 without, same spot, 2992x1870), and side by side the picture hardly changes: the neon, the lamps and the
+	 *  emissive walls light the scene directly. The fast path is a stronger sky fill plus temporally filtered
+	 *  screen-space reflections for the wet road. (Unfiltered ones sprinkle coloured dots over it: keep r.SSR.Temporal.) */
+	TAutoConsoleVariable<int32> CVarFullGI(TEXT("apex.World.FullGI"), 1,
+		TEXT("1: Lumen bounce and reflections. 0: fast lighting. -1: by quality preset (Lumen on Epic only)."));
+	TAutoConsoleVariable<float> CVarSkyScale(TEXT("apex.World.SkyScale"), 1.f, TEXT("Multiplies the sky light (lighting trials, 1 = as authored)."));
+	constexpr float FastSkyFill = 1.6f;
+
+	bool WantsLumen()
+	{
+		const int32 Mode = CVarFullGI.GetValueOnGameThread();
+		return Mode < 0 ? ApexVideo::GetQuality() >= 3 : Mode > 0;
+	}
+	void OnLightingPathChanged(IConsoleVariable*)
+	{
+		for (TObjectIterator<AApexEnvironment> It; It; ++It)
+		{
+			if (It->GetWorld() && It->GetWorld()->IsGameWorld())
+			{
+				It->ApplyLightingPath();
+			}
+		}
+	}
+	struct FLightingHooks
+	{
+		FLightingHooks()
+		{
+			CVarFullGI->SetOnChangedCallback(FConsoleVariableDelegate::CreateStatic(&OnLightingPathChanged));
+			CVarSkyScale->SetOnChangedCallback(FConsoleVariableDelegate::CreateStatic(&OnLightingPathChanged));
+		}
+	} GLightingHooks;
+
 	constexpr float CubemapSkyLightIntensity = 3.5f;
 
 	TAutoConsoleVariable<int32> CVarMoonShadows(
@@ -293,6 +329,7 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 	if (SkyLight && !bMapHasSkyLight)
 	{
 		SkyLight->SetIntensity(Theme.SkyLightIntensity);
+		SkyLight->SetLightColor(Theme.SkyLightTint);
 		// The day dome ends at the horizon: below it the sky light uses the theme's dusk-ground colour (sky.json
 		// lower_hemisphere) instead of whatever the capture found there (black under a dome).
 		if (SkyLight->bLowerHemisphereIsBlack != bDayDome)
@@ -308,7 +345,37 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 		}
 	}
 	ApplyWorldSky(Theme);
+	AuthoredSkyIntensity = SkyLight ? SkyLight->Intensity : 0.f;
+	ApplyLightingPath();
 	ScheduleStaticSkyCapture(Theme);
+}
+
+void AApexEnvironment::ApplyLightingPath()
+{
+	if (!bHasTheme)
+	{
+		return;
+	}
+	const bool bLumen = WantsLumen();
+	if (PostVolume)
+	{
+		FPostProcessSettings& S = PostVolume->Settings;
+		S.bOverride_DynamicGlobalIlluminationMethod = true;
+		S.DynamicGlobalIlluminationMethod = bLumen ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
+		S.bOverride_ReflectionMethod = true;
+		S.ReflectionMethod = bLumen ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
+		S.bOverride_ScreenSpaceReflectionIntensity = true;
+		S.ScreenSpaceReflectionIntensity = 100.f;
+		S.bOverride_ScreenSpaceReflectionQuality = true;
+		S.ScreenSpaceReflectionQuality = 100.f;
+		S.bOverride_ScreenSpaceReflectionMaxRoughness = true;
+		S.ScreenSpaceReflectionMaxRoughness = 1.f;
+	}
+	if (SkyLight && !bMapHasSkyLight)
+	{
+		SkyLight->SetIntensity(AuthoredSkyIntensity * FMath::Max(0.f, CVarSkyScale.GetValueOnGameThread()) * (bLumen ? 1.f : FastSkyFill));
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexEnvironment: %s lighting"), bLumen ? TEXT("full (Lumen)") : TEXT("fast"));
 }
 
 void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
@@ -320,6 +387,7 @@ void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
 	}
 	World->GetTimerManager().ClearTimer(SkyFreezeTimer);
 	World->GetTimerManager().ClearTimer(SkyVerifyTimer);
+	SkyCaptureTries = 0;
 	// Day tracks have a fixed sun, so a real-time capture every frame (~3 ms of sky + cloud rendering on the M1 Max)
 	// buys nothing. Keep it on while the world finishes spawning, then capture once and stop. Night tracks keep
 	// real-time capture (or the cubemap): their dome mesh sits inside the classic capture's sky distance.
@@ -330,6 +398,16 @@ void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
 	if (!SkyLight->bRealTimeCapture)
 	{
 		SkyLight->SetRealTimeCapture(true);
+	}
+	FreezeSkyIn(2.5f);
+}
+
+void AApexEnvironment::FreezeSkyIn(float Seconds)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
 	}
 	World->GetTimerManager().SetTimer(SkyFreezeTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
@@ -345,7 +423,7 @@ void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
 					1.5f, false);
 			}
 		}
-	}), 2.5f, false);
+	}), Seconds, false);
 }
 
 void AApexEnvironment::VerifyStaticSkyCapture()
@@ -368,9 +446,19 @@ void AApexEnvironment::VerifyStaticSkyCapture()
 		Ambient.R, Ambient.G, Ambient.B, Floor + 1e-4f, bDayDome ? TEXT(" [sunset dome]") : TEXT(""));
 	if (Level < Floor + 1e-4f)
 	{
-		UE_LOG(LogApex, Warning, TEXT("ApexEnvironment: the static sky capture is empty; the sky light goes back to real-time capture."));
 		SkyLight->SetRealTimeCapture(true);
 		SkyLight->RecaptureSky();
+		// The dome's shaders or its 4k sky texture may simply not be ready yet (first run after a material change, slow
+		// disk): try again a few times before paying for the real-time capture the whole race.
+		if (++SkyCaptureTries <= 4)
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexEnvironment: the static sky capture is empty; try %d in 6 s."), SkyCaptureTries + 1);
+			FreezeSkyIn(6.f);
+		}
+		else
+		{
+			UE_LOG(LogApex, Warning, TEXT("ApexEnvironment: the static sky capture is empty; the sky light goes back to real-time capture."));
+		}
 	}
 }
 
@@ -435,7 +523,8 @@ void AApexEnvironment::ApplyFog(const FApexTrackTheme& T)
 
 	// Volumetric fog: neon and the gantry point lights scatter into visible halos; the low sun makes shafts.
 	// apex.World.NightVolumetricFog 0 turns the froxel fog off at night (an A/B switch for the beauty-shot artifact hunt).
-	HeightFog->SetVolumetricFog(!T.bNight || CVarNightVolumetricFog.GetValueOnGameThread() != 0);
+	// A theme with extinction 0 has no froxel fog at all (Solar Canyon: clear golden-hour air, and its GPU pass is saved).
+	HeightFog->SetVolumetricFog(T.VolumetricFogExtinction > 0.f && (!T.bNight || CVarNightVolumetricFog.GetValueOnGameThread() != 0));
 	HeightFog->SetVolumetricFogScatteringDistribution(T.bNight ? 0.4f : 0.7f);
 	HeightFog->SetVolumetricFogAlbedo(T.bNight ? FColor(200, 205, 255) : FColor(255, 225, 200));
 	HeightFog->SetVolumetricFogExtinctionScale(T.VolumetricFogExtinction);
@@ -540,12 +629,14 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.bOverride_BloomMethod = true;
 	S.BloomMethod = EBloomMethod::BM_SOG;
 	S.bOverride_BloomIntensity = true;
-	S.BloomIntensity = T.BloomIntensity;
+	// A glow on the lights themselves. Thresholdless bloom at the theme's full strength laid a grey-violet veil over the
+	// whole frame: every lit wall bled into the shadows and the picture lost its contrast.
+	S.BloomIntensity = T.BloomIntensity * 0.5f;
 	S.bOverride_BloomThreshold = true;
-	S.BloomThreshold = -1.f;                            // physically based (no hard threshold)
+	S.BloomThreshold = 1.f;
 
 	S.bOverride_LensFlareIntensity = true;
-	S.LensFlareIntensity = T.LensFlareIntensity;
+	S.LensFlareIntensity = 0.f;                         // ghost discs over the road ahead, and 0.4 ms
 	S.bOverride_LensFlareThreshold = true;
 	S.LensFlareThreshold = 6.f;
 	S.bOverride_LensFlareBokehSize = true;
@@ -560,11 +651,11 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.bOverride_SceneFringeIntensity = true;
 	S.SceneFringeIntensity = 0.f;                       // the FX system adds chromatic aberration during nitro
 
-	// Speed reads from motion blur, but too much smears the neon into mush.
+	// No velocity motion blur by default (ApexSpeedLook.h); the player camera overrides this when the setting is on.
 	S.bOverride_MotionBlurAmount = true;
-	S.MotionBlurAmount = 0.35f;
+	S.MotionBlurAmount = 0.f;
 	S.bOverride_MotionBlurMax = true;
-	S.MotionBlurMax = 3.f;
+	S.MotionBlurMax = 1.5f;
 
 	// Grade.
 	S.bOverride_WhiteTemp = true;
@@ -572,7 +663,7 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.bOverride_ColorSaturation = true;
 	S.ColorSaturation = FVector4(T.Saturation, T.Saturation, T.Saturation, 1.f);
 	S.bOverride_ColorContrast = true;
-	S.ColorContrast = T.bNight ? FVector4(1.05f, 1.05f, 1.05f, 1.f) : FVector4(1.1f, 1.1f, 1.1f, 1.f);
+	S.ColorContrast = T.bNight ? FVector4(1.12f, 1.12f, 1.12f, 1.f) : FVector4(1.1f, 1.1f, 1.1f, 1.f);
 
 	// Day golden hour, per range: shadows lean purple-blue (the dome's sky fill) and get a small lift so the dark road
 	// stays readable; highlights lean warm and keep their saturation (sun-side haze, specular on the asphalt).

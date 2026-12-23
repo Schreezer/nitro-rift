@@ -373,6 +373,37 @@ void FApexCityGenerator::BuildSolarSpire(const FVector& Site)
 	const FStyle Struct{ EApexWorldLayer::SetPiece, false, true, 0.f, true, 0 };
 	const FStyle Glow{ EApexWorldLayer::SetPiece, false, false, 0.f, true, 0 };
 
+	// The authored power tower (environment/canyon/solar), 1.3x: 181 m to the beacon, receiver at 147 m. FApexCanyonKit adds
+	// the heliostats, the PV rows and the power line around it; the procedural versions below only without the group.
+	if (UStaticMesh* TowerMesh = Reg ? Reg->GetMesh(FName(TEXT("SM_Canyon_SolarTower"))) : nullptr)
+	{
+		const float S = 1.3f;
+		float GLow = G;
+		for (int32 K = 0; K < 8; ++K)
+		{
+			GLow = FMath::Min(GLow, Query->GroundHeight(C2 + FVector2D(FMath::Cos(K * UE_PI / 4.f), FMath::Sin(K * UE_PI / 4.f)) * 4000.f));
+		}
+		FApexDrawKey Key;
+		Key.Mesh = TowerMesh;
+		Key.Group = FName(TEXT("environment_canyon_solar"));
+		Key.Layer = EApexWorldLayer::SetPiece;
+		FApexInstanceDesc Inst;
+		Inst.Xform = FTransform(FRotator(0.f, 90.f, 0.f), To3(C2, GLow - 20.f), FVector(S));
+		Sink->Add(Key, Inst);
+		++Result.Instances;
+		Light(To3(C2, GLow + 11325.f * S), FLinearColor(1.f, 0.62f, 0.12f), 30000.f, 15000.f, 3);
+		Anchors->LandmarkLocation = To3(C2, G);
+		Anchors->LandmarkHeight = 13940.f * S;
+		Claim(C2, 6000.f);
+		FObb Ob;
+		Ob.C = C2;
+		Ob.AX = FVector2D(1.f, 0.f);
+		Ob.Half = FVector2D(6000.f, 6000.f);
+		AddObb(Ob);
+		++Result.Buildings;
+		return;
+	}
+
 	// Power tower: tapered concrete shaft, service platforms, the glowing receiver drum, a mast and a beacon.
 	Kit->AddCylinder(IApexProceduralKit::Concrete, To3(C2, G - 300.f + 3300.f), Up, 2400.f, 6600.f, false);
 	Kit->AddCylinder(IApexProceduralKit::Concrete, To3(C2, G + 6300.f + 5800.f), Up, 1800.f, 11600.f, false);
@@ -506,6 +537,10 @@ void FApexCityGenerator::BuildPylon(const FVector& Base, const FVector2D& Along,
 void FApexCityGenerator::BuildPylons()
 {
 	using namespace ApexCityCanyon;
+	if (Reg && Reg->GetMesh(FName(TEXT("SM_Canyon_Pylon"))))
+	{
+		return;   // FApexCanyonKit strings the authored line
+	}
 	const float D0 = CtrlD(15);
 	const float D1 = CtrlD(36);
 	if (D0 < 0.f || D1 <= D0)
@@ -595,6 +630,10 @@ void FApexCityGenerator::BuildPylons()
 void FApexCityGenerator::BuildPipeGantries()
 {
 	using namespace ApexCityCanyon;
+	if (Reg && Reg->HasGroup(FName(TEXT("environment_canyon_solar"))))
+	{
+		return;   // box-and-cylinder stand-ins: they sat in front of the authored cliffs and the Ember arch
+	}
 	const FApexTrackRoad& Main = TrackPtr->GetRoad(0);
 	const float Lap = Main.Length;
 	TArray<int32> Cands;
@@ -725,6 +764,10 @@ void FApexCityGenerator::BuildPipeGantries()
 void FApexCityGenerator::BuildSolarFields()
 {
 	using namespace ApexCityCanyon;
+	if (Reg && Reg->GetMesh(FName(TEXT("SM_Canyon_PVRow_20m"))))
+	{
+		return;   // FApexCanyonKit lays out the authored PV rows
+	}
 	const int32 Target = FMath::RoundToInt(6000 * DensityScale);
 	if (Target <= 0 || !Terrain.bIsValid)
 	{

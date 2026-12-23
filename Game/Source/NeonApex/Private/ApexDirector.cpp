@@ -13,10 +13,13 @@
 #include "UnrealClient.h"
 #include "ApexTrack.h"
 #include "ApexTrackLayouts.h"
+#include "ApexUpscaler.h"
+#include "ApexVideo.h"
 #include "Camera/CameraActor.h"
 #include "ContentStreaming.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/WorldSettings.h"
 #include "EngineUtils.h"
 #include "RenderTimer.h"
 #include "DynamicRHI.h"
@@ -485,6 +488,10 @@ AApexDirector* AApexDirector::MaybeSpawn(UWorld* World, bool bIsRaceMap)
 		Director->ShotPrefix = TEXT("apex");
 	}
 	Director->NextShot = Director->ShotEvery;
+	if (bIsRaceMap)
+	{
+		Director->LoadSequences();
+	}
 	Director->bBeauty = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexBeautyShots"));
 	Director->bPerfLog = bIsRaceMap && FParse::Param(Cmd, TEXT("ApexPerfLog"));
 	Director->bLensTest = Director->bBeauty && FParse::Param(Cmd, TEXT("ApexLensTest"));
@@ -592,7 +599,12 @@ void AApexDirector::Tick(float DeltaSeconds)
 		UGameplayStatics::SetGlobalTimeDilation(this, FlagTimeDilation);
 	}
 
-	if (ShotEvery > 0.f && Elapsed >= NextShot)
+	if (Sequences.Num() > 0)
+	{
+		TickSequences();
+	}
+
+	if (ShotEvery > 0.f && Elapsed >= NextShot && SeqActive == INDEX_NONE)
 	{
 		NextShot += ShotEvery;
 		const FString Name = FString::Printf(TEXT("%s_%s_%03d.png"), *ShotPrefix, bRaceMap ? TEXT("race") : TEXT("menu"), ShotIndex++);
@@ -618,6 +630,97 @@ void AApexDirector::Tick(float DeltaSeconds)
 	}
 }
 
+void AApexDirector::LoadSequences()
+{
+	const TCHAR* Cmd = FCommandLine::Get();
+	auto Load = [this, Cmd](const TCHAR* Key, bool bMetres)
+	{
+		FString List;
+		if (!FParse::Value(Cmd, Key, List, /*bShouldStopOnSeparator=*/false))
+		{
+			return;
+		}
+		TArray<FString> Items;
+		List.ParseIntoArray(Items, TEXT(","));
+		for (const FString& Item : Items)
+		{
+			FSequence& S = Sequences.AddDefaulted_GetRef();
+			S.bMetres = bMetres;
+			S.At = FCString::Atof(*Item);
+		}
+	};
+	Load(TEXT("ApexSeqAt="), true);
+	Load(TEXT("ApexSeqTime="), false);
+	FParse::Value(Cmd, TEXT("ApexSeqFrames="), SeqFrames);
+	FParse::Value(Cmd, TEXT("ApexSeqFps="), SeqFps);
+	SeqFrames = FMath::Clamp(SeqFrames, 1, 600);
+	SeqFps = FMath::Clamp(SeqFps, 10.f, 240.f);
+}
+
+void AApexDirector::SetSequenceStep(bool bOn)
+{
+	// FApp's fixed step had no effect in -game runs (each saved frame advanced the world by its real 0.4 s). The world clamps
+	// its own step to these limits, so pinning both makes every frame exactly 1 / SeqFps of game time.
+	AWorldSettings* WS = GetWorldSettings();
+	if (!WS)
+	{
+		return;
+	}
+	if (bOn)
+	{
+		SeqSavedMinDt = WS->MinUndilatedFrameTime;
+		SeqSavedMaxDt = WS->MaxUndilatedFrameTime;
+	}
+	WS->MinUndilatedFrameTime = bOn ? 1.f / SeqFps : SeqSavedMinDt;
+	WS->MaxUndilatedFrameTime = bOn ? 1.f / SeqFps : SeqSavedMaxDt;
+}
+
+void AApexDirector::TickSequences()
+{
+	const float Metres = PlayerLapMetres();
+	if (SeqActive == INDEX_NONE)
+	{
+		for (int32 i = 0; i < Sequences.Num(); ++i)
+		{
+			FSequence& S = Sequences[i];
+			// Metres count only while racing and only when the car crosses the mark, not when it starts beyond it.
+			const bool bHit = S.bMetres
+				? (bAutoplayAttached || !WantsAutoplay()) && SeqLastMetres >= 0.f && SeqLastMetres < S.At && Metres >= S.At && Metres - SeqLastMetres < 100.f
+				: Elapsed >= S.At;
+			if (!S.bDone && bHit)
+			{
+				S.bDone = true;
+				SeqActive = i;
+				SeqFrame = 0;
+				SeqSkip = 8; // let the change of step settle in the temporal history first
+				SetSequenceStep(true);
+				UE_LOG(LogApex, Display, TEXT("ApexDirector: sequence %d starts (%.0f m, %.1f s): %d frames at %.0f fps"), i, Metres, Elapsed, SeqFrames, SeqFps);
+				break;
+			}
+		}
+		SeqLastMetres = Metres;
+		return;
+	}
+	SeqLastMetres = Metres;
+	if (SeqSkip > 0)
+	{
+		--SeqSkip;
+		return;
+	}
+	if (ShotPending())
+	{
+		return;
+	}
+	if (SeqFrame >= SeqFrames)
+	{
+		SetSequenceStep(false);
+		UE_LOG(LogApex, Display, TEXT("ApexDirector: sequence %d done"), SeqActive);
+		SeqActive = INDEX_NONE;
+		return;
+	}
+	FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_seq%d_%03d.png"), *ShotPrefix, SeqActive, SeqFrame++), /*bShowUI=*/true, /*bAddFilenameSuffix=*/false);
+}
+
 bool AApexDirector::ShotPending()
 {
 	return GIsHighResScreenshot || FScreenshotRequest::IsScreenshotRequested();
@@ -625,6 +728,7 @@ bool AApexDirector::ShotPending()
 
 void AApexDirector::TakeShot(const FString& Name, bool bShowUI)
 {
+	PerfIgnoreUntil = Elapsed + 0.5f;   // reading the frame back stalls it
 	FViewport* VP = GameViewport();
 	const FIntPoint Have = VP ? VP->GetSizeXY() : FIntPoint::ZeroValue;
 	const FIntPoint Want = WantedShotRes();
@@ -1001,8 +1105,10 @@ void AApexDirector::TickPerf(float RealDt)
 	// One GPU pass breakdown into the log at 30 s, and up to three more on slow frames (ProfileGPU dumps
 	// per-pass timings), spaced 8 s apart so each catches a different stretch of the lap. Not during a sweep:
 	// the dump itself is a long frame.
-	const bool bSlowFrame = SweepVariants.Num() == 0 && RealDt > 0.033f && PerfSpikeProfiles < 3 && Elapsed - LastSpikeProfileTime > 8.f && Elapsed > 10.f;
-	if ((SweepVariants.Num() == 0 && Elapsed >= 30.f && Elapsed - RealDt < 30.f) || bSlowFrame)
+	// -ApexPerfNoDump: no ProfileGPU at all, for pass/fail runs.
+	static const bool bNoDump = FParse::Param(FCommandLine::Get(), TEXT("ApexPerfNoDump"));
+	const bool bSlowFrame = !bNoDump && SweepVariants.Num() == 0 && RealDt > 0.033f && PerfSpikeProfiles < 3 && Elapsed - LastSpikeProfileTime > 8.f && Elapsed > 10.f;
+	if ((!bNoDump && SweepVariants.Num() == 0 && Elapsed >= 30.f && Elapsed - RealDt < 30.f) || bSlowFrame)
 	{
 		if (bSlowFrame)
 		{
@@ -1014,20 +1120,30 @@ void AApexDirector::TickPerf(float RealDt)
 		{
 			PC->ConsoleCommand(TEXT("r.ProfileGPU.ShowUI 0"));
 			PC->ConsoleCommand(TEXT("ProfileGPU"));
+			PerfIgnoreUntil = Elapsed + 0.5f;   // the dump is a long frame of its own
 		}
+	}
+	// The GPU number everyone reads is the whole GPU frame: MetalFX has its own command buffer and is not in
+	// RHIGetGPUFrameCycles. The render number includes waiting for the GPU; take real render-thread cost from a trace.
+	const float GpuTotalMs = float(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())) + ApexUpscaler::LastGpuMs();
+	if (Elapsed < PerfIgnoreUntil)
+	{
+		return;   // just after a ProfileGPU dump or a screenshot: the test harness's own cost
 	}
 	if (RealDt > 0.1f)
 	{
 		UE_LOG(LogApex, Display, TEXT("ApexPerf: hitch %.0f ms at %.1f s (%.0f m) | game %.1f render %.1f gpu %.1f | shader jobs %d"),
 			RealDt * 1000.f, Elapsed, PlayerLapMetres(), FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
-			FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()), GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0);
+			GpuTotalMs, GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0);
 	}
 	PerfFrameMs.Add(RealDt * 1000.f);
 	PerfAllFrameMs.Add(RealDt * 1000.f);
 	PerfGameMs.Add(float(FPlatformTime::ToMilliseconds(GGameThreadTime)));
 	PerfRenderMs.Add(float(FPlatformTime::ToMilliseconds(GRenderThreadTime)));
-	PerfGpuMs.Add(float(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())));
+	PerfGpuMs.Add(GpuTotalMs);
+	PerfAllGpuMs.Add(GpuTotalMs);
 	TickSweep(RealDt);
+	TickPerfAB(RealDt, GpuTotalMs);
 	PerfWindow += RealDt;
 	if (PerfWindow < 5.f)
 	{
@@ -1097,6 +1213,19 @@ void AApexDirector::LogPerfSummary()
 	}
 	UE_LOG(LogApex, Display, TEXT("ApexPerf: SUMMARY %d frames | avg %.2f ms (%.1f fps) | 1%% low %.1f fps (worst 1%% avg %.1f ms) | p99 %.1f ms (%.1f fps) | max %.0f ms | >33ms %d >50ms %d >100ms %d"),
 		V.Num(), Avg, 1000.f / Avg, 1000.f / WorstAvg, WorstAvg, P99, 1000.f / P99, V.Last(), Over33, Over50, Over100);
+	// Other apps share this GPU, so the average says more about them than about the game. The best quartile is the
+	// number to compare between runs; a best quartile far under the median means the run was contended.
+	TArray<float> G = PerfAllGpuMs;
+	G.Sort();
+	FIntPoint RenderSize, OutputSize;
+	ApexVideo::CurrentSizes(RenderSize, OutputSize);
+	auto Q = [](const TArray<float>& A, float F) { return A.Num() ? A[FMath::Min(A.Num() - 1, int32(A.Num() * F))] : 0.f; };
+	UE_LOG(LogApex, Display, TEXT("ApexPerf: SUMMARY gpu+upscaler p25 %.2f p50 %.2f p95 %.2f ms | frame p25 %.2f p50 %.2f p95 %.2f ms | 3D %dx%d -> %dx%d"),
+		Q(G, 0.25f), Q(G, 0.5f), Q(G, 0.95f), Q(V, 0.25f), Q(V, 0.5f), Q(V, 0.95f), RenderSize.X, RenderSize.Y, OutputSize.X, OutputSize.Y);
+	if (bPerfAB)
+	{
+		LogPerfAB();
+	}
 	TArray<FPerfWindow> W = PerfWindows;
 	W.Sort([](const FPerfWindow& A, const FPerfWindow& B) { return A.AvgMs > B.AvgMs; });
 	for (int32 i = 0; i < FMath::Min(3, W.Num()); ++i)
@@ -1109,7 +1238,11 @@ void AApexDirector::LogPerfSummary()
 void AApexDirector::LoadSweep()
 {
 	FString Path;
-	if (!FParse::Value(FCommandLine::Get(), TEXT("ApexPerfSweep="), Path))
+	if (FParse::Value(FCommandLine::Get(), TEXT("ApexPerfAB="), Path))
+	{
+		bPerfAB = true;
+	}
+	else if (!FParse::Value(FCommandLine::Get(), TEXT("ApexPerfSweep="), Path))
 	{
 		return;
 	}
@@ -1149,9 +1282,140 @@ void AApexDirector::LoadSweep()
 		};
 		Split(Parts[1], Var.Apply);
 		Split(Parts[2], Var.Undo);
+		if (Parts.Num() > 3 && !Parts[3].TrimStartAndEnd().IsEmpty())
+		{
+			Var.BlockFrames = FMath::Clamp(FCString::Atoi(*Parts[3]), 8, 240);
+		}
 		SweepVariants.Add(MoveTemp(Var));
 	}
+	if (bPerfAB)
+	{
+		// The null line changes nothing. If it does not read zero, the run was too disturbed to judge the others.
+		FSweepVariant Null;
+		Null.Label = TEXT("null");
+		SweepVariants.Insert(MoveTemp(Null), 0);
+	}
 	UE_LOG(LogApex, Display, TEXT("ApexPerfSweep: %d variants from %s"), SweepVariants.Num(), *Path);
+}
+
+// Interleaved A-B-B-A comparison: blocks of a few frames, so both sides see the same metres of road and the same load from
+// other apps, and any steady drift cancels inside each group of four. The first half of a block is dropped (the GPU
+// counter runs a few frames late). One paired difference per group; the summary gives the median and its 95% interval.
+void AApexDirector::TickPerfAB(float RealDt, float GpuTotalMs)
+{
+	if (!bPerfAB || SweepVariants.Num() == 0 || Elapsed < 15.f)
+	{
+		return;
+	}
+	FSweepVariant& Var = SweepVariants[ABLine];
+	if (ABFrame == 0 && ABBlock == 0 && ABSamples[0].Num() == 0)
+	{
+		ABValue.Init(0.f, 8);
+	}
+	if (++ABFrame > Var.BlockFrames / 2)
+	{
+		ABSamples[0].Add(GpuTotalMs);
+		ABSamples[1].Add(RealDt * 1000.f);
+		ABSamples[2].Add(float(FPlatformTime::ToMilliseconds(GRHIThreadTime)));
+		ABSamples[3].Add(float(FPlatformTime::ToMilliseconds(GGameThreadTime)));   // already without its waits
+	}
+	if (ABFrame < Var.BlockFrames)
+	{
+		return;
+	}
+	const int32 Side = (ABBlock == 1 || ABBlock == 2) ? 1 : 0;   // A B B A
+	for (int32 m = 0; m < 4; ++m)
+	{
+		ABSamples[m].Sort();
+		const float BlockValue = ABSamples[m][ABSamples[m].Num() / 4];
+		ABValue[Side * 4 + m] += 0.5f * BlockValue;
+		if (m == 0)
+		{
+			ABBlockGpu[ABBlock] = BlockValue;
+		}
+		ABSamples[m].Reset();
+	}
+	ABFrame = 0;
+	++ABBlock;
+	if (ABBlock == 1)
+	{
+		SweepAutoUndo.Reset();
+		if (Var.Undo.Num() == 0)
+		{
+			for (const FString& C : Var.Apply)
+			{
+				FString Name, Rest;
+				const IConsoleVariable* CVar = C.Split(TEXT(" "), &Name, &Rest) ? IConsoleManager::Get().FindConsoleVariable(*Name) : nullptr;
+				if (CVar)
+				{
+					SweepAutoUndo.Add(Name + TEXT(" ") + CVar->GetString());
+				}
+				else if (Var.Diff[0].Num() == 0)
+				{
+					UE_LOG(LogApex, Warning, TEXT("ApexPerfAB: [%s] \"%s\" is not a console variable and has no undo"), *Var.Label, *C);
+				}
+			}
+		}
+		RunCommands(Var.Apply);
+	}
+	else if (ABBlock == 3)
+	{
+		RunCommands(Var.Undo.Num() ? Var.Undo : SweepAutoUndo);
+	}
+	else if (ABBlock == 4)
+	{
+		// The two blocks of one side saw the same settings. If they disagree, something outside the game moved.
+		auto Agree = [](float X, float Y) { return FMath::Abs(X - Y) < 0.12f * FMath::Min(X, Y); };
+		if (Agree(ABBlockGpu[0], ABBlockGpu[3]) && Agree(ABBlockGpu[1], ABBlockGpu[2]))
+		{
+			for (int32 m = 0; m < 4; ++m)
+			{
+				Var.Diff[m].Add(ABValue[4 + m] - ABValue[m]);
+			}
+			Var.BaseGpu.Add(ABValue[0]);
+		}
+		else
+		{
+			++Var.Rejected;
+		}
+		ABValue.Init(0.f, 8);
+		ABBlock = 0;
+		ABLine = (ABLine + 1) % SweepVariants.Num();
+	}
+}
+
+void AApexDirector::LogPerfAB()
+{
+	auto Median = [](TArray<float>& V) { V.Sort(); return V.Num() ? V[V.Num() / 2] : 0.f; };
+	for (FSweepVariant& Var : SweepVariants)
+	{
+		const int32 N = Var.Diff[0].Num();
+		if (N < 4)
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexPerfAB: [%s] only %d groups, no result"), *Var.Label, N);
+			continue;
+		}
+		static const TCHAR* Names[4] = { TEXT("gpu"), TEXT("frame"), TEXT("rhi"), TEXT("game") };
+		FString Line;
+		for (int32 m = 0; m < 4; ++m)
+		{
+			FRandomStream Rng(1234 + m);
+			TArray<float> Boot, Pick;
+			for (int32 b = 0; b < 600; ++b)
+			{
+				Pick.Reset();
+				for (int32 i = 0; i < N; ++i)
+				{
+					Pick.Add(Var.Diff[m][Rng.RandHelper(N)]);
+				}
+				Boot.Add(Median(Pick));
+			}
+			Boot.Sort();
+			TArray<float> D = Var.Diff[m];
+			Line += FString::Printf(TEXT(" | %s %+.2f [%+.2f %+.2f]"), Names[m], Median(D), Boot[15], Boot[584]);
+		}
+		UE_LOG(LogApex, Display, TEXT("ApexPerfAB: RESULT [%s]%s | base gpu %.2f | %d groups of 4x%d frames, %d thrown out"), *Var.Label, *Line, Median(Var.BaseGpu), N, Var.BlockFrames, Var.Rejected);
+	}
 }
 
 void AApexDirector::RunCommands(const TArray<FString>& Cmds)
@@ -1172,7 +1436,7 @@ void AApexDirector::RunCommands(const TArray<FString>& Cmds)
 
 void AApexDirector::TickSweep(float RealDt)
 {
-	if (SweepVariants.Num() == 0 || Elapsed < 15.f)
+	if (bPerfAB || SweepVariants.Num() == 0 || Elapsed < 15.f)
 	{
 		return;
 	}
@@ -1186,16 +1450,18 @@ void AApexDirector::TickSweep(float RealDt)
 	SweepSlotTime += RealDt;
 	if (SweepSlotTime > SettleSeconds)
 	{
-		SweepGpuSum += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
-		SweepFrameSum += RealDt * 1000.f;
-		++SweepSamples;
+		SweepGpu.Add(float(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles())) + ApexUpscaler::LastGpuMs());
+		SweepFrame.Add(RealDt * 1000.f);
 	}
 	if (SweepSlotTime < SlotSeconds)
 	{
 		return;
 	}
-	const float Gpu = SweepSamples ? float(SweepGpuSum / SweepSamples) : 0.f;
-	const float Frame = SweepSamples ? float(SweepFrameSum / SweepSamples) : 0.f;
+	// Best quartile, not the mean: other apps' GPU bursts only ever add time.
+	SweepGpu.Sort();
+	SweepFrame.Sort();
+	const float Gpu = SweepGpu.Num() ? SweepGpu[SweepGpu.Num() / 4] : 0.f;
+	const float Frame = SweepFrame.Num() ? SweepFrame[SweepFrame.Num() / 4] : 0.f;
 	const bool bBaseline = (SweepSlot % 2) == 0;
 	const int32 VarIndex = (SweepSlot / 2) % SweepVariants.Num();
 	if (bBaseline)
@@ -1247,7 +1513,6 @@ void AApexDirector::TickSweep(float RealDt)
 	}
 	++SweepSlot;
 	SweepSlotTime = 0.f;
-	SweepGpuSum = 0.0;
-	SweepFrameSum = 0.0;
-	SweepSamples = 0;
+	SweepGpu.Reset();
+	SweepFrame.Reset();
 }

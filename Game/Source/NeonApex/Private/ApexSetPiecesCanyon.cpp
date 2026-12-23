@@ -426,42 +426,70 @@ namespace ApexSetPiecesCanyon
 			B.Governor(TEXT("mesa1"), XG, FVector(450.f, FL.HalfWidth + 100.f, 450.f), 10.f, 270.f);
 		}
 
-		// Twin lattice towers rising out of the ravine, outside the flight envelope.
-		for (int32 S = -1; S <= 1; S += 2)
+		// The authored solar gateway (environment/canyon/solar): two 38 m lattice towers 38 m apart, a truss with a PV banner
+		// facing the jumper, 26 m clear over its pivot. It stands mid-gap with the pivot at road height, its plinths on concrete
+		// piers that rise out of the ravine. Jumps peak ~9 m over the lip (governor: 10 deg, 270 km/h), far under the girder.
+		const FName GatewayName(TEXT("SM_Canyon_SolarGateway"));
+		if (UStaticMesh* Gateway = B.NamedMesh(GatewayName))
 		{
-			const FVector2D Base = FG.At2D(S * TowerLat);
-			B.LatticeTower(Base, B.Ground(Base) - 100.f, LipZ + 3400.f, 350.f, FG.Fwd2D, SPM::Crane, SPM::GlowPrimary);
-			B.Light(To3(Base, LipZ + 3500.f), Amber(), 4000.f, 3000.f);
+			const float BaseZ = (float)FL.Loc.Z;
+			FApexSetPieceOpts O;
+			O.bCollision = true;
+			O.bDrivable = true;   // straddles the flight path on purpose (34 m between the towers)
+			B.Named(GatewayName, FTransform(FRotator(0.f, YawX(FG.Fwd2D), 0.f), To3(FG.At2D(0.f), BaseZ)), O);
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				const FVector2D Base = FG.At2D(S * 1900.f);
+				const float G = B.Ground(Base) - 200.f;
+				if (BaseZ - G > 60.f)
+				{
+					B.Box(SPM::Concrete, To3(Base, (G + BaseZ) * 0.5f), Fw, Up, FVector(560.f, 560.f, BaseZ - G), true);
+					B.Box(SPM::Concrete, To3(Base, BaseZ - 60.f), Fw, Up, FVector(700.f, 700.f, 120.f));
+					B.Box(SPM::Concrete, To3(Base, G + 260.f), Fw, Up, FVector(900.f, 900.f, 300.f));
+				}
+				B.Light(To3(Base, BaseZ + 2300.f), Amber(), 4000.f, 3000.f);
+			}
+			(void)Gateway;
 		}
+		else
+		{
+			// Twin lattice towers rising out of the ravine, outside the flight envelope.
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				const FVector2D Base = FG.At2D(S * TowerLat);
+				B.LatticeTower(Base, B.Ground(Base) - 100.f, LipZ + 3400.f, 350.f, FG.Fwd2D, SPM::Crane, SPM::GlowPrimary);
+				B.Light(To3(Base, LipZ + 3500.f), Amber(), 4000.f, 3000.f);
+			}
 
-		// The banner: a truss between the tower tops carrying solar panels, 28 m+ above the lip (envelope top is +25 m).
-		const float ChordLo = LipZ + 2850.f;
-		const float ChordHi = LipZ + 3300.f;
-		const FVector A0 = To3(FG.At2D(-TowerLat), 0.f);
-		const FVector A1 = To3(FG.At2D(TowerLat), 0.f);
-		B.Beam(SPM::Crane, FVector(A0.X, A0.Y, ChordLo), FVector(A1.X, A1.Y, ChordLo), 60.f);
-		B.Beam(SPM::Crane, FVector(A0.X, A0.Y, ChordHi), FVector(A1.X, A1.Y, ChordHi), 60.f);
-		const int32 Bays = 10;
-		for (int32 k = 0; k < Bays; ++k)
-		{
-			const float U0 = -TowerLat + 2.f * TowerLat * k / Bays;
-			const float U1 = -TowerLat + 2.f * TowerLat * (k + 1) / Bays;
-			B.Beam(SPM::Crane, FG.At(U0, 0.f) * FVector(1, 1, 0) + FVector(0, 0, (k % 2) ? ChordLo : ChordHi),
-				FG.At(U1, 0.f) * FVector(1, 1, 0) + FVector(0, 0, (k % 2) ? ChordHi : ChordLo), 30.f);
+			// The banner: a truss between the tower tops carrying solar panels, 28 m+ above the lip (envelope top is +25 m).
+			const float ChordLo = LipZ + 2850.f;
+			const float ChordHi = LipZ + 3300.f;
+			const FVector A0 = To3(FG.At2D(-TowerLat), 0.f);
+			const FVector A1 = To3(FG.At2D(TowerLat), 0.f);
+			B.Beam(SPM::Crane, FVector(A0.X, A0.Y, ChordLo), FVector(A1.X, A1.Y, ChordLo), 60.f);
+			B.Beam(SPM::Crane, FVector(A0.X, A0.Y, ChordHi), FVector(A1.X, A1.Y, ChordHi), 60.f);
+			const int32 Bays = 10;
+			for (int32 k = 0; k < Bays; ++k)
+			{
+				const float U0 = -TowerLat + 2.f * TowerLat * k / Bays;
+				const float U1 = -TowerLat + 2.f * TowerLat * (k + 1) / Bays;
+				B.Beam(SPM::Crane, FG.At(U0, 0.f) * FVector(1, 1, 0) + FVector(0, 0, (k % 2) ? ChordLo : ChordHi),
+					FG.At(U1, 0.f) * FVector(1, 1, 0) + FVector(0, 0, (k % 2) ? ChordHi : ChordLo), 30.f);
+			}
+			// Panels face the approaching jumper, tilted back so they catch the sky.
+			const float Tilt = FMath::DegreesToRadians(30.f);
+			const FVector PanelN = (-Fw * FMath::Cos(Tilt) + Up * FMath::Sin(Tilt)).GetSafeNormal();
+			const int32 NumPanels = FMath::Max(4, FMath::FloorToInt((2.f * TowerLat - 600.f) / 420.f));
+			for (int32 k = 0; k < NumPanels; ++k)
+			{
+				const float U = -TowerLat + 300.f + (k + 0.5f) * (2.f * TowerLat - 600.f) / NumPanels;
+				const FVector C = FG.At(U, 0.f) * FVector(1, 1, 0) + FVector(0, 0, ChordHi + 170.f) - Fw * 40.f;
+				B.Box(SPM::Dark, C, Rt, PanelN, FVector(400.f, 260.f, 12.f));
+				B.Box(SPM::GlowSecondary, C + PanelN * 8.f, Rt, PanelN, FVector(400.f, 6.f, 4.f));
+			}
+			B.Box(SPM::GlowPrimary, FG.At(0.f, 0.f) * FVector(1, 1, 0) + FVector(0, 0, ChordLo - 50.f) - Fw * 40.f, Rt, Up, FVector(2.f * TowerLat - 400.f, 10.f, 22.f));
+			B.Glyph(FG.At(0.f, 0.f) * FVector(1, 1, 0) + FVector(0, 0, ChordLo + 220.f) - Fw * 90.f, -Fw, 360.f, B.Rng.RandRange(0, 7), 0, true);
 		}
-		// Panels face the approaching jumper, tilted back so they catch the sky.
-		const float Tilt = FMath::DegreesToRadians(30.f);
-		const FVector PanelN = (-Fw * FMath::Cos(Tilt) + Up * FMath::Sin(Tilt)).GetSafeNormal();
-		const int32 NumPanels = FMath::Max(4, FMath::FloorToInt((2.f * TowerLat - 600.f) / 420.f));
-		for (int32 k = 0; k < NumPanels; ++k)
-		{
-			const float U = -TowerLat + 300.f + (k + 0.5f) * (2.f * TowerLat - 600.f) / NumPanels;
-			const FVector C = FG.At(U, 0.f) * FVector(1, 1, 0) + FVector(0, 0, ChordHi + 170.f) - Fw * 40.f;
-			B.Box(SPM::Dark, C, Rt, PanelN, FVector(400.f, 260.f, 12.f));
-			B.Box(SPM::GlowSecondary, C + PanelN * 8.f, Rt, PanelN, FVector(400.f, 6.f, 4.f));
-		}
-		B.Box(SPM::GlowPrimary, FG.At(0.f, 0.f) * FVector(1, 1, 0) + FVector(0, 0, ChordLo - 50.f) - Fw * 40.f, Rt, Up, FVector(2.f * TowerLat - 400.f, 10.f, 22.f));
-		B.Glyph(FG.At(0.f, 0.f) * FVector(1, 1, 0) + FVector(0, 0, ChordLo + 220.f) - Fw * 90.f, -Fw, 360.f, B.Rng.RandRange(0, 7), 0, true);
 
 		// Amber checkpoint ring 35 m past the lip, centred 7 m above it (static, so the tint applies).
 		const FLinearColor RingTint = Amber();
@@ -693,13 +721,45 @@ namespace ApexSetPiecesCanyon
 		{
 			return nullptr;
 		}
-		B.RollRockArch(*F);
-		// Amber neon on the lintel: a glyph on the exit face and a strip along the underside.
+		// The Ember natural arch over the approach, its far face 12 m before the ramp: the cars are still on the ground under it
+		// (34 x 20 m clear), then roll out of its shadow into the sun. The procedural block arch only without the mesh.
 		const FFrame Fr = B.MainFrame(F->Distance - F->Length * 0.5f);
 		const float BeamZ = (float)Fr.Loc.Z + 2700.f;
 		const FVector Up = UpV();
-		B.Glyph(FVector(Fr.Loc.X, Fr.Loc.Y, BeamZ + 380.f) + Fr.Flat() * 460.f, Fr.Flat(), 520.f, B.Rng.RandRange(0, 7), 0, false);
-		B.Box(SPM::GlowPrimary, FVector(Fr.Loc.X, Fr.Loc.Y, BeamZ - 12.f), Fr.FlatRight(), Up, FVector(2.f * (Fr.HalfWidth + B.Wall + 700.f), 40.f, 14.f));
+		const FName ArchName(TEXT("SM_Canyon_Arch_Ember"));
+		const float DA = F->Distance - F->Length - 1200.f - 1860.f;
+		const FFrame FA = B.MainFrame(DA);
+		bool bArch = B.HasNamed(ArchName) && FA.HalfWidth + B.Wall < 1650.f;
+		for (int32 S = -1; S <= 1 && bArch; S += 2)
+		{
+			// Legs: 17.5-52 m out, 37 m deep. No road (the shortcut merges behind it) may pass through them.
+			for (const float Lat : { 1900.f, 3000.f, 4100.f, 5100.f })
+			{
+				for (const float Along : { -1700.f, 0.f, 1700.f })
+				{
+					bArch &= B.Query->RoadClearance(FA.At2D(S * Lat, Along), 3000.f) > 350.f;
+				}
+			}
+		}
+		if (bArch)
+		{
+			float G = (float)FA.Loc.Z - 60.f;
+			FApexSetPieceOpts O;
+			O.bCollision = true;
+			O.bDrivable = true;
+			B.Named(ArchName, FTransform(FRotator(0.f, YawX(FA.Fwd2D), 0.f), To3(FA.At2D(0.f), G)), O);
+			ClaimRect(B, FA.At2D(3500.f), FA.Fwd2D, 1900.f, 1700.f);
+			ClaimRect(B, FA.At2D(-3500.f), FA.Fwd2D, 1900.f, 1700.f);
+			B.Light(FA.At(-1500.f, 500.f), Amber(), 3500.f, 3000.f);
+			B.Light(FA.At(1500.f, 500.f), Amber(), 3500.f, 3000.f);
+		}
+		else
+		{
+			B.RollRockArch(*F);
+			// Amber neon on the lintel: a glyph on the exit face and a strip along the underside.
+			B.Glyph(FVector(Fr.Loc.X, Fr.Loc.Y, BeamZ + 380.f) + Fr.Flat() * 460.f, Fr.Flat(), 520.f, B.Rng.RandRange(0, 7), 0, false);
+			B.Box(SPM::GlowPrimary, FVector(Fr.Loc.X, Fr.Loc.Y, BeamZ - 12.f), Fr.FlatRight(), Up, FVector(2.f * (Fr.HalfWidth + B.Wall + 700.f), 40.f, 14.f));
+		}
 		const FLinearColor Tint = Amber();
 		B.RollHoloRing(*F, &Tint, SPM::GlowPrimary);
 		B.Light(FVector(Fr.Loc.X, Fr.Loc.Y, BeamZ - 400.f), Tint, 4000.f, 3000.f);

@@ -29,6 +29,7 @@
 #include "Components/ActorComponent.h"
 #include "ApexTypes.h"
 #include "ApexSfx.h"
+#include "ApexCarGround.h"
 #include "ApexVehicleFXComponent.generated.h"
 
 class AApexVehicle;
@@ -124,10 +125,15 @@ public:
 	// ---- Lights (candelas) ----
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float HeadlightCandela = 3200.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float HeadlightRadius = 5000.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowCandela = 60.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowRadius = 420.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleCandela = 3.5f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeCandela = 32.f;
+	/** Player only, diffuse only: lights the sills, tyres and anything next to the car. The road's glow is the ground decal. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowCandela = 7.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float UnderglowRadius = 260.f;
+	/** Ground decal: underglow rim and tail-light streak strength (emissive, night). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float GroundGlow = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float GroundTailIdle = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float GroundTailBrake = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleCandela = 2.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeCandela = 14.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailIdleGlow = 6.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|FX|Lights") float TailBrakeGlow = 50.f;
 
@@ -158,6 +164,8 @@ private:
 	void GatherFrameState(float Dt);
 	void UpdateLights(float Dt);
 	void UpdateFlames(float Dt);
+	void UpdateJets(float Dt);
+	void UpdateGround(float Dt);
 	void UpdateExhaustPops(float Dt);
 	void UpdateExhaustLightAndShimmer(float Dt);
 	void UpdateBrakeHeat(float Dt);
@@ -228,6 +236,13 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> ShockDiamonds; // DiamondsPerExhaust per exhaust
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlasmaHalos;   // plasma: nozzle glow disc per exhaust (reads end-on)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PlasmaHaloMID;
+	/** Nitro jet per exhaust (M_Apex_NitroJet): an axis-aligned card turned to the camera + a flare on the pipe mouth. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> JetCards;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> JetFlares;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> JetMIDs;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> JetFlareMID;
+	UPROPERTY(Transient) TArray<int32> JetExhaust;
+	UPROPERTY(Transient) FApexCarGroundDecal GroundDecal;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ExhaustLight;          // player: flame / pop flicker
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ReverseLight;          // player: white glow when reversing
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeatShimmer;           // player, if a refraction material exists
@@ -280,6 +295,15 @@ private:
 	float PrevForwardKmh = 0.f;
 
 	// ---- effect state ----
+	bool bJets = false;           // M_Apex_NitroJet is there: jets replace the cone / diamond / sheath meshes
+	bool bJetsVisible = false;
+	EApexNitroTier LastJetTier = EApexNitroTier::Off;
+	float JetIgnite = 0.f;        // 0 -> 1 as the jet lights, back to 0 as it dies
+	float JetTierBlend = 1.f;     // eased TierBoost
+	float LastJetIgnite = -1.f;
+	FVector GroundUnderCar = FVector::ZeroVector;
+	FVector GroundUnderNormal = FVector::UpVector;
+	float GroundHeight = 0.f;
 	float Time = 0.f;
 	float NitroBlend = 0.f;       // 0..1.6 eased nitro intensity (camera / PP)
 	float ShockFlash = 0.f;       // 1 -> 0 after a Shockwave
@@ -292,6 +316,7 @@ private:
 	float LastUnderglowIntensity = -1.f;
 	bool bUnderglowTinted = false;
 	float LastHeadlightIntensity = -1.f;
+	float HeadDip = 1.f, HeadDipTarget = 1.f, NextDipCheck = 0.f;   // beams dipped behind another car
 	float LastSpeedPP = -1.f;
 	float LastNitroPP = -1.f;
 	float SparkBudget = 40.f;
@@ -358,6 +383,7 @@ private:
 	bool bSheathsVisible = false;
 	EApexNitroTier LastSheathTier = EApexNitroTier::Off;
 	bool bNightTrackFX = true;
+	bool bNightCity = false;          // racing on a night track (not the showroom)
 	bool bSpeedFXMaterial = false;    // M_Apex_SpeedFXAdd exists (additive soft streaks / trails)
 	int32 NumTrails = 0;
 	FVector TrailLocal[2] = { FVector::ZeroVector, FVector::ZeroVector };

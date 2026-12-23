@@ -40,8 +40,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bAllowTakedowns = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bRubberBand = true;
 	/** Rubber band strength: +/- this fraction of top speed at RubberBandRange cm from the player. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandMax = 0.12f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandRange = 40000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandMax = 0.16f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandRange = 30000.f;
+	/** Leaders ease off more, and sooner, than the back of the field speeds up: the player always has someone to chase. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadMax = 0.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadRange = 20000.f;
 
 	// Read-only state (debug / HUD)
 	float GetTargetSpeedKmh() const { return TargetSpeedKmh; }
@@ -61,6 +64,8 @@ private:
 	UFUNCTION() void HandleRespawned();
 	/** -ApexSetPieceLog / -ApexAutoplay: logs where and how the car wrecked, with its last ~3 s of driving. */
 	UFUNCTION() void HandleWrecked(AActor* ByWhom);
+	/** -ApexAutoplay: every 5 s, how close the race is around the player (gaps, position changes, nitro and attack counts). */
+	void LogPack(float Dt);
 	void RecordTrace(float Dt, float Dist, float Lateral, float SpeedKmh);
 	/** Logs the newest MaxSamples trace samples (oldest first), e.g. the wrecker's side of a wreck. */
 	void LogTrace(int32 MaxSamples) const;
@@ -87,9 +92,12 @@ private:
 	/** True while a main-road ramp (big jump, roll, kicker, set-piece launch line) is close ahead or under us; OutLateral = the line to hold (centre, or clear beside rolls / kickers).
 	 *  OutLipCapKmh > 0: the speed to be at by the lip, OutToLip cm ahead. */
 	bool FindRampLine(float Dist, float SpeedCms, float& OutLateral, bool& bOutBigJump, float& OutLipCapKmh, float& OutToLip) const;
-	/** Lateral dodge (cm, track-right +) away from cars/traffic we are closing on. Also limits speed when boxed in. */
+	/** Passing / dodging line for cars and traffic we are closing on: OutLateral (track offset, cm) to steer for, returning
+	 *  how much of it to use (0 = keep our own line, 1 = all of it). Also limits the target speed when held up. */
 	float ComputeAvoidance(const FVector& Loc, const FVector& Fwd, const FVector& Right, const FVector& Vel, float MyDist, float MyLateral, float HalfWidth,
-		const FVector& TrackFwd, bool bIgnorePlayer, bool bHoldLine, float GapTime, float& InOutTargetKmh);
+		const FVector& TrackFwd, bool bIgnorePlayer, bool bHoldLine, bool bJumpAhead, float GapTime, float& OutLateral, float& InOutTargetKmh);
+	/** Extra lateral offset (cm) that covers the player closing in from behind on a straight (aggressive drivers). */
+	float UpdateDefend(float DeltaTime, float Dist, float MyLateral, float SpeedKmh, bool bStraight);
 	/** Takedown logic against the player. Returns true and a lateral target when attacking. */
 	bool UpdateAttack(float DeltaTime, const FVector& Loc, const FVector& Fwd, const FVector& Right, float SpeedKmh, float MyLateral, float& OutLateral);
 	float ComputeRubberBand() const;   // -RubberBandMax..+RubberBandMax (+ = behind, go faster)
@@ -117,7 +125,11 @@ private:
 	// Driving state
 	float TargetSpeedKmh = 0.f;
 	float CurrentSteer = 0.f;
-	float AvoidOffset = 0.f;
+	float AvoidLateral = 0.f;       // passing / dodging line (track offset, cm) and how much of it is blended in
+	float AvoidWeight = 0.f;
+	float StartLateral = 0.f;       // grid lane, held off the line and blended into the racing line over the first corner
+	float RunDistance = -1.f;       // cm driven since GO (-1 = not started)
+	float BandNow = 0.f;            // this tick's rubber band, also applied to corner speeds
 	// Lateral band (track offsets, cm) we may steer into this tick without squeezing a rival beside us or one closing
 	// from behind; set by ComputeAvoidance.
 	float LatMinAllowed = -BIG_NUMBER;
@@ -125,7 +137,6 @@ private:
 	float LatMinCarKmh = 0.f;       // road speed of the rival beside us that set LatMinAllowed / LatMaxAllowed (0 = none, or it is behind)
 	float LatMaxCarKmh = 0.f;
 	bool bRivalAhead = false;       // a rival close ahead in or near our lane (no deliberate drift: the brakes stop working)
-	bool bPoliteAvoid = false;      // -ApexAutoplay's racing driver: longer gaps, never counts on a dodge to stop in time
 	float LifeTime = 0.f;
 	float LastDist = 0.f;
 	float LastLateral = 0.f;
@@ -153,10 +164,22 @@ private:
 	float AttackTimer = 0.f;
 	float AttackCooldown = 4.f;
 	float AttackSide = 0.f;
+	/** This attack is a full swipe that can take the player out, not a squeeze. */
+	bool bAttackSlam = false;
 	bool bRamming = false;
 	float RamDecisionCooldown = 0.f;
 
+	// Defence
+	float DefendTimer = 0.f;
+	float DefendCooldown = 6.f;
+	float DefendOffset = 0.f;
+	float DefendSide = 0.f;
+
 	// Nitro
+	bool bRivalNear = false;        // a rival within a few car lengths in any direction (no deliberate drift)
+	bool bRivalInBlast = false;     // a rival inside the shockwave's wreck radius
+	bool bJumpTraffic = false;      // a jump ahead with a rival close in front of us: no boost
+	bool bHeldUp = false;           // a car ahead (not a corner) is what limits our speed
 	bool bNitroOn = false;
 	float NitroBurstTime = 0.f;
 	bool bWaitingPerfect = false;
@@ -181,6 +204,10 @@ private:
 	bool bWreckLog = false;
 	bool bAutoplayFlag = false;     // -ApexAutoplay on the command line (the director's test autopilot)
 	bool bWreckBound = false;
+	float PackTimer = 0.f;
+	int32 PackSwaps = 0;            // position changes among all racers since GO (sampled every 5 s)
+	TArray<TWeakObjectPtr<AApexVehicle>> PackOrder;
+	int32 NumNitros = 0, NumAttacks = 0, NumShortcuts = 0, NumDefends = 0;
 	float LastThrottle = 0.f;
 	float LastBrake = 0.f;
 

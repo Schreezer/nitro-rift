@@ -616,7 +616,9 @@ namespace ApexRoadDecalsLocal
 					{ TEXT("Crack_Trans_B"), 0.8f, 3 }, { TEXT("Crack_Sealed_A"), 1.f, 1 }, { TEXT("Crack_Sealed_B"), 0.7f, 3 },
 					{ TEXT("Crack_Sealed_C"), 0.7f, 0 }, { TEXT("Crack_Branch_A"), 0.6f, 0 }, { TEXT("Patch_Rect_A"), 0.9f, 0 },
 					{ TEXT("Patch_Rect_B"), 0.9f, 0 }, { TEXT("Patch_Square_A"), 0.8f, 0 }, { TEXT("Patch_Trench_A"), 0.6f, 1 },
-					{ TEXT("Oil_Spot_A"), 1.2f, 1 }, { TEXT("Oil_Drips_A"), 1.0f, 1 }, { TEXT("Oil_Stain_Large_A"), 0.5f, 0 },
+					// No Oil_Spot / Oil_Stain_Large: a round, soft, car-sized dark patch reads as the shadow of a car that is
+					// not touching the road.
+					{ TEXT("Oil_Drips_A"), 0.8f, 1 },
 					{ TEXT("Pothole_A"), 0.15f, 0 },
 				};
 			}
@@ -627,7 +629,7 @@ namespace ApexRoadDecalsLocal
 					{ TEXT("Crack_Trans_B"), 1.2f, 3 }, { TEXT("Crack_Branch_A"), 0.9f, 0 }, { TEXT("Crack_Branch_B"), 0.9f, 0 },
 					{ TEXT("Crack_Alligator_A"), 0.8f, 0 }, { TEXT("Crack_Alligator_B"), 0.8f, 0 }, { TEXT("Crack_Edge_A"), 1.2f, 2 },
 					{ TEXT("Raveling_A"), 0.7f, 2 }, { TEXT("Crack_Sealed_A"), 0.8f, 1 }, { TEXT("Crack_Sealed_C"), 0.6f, 0 },
-					{ TEXT("Patch_Irregular_A"), 0.5f, 0 }, { TEXT("Oil_Spot_A"), 0.4f, 1 }, { TEXT("Pothole_B"), 0.12f, 0 },
+					{ TEXT("Patch_Irregular_A"), 0.5f, 0 }, { TEXT("Pothole_B"), 0.12f, 0 },
 				};
 			}
 			const float Step = bWet ? 2200.f : 1500.f;
@@ -946,26 +948,8 @@ namespace ApexRoadDecalsLocal
 					}
 				}
 			}
-			// Burnouts behind the grid slots.
-			FRandomStream R = Rng(0xB0A7, 0);
-			for (int32 Slot = 0; Slot < 8; ++Slot)
-			{
-				if (R.FRand() > 0.6f)
-				{
-					continue;
-				}
-				const FVector L = Track.GetGridTransform(Slot).GetLocation();
-				FPlace P;
-				P.Road = 0;
-				P.D = Track.GetDistanceAlongTrack(L) - 180.f;
-				P.Lat = Track.GetLateralOffset(L) + R.FRandRange(-30.f, 30.f);
-				P.Mesh = DecalMesh(TEXT("Skid_Burnout_A"));
-				P.YawDeg = R.FRandRange(-6.f, 6.f);
-				P.Layer = LSkid;
-				P.bIgnoreExclusions = true;
-				P.Cull = 12000.f;
-				Placer.Place(P);
-			}
+			// No burnout splats on the grid: behind a standing car they look like its shadow in the wrong place. The cars lay
+			// their own rubber at the start.
 		}
 
 		// --------------------------------------------------------------- markings

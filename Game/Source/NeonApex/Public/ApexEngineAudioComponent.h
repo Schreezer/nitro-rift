@@ -69,7 +69,9 @@ struct FApexEngineTargets
 {
 	float Rpm01 = 0.1f;
 	float Load = 0.f;      // throttle (with nitro boost), 0..1
-	float Nitro = 0.f;     // nitro tier intensity 0..1
+	float Nitro = 0.f;     // nitro jet intensity 0..1 (any tier)
+	float Perfect = 0.f;   // perfect tier: a singing, rising afterburner tone on top of the jet
+	float Shock = 0.f;     // shockwave tier: a pulsing sub growl and crackle under the jet
 	float Spool = 0.f;     // turbo spool 0..1
 	float Skid = 0.f;
 	float Wind = 0.f;
@@ -95,7 +97,7 @@ private:
 	float KRpm = 0.f, KLoad = 0.f, KSlow = 0.f, KFast = 0.f, KGain = 0.f, KPitch = 0.f;
 	float ShiftDecay = 0.f, BovDecay = 0.f, PopDecay = 0.f;
 	FApexEngineTargets S;   // smoothed
-	float PhF = 0.f, PhSub = 0.f, PhM1 = 0.f, PhM2 = 0.f, PhTurbo = 0.f, PhSuper = 0.f, PhSuper2 = 0.f, PhSqTone = 0.f, PhSqLfo = 0.f, PhGust = 0.f, PhFlutter = 0.f;
+	float PhF = 0.f, PhSub = 0.f, PhM1 = 0.f, PhM2 = 0.f, PhTurbo = 0.f, PhSuper = 0.f, PhSuper2 = 0.f, PhSqTone = 0.f, PhSqLfo = 0.f, PhGust = 0.f, PhFlutter = 0.f, PhRing = 0.f, PhRing2 = 0.f, PhGrowl = 0.f, PhThrob = 0.f, ShockCrackle = 0.f, ShockLp = 0.f;
 	float PhE[6] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f };
 	float PhScr[3] = { 0.f, 0.f, 0.f };
 	float CylAmp = 1.f;
@@ -137,7 +139,7 @@ public:
 
 	/** Linear output level for the player car (2D). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Engine")
-	float PlayerVolume = 0.62f;
+	float PlayerVolume = 0.55f;
 
 	/** Linear output level for AI cars before attenuation. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Engine")
@@ -194,6 +196,7 @@ private:
 	int32 Profile = 0;
 	int32 Gear = 0;
 	float PrevThrottle = 0.f;
+	float PrevNitro = 0.f;
 	float AirRevBlend = 0.f;
 	float LastListenerDistance = -1.f;
 	float SmoothedClosingSpeed = 0.f;
@@ -214,6 +217,8 @@ private:
 	std::atomic<float> AtRpm{ 0.1f };
 	std::atomic<float> AtLoad{ 0.f };
 	std::atomic<float> AtNitro{ 0.f };
+	std::atomic<float> AtPerfect{ 0.f };
+	std::atomic<float> AtShock{ 0.f };
 	std::atomic<float> AtSpool{ 0.f };
 	std::atomic<float> AtSkid{ 0.f };
 	std::atomic<float> AtWind{ 0.f };

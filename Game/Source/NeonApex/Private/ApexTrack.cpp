@@ -451,7 +451,28 @@ void AApexTrack::CreateMaterials()
 	ShortcutRoadMID = MakeSurface(ApexConst::RoadMaterial, T.RoadColor * 1.35f + T.GlowAccent * 0.01f, 0.f, 0.5f);
 	UndersideMID = ApexAssets::MakePaint(this, T.UndersideColor, 0.1f, 0.75f);
 	// Rough, low-metal concrete: a glossy wall mirrors the edge neon into a bright slab beside the camera.
-	WallMID = ApexAssets::MakePaint(this, T.WallColor, 0.1f, 0.65f);
+	WallMID = nullptr;
+	if (!T.bNight && Layout->bTerrainFollowsRoad)
+	{
+		// Desert day: stained sandy concrete (canyon roadside kit) on the wall UVs, which are in metres. Flat paint reads as
+		// a blank cream slab in low sun.
+		UApexAssetRegistry* Reg = UApexAssetRegistry::Get(this);
+		if (UMaterialInterface* Concrete = Reg ? Reg->GetSlotMaterial(FName(TEXT("M_Canyon_Concrete")), FName(TEXT("environment_canyon_roadside"))) : nullptr)
+		{
+			WallMID = UMaterialInstanceDynamic::Create(Concrete, this);
+			if (WallMID)
+			{
+				WallMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.66f, 0.6f, 0.58f));
+				WallMID->SetScalarParameterValue(TEXT("UVScale"), 0.4f);
+				WallMID->SetScalarParameterValue(TEXT("NormalUVScale"), 0.4f);
+				WallMID->SetScalarParameterValue(TEXT("MacroVariation"), 0.6f);
+			}
+		}
+	}
+	if (!WallMID)
+	{
+		WallMID = ApexAssets::MakePaint(this, T.WallColor, 0.1f, 0.65f);
+	}
 	RampMID = ApexAssets::MakePaint(this, T.WallColor * 0.6f + T.GlowAccent * 0.06f, 0.7f, 0.22f);
 	DarkMetalMID = ApexAssets::MakePaint(this, FLinearColor(0.03f, 0.03f, 0.036f), 0.8f, 0.3f);
 	GlowPrimaryMID = ApexAssets::MakeGlow(this, T.GlowPrimary, T.GlowStrength);
@@ -1538,6 +1559,7 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 	const FApexTrackRoad& R = Roads[RoadIndex];
 	FApexMeshBuilder Body, TopStrip, Stripe;
 	const int32 NF = Frames.Num();
+	const bool bFoldTopStrip = Layout && !Layout->Theme.bNight;
 
 	for (int32 Side = -1; Side <= 1; Side += 2)
 	{
@@ -1582,8 +1604,9 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 					Body.AddVertex(O - F.Up * RoadThickness, Out, FVector2D((H + RoadThickness) / 100.f, V), FLinearColor::White, F.Forward);
 					// neon strip on top
 					// A thin 8 cm line on the road-side edge: a full-width strip blooms into a solid slab next to the camera.
-					TopStrip.AddVertex(E + Out * 4.f + F.Up * (H + 1.5f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
-					TopStrip.AddVertex(E + Out * 12.f + F.Up * (H + 1.5f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
+					// By day it hangs over the edge, facing the road: seen edge-on from a camera at wall height, a flat strip breaks into dashes.
+					TopStrip.AddVertex(bFoldTopStrip ? E - Out * 2.f + F.Up * (H - 8.f) : E + Out * 4.f + F.Up * (H + 1.5f), F.Up, FVector2D(0.f, V), FLinearColor::White, F.Forward);
+					TopStrip.AddVertex(bFoldTopStrip ? E + Out * 0.2f + F.Up * (H + 1.f) : E + Out * 12.f + F.Up * (H + 1.5f), F.Up, FVector2D(1.f, V), FLinearColor::White, F.Forward);
 					// thin stripe low on the inner face (and a second one halfway up tall walls / tunnels)
 					const float S0 = 30.f, S1 = 43.f;
 					const float M0 = FMath::Max(H * 0.5f, S1 + 20.f), M1 = M0 + 14.f;

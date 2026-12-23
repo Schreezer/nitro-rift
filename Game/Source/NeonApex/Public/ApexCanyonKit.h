@@ -8,9 +8,9 @@
 //
 //  - road walls: chained cliff segments (cliffs group) along both sides of the main road and the outer side of the
 //    shortcut, toe line 12-40 m from the centre line, following the road (yaw steps at the toe joints), P15 / P30 / P60
-//    runs with transitions, heights snapped to 4 m so the geometry ledges sit on the world strata bands. No negative
-//    scales anywhere (instanced meshes do not flip their culling per instance): right-side pieces are rotated 180 deg
-//    and traversed end to start.
+//    runs with transitions, heights snapped to 4 m so the geometry ledges sit on the world strata bands. Right-side pieces
+//    are rotated 180 deg and traversed end to start. Transitions that step the other way are X-mirrored and drawn as
+//    single components, because instanced meshes do not flip their culling per instance.
 //  - the natural arch over the main road where it fits (clearance box 34 x 20 m, straight road, no feature, no flight);
 //  - hoodoo / spire clusters (formations group) framing the jump ravines and in open ground;
 //  - hero mesas in depth bands toward the horizon (mesas group, when imported) else buttes built from closed rings of
@@ -42,6 +42,9 @@ struct FApexCanyonKitResult
 	bool bFlora = false;           // cacti and shrubs
 	bool bArch = false;
 	int32 WallPieces = 0;
+	int32 WallCorners = 0;    // of those: corner pieces that wrap an exposed flat cut
+	int32 WallMirrored = 0;   // of those: X-mirrored transitions (one component each)
+	int32 WallBareCuts = 0;   // flat piece ends the traffic can see that no corner fits
 	int32 Buttes = 0;
 	int32 Mesas = 0;
 	int32 Hoodoos = 0;

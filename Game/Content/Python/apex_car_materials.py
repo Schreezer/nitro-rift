@@ -794,6 +794,61 @@ def build_material(name, builder, refs):
     return finish(mat, ok)
 
 
+
+# Reflection of the lit city on car paint, glass and rims (night tracks only: NightEnv, set by the game, 0 in daylight
+# and in the garage). Lumen's surface cache holds almost none of the neon, lamps and windows, so a moving car mirrored a
+# black street. This looks the reflection vector up in a cheap procedural street: violet sky glow, a broken neon skyline
+# whose hue drifts as the car moves through the city, and street lamps on a plane 7 m overhead that sweep over the
+# panels. It is view- and position-dependent and goes through the coat's fresnel, so it reads as gloss, not as glow.
+NIGHT_ENV_HLSL = r"""
+struct FCity
+{
+    float H(float2 p) { p = frac(p * float2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return frac((p.x + p.y) * p.x * 7.13); }
+    float3 Sharp(float3 R, float2 P)
+    {
+        float up = R.z;
+        float az = atan2(R.y, R.x);
+        float3 c = lerp(float3(0.20, 0.12, 0.32), float3(0.010, 0.014, 0.040), sqrt(saturate(up * 1.25))) * smoothstep(-0.12, 0.06, up);
+        float hue = 0.5 + 0.5 * sin(az + dot(P, float2(0.00031, 0.00023)));
+        float3 neon = lerp(float3(0.05, 0.75, 1.0), float3(1.0, 0.10, 0.62), smoothstep(0.35, 0.65, hue));
+        float signs = smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(az * 7.0 + dot(P, float2(0.0011, -0.0009)))) ;
+        float strip = exp(-pow((up - 0.11) / 0.045, 2.0)) + 0.55 * exp(-pow((up - 0.30) / 0.03, 2.0));
+        c += neon * strip * (0.18 + 1.5 * signs);
+        float win = step(0.55, H(floor(float2(az * 14.0 + P.x * 0.0006, up * 22.0)))) * smoothstep(0.62, 0.25, up) * smoothstep(0.02, 0.10, up);
+        c += float3(1.0, 0.72, 0.42) * win * 0.10;
+        if (up > 0.16)
+        {
+            float2 hp = (P + R.xy * (700.0 / up)) / 1700.0;
+            float2 cell = floor(hp);
+            float2 f = (frac(hp) - 0.5) - (float2(H(cell + 3.1), H(cell + 7.7)) - 0.5) * 0.5;
+            float lamp = pow(smoothstep(0.30, 0.0, length(f)), 2.0);
+            c += lerp(float3(1.0, 0.80, 0.55), float3(0.65, 0.85, 1.0), H(cell)) * lamp * 1.9 * smoothstep(0.16, 0.35, up);
+        }
+        return c;
+    }
+    float3 Soft(float3 R, float2 P)
+    {
+        float hue = 0.5 + 0.5 * sin(atan2(R.y, R.x) + dot(P, float2(0.00031, 0.00023)));
+        float3 neon = lerp(float3(0.10, 0.62, 1.0), float3(1.0, 0.22, 0.70), smoothstep(0.2, 0.8, hue));
+        return neon * 0.16 * exp(-pow((R.z - 0.12) / 0.38, 2.0)) + float3(0.10, 0.10, 0.15) * smoothstep(-0.1, 0.9, R.z);
+    }
+} City;
+float3 nV = normalize(CamV);
+float3 nN = normalize(VN);
+float3 nR = reflect(-nV, nN);
+float nvN = saturate(dot(nN, nV));
+float2 cP = float2(fmod(WP.x, 1.0e6), fmod(WP.y, 1.0e6));
+"""
+
+
+def night_env(g, name, code, inputs, cam, vn, x, y, default=0.0):
+    """Custom node with the city lookup in scope (City, nV, nN, nR, nvN, cP). Multiplies by the NightEnv parameter."""
+    amount = g.scalar("NightEnv", default, x - 350, y, "Night")
+    wp = g.expr(unreal.MaterialExpressionWorldPosition, x - 350, y + 100)
+    return g.custom(name, "if (NightEnv <= 0.001) { return float3(0.0, 0.0, 0.0); }\n" + NIGHT_ENV_HLSL + code,
+                    [("NightEnv", amount), ("WP", wp), ("CamV", cam), ("VN", vn)] + inputs, 3, x, y)
+
+
 # ----------------------------------------------------------------------------------------- M_Apex_CarPaint
 
 FLAKE_GLINT_HLSL = r"""
@@ -951,9 +1006,20 @@ def build_car_paint(mat, g, refs):
                         3, -300, 500)
     g.clear_coat_bottom_normal(bottom_n, 0, 500)
 
-    emis = g.custom("PaintEmissive", "return Base * Glow + FlakeColor * (Glint.x * GlintEmissive);",
+    city = night_env(g, "PaintCityReflection", r"""
+float coatF = 0.085 + 0.915 * pow(1.0 - nvN, 4.0);   // a touch over a real coat: the panels have to read at speed
+float3 coatR = City.Sharp(nR, cP) * (coatF * ClearCoat * CoatGain);
+// Base layer: the metallic flakes pick the same city up as a broad, paint-coloured sheen.
+// Falls off away from the lit side, so panels shade instead of glowing evenly.
+float3 pc = lerp(PaintCol, float3(1.0, 1.0, 1.0) * dot(PaintCol, float3(0.3, 0.5, 0.2)), 0.12);
+float3 baseR = City.Soft(nR, cP) * lerp(float3(0.04, 0.04, 0.04), pc, 0.35 + 0.65 * Metallic) * (SheenGain * lerp(0.35, 1.0, pow(1.0 - nvN, 1.5)));
+return (coatR + baseR) * NightEnv * (1.0 - 0.8 * saturate(DirtMask));
+""", [("ClearCoat", coat), ("Metallic", metallic), ("PaintCol", color), ("DirtMask", dirt_mask),
+      ("CoatGain", g.scalar("NightCoatGain", 1.0, -1300, 2300, "Night")),
+      ("SheenGain", g.scalar("NightSheenGain", 1.0, -1300, 2400, "Night"))], cam, vn, -700, 2300)
+    emis = g.custom("PaintEmissive", "return Base * Glow + FlakeColor * (Glint.x * GlintEmissive) + City;",
                     [("Base", base), ("Glow", glow), ("FlakeColor", flake_color), ("Glint", glint),
-                     ("GlintEmissive", glint_emis)], 3, -300, 650)
+                     ("GlintEmissive", glint_emis), ("City", city)], 3, -300, 650)
     g.out(emis, MP.MP_EMISSIVE_COLOR)
 
 
@@ -991,6 +1057,11 @@ def build_car_glass(mat, g, refs):
     g.out(roughness, MP.MP_ROUGHNESS)
     g.out(metallic, MP.MP_METALLIC)
     g.out(spec, MP.MP_SPECULAR)
+    glass_env = night_env(g, "GlassCityReflection", r"""
+float f = 0.05 + 0.95 * pow(1.0 - abs(dot(nN, nV)), 5.0);
+return City.Sharp(nR, cP) * (f * GlassGain * NightEnv);
+""", [("GlassGain", g.scalar("NightGlassGain", 1.3, -900, 1000, "Night"))], cam, vn, -500, 900)
+    g.out(glass_env, MP.MP_EMISSIVE_COLOR)
 
 
 MIRROR_UV_HLSL = r"""
@@ -1063,9 +1134,19 @@ def painted_metal(mat, g, color, metallic, roughness, coat, coat_rough, glow=Fal
     g.out(rough, MP.MP_ROUGHNESS)
     g.out(coat_out, enum_value(MP, "MP_CUSTOM_DATA0"))
     g.out(ccr, enum_value(MP, "MP_CUSTOM_DATA1"))
+    cam = g.camera_vector(-900, 600)
+    vn = g.vertex_normal(-900, 700)
+    # Dark rims vanish into dark tyres at night: a satin sheen off the spokes separates them.
+    city = night_env(g, "MetalCityReflection", r"""
+float f = 0.06 + 0.94 * pow(1.0 - nvN, 4.0);
+return (City.Sharp(nR, cP) * f * saturate(ClearCoat + 0.35) + City.Soft(nR, cP) * (Color * 0.9 + 0.09)) * (RimGain * NightEnv);
+""", [("ClearCoat", cc), ("Color", c), ("RimGain", g.scalar("NightRimGain", 1.0, -900, 1000, "Night"))],
+                     cam, vn, -500, 900)
     if glow:
         strength = g.scalar("EmissiveStrength", 0.0, -900, 450)
-        g.out(g.mul(c, strength, -500, 450), MP.MP_EMISSIVE_COLOR)
+        city = g.custom("GlowPlusCity", "return Color * Strength + City;",
+                        [("Color", c), ("Strength", strength), ("City", city)], 3, -200, 450)
+    g.out(city, MP.MP_EMISSIVE_COLOR)
 
 
 def build_rim(mat, g, refs):
@@ -1232,7 +1313,10 @@ float seg = 0.5 + 0.5 * cos(UV.x * SegmentDensity * 6.28318);
 float led = lerp(1.0, smoothstep(0.15, 0.85, seg) * 1.5 + 0.25, saturate(SegmentAmount));
 // LEDs read a touch brighter head-on.
 float nv = saturate(abs(dot(normalize(VN), normalize(CamV))));
-return Color * (i * led * lerp(0.75, 1.0, nv));
+// car.json strengths of 1-4 drew flat red tape: lift the dim lamps and let the emitter burn a little whiter than its rim.
+i = i * 2.4 / (1.0 + i / 22.0);
+float hot = pow(nv, 3.0);
+return (Color + float3(0.05, 0.045, 0.05) * hot) * (i * led * lerp(0.55, 1.15, hot));
 """
 
 
@@ -1298,8 +1382,8 @@ def build_exhaust(mat, g, refs):
     rough = g.custom("LipRoughness", "return lerp(LipRoughness, Roughness, smoothstep(0.0, 0.1, saturate(UV.y)));",
                      [("UV", uv), ("LipRoughness", lip_rough), ("Roughness", roughness)], 1, -900, -300)
     glow = g.scalar("HeatGlow", 0.0, -1300, 1700, "Glow")
-    glow_int = g.scalar("HeatGlowIntensity", 12.0, -1300, 1800, "Glow")
-    glow_color = g.vector("HeatGlowColor", (1.0, 0.35, 0.08), -1300, 1900, "Glow")
+    glow_int = g.scalar("HeatGlowIntensity", 4.0, -1300, 1800, "Glow")
+    glow_color = g.vector("HeatGlowColor", (1.0, 0.16, 0.03), -1300, 1900, "Glow")
     emis = g.custom("PipeGlow", EXHAUST_GLOW_HLSL,
                     [("UV", uv), ("HeatGlow", glow), ("HeatGlowIntensity", glow_int),
                      ("HeatGlowColor", glow_color)], 3, -900, 1700)

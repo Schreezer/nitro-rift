@@ -1,4 +1,5 @@
 #include "ApexRaceGameMode.h"
+#include "Engine/Engine.h"
 #include "ApexDirector.h"
 #include "ApexRaceGameState.h"
 #include "ApexAIDriverComponent.h"
@@ -451,6 +452,13 @@ void AApexRaceGameMode::EnterPhase(EApexRacePhase NewPhase)
 		break;
 
 	case EApexRacePhase::Countdown:
+		if (GEngine)
+		{
+			// The engine's own 61 s timer froze the game thread for 100-150 ms in the middle of the race. Loading the map
+			// has just collected, and race-time garbage is small (particles, voices and traffic are pooled), so the next
+			// one waits for the results screen.
+			GEngine->SetTimeUntilNextGarbageCollection(900.f);
+		}
 		if (PC && PlayerCar)
 		{
 			// UE-API-CHECK: SetViewTargetWithBlend(AActor*, float BlendTime, EViewTargetBlendFunction, float BlendExp, bool bLockOutgoing)
@@ -773,6 +781,10 @@ bool AApexRaceGameMode::WasSkipPressed() const
 void AApexRaceGameMode::ShowResults()
 {
 	bResultsShown = true;
+	if (GEngine)
+	{
+		GEngine->ForceGarbageCollection(false);   // not a full purge: that was one 1.3 s frame
+	}
 	if (AApexHUD* HUD = GetApexHUD())
 	{
 		HUD->ShowResults();

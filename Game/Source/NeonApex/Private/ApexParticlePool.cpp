@@ -274,9 +274,11 @@ void UApexParticlePool::Tick(float DeltaTime, const FVector& ParkLocation)
 	}
 
 	NumAlive = Alive;
-	// One batched write for the whole pool; render state dirtied once. Teleport: no motion-vector smears
-	// when a recycled slot jumps.
-	ISM->BatchUpdateInstancesTransforms(0, Transforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, /*bTeleport*/ true); // UE-API-CHECK: signature in 5.8
+	// One batched write for the whole pool. Teleport: no motion-vector smears when a recycled slot jumps.
+	// Not bMarkRenderStateDirty: that destroys and rebuilds the scene proxy every frame for every live pool (skids, smoke
+	// and trails of 8 cars). The batch write already sends the instance data and
+	// updates the bounds.
+	ISM->BatchUpdateInstancesTransforms(0, Transforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ false, /*bTeleport*/ true);
 	bNeedsFlush = false;
 
 	if (Alive == 0)

@@ -334,43 +334,47 @@ namespace
 
 		FApexTrackTheme& T = L.Theme;
 		T.bNight = false;
-		T.RoadColor = FLinearColor(0.05f, 0.045f, 0.045f);
-		T.WallColor = FLinearColor(0.06f, 0.04f, 0.035f);
+		T.RoadColor = FLinearColor(0.15f, 0.145f, 0.15f);   // cool mid-grey asphalt: stays readable in the walls' shade
+		T.WallColor = FLinearColor(0.26f, 0.19f, 0.14f);
 		T.UndersideColor = FLinearColor(0.12f, 0.07f, 0.05f);
 		T.BuildingColor = FLinearColor(0.2f, 0.1f, 0.06f);
-		T.GroundColor = FLinearColor(0.42f, 0.2f, 0.09f);
+		T.GroundColor = FLinearColor(0.42f, 0.24f, 0.12f);
 		T.WaterColor = FLinearColor(0.01f, 0.03f, 0.05f);
 		T.RockColor = FLinearColor(0.38f, 0.14f, 0.06f);
 		T.GlowPrimary = FLinearColor(1.0f, 0.35f, 0.02f);
 		T.GlowSecondary = FLinearColor(0.0f, 0.85f, 1.0f);
 		T.GlowAccent = FLinearColor(1.0f, 0.05f, 0.4f);
 		T.GlowStrength = 8.f;
-		// Low sun in the west: light travels east (yaw 0). The westward straights drive straight into the flare.
-		// Golden hour from the imported sunset dome (assets-src/environment/canyon/sky/sky.json): its painted sun sits at
-		// 5 deg, and its radiance x12 (sky.json x5 at EV100 1.17, scaled to this theme's EV100 2.5) keeps the sun / sky
-		// ratio of the panorama, so the sky light (the dome, captured) fills the shadows purple-blue under a warm key.
-		T.SunElevationDeg = 5.f;
-		T.SunAzimuthDeg = 0.f;
-		T.SunColor = FLinearColor(1.0f, 0.6f, 0.27f);
-		T.SunIntensityLux = 24.f;
+		// Golden hour from the imported sunset dome (assets-src/environment/canyon/sky). The panorama's sun is painted at 5 deg;
+		// the sky material stretches the horizon so it stands 12 deg up (apex_sky_materials.py), high enough for the light to
+		// reach the road and flat ground between the walls. Light travels east-south-east (yaw 28, 28 deg off the long X
+		// straights), so shadows rake across the road, the start straight and the climb to the rim have the sun on their faces,
+		// and the west straight has it ahead to the right instead of dead centre.
+		T.SunElevationDeg = 12.f;
+		T.SunAzimuthDeg = 28.f;
+		T.SunColor = FLinearColor(1.0f, 0.66f, 0.36f);
+		T.SunIntensityLux = 42.f;
 		T.SunSourceAngleDeg = 0.545f;
 		T.SkyLuminanceFactor = FLinearColor::White;
-		T.SkyLightIntensity = 1.2f;
-		T.SkyLowerHemisphere = FLinearColor(0.6f, 0.27f, 0.25f);   // lit dusk ground (sky.json lower hemisphere, scaled)
-		// Fog luminance matches the dome's horizon (no seam where the ground ring meets the sky); the directional
-		// part is the sun-side glow. Far mesas sit in 30-60 % haze.
-		T.FogColor = FLinearColor(7.0f, 3.2f, 2.4f);
-		T.FogDirectionalColor = FLinearColor(18.0f, 8.0f, 2.8f);
-		T.FogDensity = 0.016f;
-		T.FogHeightFalloff = 0.12f;     // 0.06 hazed the tall far walls too, but turned the aerial view into a sandstorm
-		T.FogStartDistance = 3000.f;
-		T.VolumetricFogExtinction = 0.6f;
+		// The captured dome (strength 8) fills the shade. Its average is twice as red as blue, which turned shaded asphalt a
+		// dark magenta: the tint cools the fill to a neutral violet-blue, against the warm key.
+		T.SkyLightIntensity = 1.5f;
+		T.SkyLightTint = FLinearColor(0.72f, 1.f, 1.2f);
+		T.SkyLowerHemisphere = FLinearColor(0.8f, 0.42f, 0.28f);   // sunlit sand
+		// Clear air: haze only builds up in the far distance (mesas on the ring), starting 150 m out, and matches the dome's
+		// horizon. No volumetric fog by day (extinction 0): it laid a warm veil over the first 140 m.
+		T.FogColor = FLinearColor(2.3f, 1.35f, 1.15f);
+		T.FogDirectionalColor = FLinearColor(1.5f, 0.75f, 0.25f);
+		T.FogDensity = 0.007f;
+		T.FogHeightFalloff = 0.08f;
+		T.FogStartDistance = 15000.f;
+		T.VolumetricFogExtinction = 0.f;
 		T.bVolumetricClouds = true;     // only without the dome (apex.World.DaySkyDome 0), and only where r.VolumetricCloud allows
 		T.ExposureEV100 = 2.5f;
-		T.BloomIntensity = 0.7f;
+		T.BloomIntensity = 0.45f;
 		T.LensFlareIntensity = 0.15f;   // 0.8 put a yellow ghost blob on the road whenever the camera faced the low sun
-		T.WhiteTemp = 6700.f;
-		T.Saturation = 1.1f;
+		T.WhiteTemp = 6500.f;
+		T.Saturation = 1.08f;
 		return L;
 	}
 }

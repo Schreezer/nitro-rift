@@ -1,5 +1,6 @@
 #include "ApexMenuWidgets.h"
 #include "ApexUIStyle.h"
+#include "ApexVideo.h"
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
 #include "ApexSfx.h"
@@ -1001,7 +1002,7 @@ public:
 			? LOCTEXT("XPMax", "MAX LEVEL")
 			: FText::Format(LOCTEXT("XPToNext", "{0} XP TO LEVEL {1}"),
 				ApexUI::FormatNumber(UApexGameInstance::XPForLevel(Level + 1) - XP), FText::AsNumber(Level + 1));
-		CareerText = FText::Format(LOCTEXT("CareerFmt", "RACES {0}   ·   WINS {1}   ·   PODIUMS {2}   ·   CARS {3} / {4}"),
+		CareerText = FText::Format(LOCTEXT("CareerFmt", "RACES {0}  ·  WINS {1}  ·  PODIUMS {2}  ·  CARS {3}/{4}"),
 			FText::AsNumber(GI ? GI->GetRacesPlayed() : 0), FText::AsNumber(GI ? GI->GetRacesWon() : 0),
 			FText::AsNumber(GI ? GI->GetPodiums() : 0), FText::AsNumber(GI ? GI->GetNumOwnedCars() : 0),
 			FText::AsNumber(ApexCatalog::GetCars().Num()));
@@ -2290,7 +2291,7 @@ public:
 		SLATE_ARGUMENT(SApexMenuRoot*, Root)
 	SLATE_END_ARGS()
 
-	enum ERow { RowVolume = 0, RowQuality = 1, RowFullscreen = 2, RowBack = 3, NumRows = 4 };
+	enum ERow { RowVolume = 0, RowMusic = 1, RowQuality = 2, RowDetail = 3, RowBlur = 4, RowFullscreen = 5, RowBack = 6, NumRows = 7 };
 
 	void Construct(const FArguments& InArgs)
 	{
@@ -2308,6 +2309,28 @@ public:
 					[this, q]() { SetSelected(RowQuality, false); SetQuality(q); })
 			];
 		}
+
+		// 3D resolution: how many pixels the world is drawn with. HUD and menus are always at the display's own pixels.
+		const FText DetailNames[4] = { LOCTEXT("DFast", "FAST"), LOCTEXT("DBal", "MEDIUM"), LOCTEXT("DSharp", "SHARP"), LOCTEXT("DUltra", "ULTRA") };
+		TSharedRef<SHorizontalBox> DetailChips = SNew(SHorizontalBox);
+		for (int32 q = 0; q < 4; ++q)
+		{
+			DetailChips->AddSlot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(DetailNames[q],
+					[this, q]() { return Detail == q; },
+					[this, q]() { SetSelected(RowDetail, false); SetDetail(q); })
+			];
+		}
+		TSharedRef<SHorizontalBox> BlurChips = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(LOCTEXT("On", "ON"), [this]() { return bMotionBlur; }, [this]() { SetSelected(RowBlur, false); SetMotionBlur(true); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(LOCTEXT("Off", "OFF"), [this]() { return !bMotionBlur; }, [this]() { SetSelected(RowBlur, false); SetMotionBlur(false); })
+			];
 
 		TSharedRef<SHorizontalBox> FullscreenChips = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
@@ -2335,46 +2358,14 @@ public:
 					[
 						MakeHeader(LOCTEXT("SettingsKicker", "SYSTEM"), LOCTEXT("SettingsTitle", "SETTINGS"))
 					]
-					// Volume
+					// Volumes
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
 					[
-						MakeRow(RowVolume,
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-							[
-								SNew(STextBlock)
-								.Text(LOCTEXT("MasterVolume", "MASTER VOLUME"))
-								.Font(ApexUI::FontEx(EApexFont::Bold, 18, 120))
-								.ColorAndOpacity_Lambda([this]() { return RowText(RowVolume); })
-							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								MakeArrow(true, [this]() { SetSelected(RowVolume, false); StepVolume(-1); })
-							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								SNew(SApexStatBar)
-								.BarSize(FVector2D(220.f, 14.f))
-								.Segments(10)
-								.InterpSpeed(18.f)
-								.Value_Lambda([this]() { return Volume; })
-								.Color(ApexUI::Cyan)
-							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								SNew(SBox).WidthOverride(76.f).HAlign(HAlign_Right)
-								[
-									SNew(STextBlock)
-									.Text_Lambda([this]() { return VolumeText; })
-									.Font(ApexUI::Font(EApexFont::Display, 26))
-									.ColorAndOpacity(SC(ApexUI::White))
-								]
-							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								MakeArrow(false, [this]() { SetSelected(RowVolume, false); StepVolume(+1); })
-							],
-							64.f, 700.f)
+						MakeVolumeRow(RowVolume, LOCTEXT("MasterVolume", "MASTER VOLUME"))
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+					[
+						MakeVolumeRow(RowMusic, LOCTEXT("MusicVolume", "MUSIC VOLUME"))
 					]
 					// Quality
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
@@ -2391,6 +2382,53 @@ public:
 							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 							[
 								QualityChips
+							],
+							64.f, 700.f)
+					]
+					// 3D resolution
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+					[
+						MakeRow(RowDetail,
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(STextBlock)
+									.Text(LOCTEXT("Detail", "RESOLUTION"))
+									.Font(ApexUI::FontEx(EApexFont::Bold, 18, 120))
+									.ColorAndOpacity_Lambda([this]() { return RowText(RowDetail); })
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 2.f, 0.f, 0.f))
+								[
+									SNew(STextBlock)
+									.Text_Lambda([this]() { RefreshDetailText(); return DetailText; })
+									.Font(ApexUI::FontEx(EApexFont::Regular, 12, 40))
+									.ColorAndOpacity(SC(ApexUI::TextDim))
+								]
+							]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[
+								DetailChips
+							],
+							64.f, 700.f)
+					]
+					// Motion blur
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+					[
+						MakeRow(RowBlur,
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text(LOCTEXT("MotionBlur", "MOTION BLUR"))
+								.Font(ApexUI::FontEx(EApexFont::Bold, 18, 120))
+								.ColorAndOpacity_Lambda([this]() { return RowText(RowBlur); })
+							]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[
+								BlurChips
 							],
 							64.f, 700.f)
 					]
@@ -2430,13 +2468,12 @@ public:
 	virtual void OnShown() override
 	{
 		UApexGameInstance* GI = Root->GetGameInstance();
-		Volume = GI ? GI->GetMasterVolume() : 1.f;
+		Volumes[RowVolume] = GI ? GI->GetMasterVolume() : 1.f;
+		Volumes[RowMusic] = GI ? GI->GetMusicVolume() : 1.f;
 		UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-		Quality = Settings ? Settings->GetOverallScalabilityLevel() : 2;
-		if (Quality < 0 || Quality > 3)
-		{
-			Quality = 2;  // "custom" shows as HIGH
-		}
+		Quality = ApexVideo::GetQuality();
+		Detail = int32(ApexVideo::GetMode());
+		bMotionBlur = ApexVideo::MotionBlur() > 0.01f;
 		// The window's real mode: a -windowed launch (or a mode the saved settings did not get to apply) can differ
 		// from the saved setting, and the chips should show what is on screen.
 		bFullscreen = Settings ? Settings->GetFullscreenMode() != EWindowMode::Windowed : true;
@@ -2460,8 +2497,11 @@ public:
 			const int32 Dir = (Nav == EApexNav::Left) ? -1 : 1;
 			switch (Selected)
 			{
-			case RowVolume:     StepVolume(Dir); break;
+			case RowVolume:
+			case RowMusic:      StepVolume(Selected, Dir); break;
 			case RowQuality:    SetQuality(FMath::Clamp(Quality + Dir, 0, 3)); break;
+			case RowDetail:     SetDetail(FMath::Clamp(Detail + Dir, 0, 3)); break;
+			case RowBlur:       SetMotionBlur(!bMotionBlur); break;
 			case RowFullscreen: SetFullscreen(!bFullscreen); break;
 			default: break;
 			}
@@ -2480,6 +2520,14 @@ public:
 			else if (Selected == RowQuality)
 			{
 				SetQuality((Quality + 1) % 4);
+			}
+			else if (Selected == RowDetail)
+			{
+				SetDetail((Detail + 1) % 4);
+			}
+			else if (Selected == RowBlur)
+			{
+				SetMotionBlur(!bMotionBlur);
 			}
 			else
 			{
@@ -2531,13 +2579,60 @@ private:
 			];
 	}
 
-	void StepVolume(int32 Dir)
+	/** One volume: label, minus, bar, percent, plus. */
+	TSharedRef<SWidget> MakeVolumeRow(int32 Row, const FText& Label)
 	{
+		return MakeRow(Row,
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+			[
+				SNew(STextBlock)
+				.Text(Label)
+				.Font(ApexUI::FontEx(EApexFont::Bold, 18, 120))
+				.ColorAndOpacity_Lambda([this, Row]() { return RowText(Row); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				MakeArrow(true, [this, Row]() { SetSelected(Row, false); StepVolume(Row, -1); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SApexStatBar)
+				.BarSize(FVector2D(220.f, 14.f))
+				.Segments(10)
+				.InterpSpeed(18.f)
+				.Value_Lambda([this, Row]() { return Volumes[Row]; })
+				.Color(ApexUI::Cyan)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SBox).WidthOverride(90.f).HAlign(HAlign_Right)
+				[
+					SNew(STextBlock)
+					.Text_Lambda([this, Row]() { return VolumeTexts[Row]; })
+					.Font(ApexUI::Font(EApexFont::Display, 26))
+					.ColorAndOpacity(SC(ApexUI::White))
+				]
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				MakeArrow(false, [this, Row]() { SetSelected(Row, false); StepVolume(Row, +1); })
+			],
+			64.f, 700.f);
+	}
+
+	void StepVolume(int32 Row, int32 Dir)
+	{
+		float& Volume = Volumes[Row];
 		Volume = FMath::Clamp(FMath::RoundToFloat((Volume + 0.1f * float(Dir)) * 10.f) / 10.f, 0.f, 1.f);
 		if (UApexGameInstance* GI = Root->GetGameInstance())
 		{
-			// Stored in the save; the audio system reads GetMasterVolume() and scales its output.
-			GI->SetMasterVolume(Volume);
+			// Stored in the save; the audio system reads these every frame and scales its output.
+			switch (Row)
+			{
+			case RowMusic:   GI->SetMusicVolume(Volume); break;
+			default:         GI->SetMasterVolume(Volume); break;
+			}
 		}
 		Root->PlayMoveSound();  // plays at the new volume, so you hear the change
 		RefreshTexts();
@@ -2551,11 +2646,32 @@ private:
 			return;
 		}
 		Quality = Level;
-		if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+		ApexVideo::SetQuality(Level);
+		RefreshTexts();
+		Root->PlayConfirmSound();
+	}
+
+	void SetDetail(int32 Level)
+	{
+		Level = FMath::Clamp(Level, 0, 3);
+		if (Level == Detail)
 		{
-			Settings->SetOverallScalabilityLevel(Level);
-			Settings->ApplySettings(false);
+			return;
 		}
+		Detail = Level;
+		ApexVideo::SetMode(EApexVideoMode(Level));
+		RefreshTexts();
+		Root->PlayConfirmSound();
+	}
+
+	void SetMotionBlur(bool bOn)
+	{
+		if (bOn == bMotionBlur)
+		{
+			return;
+		}
+		bMotionBlur = bOn;
+		ApexVideo::SetMotionBlur(bOn ? 1.f : 0.f);
 		Root->PlayConfirmSound();
 	}
 
@@ -2566,34 +2682,46 @@ private:
 			return;
 		}
 		bFullscreen = bOn;
-		if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
-		{
-			Settings->SetFullscreenMode(bOn ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
-			if (bOn)
-			{
-				Settings->SetScreenResolution(Settings->GetDesktopResolution());
-			}
-			else
-			{
-				// A comfortable window that fits on any desktop.
-				const FIntPoint Desktop = Settings->GetDesktopResolution();
-				const FIntPoint Windowed(FMath::Min(1600, FMath::Max(Desktop.X - 160, 960)), FMath::Min(900, FMath::Max(Desktop.Y - 160, 540)));
-				Settings->SetScreenResolution(Windowed);
-			}
-			Settings->ApplySettings(false);
-		}
+		ApexVideo::SetFullscreen(bOn);
 		Root->PlayConfirmSound();
 	}
 
 	void RefreshTexts()
 	{
-		VolumeText = FText::Format(LOCTEXT("VolumeFmt", "{0}%"), FText::AsNumber(FMath::RoundToInt(Volume * 100.f)));
+		for (int32 i = 0; i < NumVolumes; ++i)
+		{
+			VolumeTexts[i] = FText::Format(LOCTEXT("VolumeFmt", "{0}%"), FText::AsNumber(FMath::RoundToInt(Volumes[i] * 100.f)));
+		}
+		RefreshDetailText();
 	}
 
-	float Volume = 1.f;
+	/** "1664x1040  >  2992x1870": what the choice means on this display. Follows window changes and dynamic resolution. */
+	void RefreshDetailText()
+	{
+		FIntPoint Render, Output;
+		ApexVideo::CurrentSizes(Render, Output);
+		if (Render == ShownRender && Output == ShownOutput)
+		{
+			return;
+		}
+		ShownRender = Render;
+		ShownOutput = Output;
+		FNumberFormattingOptions Plain;
+		Plain.UseGrouping = false;
+		DetailText = FText::Format(LOCTEXT("DetailFmt", "{0}x{1}  >  {2}x{3}"), FText::AsNumber(Render.X, &Plain), FText::AsNumber(Render.Y, &Plain),
+			FText::AsNumber(Output.X, &Plain), FText::AsNumber(Output.Y, &Plain));
+	}
+
+	FIntPoint ShownRender = FIntPoint(-1, -1);
+	FIntPoint ShownOutput = FIntPoint(-1, -1);
+	static constexpr int32 NumVolumes = 2;       // the first rows: master, music
+	float Volumes[NumVolumes] = { 1.f, 1.f };
 	int32 Quality = 2;
+	int32 Detail = 2;
+	bool bMotionBlur = false;
 	bool bFullscreen = true;
-	FText VolumeText;
+	FText VolumeTexts[NumVolumes];
+	FText DetailText;
 };
 
 // =================================================================================================

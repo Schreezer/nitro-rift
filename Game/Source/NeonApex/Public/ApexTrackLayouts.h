@@ -76,6 +76,7 @@ struct NEONAPEX_API FApexTrackTheme
 	// Sky
 	FLinearColor SkyLuminanceFactor = FLinearColor::White; // < 1 darkens the atmosphere (night)
 	float SkyLightIntensity = 1.f;
+	FLinearColor SkyLightTint = FLinearColor::White;       // multiplies the captured sky's fill light (not the visible sky)
 	FLinearColor SkyLowerHemisphere = FLinearColor(0.01f, 0.01f, 0.02f);
 
 	// Fog

@@ -654,9 +654,14 @@ return float3(paint, dust, 0.0);
 # roughness -> PuddleRoughness (0.035) in puddles, normal kept at 10 % under water for ripple glints.
 RIBBON_BASE_HLSL = r"""
 float w = saturate(Wet * PuddleAmount);
-float3 tint = clamp(Color / max(ColorReference, 1e-4), 0.0, 4.0);
+// Up to 7x: the ribbon texture averages ~0.02 linear. The old cap of 4 swallowed every brighter Solar Canyon RoadColor.
+float3 tint = clamp(Color / max(ColorReference, 1e-4), 0.0, 7.0);
 float3 c = BC.rgb * tint;
-c = lerp(c, LineColor, P.x);
+// Aggregate: the 1 m detail map also shades the stones it bumps, so the asphalt right in front of the car has a crisp
+// grain that streams past at speed instead of a flat grey (the ribbon colour alone is 2 texels a centimetre).
+float grain = clamp((D.x + D.y) * GrainStrength, -0.45, 0.6) * HasDetail * saturate(1.0 - length(Cam - WP) / max(GrainFade, 1.0));
+c *= 1.0 + grain;
+c = lerp(c, LineColor * (1.0 + 0.35 * grain), P.x);
 c = lerp(c, DustColor, P.y);
 return c * lerp(1.0, 0.8, saturate(WM.r * w * PuddleGain)) * lerp(1.0, 0.85, WM.g * w);
 """
@@ -675,7 +680,14 @@ float film = saturate(2.0 * DampCoat * w * (0.5 + 0.5 * WM.g));
 r = lerp(r, min(r, FilmRoughness), film);
 r *= 1.0 - 0.35 * WM.g * w;
 r = lerp(r, PuddleRoughness, saturate(WM.r * w * PuddleGain));
-return clamp(r, 0.03, 1.0);
+r = clamp(r, 0.03, 1.0);
+// Specular anti-aliasing (Kaplanyan / Tokuyoshi): stones smaller than a pixel widen the highlight instead of flashing on
+// and off as white specks under the street lights. Flat water has no normal variance and stays a mirror.
+float3 nx = ddx(NOut);
+float3 ny = ddy(NOut);
+float a = r * r;
+float a2 = a * a + min(SpecularAA * (dot(nx, nx) + dot(ny, ny)), 0.16);
+return clamp(pow(a2, 0.25), 0.03, 1.0);
 """
 # Specular aliasing ("barcode" streaks): at a low camera the road is seen almost edge-on, anisotropic filtering averages
 # the 1 m detail normal along the road and keeps its across-road variation, and every ridge facing the sun / neon lights
@@ -866,45 +878,50 @@ return float4(x, y, x * h, D.z);
 # Noise lookups in world units (cm): big slow billows and small fast curls, both rising with the steam.
 STEAM_UV1_HLSL = r"""
 float ph = Phase + Rnd * 7.0;
-return float2(C.z / 260.0 + ph * 0.37, (Time * Rise - C.w) / 260.0 + ph);
+return float2(C.z / 460.0 + ph * 0.37, (Time * Rise - C.w) / 520.0 + ph);
 """
 STEAM_UV2_HLSL = r"""
 float ph = Phase + Rnd * 7.0;
-return float2(C.z / 120.0 - Time * 0.05 + ph * 0.61, (Time * Rise * 1.6 - C.w) / 120.0 + ph * 1.3);
+return float2(C.z / 200.0 - Time * 0.06 + ph * 0.61, (Time * Rise * 1.7 - C.w) / 230.0 + ph * 1.3);
 """
 STEAM_SHAPE_HLSL = r"""
-float x = C.x;
-float y = C.y;
-float n1 = N1.r;
-float n2 = N2.b;
-// Narrow at the grate, widening and wandering as it rises.
-float widen = lerp(0.4, 1.0, sqrt(y));
-float xd = abs(x + (n1 - 0.5) * 0.8 * y);
-float core = 1.0 - smoothstep(widen * 0.25, widen, xd);
-float base = smoothstep(0.0, 0.1, y);
-float top = pow(saturate(1.0 - y), 1.4);
-// Dense near the vent, broken into puffs higher up.
-float puffs = saturate((n1 * 0.7 + n2 * 0.55) * 1.7 - 0.45);
-float erode = lerp(1.0, puffs, saturate(y * 1.3 + 0.2));
-float near = saturate((Depth - 150.0) / 450.0);
 if (Debug > 0.5)
 {
     return 0.85;
 }
-return saturate(core * base * top * erode * Opacity * I3) * near;
+// Both lookups use the packed noise's red channel (billows). Blue is a web of thin filaments: it drew hair instead of
+// steam and averaged so low that the plume was at 5-10 % opacity, which is why nobody ever saw it.
+float x = C.x;
+float y = C.y;
+float n1 = N1.r;
+float n2 = N2.r;
+float d = n1 * 0.6 + n2 * 0.4;
+// Narrow at the grate, widening and wandering as it rises.
+float widen = lerp(0.3, 1.0, pow(max(y, 0.001), 0.7));
+float xd = (x + (n1 - 0.5) * 1.1 * y + (n2 - 0.5) * 0.5 * y) / widen;
+// Thickness of a round column, broken into puffs as it rises, then Beer-Lambert: thin at the rim, never a flat slab
+// (a thresholded shape read as a stained panel on the wall behind it).
+float body = exp(-xd * xd * 4.5) * saturate((1.0 - abs(x)) * 4.0) * smoothstep(0.0, 0.05, y) * pow(saturate(1.0 - y), 1.2);
+float puff = smoothstep(0.2, 0.8, d);
+float a = 1.0 - exp(-2.6 * body * (1.0 + (puff * 1.7 - 1.0) * saturate(0.25 + y * 1.7)));
+float near = saturate((Depth - 250.0) / 800.0) * saturate((22000.0 - Depth) / 5000.0);
+return a * saturate(Opacity * I3) * near;
 """
 # Unlit, lit by the street: the tint (custom data 0..2, the nearby neon from BuildSteam) is strongest at the base and
-# fades with height; a little cool ambient keeps the top from going black. Soft: ~1.5 at most before exposure.
+# fades with height; a little cool ambient keeps the top from going black. Thin parts glow more (light from behind).
 STEAM_EMIS_HLSL = r"""
 float y = C.y;
-float lit = 0.4 + 0.9 * exp(-y * 2.5);
-float3 tint = float3(I0, I1, I2);
 if (Debug > 0.5)
 {
     // Diagnostics (MI_W_Steam_Debug*): red = |x| across the plume, green = height, blue = 1 when x is out of range.
     return float3(saturate(abs(C.x)), saturate(C.y), abs(C.x) > 1.5 ? 1.0 : 0.0) * 2.0;
 }
-return (tint * Glow * lit + Ambient * Brightness) * (0.7 + 0.3 * N2.b);
+float lit = 0.45 + 1.1 * exp(-y * 1.8);
+float3 tint = float3(I0, I1, I2);
+// Water droplets scatter every colour: a third of the light stays near white, so amber steam is not yellow paint.
+tint = lerp(tint, max(tint.r, max(tint.g, tint.b)) * float3(0.85, 0.92, 1.0), 0.33);
+float d = N1.r * 0.5 + N2.r * 0.5;
+return tint * Glow * lit * (1.6 - 1.2 * d) + Ambient * Brightness * (0.6 + 0.8 * d);
 """
 # Turns the quad to face the camera about Z (Billboard 1) and sways the upper part. Vertex shader: D has no offsets.
 STEAM_WPO_HLSL = r"""
@@ -920,7 +937,8 @@ if (Billboard > 0.5)
     o.xy = right * (s * t) - D.xy;
 }
 float ph = (Phase + Rnd) * 6.2831853;
-o.xy += float2(sin(Time * 0.6 + ph), cos(Time * 0.45 + ph * 1.3)) * Sway * y * y;
+// Sway plus a steady lean downwind.
+o.xy += (float2(sin(Time * 0.6 + ph), cos(Time * 0.45 + ph * 1.3)) + float2(1.6, 0.9)) * Sway * y * y;
 return o;
 """
 
@@ -1116,19 +1134,21 @@ def build_road(ctx, mat, w):
                            [("BC", rbc), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
                             ("PuddleGain", puddle_gain),
                             ("Color", color), ("ColorReference", color_ref), ("LineColor", line_color),
-                            ("DustColor", dust_color)], 3)
-        on_rough = w.custom("RibbonRoughness", RIBBON_ROUGH_HLSL,
-                            [("ORM", rorm), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
-                             ("PuddleGain", puddle_gain), ("Roughness", roughness), ("RoughnessReference", rough_ref),
-                             ("DampCoat", w.scalar("DampCoat", 0.25)),
-                             ("FilmRoughness", w.scalar("FilmRoughness", 0.14)),
-                             ("PuddleRoughness", w.scalar("PuddleRoughness", 0.035))], 1)
+                            ("DustColor", dust_color), ("D", rd), ("HasDetail", has_detail), ("WP", w.wp()), ("Cam", w.cam()),
+                            ("GrainStrength", w.scalar("GrainStrength", 1.4)), ("GrainFade", w.scalar("GrainFadeCm", 2800.0))], 3)
         on_normal = w.custom("RibbonNormal", RIBBON_NORMAL_HLSL,
                              [("N", rn), ("D", rd), ("WM", rwm), ("R", ripple), ("P", paint), ("Wet", wet),
                               ("PuddleAmount", puddle_amount), ("PuddleGain", puddle_gain), ("Rain", rain), ("RippleStrength", ripple_strength),
                               ("HasRipple", has_ripple), ("HasDetail", has_detail), ("WP", w.wp()), ("Cam", w.cam()),
                               ("DetailStrength", w.scalar("DetailNormalStrength", 0.25)),
                               ("DetailFade", w.scalar("DetailFadeCm", 1500.0))], 3)
+        on_rough = w.custom("RibbonRoughness", RIBBON_ROUGH_HLSL,
+                            [("ORM", rorm), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
+                             ("PuddleGain", puddle_gain), ("Roughness", roughness), ("RoughnessReference", rough_ref),
+                             ("DampCoat", w.scalar("DampCoat", 0.25)),
+                             ("FilmRoughness", w.scalar("FilmRoughness", 0.14)),
+                             ("PuddleRoughness", w.scalar("PuddleRoughness", 0.035)),
+                             ("NOut", on_normal), ("SpecularAA", w.scalar("SpecularAA", 0.6))], 1)
         on_ao = w.custom("RibbonAO", "return ORM.r;", [("ORM", rorm)], 1)
         on_emis = w.custom("RibbonEmissive", RIBBON_EMIS_HLSL,
                            [("E", re), ("M", rm), ("P", paint), ("Time", w.time()), ("Pulse", w.mpc("NeonPulse")),
@@ -1437,18 +1457,22 @@ def build_steam(ctx, mat, w):
     noise = ("T_VFX_Noise_Packed_M", "T_VFX_Noise_Perlin_M", "T_VFX_Noise_Turbulence_M")
     n1 = w.tex("NoiseTex", noise, uv1, (0.6, 0.6, 0.6, 1.0), col=3)
     n2 = w.tex("NoiseTex2", noise, uv2, (0.6, 0.6, 0.6, 1.0), col=3)
+    for node in (n1[0], n2[0]):   # soft billows: the noise's finest octaves are grit at this scale
+        if isinstance(node, unreal.MaterialExpressionTextureSample):
+            node.set_editor_property("mip_value_mode", unreal.TextureMipValueMode.TMVM_MIP_BIAS)
+            node.set_editor_property("const_mip_value", 2)
     depth = w.g.expr(unreal.MaterialExpressionPixelDepth, *w.pos(3))
     debug = w.scalar("Debug", 0.0)
     alpha = w.custom("SteamAlpha", STEAM_SHAPE_HLSL,
                      [("C", coords), ("N1", n1), ("N2", n2), ("Depth", depth),
-                      ("Opacity", w.scalar("Opacity", 0.5)), ("I3", w.cd(CD_INTENSITY)), ("Debug", debug)], 1, col=2)
+                      ("Opacity", w.scalar("Opacity", 0.65)), ("I3", w.cd(CD_INTENSITY)), ("Debug", debug)], 1, col=2)
     depth_fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(2))
     S.set_prop(depth_fade, "opacity_default", 1.0, required=False)
     S.set_prop(depth_fade, "fade_distance_default", 120.0, required=False)
     w.out(w.g.mul(alpha, depth_fade, *w.pos(1)), "MP_OPACITY")
     w.out(w.custom("SteamColor", STEAM_EMIS_HLSL,
-                   [("C", coords), ("N2", n2), ("Glow", w.scalar("Glow", 1.0)),
-                    ("Ambient", w.vector("Color", (0.22, 0.25, 0.32))),
+                   [("C", coords), ("N1", n1), ("N2", n2), ("Glow", w.scalar("Glow", 2.5)),
+                    ("Ambient", w.vector("Color", (0.10, 0.12, 0.21))),
                     ("Brightness", w.scalar("Brightness", 1.0)),
                     ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("Debug", debug)], 3, col=1), "MP_EMISSIVE_COLOR")
     wpo = w.custom("SteamDrift", STEAM_WPO_HLSL,
@@ -1689,7 +1713,7 @@ def mi_table():
         skyline("MI_W_MountainCard_Sunset", "T_Env_Mountains_BC", None, 0.9, 0.0, color=(1.0, 0.55, 0.35),
                 haze=0.25, haze_color=(0.9, 0.4, 0.2)),
         mi("MI_W_Steam", "M_Apex_Steam"),
-        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Rise": 160.0, "Sway": 60.0},
+        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Glow": 1.0, "Rise": 160.0, "Sway": 60.0},
            {"Color": (0.3, 0.2, 0.12)}),
         # apex.World.SteamDebug: solid quads that show the plume coordinates, with and without the camera-facing turn.
         mi("MI_W_Steam_Debug", "M_Apex_Steam", {"Debug": 1.0}),

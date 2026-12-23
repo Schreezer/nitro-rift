@@ -1,10 +1,10 @@
 #include "ApexSfx.h"
 #include "ApexGameInstance.h"
 #include "ApexRaceGameState.h"
+#include "ApexTrackLayouts.h"
 #include "ApexVehicle.h"
 #include "ApexEngineAudioComponent.h"
 #include "AudioMixerBlueprintLibrary.h"
-#include "SubmixEffects/AudioMixerSubmixEffectDynamicsProcessor.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -67,6 +67,7 @@ void FApexSfxVoiceCore::Init(float InSampleRate, uint32 Seed)
 	SampleRateF = FMath::Max(InSampleRate, 8000.f);
 	InvSampleRate = 1.f / SampleRateF;
 	Rng.Seed(Seed);
+	StealDecay = FMath::Exp(-1.f / (0.002f * SampleRateF));
 	bPlaying = false;
 }
 
@@ -77,6 +78,7 @@ void FApexSfxVoiceCore::Start(uint32 TypeIndex, float InGain, float InPitch)
 		bPlaying = false;
 		return;
 	}
+	if (bPlaying) { Steal.Retrigger(); }
 	CurType = (uint8)TypeIndex;
 	CurGain = InGain;
 	CurPitch = FMath::Max(InPitch, 0.25f);
@@ -101,8 +103,9 @@ void FApexSfxVoiceCore::Render(float* Out, int32 NumFrames)
 	int32 i = 0;
 	for (; i < NumFrames && bPlaying; ++i)
 	{
-		Out[i] = RenderSample();
+		Out[i] = Steal.Process(RenderSample(), StealDecay);
 	}
+	if (i < NumFrames) { Steal = FApexDeclick(); }
 	for (; i < NumFrames; ++i)
 	{
 		Out[i] = 0.f;
@@ -234,7 +237,7 @@ float FApexSfxVoiceCore::RenderSample()
 		}
 		Lp1 += 0.02f * (Noise - Lp1);
 		S += Lp1 * (bNear ? 0.8f : 1.5f);
-		Out = S * Env * 0.85f;
+		Out = SoftClip(S * Env * 0.75f) * 0.9f;
 		break;
 	}
 	case EApexSfx::Takedown:
@@ -296,7 +299,7 @@ float FApexSfxVoiceCore::RenderSample()
 		const float Thump = SoftClip(2.f * Sine(Ph[0], (75.f - 30.f * FMath::Min(Ts / 0.15f, 1.f)) * Isr)) * FMath::Exp(-Ts / 0.12f) * 0.55f;
 		const float SpoolF = 1500.f + 4200.f * FMath::Min(Ts / 0.55f, 1.f);
 		const float Spool = Sine(Ph[1], SpoolF * Isr) * 0.07f * Bell(FMath::Min(Ts / 0.8f, 1.f));
-		Out = (Rush * Env + Thump + Spool) * 0.8f;
+		Out = SoftClip((Rush * Env + Thump + Spool) * 0.9f) * 0.9f;
 		break;
 	}
 	case EApexSfx::Shockwave:
@@ -312,7 +315,7 @@ float FApexSfxVoiceCore::RenderSample()
 		const float Rumble = Lp1 * FMath::Exp(-Ts / 0.6f) * 2.2f;
 		const float Whomp = Svf.BandPass(Noise) * FMath::Exp(-Ts / 0.45f) * 0.6f;
 		const float Zap = Sine(Ph[1], (2600.f * FMath::Exp(-Ts / 0.12f) + 180.f) * Isr) * 0.12f * FMath::Exp(-Ts / 0.35f);
-		Out = SoftClip((Boom + Crack + Rumble + Whomp + Zap) * 1.2f);
+		Out = SoftClip((Boom + Crack + Rumble + Whomp + Zap) * 1.2f) * 0.93f;
 		break;
 	}
 	case EApexSfx::PerfectNitro:
@@ -347,7 +350,7 @@ float FApexSfxVoiceCore::RenderSample()
 		Lp1 += Coef * (Noise - Lp1);
 		const float Chirp = Svf.BandPass(Noise) * EnvAD(Ts - 0.01f, 0.005f, 0.05f) * 0.9f;
 		const float Clunk = Sine(Ph[1], 190.f * Isr) * EnvAD(Ts - 0.03f, 0.002f, 0.04f) * 0.25f;
-		Out = SoftClip((Thump + Lp1 * FMath::Exp(-Ts / 0.05f) * 1.6f + Chirp + Clunk) * 1.3f);
+		Out = SoftClip((Thump + Lp1 * FMath::Exp(-Ts / 0.05f) * 1.6f + Chirp + Clunk) * 1.3f) * 0.9f;
 		break;
 	}
 	case EApexSfx::Finish:
@@ -406,6 +409,59 @@ float FApexSfxVoiceCore::RenderSample()
 	return FMath::Clamp(Out * CurGain, -1.f, 1.f);
 }
 
+void FApexLimiterCore::Init(float SampleRate, float MakeupDb, float CeilingDb)
+{
+	Makeup = FMath::Pow(10.f, MakeupDb / 20.f);
+	Ceiling = FMath::Pow(10.f, CeilingDb / 20.f);
+	Look = FMath::Clamp((int32)(0.003f * SampleRate), 8, MaxLook);
+	Release = ApexDsp::SmoothCoef(0.15f, SampleRate);
+	Gain = Need = MinGain = 1.f;
+	Slope = 0.f;
+	Pos = Hold = 0;
+	FMemory::Memzero(Delay, sizeof(Delay));
+}
+
+void FApexLimiterCore::Process(float* Samples, int32 NumFrames, int32 NumChannels)
+{
+	const int32 Ch = FMath::Clamp(NumChannels, 1, MaxChannels);
+	for (int32 f = 0; f < NumFrames; ++f)
+	{
+		float* Frame = Samples + f * NumChannels;
+		float Peak = 0.f;
+		for (int32 c = 0; c < Ch; ++c)
+		{
+			Peak = FMath::Max(Peak, FMath::Abs(Frame[c]) * Makeup);
+		}
+		const float Want = Peak > Ceiling ? Ceiling / Peak : 1.f;
+		if (Want < Gain)
+		{
+			// Be there by the time this frame leaves the delay line.
+			Slope = FMath::Min(Slope, (Want - Gain) / (float)Look);
+			Need = Hold > 0 ? FMath::Min(Need, Want) : Want;
+			Hold = Look;
+		}
+		if (Hold > 0)
+		{
+			--Hold;
+			Gain = FMath::Max(Gain + Slope, Need);
+			if (Hold == 0) { Slope = 0.f; }
+		}
+		else
+		{
+			Gain += Release * (1.f - Gain);
+		}
+		MinGain = FMath::Min(MinGain, Gain);
+		float* D = Delay + Pos * MaxChannels;
+		for (int32 c = 0; c < Ch; ++c)
+		{
+			const float X = D[c] * Makeup * Gain;
+			D[c] = Frame[c];
+			Frame[c] = FMath::Clamp(X, -Ceiling, Ceiling);
+		}
+		Pos = (Pos + 1) % Look;
+	}
+}
+
 // =============================================================================================
 // Music. Original material: chord progressions are generic i-VI-III-VII style minor-key moves, the melodies below were
 // written for this game. Everything is synthesized; no samples.
@@ -449,6 +505,26 @@ namespace ApexMusicData
 		76, 0, 0, 0, 79, 0, 76, 0,
 		68, 0, 71, 0, 76, 0, 0, -1,
 	};
+	// Canyon: D minor with a raised seventh on the A chords, 116 BPM.
+	// Verse: Dm Dm Bb C Dm Dm Gm A. Chorus: Bb C Dm F Gm Bb C A.
+	constexpr FChord CanyonVerse[8] = {
+		{ { 57, 62, 65, 69 }, 38 }, { { 57, 62, 65, 69 }, 38 }, { { 58, 62, 65, 70 }, 34 }, { { 55, 60, 64, 67 }, 36 },
+		{ { 57, 62, 65, 69 }, 38 }, { { 57, 62, 65, 69 }, 38 }, { { 58, 62, 67, 70 }, 31 }, { { 57, 61, 64, 69 }, 33 },
+	};
+	constexpr FChord CanyonChorus[8] = {
+		{ { 58, 62, 65, 70 }, 34 }, { { 55, 60, 64, 67 }, 36 }, { { 57, 62, 65, 69 }, 38 }, { { 57, 60, 65, 69 }, 29 },
+		{ { 58, 62, 67, 70 }, 31 }, { { 58, 62, 65, 70 }, 34 }, { { 55, 60, 64, 67 }, 36 }, { { 57, 61, 64, 69 }, 33 },
+	};
+	constexpr int8 CanyonHook[64] = {
+		74, 0, 77, 76, 74, 0, 70, 0,
+		72, 0, 76, 0, 79, 0, 76, 72,
+		74, 0, 0, 0, 81, 0, 79, 77,
+		77, 0, 76, 0, 72, 0, 69, 0,
+		70, 0, 74, 0, 79, 0, 77, 74,
+		77, 0, 0, 74, 70, 0, 74, 0,
+		76, 0, 79, 0, 84, 0, 79, 76,
+		73, 0, 76, 0, 81, 0, 0, -1,
+	};
 	constexpr int8 MenuHook[64] = {
 		76, 0, 0, 0, 72, 0, 0, 0,
 		74, 0, 0, 0, 71, 0, 67, 0,
@@ -463,6 +539,14 @@ namespace ApexMusicData
 	// Arp step -> chord tone index (0..3 = pad notes, +4 = an octave up).
 	constexpr int8 ArpUp[16] = { 0, 1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6, 5 };
 	constexpr int8 ArpWide[16] = { 0, 2, 4, 2, 1, 3, 5, 3, 2, 4, 6, 4, 3, 5, 7, 5 };
+	// Canyon: a 3-3-2 picking pattern (-1 = rest).
+	constexpr int8 ArpPick[16] = { 0, -1, 2, 4, -1, 2, 5, -1, 0, -1, 3, 4, -1, 3, 6, 4 };
+
+	// Song form, one entry per 8 bars.
+	enum ESection : uint8 { SecVerse, SecChorus, SecChorusHigh /* hook an octave up */, SecBreak /* half time */ };
+	constexpr uint8 Form[8] = { SecVerse, SecVerse, SecChorus, SecChorusHigh, SecBreak, SecVerse, SecChorus, SecChorusHigh };
+	FORCEINLINE uint8 SectionAt(int64 Step) { return Form[(Step / 128) % 8]; }
+	FORCEINLINE bool IsChorus(uint8 S) { return S == SecChorus || S == SecChorusHigh; }
 }
 
 void FApexMusicCore::Init(float InSampleRate, EMode InMode)
@@ -470,7 +554,7 @@ void FApexMusicCore::Init(float InSampleRate, EMode InMode)
 	using namespace ApexDsp;
 	SR = FMath::Max(InSampleRate, 8000.f);
 	Mode = InMode;
-	Bpm = Mode == EMode::Race ? 126.f : 100.f;
+	Bpm = Mode == EMode::Race ? 126.f : (Mode == EMode::Canyon ? 116.f : 100.f);
 	SamplesPerStep = SR * 60.f / Bpm / 4.f;
 	StepCounter = 0.f;
 	StepIndex = -1;
@@ -479,7 +563,8 @@ void FApexMusicCore::Init(float InSampleRate, EMode InMode)
 	KParam = SmoothCoef(0.4f, SR);
 	KDuckAtk = SmoothCoef(0.03f, SR);
 	KDuckRel = SmoothCoef(0.5f, SR);
-	Rng.Seed(Mode == EMode::Race ? 0x51A7E5u : 0x0DDBA11u);
+	Rng.Seed(Mode == EMode::Race ? 0x51A7E5u : (Mode == EMode::Canyon ? 0x5A9DF00u : 0x0DDBA11u));
+	DeclickDecay = FMath::Exp(-1.f / (0.0015f * SR));
 
 	// Delay: dotted 8th (3 sixteenths).
 	DelaySamples = FMath::Clamp((int32)(SamplesPerStep * 3.f), 64, DelaySize - 1);
@@ -521,7 +606,7 @@ void FApexMusicCore::Jump(int32 Bar)
 void FApexMusicCore::ApplyLayers(const FApexMusicParams& P, int64 NextStep)
 {
 	const float I = P.Intensity;
-	const bool bChorus = ((NextStep / 128) % 4) >= 2;
+	const bool bChorus = ApexMusicData::IsChorus(ApexMusicData::SectionAt(NextStep));
 	bBuildActive = P.bBuild;
 	bLayerArp = I > 0.12f;
 	bLayerBass = I > 0.3f && !bBuildActive;
@@ -547,12 +632,19 @@ void FApexMusicCore::TriggerStep()
 	}
 
 	const int32 Step = (int32)(StepIndex % 16);
-	const int32 SongBar = (int32)((StepIndex / 16) % 32);
-	const int32 Section = SongBar / 8;
-	const int32 BarInSection = SongBar % 8;
-	const bool bChorus = Section >= 2;
+	const uint8 Section = SectionAt(StepIndex);
+	const int32 BarInSection = (int32)((StepIndex / 16) % 8);
+	const bool bChorus = IsChorus(Section);
+	const bool bBreak = Section == SecBreak;
 	const bool bRace = Mode == EMode::Race;
-	const FChord* Prog = bRace ? (bChorus ? RaceChorus : RaceVerse) : (bChorus ? MenuChorus : MenuVerse);
+	const bool bCanyon = Mode == EMode::Canyon;
+	const FChord* Prog = bRace ? (bChorus ? RaceChorus : RaceVerse) : (bCanyon ? (bChorus ? CanyonChorus : CanyonVerse) : (bChorus ? MenuChorus : MenuVerse));
+	// Triggers go through these so a note cutting off the previous tail never ticks.
+	auto Kick = [this](float Vel, float Pump) { KickDc.Retrigger(); KickT = 0.f; KickVel = Vel; PumpEnv = FMath::Max(PumpEnv, Pump); };
+	auto Snare = [this](float Vel) { SnareDc.Retrigger(); SnareT = 0.f; SnareVel = Vel; };
+	auto Tom = [this](float Hz) { TomDc.Retrigger(); TomT = 0.f; TomF = Hz; TomPh = 0.f; };
+	auto Hat = [this](float Vel, float Tau) { HatT = 0.f; HatVel = Vel; HatTau = Tau; };
+	auto Bass = [this](float Note, float Vel, float GateSteps, float Len) { BassDc.Retrigger(); BassHz = MidiHz(Note); BassVel = Vel; BassGate = SamplesPerStep / SR * GateSteps; BassLen = Len; BassT = 0.f; };
 	const FChord& Chord = Prog[BarInSection];
 
 	if (Step == 0)
@@ -571,75 +663,105 @@ void FApexMusicCore::TriggerStep()
 	if (bLayerDrums)
 	{
 		const bool bFillBar = BarInSection == 7;
-		if (bRace)
+		if (bBreak && !bFillBar)
 		{
-			if (Step % 4 == 0) { KickT = 0.f; KickVel = 1.f; PumpEnv = 1.f; }
-			if (Step == 4 || Step == 12) { SnareT = 0.f; SnareVel = 1.f; }
-			if (bFillBar && Step >= 13) { SnareT = 0.f; SnareVel = 0.35f + 0.2f * (Step - 13); }
-			if (bFillBar && Step == 10) { TomT = 0.f; TomF = 190.f; }
-			if (bFillBar && Step == 11) { TomT = 0.f; TomF = 140.f; }
+			// Break: half time, room for the pad and the arp.
+			if (Step == 0) { Kick(0.95f, 0.8f); }
+			if (Step == 8) { Snare(0.8f); }
+			if (bCanyon && (Step == 3 || Step == 6)) { Tom(Step == 3 ? 96.f : 128.f); }
+			if (Step % 4 == 2) { Hat(0.4f, 0.05f); }
+		}
+		else if (bRace)
+		{
+			if (Step % 4 == 0) { Kick(1.f, 1.f); }
+			if (Step == 4 || Step == 12) { Snare(1.f); }
+			if (bFillBar && Step >= 13) { Snare(0.35f + 0.2f * (Step - 13)); }
+			if (bFillBar && Step == 10) { Tom(190.f); }
+			if (bFillBar && Step == 11) { Tom(140.f); }
 			if (Step % 4 == 2)
 			{
-				HatT = 0.f; HatVel = 0.8f; HatTau = bChorus ? 0.16f : 0.035f;  // open hats on the chorus offbeats
+				Hat(0.8f, bChorus ? 0.16f : 0.035f);  // open hats on the chorus offbeats
 			}
 			else if (bLayerHats16 || (bChorus && (Step & 1)))
 			{
-				HatT = 0.f; HatVel = 0.35f; HatTau = 0.022f;
+				Hat(0.35f, 0.022f);
 			}
+		}
+		else if (bCanyon)
+		{
+			// Rolling tom groove: kick on 1, the "and" of 2 and 3, low toms answering, a shaker on every 16th.
+			if (Step == 0 || Step == 8 || Step == 6) { Kick(Step == 6 ? 0.7f : 1.f, Step == 6 ? 0.6f : 1.f); }
+			if (bChorus && Step == 14) { Kick(0.75f, 0.6f); }
+			if (Step == 4 || Step == 12) { Snare(0.95f); }
+			if (Step == 3) { Tom(105.f); }
+			if (Step == 10) { Tom(84.f); }
+			if (Step == 11 && BarInSection % 2 == 1) { Tom(130.f); }
+			if (bFillBar && Step >= 12) { Tom(200.f - 28.f * (Step - 12)); }
+			if (bFillBar && Step >= 14) { Snare(0.45f + 0.2f * (Step - 14)); }
+			const bool bOff = Step % 4 == 2;
+			Hat(bOff ? 0.55f : ((Step & 1) ? (bLayerHats16 || bChorus ? 0.3f : 0.18f) : 0.26f), bOff ? 0.05f : 0.018f);
 		}
 		else
 		{
-			if (Step == 0 || Step == 8 || (Step == 10 && BarInSection % 2 == 1)) { KickT = 0.f; KickVel = Step == 10 ? 0.6f : 0.85f; PumpEnv = 0.8f; }
-			if (Step == 4 || Step == 12) { SnareT = 0.f; SnareVel = 0.7f; }
-			if (bFillBar && Step == 14) { TomT = 0.f; TomF = 150.f; }
-			if (Step % 2 == 0) { HatT = 0.f; HatVel = Step % 4 == 2 ? 0.5f : 0.28f; HatTau = 0.03f; }
+			if (Step == 0 || Step == 8 || (Step == 10 && BarInSection % 2 == 1)) { Kick(Step == 10 ? 0.6f : 0.85f, 0.8f); }
+			if (Step == 4 || Step == 12) { Snare(0.7f); }
+			if (bFillBar && Step == 14) { Tom(150.f); }
+			if (Step % 2 == 0) { Hat(Step % 4 == 2 ? 0.5f : 0.28f, 0.03f); }
 		}
 	}
 	else if (bBuildActive && Step % 4 == 0)
 	{
 		// Countdown: a soft four-on-the-floor heartbeat under the riser.
-		KickT = 0.f; KickVel = 0.45f; PumpEnv = 0.5f;
+		Kick(0.45f, 0.5f);
 	}
 
 	// --- bass ---
 	if (bLayerBass)
 	{
 		const float Root = (float)Chord.Bass;
-		if (bRace)
+		if (bBreak)
+		{
+			if (Step == 0) { Bass(Root, 0.9f, 10.f, 5.f); }        // one long, slowly closing note per bar
+			else if (Step == 12) { Bass(Root + 12.f, 0.6f, 2.5f, 1.5f); }
+		}
+		else if (bRace)
 		{
 			// Galloping 16ths: root, with the octave on every off-beat 8th.
-			const bool bOct = (Step % 4 == 2);
-			BassHz = MidiHz(Root + (bOct ? 12.f : 0.f));
-			BassVel = (Step % 2 == 0) ? 1.f : 0.65f;
-			BassGate = SamplesPerStep / SR * 0.75f;
-			BassT = 0.f;
+			Bass(Root + (Step % 4 == 2 ? 12.f : 0.f), (Step % 2 == 0) ? 1.f : 0.65f, 0.75f, 1.f);
+		}
+		else if (bCanyon)
+		{
+			// 3-3-2 pulse with a fifth and an octave pickup.
+			if (Step % 8 == 0 || Step % 8 == 3) { Bass(Root, Step % 8 == 0 ? 1.f : 0.8f, 2.1f, 1.6f); }
+			else if (Step % 8 == 6) { Bass(Root + (Step == 14 ? 12.f : 7.f), 0.75f, 1.2f, 1.f); }
 		}
 		else if (Step % 2 == 0)
 		{
 			const bool bOct = (Step % 4 == 2);
-			BassHz = MidiHz(Root + (bOct ? 12.f : 0.f));
-			BassVel = bOct ? 0.7f : 0.9f;
-			BassGate = SamplesPerStep / SR * 1.5f;
-			BassT = 0.f;
+			Bass(Root + (bOct ? 12.f : 0.f), bOct ? 0.7f : 0.9f, 1.5f, 1.f);
 		}
 	}
 
 	// --- arp ---
-	if (bLayerArp && (bRace || Step % 2 == 0 || bChorus))
+	if (bLayerArp && (bRace || bCanyon || Step % 2 == 0 || bChorus))
 	{
-		const int8* Pattern = bChorus ? ArpWide : ArpUp;
-		const int32 Tone = Pattern[ArpIndex % 16];
-		const int32 Oct = Tone / 4;
-		ArpHz = MidiHz((float)Chord.Notes[Tone % 4] + 12.f * (float)(Oct + (bRace ? 1 : 0)));
-		ArpVel = (Step % 4 == 0) ? 1.f : 0.7f;
-		ArpT = 0.f;
-		++ArpIndex;
+		const int8* Pattern = bCanyon ? ArpPick : ((bChorus || bBreak) ? ArpWide : ArpUp);
+		// The canyon pattern is locked to the bar; the other two run freely across it.
+		const int32 Tone = Pattern[bCanyon ? Step : ArpIndex];
+		if (Tone >= 0)
+		{
+			ArpDc.Retrigger();
+			ArpHz = MidiHz((float)Chord.Notes[Tone % 4] + 12.f * (float)(Tone / 4 + (bRace ? 1 : 0)));
+			ArpVel = (Step % 4 == 0) ? 1.f : 0.7f;
+			ArpT = 0.f;
+		}
+		ArpIndex = (ArpIndex + 1) % 16;
 	}
 
 	// --- lead (8th grid) ---
 	if (Step % 2 == 0)
 	{
-		const int8* Hook = bRace ? RaceHook : MenuHook;
+		const int8* Hook = bRace ? RaceHook : (bCanyon ? CanyonHook : MenuHook);
 		const int8 N = Hook[BarInSection * 8 + Step / 2];
 		if (!bLayerLead || N < 0)
 		{
@@ -648,7 +770,7 @@ void FApexMusicCore::TriggerStep()
 		else if (N > 0)
 		{
 			const bool bWasOn = bLeadGate && LeadEnv > 0.05f;
-			LeadTargetHz = MidiHz((float)N + ((Section == 3 && bRace) ? 12.f : 0.f));
+			LeadTargetHz = MidiHz((float)N + ((Section == SecChorusHigh && bRace) ? 12.f : 0.f) - ((Section == SecChorus && bCanyon) ? 12.f : 0.f));
 			if (!bWasOn)
 			{
 				LeadHz = LeadTargetHz;
@@ -684,7 +806,8 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 	using namespace ApexDsp;
 
 	const float InvSR = 1.f / SR;
-	const bool bRace = Mode == EMode::Race;
+	const bool bRace = Mode != EMode::Menu;
+	const bool bCanyon = Mode == EMode::Canyon;
 	const float Dt = InvSR;
 
 	for (int32 f = 0; f < NumFrames; ++f)
@@ -737,7 +860,7 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 			if (KickT == 0.f) { KickPh = 0.f; }
 			const float Fk = 46.f + 115.f * FMath::Exp(-KickT / 0.032f);
 			const float K = SoftClip(1.7f * Sine(KickPh, Fk * InvSR)) * FMath::Exp(-KickT / 0.26f) + Noise * FMath::Exp(-KickT / 0.0025f) * 0.25f;
-			const float V = K * KickVel * 0.55f * GDrums;
+			const float V = KickDc.Process(K * KickVel, DeclickDecay) * 0.55f * GDrums;
 			DryL += V; DryR += V;
 			KickT += Dt;
 			if (KickT > 0.9f) { KickT = -1.f; }
@@ -747,7 +870,7 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 		{
 			const float Body = Sine(SnarePh, (185.f + 40.f * FMath::Exp(-SnareT / 0.02f)) * InvSR) * FMath::Exp(-SnareT / 0.05f) * 0.5f;
 			const float Rattle = SnareSvf.BandPass(Noise) * FMath::Exp(-SnareT / 0.12f) * 1.6f;
-			const float V = (Body + Rattle) * SnareVel * 0.42f * GDrums;
+			const float V = SnareDc.Process((Body + Rattle) * SnareVel, DeclickDecay) * 0.42f * GDrums;
 			DryL += V; DryR += V;
 			SendVerb += V * (SnareT < 0.25f ? 1.6f : 0.f);
 			SnareT += Dt;
@@ -777,7 +900,7 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 		// --- toms ---
 		if (TomT >= 0.f)
 		{
-			const float V = SoftClip(1.4f * Sine(TomPh, (TomF * (0.7f + 0.3f * FMath::Exp(-TomT / 0.06f))) * InvSR)) * FMath::Exp(-TomT / 0.18f) * 0.38f * GDrums;
+			const float V = TomDc.Process(SoftClip(1.4f * Sine(TomPh, (TomF * (0.7f + 0.3f * FMath::Exp(-TomT / 0.06f))) * InvSR)) * FMath::Exp(-TomT / 0.18f), DeclickDecay) * 0.38f * GDrums;
 			DryL += V * 0.9f; DryR += V;
 			SendVerb += V * 0.5f;
 			TomT += Dt;
@@ -789,11 +912,11 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 		{
 			const float Gate = BassT < BassGate ? 1.f : FMath::Exp(-(BassT - BassGate) / 0.015f);
 			const float Osc = Saw(BassPh1, BassHz * InvSR) * 0.7f + Pulse(BassPh2, BassHz * 0.5f * InvSR, 0.5f) * 0.45f;
-			const float Cut = 160.f + (500.f + 900.f * SIntensity) * FMath::Exp(-BassT / 0.08f) * BassVel;
+			const float Cut = 160.f + (500.f + 900.f * SIntensity) * FMath::Exp(-BassT / (0.08f * BassLen)) * BassVel;
 			const float A = OnePoleCoef(Cut, SR);
 			BassLp1 += A * (Osc - BassLp1);
 			BassLp2 += A * (BassLp1 - BassLp2);
-			const float V = SoftClip(BassLp2 * 2.2f) * Gate * FMath::Min(BassT / 0.002f, 1.f) * BassVel * 0.36f * GBass * Pump;
+			const float V = BassDc.Process(SoftClip(BassLp2 * 2.2f) * Gate * FMath::Min(BassT / 0.002f, 1.f) * BassVel, DeclickDecay) * 0.36f * GBass * Pump;
 			DryL += V; DryR += V;
 			BassT += Dt;
 			if (BassT > BassGate + 0.2f) { BassT = -1.f; }
@@ -831,12 +954,26 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 		// --- arp pluck ---
 		if (ArpT >= 0.f && GArp > 0.001f)
 		{
-			if (bControl)
+			if (bControl && !bCanyon)
 			{
 				ArpSvf.Set((900.f + 3800.f * SIntensity * FMath::Exp(-ArpT / 0.07f)) * (bBuildActive ? 0.5f + GRiser * FMath::Min(RiserT / 3.f, 1.f) : 1.f), 1.6f, SR);
 			}
-			const float Osc = Pulse(ArpPh, ArpHz * InvSR, 0.32f) * 0.7f + Saw(ArpPh2, ArpHz * 2.002f * InvSR) * 0.2f;
-			const float V = ArpSvf.LowPass(Osc) * FMath::Exp(-ArpT / (bRace ? 0.13f : 0.2f)) * FMath::Min(ArpT / 0.001f, 1.f) * ArpVel * 0.15f * GArp * (0.5f + 0.5f * Pump);
+			float Tone;
+			if (bCanyon)
+			{
+				// Plucked string: a two-operator FM pair whose brightness dies quickly, under a longer body decay.
+				const float FmIndex = (1.2f + 2.2f * SIntensity) * FMath::Exp(-ArpT / 0.045f) + 0.35f;
+				const float Mod = Sine(ArpPh2, ArpHz * 3.001f * InvSR) * FmIndex;
+				Tone = FMath::Sin(TwoPi * ArpPh + Mod) * FMath::Exp(-ArpT / 0.24f) * 1.15f;
+				ArpPh += ArpHz * InvSR;
+				if (ArpPh >= 1.f) { ArpPh -= 1.f; }
+			}
+			else
+			{
+				const float Osc = Pulse(ArpPh, ArpHz * InvSR, 0.32f) * 0.7f + Saw(ArpPh2, ArpHz * 2.002f * InvSR) * 0.2f;
+				Tone = ArpSvf.LowPass(Osc) * FMath::Exp(-ArpT / (bRace ? 0.13f : 0.2f));
+			}
+			const float V = ArpDc.Process(Tone * FMath::Min(ArpT / 0.001f, 1.f) * ArpVel, DeclickDecay) * 0.15f * GArp * (0.5f + 0.5f * Pump);
 			DryL += V; DryR += V;
 			SendDelay += V * 0.8f;
 			SendVerb += V * 0.2f;
@@ -853,7 +990,9 @@ void FApexMusicCore::Render(float* OutStereo, int32 NumFrames, const FApexMusicP
 				const float VibDepth = LeadT > 0.18f ? 0.0045f * FMath::Min((LeadT - 0.18f) / 0.25f, 1.f) : 0.f;
 				const float Vib = 1.f + VibDepth * Sine(LeadVibPh, 5.6f * InvSR);
 				const float F = LeadHz * Vib;
-				const float Osc = Saw(LeadPh1, F * 0.9965f * InvSR) * 0.45f + Saw(LeadPh2, F * 1.0035f * InvSR) * 0.45f + Pulse(LeadPh3, F * 0.5f * InvSR, 0.5f) * 0.2f;
+				const float Osc = bCanyon
+					? Pulse(LeadPh1, F * 0.998f * InvSR, 0.5f) * 0.5f + Pulse(LeadPh2, F * 1.002f * InvSR, 0.42f) * 0.4f + Sine(LeadPh3, F * InvSR) * 0.3f   // hollow, reed-like
+					: Saw(LeadPh1, F * 0.9965f * InvSR) * 0.45f + Saw(LeadPh2, F * 1.0035f * InvSR) * 0.45f + Pulse(LeadPh3, F * 0.5f * InvSR, 0.5f) * 0.2f;
 				const float A = OnePoleCoef(2400.f + 1800.f * SIntensity, SR);
 				LeadLp1 += A * (Osc - LeadLp1);
 				LeadLp2 += A * (LeadLp1 - LeadLp2);
@@ -986,6 +1125,7 @@ namespace
 		case ApexAudio::EStem::Sfx2D:        return TEXT("sfx2d");
 		case ApexAudio::EStem::Sfx3D:        return TEXT("sfx3d");
 		case ApexAudio::EStem::Music:        return TEXT("music");
+		case ApexAudio::EStem::Master:       return TEXT("master");
 		default:                             return TEXT("unknown");
 		}
 	}
@@ -1095,9 +1235,10 @@ namespace
 				const TArray<float>& S = Local[s];
 				double Sum = 0.0;
 				float Peak = 0.f;
+				const bool bVoice = s != (int32)ApexAudio::EStem::Master;   // the master stem already is the mix
 				for (int32 i = 0; i < Frames * 2 && i < S.Num(); ++i)
 				{
-					Mix[i] += S[i];
+					Mix[i] += bVoice ? S[i] : 0.f;
 					Sum += (double)S[i] * S[i];
 					Peak = FMath::Max(Peak, FMath::Abs(S[i]));
 				}
@@ -1142,6 +1283,76 @@ namespace
 	};
 }
 
+namespace
+{
+	/** True while the master bus effect is processing blocks in a muted run: it mutes the whole bus, so the voices must not mute themselves. */
+	std::atomic<bool> GMasterTapRunning{ false };
+	std::atomic<float> GMasterPeak{ 0.f };
+	std::atomic<float> GMasterGain{ 1.f };       // deepest limiter gain since the last stats line
+	std::atomic<uint32> GMasterOvers{ 0 };       // samples at or over full scale since the last stats line
+
+	struct FStemCost
+	{
+		std::atomic<uint64> Cycles{ 0 };
+		std::atomic<uint64> AudioMicros{ 0 };    // audio rendered, summed over the stem's voices
+	};
+	FStemCost GStemCost[(int32)ApexAudio::EStem::Num];
+}
+
+ApexAudio::FCostScope::FCostScope(EStem InStem, int32 InFrames, int32 InSampleRate)
+	: Stem(InStem), Frames(InFrames), SampleRate(InSampleRate), Start(Flags().bVerbose ? FPlatformTime::Cycles64() : 0)
+{
+}
+
+ApexAudio::FCostScope::~FCostScope()
+{
+	if (Start != 0)
+	{
+		FStemCost& C = GStemCost[(int32)Stem];
+		C.Cycles.fetch_add(FPlatformTime::Cycles64() - Start, std::memory_order_relaxed);
+		C.AudioMicros.fetch_add((uint64)Frames * 1000000u / (uint64)FMath::Max(SampleRate, 1), std::memory_order_relaxed);
+	}
+}
+
+void FApexMasterBus::Init(const FSoundEffectSubmixInitData& InInitData)
+{
+	SampleRateI = FMath::Max(FMath::RoundToInt(InInitData.SampleRate), 8000);
+	// A typical race peaks at -12 dBFS on the bus (the mixer keeps headroom): bring it up to about -4.
+	Limiter.Init((float)SampleRateI, 8.f, -1.5f);
+}
+
+void FApexMasterBus::OnProcessAudio(const FSoundEffectSubmixInputData& InData, FSoundEffectSubmixOutputData& OutData)
+{
+	const int32 Num = FMath::Min(InData.AudioBuffer->Num(), OutData.AudioBuffer->Num());
+	float* Out = OutData.AudioBuffer->GetData();
+	FMemory::Memcpy(Out, InData.AudioBuffer->GetData(), sizeof(float) * Num);
+	const uint64 Start = FPlatformTime::Cycles64();
+	Limiter.Process(Out, InData.NumFrames, InData.NumChannels);
+	if (!Flags().bVerbose && !Flags().bMute)
+	{
+		return;
+	}
+	GStemCost[(int32)ApexAudio::EStem::Master].Cycles.fetch_add(FPlatformTime::Cycles64() - Start, std::memory_order_relaxed);
+	float Peak = 0.f;
+	uint32 Overs = 0;
+	for (int32 i = 0; i < Num; ++i)
+	{
+		const float A = FMath::Abs(Out[i]);
+		Peak = FMath::Max(Peak, A);
+		Overs += A >= 0.9999f ? 1u : 0u;
+	}
+	if (Peak > GMasterPeak.load(std::memory_order_relaxed)) { GMasterPeak.store(Peak, std::memory_order_relaxed); }
+	const float MinGain = Limiter.TakeMinGain();
+	if (MinGain < GMasterGain.load(std::memory_order_relaxed)) { GMasterGain.store(MinGain, std::memory_order_relaxed); }
+	GMasterOvers.fetch_add(Overs, std::memory_order_relaxed);
+	ApexAudio::CaptureSubmit(this, ApexAudio::EStem::Master, Out, InData.NumFrames, InData.NumChannels, SampleRateI);
+	if (Flags().bMute)
+	{
+		FMemory::Memzero(Out, sizeof(float) * OutData.AudioBuffer->Num());
+		GMasterTapRunning.store(true, std::memory_order_relaxed);
+	}
+}
+
 bool ApexAudio::IsVerbose()
 {
 	return Flags().bVerbose;
@@ -1163,7 +1374,7 @@ void ApexAudio::CaptureSubmit(const void* Producer, EStem Stem, const float* Buf
 
 void ApexAudio::ApplyMute(float* Buffer, int32 NumSamples)
 {
-	if (Flags().bMute)
+	if (Flags().bMute && !GMasterTapRunning.load(std::memory_order_relaxed))
 	{
 		FMemory::Memzero(Buffer, sizeof(float) * NumSamples);
 	}
@@ -1268,8 +1479,10 @@ int32 UApexOneShotSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 		Core.Start(TypeIndex, NewGain, NewPitch);
 	}
 
+	const ApexAudio::EStem Stem = bSpatialVoice ? ApexAudio::EStem::Sfx3D : ApexAudio::EStem::Sfx2D;
+	const ApexAudio::FCostScope Cost(Stem, NumSamples, SampleRateI);
 	Core.Render(OutAudio, NumSamples);
-	ApexAudio::CaptureSubmit(this, bSpatialVoice ? ApexAudio::EStem::Sfx3D : ApexAudio::EStem::Sfx2D, OutAudio, NumSamples, 1, SampleRateI,
+	ApexAudio::CaptureSubmit(this, Stem, OutAudio, NumSamples, 1, SampleRateI,
 		CaptureGain.load(std::memory_order_relaxed));
 	ApexAudio::ApplyMute(OutAudio, NumSamples);
 	return NumSamples;
@@ -1337,6 +1550,7 @@ int32 UApexMusicSynth::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 	P.bBuild = AtBuild.load(std::memory_order_relaxed);
 
 	const int32 NumFrames = NumSamples / 2;
+	const ApexAudio::FCostScope Cost(ApexAudio::EStem::Music, NumFrames, SampleRateI);
 	Core->Render(OutAudio, NumFrames, P);
 	if (NumSamples & 1)
 	{
@@ -1432,23 +1646,13 @@ void UApexSfxSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		CaptureStartAt = F.CaptureDelay;
 	}
 
-	// Mix glue: a transparent peak limiter on the master so stacked crashes / horns never clip the device.
-	if (FApp::CanEverRenderAudio() && InWorld.GetAudioDeviceRaw() && !FParse::Param(FCommandLine::Get(), TEXT("ApexNoLimiter")))
+	// Mix glue: make-up gain and a peak limiter on the master, so stacked crashes and horns never clip the device.
+	if (FApp::CanEverRenderAudio() && InWorld.GetAudioDeviceRaw())
 	{
-		USubmixEffectDynamicsProcessorPreset* Limiter = NewObject<USubmixEffectDynamicsProcessorPreset>(this, TEXT("ApexMasterLimiter"));
-		FSubmixEffectDynamicsProcessorSettings Settings;
-		Settings.DynamicsProcessorType = ESubmixEffectDynamicsProcessorType::Limiter;
-		Settings.PeakMode = ESubmixEffectDynamicsPeakMode::Peak;
-		Settings.LinkMode = ESubmixEffectDynamicsChannelLinkMode::Peak;
-		Settings.ThresholdDb = -2.f;
-		Settings.KneeBandwidthDb = 3.f;
-		Settings.LookAheadMsec = 3.f;
-		Settings.AttackTimeMsec = 1.f;
-		Settings.ReleaseTimeMsec = 150.f;
-		Limiter->SetSettings(Settings);
-		UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(&InWorld, Limiter);
-		MasterLimiter = Limiter;
-		UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: master limiter on (-2 dBFS, 3 ms look-ahead)"));
+		UApexMasterBusPreset* Bus = NewObject<UApexMasterBusPreset>(this, TEXT("ApexMasterBus"));
+		Bus->Init();
+		UAudioMixerBlueprintLibrary::AddMasterSubmixEffect(&InWorld, Bus);
+		MasterBus = Bus;
 	}
 	StartMusic();
 }
@@ -1478,13 +1682,14 @@ void UApexSfxSubsystem::Deinitialize()
 		Music->Stop();
 	}
 	Music = nullptr;
-	if (MasterLimiter)
+	if (MasterBus)
 	{
+		GMasterTapRunning.store(false, std::memory_order_relaxed);
 		if (UWorld* World = GetWorld())
 		{
-			UAudioMixerBlueprintLibrary::RemoveMasterSubmixEffect(World, MasterLimiter);
+			UAudioMixerBlueprintLibrary::RemoveMasterSubmixEffect(World, MasterBus);
 		}
-		MasterLimiter = nullptr;
+		MasterBus = nullptr;
 	}
 	VoiceOwner = nullptr;
 	Super::Deinitialize();
@@ -1535,13 +1740,19 @@ void UApexSfxSubsystem::StartMusic()
 		return;
 	}
 	UApexMusicSynth* NewMusic = NewObject<UApexMusicSynth>(Owner, TEXT("ApexMusic"));
-	NewMusic->SetMode(bRaceWorld ? FApexMusicCore::EMode::Race : FApexMusicCore::EMode::Menu);
+	FApexMusicCore::EMode Mode = bRaceWorld ? FApexMusicCore::EMode::Race : FApexMusicCore::EMode::Menu;
+	if (const UApexGameInstance* GI = UApexGameInstance::Get(GetWorld()); GI && bRaceWorld && ApexTrackLayouts::Get(GI->GetSelectedTrack()).Style == EApexSceneryStyle::Canyon)
+	{
+		Mode = FApexMusicCore::EMode::Canyon;
+	}
+	NewMusic->SetMode(Mode);
 	NewMusic->SetParams(bRaceWorld ? 0.2f : 0.62f, 0.f, 0.f, 0.f, false);
 	NewMusic->SetupAttachment(Owner->GetRootComponent());
 	NewMusic->RegisterComponent();
 	NewMusic->Start();
 	Music = NewMusic;
-	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: music start (%s arrangement)"), bRaceWorld ? TEXT("race 126 BPM") : TEXT("menu 100 BPM"));
+	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: music start (%s)"),
+		Mode == FApexMusicCore::EMode::Menu ? TEXT("menu, 100 BPM") : (Mode == FApexMusicCore::EMode::Canyon ? TEXT("canyon, 116 BPM") : TEXT("harbor, 126 BPM")));
 }
 
 void UApexSfxSubsystem::Duck(float Amount)
@@ -1596,6 +1807,11 @@ void UApexSfxSubsystem::UpdateMusic(float DeltaTime)
 		LastPhase = (uint8)Phase;
 		if (Player && Phase == EApexRacePhase::Racing)
 		{
+			// Last lap: the band plays flat out.
+			if (const FApexRacerStanding* St = GS->GetPlayerStanding(); St && GS->TotalLaps > 1 && St->Lap >= GS->TotalLaps - 1)
+			{
+				Intensity = 0.95f;
+			}
 			if (Player->GetNitroTier() != EApexNitroTier::Off)
 			{
 				Intensity = 1.f;
@@ -1616,9 +1832,10 @@ void UApexSfxSubsystem::UpdateMusic(float DeltaTime)
 	float Master = 1.f;
 	if (const UApexGameInstance* GI = UApexGameInstance::Get(World))
 	{
-		Master = GI->GetMasterVolume();
+		Master = GI->GetMasterVolume() * GI->GetMusicVolume();
 	}
-	const float Gain = Master * Flags().MusicVolume * (bRaceWorld ? 0.5f : 0.5f);
+	// Under the engine and effects in a race, forward in the menus. (Mono voices reach the bus 6 dB lower than this stereo one.)
+	const float Gain = Master * Flags().MusicVolume * (bRaceWorld ? 0.4f : 0.5f);
 	Music->SetParams(Intensity, DuckLevel, Muffle, Gain, bBuild);
 }
 
@@ -1652,6 +1869,7 @@ void UApexSfxSubsystem::Tick(float DeltaTime)
 		StatsTimer += RealDt;
 		if (StatsTimer >= 2.f)
 		{
+			StatsInterval = StatsTimer;
 			StatsTimer = 0.f;
 			LogStats();
 		}
@@ -1677,6 +1895,19 @@ void UApexSfxSubsystem::LogStats()
 		WorldTime, Busy2D, Voices2D.Num(), PeakBusy2D, Busy3D, Voices3D.Num(), PeakBusy3D, SfxPlayed, SfxStolen, SfxCulled, DuckLevel,
 		IsValid(Music) ? Music->GetBar() : -1, IsValid(Music) ? Music->GetLayerMask() : 0u);
 	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: engines %s"), *UApexEngineAudioComponent::DescribeVoices(GetWorld()));
+	FString Costs;
+	double Total = 0.0;
+	for (int32 s = 0; s < (int32)ApexAudio::EStem::Num; ++s)
+	{
+		const double Ms = FPlatformTime::ToMilliseconds64(GStemCost[s].Cycles.exchange(0));
+		const double VoiceMs = GStemCost[s].AudioMicros.exchange(0) / 1000.0;
+		Total += Ms;
+		Costs += FString::Printf(TEXT(" %s %.2f ms (%.1f voices)"), StemName((ApexAudio::EStem)s), Ms, VoiceMs / (StatsInterval * 1000.0));
+	}
+	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: render cost %.2f%% of one core over %.1f s:%s"), Total / (StatsInterval * 10.0), StatsInterval, *Costs);
+	const float Peak = GMasterPeak.exchange(0.f);
+	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: master peak %.1f dBFS, limiter %.1f dB, %u samples at full scale"),
+		20.f * FMath::LogX(10.f, FMath::Max(Peak, 1.e-5f)), 20.f * FMath::LogX(10.f, FMath::Max(GMasterGain.exchange(1.f), 1.e-5f)), GMasterOvers.exchange(0));
 	PeakBusy2D = 0;
 	PeakBusy3D = 0;
 }

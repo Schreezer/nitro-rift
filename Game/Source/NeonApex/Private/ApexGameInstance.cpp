@@ -449,3 +449,17 @@ void UApexGameInstance::SetMasterVolume(float V)
 		SaveProgress();
 	}
 }
+
+float UApexGameInstance::GetMusicVolume() const
+{
+	return Save ? Save->MusicVolume : 1.f;
+}
+
+void UApexGameInstance::SetMusicVolume(float V)
+{
+	if (Save)
+	{
+		Save->MusicVolume = FMath::Clamp(V, 0.f, 1.f);
+		SaveProgress();
+	}
+}

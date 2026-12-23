@@ -384,7 +384,7 @@ namespace ApexSetPiecesHarbor
 					B.Cyl(S > 0 ? SPM::GlowPrimary : SPM::GlowSecondary, To3(P, Z + 260.f), Up, 90.f, 320.f);
 					B.Cyl(SPM::Dark, To3(P, Z + 440.f), Up, 150.f, 40.f);
 				}
-				B.Light(To3(P, Z + 300.f), S > 0 ? L.Theme.GlowPrimary : L.Theme.GlowSecondary, 2500.f, 1800.f);
+				B.Light(To3(P, Z + 300.f), S > 0 ? L.Theme.GlowPrimary : L.Theme.GlowSecondary, 1000.f, 1800.f);
 			}
 		}
 
@@ -1573,9 +1573,9 @@ namespace ApexSetPiecesHarbor
 				Soft.CullDistance = 60000.f;
 				B.Piece(EApexPiece::SP_FountainJets, XArch, Soft);
 				B.Named(FName(TEXT("SM_SP_Plaza_Crowd")), X, Soft);
-				B.Light(X.TransformPosition(FVector(4000.f, 0.f, 1400.f)), L.Theme.GlowSecondary, 6000.f, 4500.f);
-				B.Light(X.TransformPosition(FVector(1500.f, 0.f, 700.f)), L.Theme.GlowPrimary, 4000.f, 3000.f);
-				B.Light(X.TransformPosition(FVector(6500.f, 0.f, 600.f)), FLinearColor(1.f, 0.7f, 0.4f), 3500.f, 2800.f);
+				B.Light(X.TransformPosition(FVector(4000.f, 0.f, 1400.f)), L.Theme.GlowSecondary, 4000.f, 4500.f);
+				B.Light(X.TransformPosition(FVector(1500.f, 0.f, 900.f)), L.Theme.GlowPrimary, 1500.f, 3000.f)   /* 4000 cd at 7 m clipped the ramp to white */;
+				B.Light(X.TransformPosition(FVector(6500.f, 0.f, 800.f)), FLinearColor(1.f, 0.7f, 0.4f), 1500.f, 2800.f);
 				UE_LOG(LogApex, Log, TEXT("ApexSetPieces: neon plaza at main D %.0f m, side %d"), D / 100.f, S);
 				return true;
 			}

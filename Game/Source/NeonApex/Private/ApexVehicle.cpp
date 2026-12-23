@@ -1,11 +1,13 @@
 // NEON APEX — arcade vehicle (system 1). See ApexVehicle.h and docs/ARCHITECTURE.md section 1.
 #include "ApexVehicle.h"
 
+#include "ApexCarGround.h"
 #include "ApexCatalog.h"
 #include "ApexTrack.h"
 #include "ApexTrafficCar.h"
 #include "ApexVehicleFXComponent.h"
 #include "ApexEngineAudioComponent.h"
+#include "ApexWheelMotion.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -156,6 +158,17 @@ namespace ApexVeh
 		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexOldLaunchAB"));
 		return b;
 	}
+	/** -ApexOldStance: the pre-fix wheel / shell placement for every car; -ApexOldStanceAB: for every other car. */
+	bool OldStanceAll()
+	{
+		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexOldStance"));
+		return b;
+	}
+	bool OldStanceAB()
+	{
+		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexOldStanceAB"));
+		return b;
+	}
 	/** Takeoff / landing lines with -ApexSetPieceLog (or -ApexAirLog, which adds 0.1 s player flight samples). */
 	bool AirLogOn()
 	{
@@ -242,6 +255,7 @@ AApexVehicle::AApexVehicle()
 
 	EngineAudio = CreateDefaultSubobject<UApexEngineAudioComponent>(TEXT("EngineAudio"));
 	EngineAudio->SetupAttachment(Body);
+	WheelMotion = CreateDefaultSubobject<UApexWheelMotionComponent>(TEXT("WheelMotion"));
 
 	// Engine basic shapes are always present; referencing them here also makes sure they get cooked.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(ApexConst::CubeMesh);
@@ -303,7 +317,9 @@ void AApexVehicle::SetupFromSpec(const FApexCarSpec& InSpec, const FLinearColor&
 	bIsPlayer = bInIsPlayerCar;
 	{
 		static int32 SetupCount = 0;
-		bOldLaunch = OldLaunchAll() || (OldLaunchAB() && (SetupCount++ & 1) == 1);
+		bOldLaunch = OldLaunchAll() || (OldLaunchAB() && (SetupCount & 1) == 1);
+		bOldStance = OldStanceAll() || (OldStanceAB() && (SetupCount & 1) == 1);
+		++SetupCount;
 	}
 	bSpecApplied = true;
 
@@ -461,6 +477,7 @@ void AApexVehicle::ResetDynamicState()
 		W.bSkidding = false;
 		W.Compression = 0.f;
 	}
+	WheelMotion->Snap();
 }
 
 UStaticMesh* AApexVehicle::GetCube() const { return CubeMesh ? CubeMesh.Get() : ApexAssets::LoadMesh(ApexConst::CubeMesh); }
@@ -469,6 +486,7 @@ UStaticMesh* AApexVehicle::GetSphere() const { return SphereMesh ? SphereMesh.Ge
 
 void AApexVehicle::ClearVisuals()
 {
+	WheelMotion->ClearWheels();
 	for (USceneComponent* C : BuiltComponents)
 	{
 		if (C)
@@ -479,6 +497,7 @@ void AApexVehicle::ClearVisuals()
 	BuiltComponents.Reset();
 	WheelSteerNodes.Reset();
 	WheelSpinNodes.Reset();
+	TyreMeshes.Reset();
 }
 
 UStaticMeshComponent* AApexVehicle::AddPart(UStaticMesh* Mesh, USceneComponent* Parent, const FVector& Loc, const FVector& SizeCm, const FRotator& Rot, UMaterialInterface* Mat)
@@ -525,6 +544,7 @@ void AApexVehicle::BuildVisuals()
 	BrakelightLevel = ReverseLevel = -1.f;
 	bBrakelightFromMI = false;
 	ExhaustHeat = -1.f;
+	NightReflections = -1.f;
 	if (ActiveImport)
 	{
 		PaintMID = GlassMID = TrimMID = TireMID = RimMID = AccentMID = HeadlightMID = TaillightMID = nullptr;
@@ -756,6 +776,13 @@ void AApexVehicle::BuildWheels(UStaticMesh* ImportedWheel)
 			continue;
 		}
 		AddPlaceholderWheel(Spin, W.bLeft);
+	}
+	for (const FApexWheelState& W : Wheels)
+	{
+		FApexWheelSetup Setup; // motion only: placeholder wheels have no spinning art
+		Setup.Radius = W.Radius;
+		Setup.bDriven = !W.bFront;
+		WheelMotion->AddWheel(Setup);
 	}
 }
 
@@ -1196,12 +1223,23 @@ void AApexVehicle::BuildImportedCar()
 		{
 			// Wheel meshes pivot at the hub; left/right meshes as shipped, or the left one mirrored.
 			const FVector Scale = Imp.bWheelMirrored[i] ? FVector(1.f, -1.f, 1.f) : FVector::OneVector;
-			AddImportedMesh(WheelMeshes[i], Spin, FVector::ZeroVector, Scale, W.bFront ? ApexCarPart::WheelFront : ApexCarPart::WheelRear);
+			TyreMeshes.Add(AddImportedMesh(WheelMeshes[i], Spin, FVector::ZeroVector, Scale, W.bFront ? ApexCarPart::WheelFront : ApexCarPart::WheelRear));
 		}
 		else
 		{
+			TyreMeshes.Add(nullptr);
 			AddPlaceholderWheel(Spin, W.bLeft);
 		}
+
+		// Turning wheel: spin speed, slip and the spinning-rim art (ApexWheelMotion).
+		FApexWheelSetup Setup;
+		Setup.Modelled = TyreMeshes.Last();
+		Setup.StillParent = Steer;
+		Setup.StillLocal = FTransform(Imp.WheelCamber[i]);
+		Setup.bRight = !W.bLeft;
+		Setup.Radius = W.Radius;
+		Setup.bDriven = !W.bFront;
+		WheelMotion->AddWheel(Setup);
 
 		// Calipers pivot at the hub too, with their angle around the disc baked into the mesh (car.json angle_deg).
 		if (!Imp.CaliperMesh[i].IsEmpty())
@@ -1348,15 +1386,21 @@ void AApexVehicle::ApplyCameraPreset(bool bSnap)
 		break;
 	case EApexCameraPreset::ChaseNear:
 	default:
+		// Low and close (docs/REFERENCE.md: about roof height, the car fills a fifth of the frame): from 2.5 m up and 8 m back
+		// the car was seen from above, with nothing under it. The lens rides 55 cm over the roof, so the road still reads.
+		CameraBasePitch = -8.f;
 		BaseArmLength = 560.f * SizeScale;
-		SpringArm->TargetOffset = FVector(0.f, 0.f, 165.f * SizeScale);
+		SpringArm->TargetOffset = FVector(0.f, 0.f, GroundZ + BodyHeight + 55.f + BaseArmLength * FMath::Sin(FMath::DegreesToRadians(CameraBasePitch)));
 		SpringArm->SetRelativeLocation(FVector::ZeroVector);
 		SpringArm->bEnableCameraLag = true;
 		SpringArm->CameraLagSpeed = 13.f;
-		SpringArm->CameraLagMaxDistance = 220.f;
-		CameraBasePitch = -9.f;
+		SpringArm->CameraLagMaxDistance = 60.f;   // at speed the lag sits at this cap: 220 cm shrank the car to 13% of the frame
 		CameraInterpSpeed = 9.f;
 		break;
+	}
+	if (Camera)
+	{
+		Camera->SetFieldOfView(CameraPreset == EApexCameraPreset::ChaseNear ? 84.f : 90.f);   // base; the FX component adds speed and nitro
 	}
 	SpringArm->TargetArmLength = BaseArmLength;
 	if (bSnap)
@@ -1493,7 +1537,8 @@ bool AApexVehicle::IsPerfectWindowOpen() const
 
 bool AApexVehicle::IsWheelSkidding(int32 i) const
 {
-	return (i >= 0 && i < 4) ? (Wheels[i].bGrounded && Wheels[i].bSkidding) : false;
+	// Asked for by the driving model (drift, brakes), or the tread really is sliding (wheelspin, touchdown scrub).
+	return (i >= 0 && i < 4) ? (Wheels[i].bGrounded && (Wheels[i].bSkidding || (!bWrecked && WheelMotion->IsSlipping(i)))) : false;
 }
 
 FVector AApexVehicle::GetWheelContactPoint(int32 i) const
@@ -1553,6 +1598,7 @@ void AApexVehicle::SetPreviewMode(bool b)
 		// Engine audio keeps running: UApexEngineAudioComponent drops to PreviewVolumeScale when not simulating.
 		if (VisualRoot) { VisualRoot->SetVisibility(true, true); }
 		BodyLift = 0.f;
+		WheelMotion->Rest();
 		LeanRoot->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 		for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
 		{
@@ -1865,6 +1911,11 @@ void AApexVehicle::Tick(float DeltaSeconds)
 		}
 		EngineRPM01 = 0.f;
 		return;
+	}
+
+	if (!bSettled)
+	{
+		SettleOnGround();
 	}
 
 	const float Dt = FMath::Clamp(DeltaSeconds, 0.0005f, 1.f / 30.f);
@@ -2199,6 +2250,10 @@ void AApexVehicle::UpdateNitro(const FApexDriveFrame& F)
 	{
 		ShockwaveTimer -= F.Dt;
 		NitroAmount = FMath::Max(0.f, NitroAmount - F.Dt / ShockwaveDuration);
+		if (BrakeInput > 0.5f)
+		{
+			ShockwaveTimer = 0.f; // braking cuts the thrust (it used to beat full brakes for the whole 2.2 s)
+		}
 		if (ShockwaveTimer <= 0.f)
 		{
 			NitroTier = (bHeld && NitroAmount > 0.02f) ? EApexNitroTier::Normal : EApexNitroTier::Off;
@@ -3099,12 +3154,122 @@ void AApexVehicle::UpdateGhost(const FApexDriveFrame& F)
 // -----------------------------------------------------------------------------------------------------
 // Visuals: wheels, body lean, tail lights
 // -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateWheelMotion(const FApexDriveFrame& F)
+{
+	FApexWheelDrive D;
+	D.Dt = GetWorld()->GetDeltaSeconds(); // unclamped: the car really moves this far
+	D.TimeDilation = FMath::Max(GetActorTimeDilation(), 0.01f);
+	D.Throttle = ThrottleInput;
+	D.Brake = BrakeInput;
+	D.bHandbrake = bHandbrakeInput;
+	D.bPowered = bInputEnabled && !bWrecked;
+	D.bWrecked = bWrecked;
+	D.bDrifting = bDrifting;
+	D.DriftFrac = FMath::Clamp(FMath::Abs(SlipAngleDeg) / FMath::Max(MaxDriftAngle, 1.f), 0.f, 1.f);
+	D.Nitro = NitroTier == EApexNitroTier::Off ? 0.f : (NitroTier == EApexNitroTier::Shockwave ? 1.7f : (NitroTier == EApexNitroTier::Perfect ? 1.3f : 1.f));
+	D.TopSpeedCms = TopSpeedCms;
+
+	FApexWheelContact C[4];
+	const FVector YawVel = F.Up * FMath::DegreesToRadians(FVector::DotProduct(F.AngVelDeg, F.Up));
+	for (int32 i = 0; i < 4; ++i)
+	{
+		// Road speed under this tyre along the way it points: outer wheels cover more ground, steered ones roll their own way.
+		const FApexWheelState& W = Wheels[i];
+		const FVector Arm = F.Fwd * W.AttachLocal.X + F.Right * W.AttachLocal.Y;
+		const FVector Roll = FQuat(F.Up, FMath::DegreesToRadians(W.SteerDeg)).RotateVector(F.Fwd);
+		C[i].bGrounded = W.bGrounded;
+		C[i].GroundSpeed = (float)FVector::DotProduct(F.Vel + FVector::CrossProduct(YawVel, Arm), Roll);
+	}
+	WheelMotion->Update(D, C, 4);
+}
+
 void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 {
 	const float Dt = F.Dt;
 	const float SpeedFrac = FMath::Clamp(FMath::Abs(F.FwdSpeed) / FMath::Max(TopSpeedCms, 1.f), 0.f, 1.f);
 	const float MaxSteerVis = FMath::Lerp(32.f, 10.f, SpeedFrac);
 
+	if (bOldStance)
+	{
+		UpdateStanceOld(F);
+	}
+
+	UpdateWheelMotion(F);
+	for (int32 i = 0; i < WheelSteerNodes.Num() && i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		float SteerDeg = 0.f;
+		if (W.bFront && !bWrecked)
+		{
+			SteerDeg = bDrifting ? FMath::Clamp(-SlipAngleDeg * 0.8f, -35.f, 35.f) : SteerSmoothed * MaxSteerVis;
+		}
+		W.SteerDeg = ApexWheelSteer(W.SteerDeg, SteerDeg, Dt);
+
+		W.SpinDeg = WheelMotion->GetAngleDeg(i);
+
+		// Wheel height and the shell's lift are set after physics, from the road under this frame's pose (UpdateStance).
+		if (USceneComponent* Steer = WheelSteerNodes[i])
+		{
+			Steer->SetRelativeLocationAndRotation(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.VisualZ), FRotator(0.f, W.SteerDeg, 0.f));
+		}
+		if (WheelSpinNodes.IsValidIndex(i) && WheelSpinNodes[i])
+		{
+			if (ActiveImport && !ActiveImport->WheelCamber[i].Equals(FQuat::Identity, 1.e-5f))
+			{
+				WheelSpinNodes[i]->SetRelativeRotation(ActiveImport->WheelCamber[i] * FRotator(-W.SpinDeg, 0.f, 0.f).Quaternion());
+			}
+			else
+			{
+				WheelSpinNodes[i]->SetRelativeRotation(FRotator(-W.SpinDeg, 0.f, 0.f));
+			}
+		}
+	}
+
+	// body lean from (smoothed) local acceleration: squat under power, dive under brakes, roll out of corners
+	if (LeanRoot)
+	{
+		const FVector WorldAccel = (F.Vel - PrevVelocity) / FMath::Max(Dt, 0.001f);
+		const FVector LocalAccel(FVector::DotProduct(WorldAccel, F.Fwd), FVector::DotProduct(WorldAccel, F.Right), 0.f);
+		SmoothedLocalAccel = FMath::VInterpTo(SmoothedLocalAccel, NumWheelsOnGround > 0 && !bWrecked ? LocalAccel : FVector::ZeroVector, Dt, 6.f);
+		const float Pitch = FMath::Clamp(SmoothedLocalAccel.X / ApexVeh::Gravity * 2.2f, MinLeanPitchDeg, MaxLeanPitchDeg);
+		const float Roll = FMath::Clamp(-SmoothedLocalAccel.Y / ApexVeh::Gravity * 2.6f, -MaxLeanRollDeg, MaxLeanRollDeg);
+		LeanPitchDeg = Pitch;
+		LeanRollDeg = Roll;
+		if (bOldStance)
+		{
+			LeanRoot->SetRelativeLocationAndRotation(FVector(0.f, 0.f, ActiveImport ? BodyLift : 0.f), FRotator(Pitch, 0.f, Roll));
+		}
+	}
+
+	if (ActiveImport)
+	{
+		UpdateImportedLights(F);
+	}
+
+	// tail lights brighten under braking
+	if (TaillightMID)
+	{
+		const float Level = (GetBrake() > 0.1f || IsHandbrakeOn()) ? 60.f : 16.f;
+		if (!FMath::IsNearlyEqual(Level, TaillightLevel))
+		{
+			TaillightLevel = Level;
+			TaillightMID->SetScalarParameterValue(ApexConst::ParamEmissive, Level);
+		}
+	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Stance: tyres on the road, shell on the tyres. Runs after physics.
+//
+// The wheels used to be placed in the pre-physics tick, clamped to the shell's arch travel. Two things went wrong at
+// speed: the pose was one physics frame old, and when the clamp was hit the TYRE gave way - it sank into the road under
+// load, and it hung above the road when the springs extended faster than the (slowly filtered) shell lift could follow.
+// Now the tyre always wins: each one is put where its lowest point touches the traced road plane, and the shell moves
+// to stay inside the modelled arch travel.
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateStanceOld(const FApexDriveFrame& F)
+{
+	const float Dt = F.Dt;
 	if (ActiveImport)
 	{
 		// Downforce (up to ~2.8 g with nitro) compresses the arcade springs far past the static sag; on a modelled
@@ -3139,83 +3304,206 @@ void AApexVehicle::UpdateVisuals(const FApexDriveFrame& F)
 			TargetZ = FMath::Clamp(TargetZ, ShellZ - ActiveImport->MaxDropCm, ShellZ + ActiveImport->MaxRaiseCm);
 		}
 		W.VisualZ = W.bGrounded ? TargetZ : FMath::FInterpTo(W.VisualZ, TargetZ, Dt, 12.f);
+	}
+}
 
-		float SteerDeg = 0.f;
-		if (W.bFront && !bWrecked)
+void AApexVehicle::UpdateStance(float DeltaSeconds)
+{
+	using namespace ApexVeh;
+	if (!Body || bPreviewMode || !bSpecApplied || WheelSteerNodes.Num() < 4)
+	{
+		return;
+	}
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.0005f, 1.f / 20.f);
+	const FTransform TM = Body->GetComponentTransform();
+	const FVector Up = TM.GetUnitAxis(EAxis::Z);
+	UWorld* World = GetWorld();
+
+	const float MaxRaise = ActiveImport ? ActiveImport->MaxRaiseCm * 0.92f : 8.f;
+	const float MaxDrop = ActiveImport ? ActiveImport->MaxDropCm : 10.f;
+	constexpr float ExtraReach = 4.f;      // the drawn wheel follows the road a little past the physical spring's droop
+	constexpr float Squash = 0.4f;         // tyre pressed into the road: a contact patch, not a tangent line
+	const float LowestS = -StaticCompression - ExtraReach;
+
+	float S[4] = { 0.f, 0.f, 0.f, 0.f };   // wheel centre height over its rest position, body-local
+	int32 NumOn = 0;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		const FVector A = TM.TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.AttachLocal.Z + 8.f));
+		const float RayLen = W.AttachLocal.Z + 8.f - (W.RestZ + LowestS - W.Radius) + 6.f;
+		FHitResult Hit;
+		bool bHit = World->LineTraceSingleByChannel(Hit, A, A - Up * RayLen, ECC_Visibility, TraceParams)
+			&& !Hit.bStartPenetrating
+			&& FVector::DotProduct(Hit.ImpactNormal, Up) > 0.3f
+			&& Hit.ImpactNormal.Z > 0.4f
+			&& !(Hit.GetActor() && (Hit.GetActor()->IsA<AApexVehicle>() || Hit.GetActor()->IsA<AApexTrafficCar>()));
+		if (bHit)
 		{
-			SteerDeg = bDrifting ? FMath::Clamp(-SlipAngleDeg * 0.8f, -35.f, 35.f) : SteerSmoothed * MaxSteerVis;
+			// Hub height at which the tyre's lowest point (a cylinder with rounded shoulders, tilted by camber and by the
+			// car's own pitch / roll against the road) meets the road plane.
+			const FVector N = Hit.ImpactNormal;
+			const FQuat Camber = ActiveImport ? ActiveImport->WheelCamber[i] : FQuat::Identity;
+			const FVector Axle = TM.TransformVectorNoScale(FRotator(0.f, W.SteerDeg, 0.f).RotateVector(Camber.RotateVector(FVector::RightVector)));
+			const float AN = FMath::Abs((float)FVector::DotProduct(Axle, N));
+			const float Support = W.Radius * FMath::Sqrt(FMath::Max(0.f, 1.f - AN * AN)) + 0.4f * TireWidth * AN;
+			const FVector Hub0 = TM.TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.RestZ));
+			S[i] = (Support - Squash - (float)FVector::DotProduct(Hub0 - Hit.ImpactPoint, N)) / (float)FVector::DotProduct(Up, N);
+			bHit = S[i] >= LowestS;
+			TyrePoint[i] = Hit.ImpactPoint;
+			TyreNormal[i] = N;
 		}
-		W.SteerDeg = FMath::FInterpTo(W.SteerDeg, SteerDeg, Dt, 14.f);
+		bTyreHit[i] = bHit;
+		NumOn += bHit ? 1 : 0;
+	}
+	if (bOldStance)
+	{
+		LogStance(true);
+		return;
+	}
 
-		float SpinRate = 0.f; // deg/s
-		if (W.bGrounded)
+	// Shell: follows the average wheel height (which cancels the arcade springs' downforce sag), sitting a little lower
+	// over the tyres with speed, and never outside the arch travel of a wheel that is on the road.
+	const FQuat LeanQ = FRotator(LeanPitchDeg, 0.f, LeanRollDeg).Quaternion();
+	if (NumOn > 0 && !bWrecked)
+	{
+		float Avg = 0.f, Lo = -1.0e6f, Hi = 1.0e6f;
+		for (int32 i = 0; i < 4; ++i)
 		{
-			SpinRate = FMath::RadiansToDegrees(F.FwdSpeed / W.Radius);
-			if (!W.bFront && bHandbrakeInput && !bDrifting && bInputEnabled) { SpinRate = 0.f; }
-			if (!W.bFront && bDrifting) { SpinRate *= 1.3f; }
+			if (!bTyreHit[i])
+			{
+				continue;
+			}
+			const float ArchZ = (float)LeanQ.RotateVector(FVector(Wheels[i].AttachLocal.X, Wheels[i].AttachLocal.Y, 0.f)).Z;
+			Avg += S[i];
+			Lo = FMath::Max(Lo, S[i] - ArchZ - MaxRaise);
+			Hi = FMath::Min(Hi, S[i] - ArchZ + MaxDrop);
+		}
+		Avg /= (float)NumOn;
+		const float SpeedFrac = FMath::Clamp(GetSpeedKmh() / FMath::Max(GetTopSpeedKmh(), 1.f), 0.f, 1.f);
+		const float Squat = ActiveImport ? 1.0f + 0.9f * SpeedFrac : 0.f;
+		BodyLift = FMath::FInterpTo(BodyLift, Avg - Squat, Dt, 7.f);
+		BodyLift = Lo > Hi ? 0.5f * (Lo + Hi) : FMath::Clamp(BodyLift, Lo, Hi);
+	}
+	else
+	{
+		BodyLift = FMath::FInterpTo(BodyLift, 0.f, Dt, 5.f);
+	}
+	if (LeanRoot)
+	{
+		LeanRoot->SetRelativeLocationAndRotation(FVector(0.f, 0.f, BodyLift), LeanQ);
+	}
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		FApexWheelState& W = Wheels[i];
+		if (bTyreHit[i])
+		{
+			W.VisualZ = W.RestZ + S[i];
 		}
 		else
 		{
-			const float FreeSpin = FMath::RadiansToDegrees((F.FwdSpeed + ThrottleInput * 1500.f) / W.Radius);
-			SpinRate = FreeSpin;
+			// In the air: the wheel drops to full droop under the shell.
+			W.VisualZ = FMath::FInterpTo(W.VisualZ, W.RestZ + BodyLift - MaxDrop, Dt, 14.f);
 		}
-		float SpinStep = SpinRate * Dt;
-		if (ActiveImport)
-		{
-			// Modelled spokes strobe backwards past ~half a spoke per frame; cap the visible step and let
-			// per-object motion blur smear the rim instead.
-			SpinStep = FMath::Clamp(SpinStep, -17.f, 17.f);
-		}
-		W.SpinDeg = FMath::Fmod(W.SpinDeg + SpinStep, 360.f);
-
 		if (USceneComponent* Steer = WheelSteerNodes[i])
 		{
 			Steer->SetRelativeLocationAndRotation(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.VisualZ), FRotator(0.f, W.SteerDeg, 0.f));
 		}
-		if (WheelSpinNodes.IsValidIndex(i) && WheelSpinNodes[i])
+	}
+	LogStance(false);
+}
+
+bool AApexVehicle::GetTyreGround(int32 i, FVector& OutPoint, FVector& OutNormal) const
+{
+	if (i < 0 || i >= 4)
+	{
+		return false;
+	}
+	OutPoint = TyrePoint[i];
+	OutNormal = TyreNormal[i];
+	return bTyreHit[i];
+}
+
+void AApexVehicle::LogStance(bool bOld)
+{
+	if (!ApexGroundLog::IsOn() || !ActiveImport || bWrecked || bGhosted)
+	{
+		return;
+	}
+	ApexGroundLog::FCarSample C;
+	C.Car = this;
+	C.Kind = bIsPlayer ? TEXT("player") : TEXT("ai");
+	C.bOldStance = bOld;
+	C.SpeedKmh = GetSpeedKmh();
+	C.bNitro = NitroTier != EApexNitroTier::Off;
+	C.bBraking = GetBrake() > 0.1f;
+	C.bLanding = GetWorld()->GetTimeSeconds() - LastLandingTime < 1.f;
+	C.bDrifting = bDrifting;
+	C.bGrounded = NumWheelsOnGround >= 3;
+	C.BodyLift = BodyLift;
+	const float MaxRaise = ActiveImport->MaxRaiseCm, MaxDrop = ActiveImport->MaxDropCm;
+	C.ShellClearance = 1.0e6f;
+	const FTransform Shell = LeanRoot->GetComponentTransform();
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float Arch = Wheels[i].VisualZ - Wheels[i].RestZ - BodyLift;
+		C.NumClampedHigh += Arch > MaxRaise - 0.02f;
+		C.NumClampedLow += Arch < -MaxDrop + 0.02f;
+		if (bTyreHit[i])
 		{
-			if (ActiveImport && !ActiveImport->WheelCamber[i].Equals(FQuat::Identity, 1.e-5f))
-			{
-				WheelSpinNodes[i]->SetRelativeRotation(ActiveImport->WheelCamber[i] * FRotator(-W.SpinDeg, 0.f, 0.f).Quaternion());
-			}
-			else
-			{
-				WheelSpinNodes[i]->SetRelativeRotation(FRotator(-W.SpinDeg, 0.f, 0.f));
-			}
+			const FVector Corner = Shell.TransformPosition(FVector((i < 2 ? 0.5f : -0.5f) * 0.94f * BodyLength, (i % 2 == 0 ? -0.5f : 0.5f) * 0.9f * BodyWidth, GroundZ + ActiveImport->GroundClearance));
+			C.ShellClearance = FMath::Min(C.ShellClearance, (float)FVector::DotProduct(Corner - TyrePoint[i], TyreNormal[i]));
 		}
 	}
-
-	// body lean from (smoothed) local acceleration: squat under power, dive under brakes, roll out of corners
-	if (LeanRoot)
+	for (int32 i = 0; i < 4 && i < TyreMeshes.Num(); ++i)
 	{
-		const FVector WorldAccel = (F.Vel - PrevVelocity) / FMath::Max(Dt, 0.001f);
-		const FVector LocalAccel(FVector::DotProduct(WorldAccel, F.Fwd), FVector::DotProduct(WorldAccel, F.Right), 0.f);
-		SmoothedLocalAccel = FMath::VInterpTo(SmoothedLocalAccel, NumWheelsOnGround > 0 && !bWrecked ? LocalAccel : FVector::ZeroVector, Dt, 6.f);
-		const float Pitch = FMath::Clamp(SmoothedLocalAccel.X / ApexVeh::Gravity * 2.2f, MinLeanPitchDeg, MaxLeanPitchDeg);
-		const float Roll = FMath::Clamp(-SmoothedLocalAccel.Y / ApexVeh::Gravity * 2.6f, -MaxLeanRollDeg, MaxLeanRollDeg);
-		if (ActiveImport)
+		ApexGroundLog::SampleWheel(C, i, TyreMeshes[i], bOld ? Wheels[i].bGrounded : (Wheels[i].bGrounded || bTyreHit[i]));
+	}
+	ApexGroundLog::SampleCar(C);
+	if (bIsPlayer)
+	{
+		ApexGroundLog::Flush(this, false);
+	}
+}
+
+void AApexVehicle::SettleOnGround()
+{
+	// The grid spawns cars 1.2 m up and lets them drop. While a level streams in, frames are long and the simulation
+	// step is capped, so the intro camera showed the whole grid hanging in the air for seconds. Stand on the road at once.
+	bSettled = true;
+	const FVector Up = GetActorUpVector();
+	const FVector From = GetActorLocation() + Up * 20.f;
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - Up * 400.f, ECC_Visibility, TraceParams) && !Hit.bStartPenetrating
+		&& Hit.ImpactNormal.Z > 0.5f && !(Hit.GetActor() && Hit.GetActor()->IsA<AApexVehicle>()))
+	{
+		// GroundZ is the road at 1 g; on the ground the constant extra stick sinks the springs a little further.
+		const float Sag = ApexVeh::StaticCompression * ApexVeh::GroundExtraDown / ApexVeh::Gravity;
+		const FRotator Rot = FRotationMatrix::MakeFromZX(Hit.ImpactNormal, GetActorForwardVector()).Rotator();
+		SetActorLocationAndRotation(Hit.ImpactPoint + Hit.ImpactNormal * (-GroundZ - Sag), Rot, false, nullptr, ETeleportType::TeleportPhysics);
+		if (Body->IsSimulatingPhysics())
 		{
-			LeanRoot->SetRelativeLocationAndRotation(FVector(0.f, 0.f, BodyLift), FRotator(Pitch, 0.f, Roll));
-		}
-		else
-		{
-			LeanRoot->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
+			Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+			Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
 		}
 	}
+}
 
-	if (ActiveImport)
+void AApexVehicle::SetNightReflections(float Amount)
+{
+	if (FMath::IsNearlyEqual(Amount, NightReflections))
 	{
-		UpdateImportedLights(F);
+		return;
 	}
-
-	// tail lights brighten under braking
-	if (TaillightMID)
+	NightReflections = Amount;
+	WheelMotion->SetNight(Amount);
+	static const FName ParamNightEnv(TEXT("NightEnv"));
+	for (const TPair<FName, TObjectPtr<UMaterialInstanceDynamic>>& Slot : SlotMIDs)
 	{
-		const float Level = (GetBrake() > 0.1f || IsHandbrakeOn()) ? 60.f : 16.f;
-		if (!FMath::IsNearlyEqual(Level, TaillightLevel))
+		if (Slot.Value)
 		{
-			TaillightLevel = Level;
-			TaillightMID->SetScalarParameterValue(ApexConst::ParamEmissive, Level);
+			Slot.Value->SetScalarParameterValue(ParamNightEnv, Amount);   // no-op on masters without it
 		}
 	}
 }
