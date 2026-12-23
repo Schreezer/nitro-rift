@@ -1,6 +1,8 @@
 #include "ApexVideo.h"
 #include "ApexTypes.h"
 #include "ApexUpscaler.h"
+#include "ApexEnvironment.h"
+#include "UObject/UObjectIterator.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/GameUserSettings.h"
@@ -130,6 +132,14 @@ void ApexVideo::SetQuality(int32 Level)
 	if (UApexVideoSubsystem* Sub = GSubsystem.Get())
 	{
 		Sub->Apply();
+	}
+	// Fast lighting or Lumen goes with the preset.
+	for (TObjectIterator<AApexEnvironment> It; It; ++It)
+	{
+		if (It->GetWorld() && It->GetWorld()->IsGameWorld())
+		{
+			It->ApplyLightingPath();
+		}
 	}
 }
 

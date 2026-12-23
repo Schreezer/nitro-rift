@@ -51,7 +51,7 @@ namespace ApexEnvLocal
 	 *  with, 9.9 without, same spot, 2992x1870), and side by side the picture hardly changes: the neon, the lamps and the
 	 *  emissive walls light the scene directly. The fast path is a stronger sky fill plus temporally filtered
 	 *  screen-space reflections for the wet road. (Unfiltered ones sprinkle coloured dots over it: keep r.SSR.Temporal.) */
-	TAutoConsoleVariable<int32> CVarFullGI(TEXT("apex.World.FullGI"), 1,
+	TAutoConsoleVariable<int32> CVarFullGI(TEXT("apex.World.FullGI"), -1,
 		TEXT("1: Lumen bounce and reflections. 0: fast lighting. -1: by quality preset (Lumen on Epic only)."));
 	TAutoConsoleVariable<float> CVarSkyScale(TEXT("apex.World.SkyScale"), 1.f, TEXT("Multiplies the sky light (lighting trials, 1 = as authored)."));
 	constexpr float FastSkyFill = 1.6f;
