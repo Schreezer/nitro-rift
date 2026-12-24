@@ -6,7 +6,8 @@
 // (UApexMusicSynth: an original synthwave score rendered by code, adaptive to menu / race phase / nitro, ducked under
 // big events) and the debug audio tap (-ApexAudioCapture / -ApexAudioMute / -ApexAudioLog, see ApexAudio below).
 //
-// There are no sound assets. The DSP cores (ApexDsp, FApexSfxVoiceCore, FApexMusicCore) are plain C++ between the
+// The synthesized sounds need no assets. Since the sample layer (ApexSampleAudio.h) they are the fallback for ApexSfx::Play
+// and the engine's own voice; apex.Audio.Samples 0 brings all of them back. The DSP cores (ApexDsp, FApexSfxVoiceCore, FApexMusicCore) are plain C++ between the
 // "@portable-begin/end" markers so they can also be rendered offline by a test harness; keep UObject / engine API out
 // of those blocks (FMath, FMemory and the integer typedefs are fine).
 #pragma once
@@ -51,7 +52,7 @@ enum class EApexSfx : uint8
 namespace ApexSfx
 {
 	/**
-	 * Play a one-shot procedural sound.
+	 * Play a one-shot sound: a recorded-style sample (UApexSampleSubsystem), or the synthesized one without it.
 	 * Location == ZeroVector plays it 2D (UI / player feedback, unaffected by pause); any other location
 	 * plays it spatialized in the world. Volume is linear (0..~2) and is multiplied by the master volume.
 	 */
@@ -76,12 +77,15 @@ namespace ApexSfx
  */
 namespace ApexAudio
 {
-	enum class EStem : uint8 { PlayerEngine, AIEngines, Sfx2D, Sfx3D, Music, Master, Num };
+	enum class EStem : uint8 { PlayerEngine, AIEngines, Sfx2D, Sfx3D, Music, SamplePlayer, SampleWorld, SampleCar, SamplePlaces, Master, Num };
 
 	NEONAPEX_API bool IsVerbose();
 	NEONAPEX_API bool IsMuted();
-	/** Audio thread: offer a rendered buffer to the capture tap (no-op unless capturing). Interleaved, 1 or 2 channels. */
-	NEONAPEX_API void CaptureSubmit(const void* Producer, EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 SampleRate, float ExtraGain = 1.f);
+	/** Audio thread: offer a rendered buffer to the capture tap (no-op unless capturing). Interleaved, 1 or 2 channels.
+	 *  Returns the capture frame its first sample went to, or -1. */
+	NEONAPEX_API int64 CaptureSubmit(const void* Producer, EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 SampleRate, float ExtraGain = 1.f);
+	/** Capture time of this moment in seconds, or -1 when not capturing (to line game events up with the recording). */
+	NEONAPEX_API double CaptureNow();
 	/** Audio thread: zero the buffer if -ApexAudioMute is on (and the master tap, which mutes the whole bus, is not running). Call after CaptureSubmit. */
 	NEONAPEX_API void ApplyMute(float* Buffer, int32 NumSamples);
 
@@ -464,6 +468,9 @@ public:
 private:
 	int32 SampleRateI = 48000;
 	FApexLimiterCore Limiter;
+	uint32 DipSeen = 0;            // see GResumeDip in ApexSfx.cpp
+	int32 DipFrame = -1;           // frames since the dip began, -1 none
+	float DipGain = 1.f;
 };
 
 UCLASS()
@@ -579,6 +586,7 @@ public:
 
 	/** Push the music down by Amount (0..1); the strongest request wins and releases over ~0.8 s. */
 	void Duck(float Amount);
+	float GetDuck() const { return DuckLevel; }
 
 	static constexpr int32 Max2DVoices = 6;
 	static constexpr int32 Max3DVoices = 8;
@@ -608,6 +616,7 @@ private:
 	float WorldTime = 0.f;
 	float CaptureStopAt = -1.f;
 	float CaptureStartAt = -1.f;
+	float VolumeAtPause = -1.f;    // master volume when the pause began, -1 while running
 	bool bRaceWorld = false;
 	bool bMusicFinished = false;
 	bool bBeganPlay = false;

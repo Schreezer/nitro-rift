@@ -79,6 +79,7 @@ struct FApexEngineTargets
 	float Scrape = 0.f;
 	float Gain = 0.f;
 	float Pitch = 1.f;
+	float JetMix = 1.f;    // level of the nitro jet layer alone (the sample layer turns it down when it plays its own)
 };
 
 /** One car's synth. Offline-renderable: Init, SetProfile, then Render blocks. */
@@ -130,6 +131,15 @@ public:
 	/** Current fake gear, 1..N (for HUD or debugging). */
 	UFUNCTION(BlueprintCallable, Category = "Apex|Engine")
 	int32 GetGear() const { return Gear + 1; }
+
+	/** Sample layer: how much of each synthesized layer to keep while a recorded loop plays in its place (1 = all of it).
+	 *  The engine itself is never touched. */
+	void SetSampleBlend(float Jet, float Squeal, float Road, float Scrape)
+	{
+		JetBlend = Jet; SquealBlend = Squeal; RoadBlend = Road; ScrapeBlend = Scrape;
+	}
+	/** Grinding along a wall or a car, 0..1 (rises with speed, holds for a moment between contacts). */
+	float GetScrapeLevel() const { return ScrapeLevel; }
 
 	/** Engine profile picked for a car (by id, else class / body style). */
 	static int32 PickProfile(FName CarId, EApexCarClass Class, EApexBodyStyle BodyStyle);
@@ -208,6 +218,10 @@ private:
 	float ScrapeLevel = 0.f;
 	float ScrapeHoldTimer = 0.f;
 	double LastBumpTime = 0.0;
+	float JetBlend = 1.f;
+	float SquealBlend = 1.f;
+	float RoadBlend = 1.f;
+	float ScrapeBlend = 1.f;
 	float LastRpm01 = 0.1f;
 	uint32 ShiftCount = 0;
 	uint32 PopCount = 0;
@@ -217,6 +231,7 @@ private:
 	std::atomic<float> AtRpm{ 0.1f };
 	std::atomic<float> AtLoad{ 0.f };
 	std::atomic<float> AtNitro{ 0.f };
+	std::atomic<float> AtJetMix{ 1.f };
 	std::atomic<float> AtPerfect{ 0.f };
 	std::atomic<float> AtShock{ 0.f };
 	std::atomic<float> AtSpool{ 0.f };

@@ -1,6 +1,7 @@
 #include "ApexSfx.h"
 #include "ApexGameInstance.h"
 #include "ApexRaceGameState.h"
+#include "ApexSampleAudio.h"
 #include "ApexTrackLayouts.h"
 #include "ApexVehicle.h"
 #include "ApexEngineAudioComponent.h"
@@ -1097,7 +1098,7 @@ namespace
 			bVerbose = FParse::Param(Cmd, TEXT("ApexAudioLog"));
 			FParse::Value(Cmd, TEXT("ApexAudioCapture="), CaptureSeconds);
 			FParse::Value(Cmd, TEXT("ApexAudioCaptureDelay="), CaptureDelay);
-			CaptureSeconds = FMath::Clamp(CaptureSeconds, 0.f, 180.f);
+			CaptureSeconds = FMath::Clamp(CaptureSeconds, 0.f, 300.f);
 			bMute = FParse::Param(Cmd, TEXT("ApexAudioMute")) || (CaptureSeconds > 0.f && !FParse::Param(Cmd, TEXT("ApexAudioAudible")));
 			bNoMusic = FParse::Param(Cmd, TEXT("ApexNoMusic"));
 			FParse::Value(Cmd, TEXT("ApexMusicVolume="), MusicVolume);
@@ -1125,6 +1126,10 @@ namespace
 		case ApexAudio::EStem::Sfx2D:        return TEXT("sfx2d");
 		case ApexAudio::EStem::Sfx3D:        return TEXT("sfx3d");
 		case ApexAudio::EStem::Music:        return TEXT("music");
+		case ApexAudio::EStem::SamplePlayer: return TEXT("sample_player");
+		case ApexAudio::EStem::SampleWorld:  return TEXT("sample_world");
+		case ApexAudio::EStem::SampleCar:    return TEXT("sample_car");
+		case ApexAudio::EStem::SamplePlaces: return TEXT("sample_places");
 		case ApexAudio::EStem::Master:       return TEXT("master");
 		default:                             return TEXT("unknown");
 		}
@@ -1159,22 +1164,35 @@ namespace
 			Producers.Reset();
 			StartTime = FPlatformTime::Seconds();
 			SampleRate = 0;
+			ClockFrame.store(-1);
 			bActive = true;
 			UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: capture start %.1fs -> %s"), Seconds, *Name);
 		}
 
 		bool IsActive() const { return bActive; }
 
-		void Submit(const void* Producer, ApexAudio::EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 InSampleRate, float Gain)
+		/** Capture frame of this moment on the audio clock (which stands still while the device is starved), or -1. */
+		int64 FrameNow() const
+		{
+			const int64 Frame = ClockFrame.load(std::memory_order_acquire);
+			if (!bActive || Frame < 0)
+			{
+				return -1;
+			}
+			const double Since = FPlatformTime::Seconds() - ClockTime.load(std::memory_order_relaxed);
+			return Frame + (int64)(FMath::Clamp(Since, 0.0, 0.05) * 48000.0);
+		}
+
+		int64 Submit(const void* Producer, ApexAudio::EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 InSampleRate, float Gain)
 		{
 			if (!bActive || NumFrames <= 0 || (int32)Stem >= (int32)ApexAudio::EStem::Num)
 			{
-				return;
+				return -1;
 			}
 			FScopeLock Lock(&Mutex);
 			if (!bActive)
 			{
-				return;
+				return -1;
 			}
 			if (SampleRate == 0)
 			{
@@ -1186,6 +1204,11 @@ namespace
 			{
 				const int64 Offset = (int64)((FPlatformTime::Seconds() - StartTime) * SampleRate);
 				Next = &Producers.Add(Producer, Offset);
+			}
+			// Engines and 3D voices stand still in a pause: put them back on the master's clock afterwards.
+			if (const int64 Clock = ClockFrame.load(std::memory_order_acquire); Stem != ApexAudio::EStem::Master && Clock >= 0 && *Next < Clock - 4800)
+			{
+				*Next = Clock;
 			}
 			TArray<float>& Out = Stems[(int32)Stem];
 			for (int32 i = 0; i < NumFrames; ++i)
@@ -1200,7 +1223,14 @@ namespace
 				Out[(int32)(Frame * 2)] += L;
 				Out[(int32)(Frame * 2 + 1)] += R;
 			}
+			const int64 First = *Next;
 			*Next += NumFrames;
+			if (Stem == ApexAudio::EStem::Master)
+			{
+				ClockTime.store(FPlatformTime::Seconds(), std::memory_order_relaxed);
+				ClockFrame.store(First, std::memory_order_release);
+			}
+			return First;
 		}
 
 		void StopAndWrite()
@@ -1277,6 +1307,8 @@ namespace
 		TMap<const void*, int64> Producers;
 		FString Name;
 		double StartTime = 0.0;
+		std::atomic<int64> ClockFrame{ -1 };    // first frame of the last master block, and when it was rendered
+		std::atomic<double> ClockTime{ 0.0 };
 		int64 MaxFrames = 0;
 		int32 SampleRate = 0;
 		std::atomic<bool> bActive{ false };
@@ -1287,6 +1319,10 @@ namespace
 {
 	/** True while the master bus effect is processing blocks in a muted run: it mutes the whole bus, so the voices must not mute themselves. */
 	std::atomic<bool> GMasterTapRunning{ false };
+	// The engines do not run while the game is paused, and wake with a few buffers and a gain from before the pause. When the
+	// volume was turned down in the pause menu, the bus holds them to the new level until they have caught up.
+	std::atomic<uint32> GResumeDipSeq{ 0 };
+	std::atomic<float> GResumeDip{ 1.f };
 	std::atomic<float> GMasterPeak{ 0.f };
 	std::atomic<float> GMasterGain{ 1.f };       // deepest limiter gain since the last stats line
 	std::atomic<uint32> GMasterOvers{ 0 };       // samples at or over full scale since the last stats line
@@ -1317,8 +1353,10 @@ ApexAudio::FCostScope::~FCostScope()
 void FApexMasterBus::Init(const FSoundEffectSubmixInitData& InInitData)
 {
 	SampleRateI = FMath::Max(FMath::RoundToInt(InInitData.SampleRate), 8000);
+	DipSeen = GResumeDipSeq.load(std::memory_order_acquire);
 	// A typical race peaks at -12 dBFS on the bus (the mixer keeps headroom): bring it up to about -4.
 	Limiter.Init((float)SampleRateI, 8.f, -1.5f);
+	FApexSampleMixer::Get().Claim(this);
 }
 
 void FApexMasterBus::OnProcessAudio(const FSoundEffectSubmixInputData& InData, FSoundEffectSubmixOutputData& OutData)
@@ -1326,6 +1364,24 @@ void FApexMasterBus::OnProcessAudio(const FSoundEffectSubmixInputData& InData, F
 	const int32 Num = FMath::Min(InData.AudioBuffer->Num(), OutData.AudioBuffer->Num());
 	float* Out = OutData.AudioBuffer->GetData();
 	FMemory::Memcpy(Out, InData.AudioBuffer->GetData(), sizeof(float) * Num);
+	FApexSampleMixer::Get().Render(this, Out, InData.NumFrames, InData.NumChannels, SampleRateI);
+	if (const uint32 Seq = GResumeDipSeq.load(std::memory_order_acquire); Seq != DipSeen)
+	{
+		DipSeen = Seq;
+		DipFrame = 0;
+		DipGain = GResumeDip.load(std::memory_order_relaxed);
+	}
+	if (DipFrame >= 0)
+	{
+		const int32 Hold = SampleRateI / 4;
+		const int32 Release = SampleRateI / 5;
+		for (int32 i = 0; i < InData.NumFrames; ++i, ++DipFrame)
+		{
+			const float G = FMath::Lerp(DipGain, 1.f, FMath::Clamp((float)(DipFrame - Hold) / Release, 0.f, 1.f));
+			for (int32 c = 0; c < InData.NumChannels; ++c) { Out[i * InData.NumChannels + c] *= G; }
+		}
+		DipFrame = DipFrame >= Hold + Release ? -1 : DipFrame;
+	}
 	const uint64 Start = FPlatformTime::Cycles64();
 	Limiter.Process(Out, InData.NumFrames, InData.NumChannels);
 	if (!Flags().bVerbose && !Flags().bMute)
@@ -1363,13 +1419,16 @@ bool ApexAudio::IsMuted()
 	return Flags().bMute;
 }
 
-void ApexAudio::CaptureSubmit(const void* Producer, EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 SampleRate, float ExtraGain)
+int64 ApexAudio::CaptureSubmit(const void* Producer, EStem Stem, const float* Buffer, int32 NumFrames, int32 NumChannels, int32 SampleRate, float ExtraGain)
 {
 	FApexCaptureTap& Tap = FApexCaptureTap::Get();
-	if (Tap.IsActive())
-	{
-		Tap.Submit(Producer, Stem, Buffer, NumFrames, FMath::Max(NumChannels, 1), SampleRate, ExtraGain);
-	}
+	return Tap.IsActive() ? Tap.Submit(Producer, Stem, Buffer, NumFrames, FMath::Max(NumChannels, 1), SampleRate, ExtraGain) : -1;
+}
+
+double ApexAudio::CaptureNow()
+{
+	const int64 Frame = FApexCaptureTap::Get().FrameNow();
+	return Frame < 0 ? -1.0 : Frame / 48000.0;
 }
 
 void ApexAudio::ApplyMute(float* Buffer, int32 NumSamples)
@@ -1684,6 +1743,9 @@ void UApexSfxSubsystem::Deinitialize()
 	Music = nullptr;
 	if (MasterBus)
 	{
+		// The sample layer plays through this bus: let it fade out first (at most 80 ms, a map load follows).
+		FApexSampleMixer::Get().StopAll();
+		FApexSampleMixer::Get().WaitSilent(0.08f);
 		GMasterTapRunning.store(false, std::memory_order_relaxed);
 		if (UWorld* World = GetWorld())
 		{
@@ -1849,6 +1911,23 @@ void UApexSfxSubsystem::Tick(float DeltaTime)
 	const float RealDt = FMath::Clamp((float)FApp::GetDeltaTime(), 0.f, 0.25f);
 	WorldTime += RealDt;
 	UpdateMusic(RealDt);
+	if (const UApexGameInstance* GI = UApexGameInstance::Get(GetWorld()))
+	{
+		const float Volume = GI->GetMasterVolume();
+		if (UGameplayStatics::IsGamePaused(GetWorld()))
+		{
+			VolumeAtPause = VolumeAtPause < 0.f ? Volume : VolumeAtPause;
+		}
+		else if (VolumeAtPause >= 0.f)
+		{
+			if (Volume < VolumeAtPause - 0.01f)
+			{
+				GResumeDip.store(Volume / VolumeAtPause, std::memory_order_relaxed);
+				GResumeDipSeq.fetch_add(1, std::memory_order_release);
+			}
+			VolumeAtPause = -1.f;
+		}
+	}
 
 	if (CaptureStartAt >= 0.f && WorldTime >= CaptureStartAt)
 	{
@@ -1895,8 +1974,12 @@ void UApexSfxSubsystem::LogStats()
 		WorldTime, Busy2D, Voices2D.Num(), PeakBusy2D, Busy3D, Voices3D.Num(), PeakBusy3D, SfxPlayed, SfxStolen, SfxCulled, DuckLevel,
 		IsValid(Music) ? Music->GetBar() : -1, IsValid(Music) ? Music->GetLayerMask() : 0u);
 	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: engines %s"), *UApexEngineAudioComponent::DescribeVoices(GetWorld()));
+	double SampleAudioMs = 0.0;
+	const double SampleMs = FApexSampleMixer::Get().TakeCostMs(SampleAudioMs);
+	UApexSampleSubsystem* Samples = GetWorld() ? GetWorld()->GetSubsystem<UApexSampleSubsystem>() : nullptr;
+	UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: samples %s, mixer %.2f ms for %.0f ms of audio"), Samples ? *Samples->Describe() : TEXT("-"), SampleMs, SampleAudioMs);
 	FString Costs;
-	double Total = 0.0;
+	double Total = SampleMs;
 	for (int32 s = 0; s < (int32)ApexAudio::EStem::Num; ++s)
 	{
 		const double Ms = FPlatformTime::ToMilliseconds64(GStemCost[s].Cycles.exchange(0));
@@ -1988,6 +2071,15 @@ void UApexSfxSubsystem::PlaySfx(EApexSfx Type, const FVector& Location, float Vo
 	const int32 Index = (int32)Type;
 	if (Index < 0 || Index >= (int32)EApexSfx::MAX)
 	{
+		return;
+	}
+	if (UApexSampleSubsystem* Samples = GetWorld() ? GetWorld()->GetSubsystem<UApexSampleSubsystem>() : nullptr; Samples && Samples->TryPlay(Type, Location, Volume, bSpatial))
+	{
+		if (Type == EApexSfx::CountGo && IsValid(Music))
+		{
+			Music->RequestJump(0);
+			LastPhase = (uint8)EApexRacePhase::Racing;
+		}
 		return;
 	}
 	const double Now = FPlatformTime::Seconds();

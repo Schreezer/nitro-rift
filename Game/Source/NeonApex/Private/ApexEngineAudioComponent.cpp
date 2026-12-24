@@ -248,6 +248,7 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 			S.Scrape += KFast * (Tg.Scrape - S.Scrape);
 			S.Gain += KGain * (Tg.Gain - S.Gain);
 			S.Pitch += KPitch * (Tg.Pitch - S.Pitch);
+			S.JetMix += KSlow * (Tg.JetMix - S.JetMix);
 			ShiftEnv *= ShiftDecay;
 			BovEnv *= BovDecay;
 			PopEnv *= PopDecay;
@@ -371,6 +372,7 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 				Scrape = (ScrSvf.BandPass(Noise) * 1.1f * (0.4f + 0.6f * GrindEnv) + Metal * 0.06f * (0.3f + 0.7f * GrindEnv)) * S.Scrape * 0.7f;
 			}
 
+			Nit *= S.JetMix;
 			const float Mix = EngOut + Whine + Hiss + Super + Bov + Pop + Nit + Squeal + Road + Wind + Scrape;
 			OutDc += 0.0008f * (Mix - OutDc);   // ~6 Hz DC blocker (saturation of asymmetric pulses makes DC)
 			Out[Index] = SoftClip((Mix - OutDc) * S.Gain * 0.9f);
@@ -896,13 +898,14 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 	AtRpm.store(FMath::Clamp(RpmTarget, 0.03f, 1.05f), std::memory_order_relaxed);
 	AtLoad.store(bWrecked ? 0.f : Load, std::memory_order_relaxed);
 	AtNitro.store(NitroTarget, std::memory_order_relaxed);
+	AtJetMix.store(JetBlend, std::memory_order_relaxed);
 	AtPerfect.store(!bWrecked && Tier == EApexNitroTier::Perfect ? 1.f : 0.f, std::memory_order_relaxed);
 	AtShock.store(!bWrecked && Tier == EApexNitroTier::Shockwave ? 1.f : 0.f, std::memory_order_relaxed);
 	AtSpool.store(Spool, std::memory_order_relaxed);
-	AtSkid.store(FMath::Clamp(SkidTarget, 0.f, 1.f), std::memory_order_relaxed);
+	AtSkid.store(FMath::Clamp(SkidTarget, 0.f, 1.f) * SquealBlend, std::memory_order_relaxed);
 	AtWind.store(WindTarget, std::memory_order_relaxed);
-	AtRoad.store(RoadTarget, std::memory_order_relaxed);
-	AtScrape.store(FMath::Clamp(ScrapeLevel, 0.f, 1.f), std::memory_order_relaxed);
+	AtRoad.store(RoadTarget * RoadBlend, std::memory_order_relaxed);
+	AtScrape.store(FMath::Clamp(ScrapeLevel, 0.f, 1.f) * ScrapeBlend, std::memory_order_relaxed);
 	AtGain.store(FMath::Max(GainTarget, 0.f), std::memory_order_relaxed);
 	AtPitch.store(PitchTarget, std::memory_order_relaxed);
 	AtCaptureGain.store(CaptureGain, std::memory_order_relaxed);
@@ -935,6 +938,7 @@ int32 UApexEngineAudioComponent::OnGenerateAudio(float* OutAudio, int32 NumSampl
 	Tg.Rpm01 = AtRpm.load(std::memory_order_relaxed);
 	Tg.Load = AtLoad.load(std::memory_order_relaxed);
 	Tg.Nitro = AtNitro.load(std::memory_order_relaxed);
+	Tg.JetMix = AtJetMix.load(std::memory_order_relaxed);
 	Tg.Perfect = AtPerfect.load(std::memory_order_relaxed);
 	Tg.Shock = AtShock.load(std::memory_order_relaxed);
 	Tg.Spool = AtSpool.load(std::memory_order_relaxed);

@@ -1,0 +1,854 @@
+NITRO RIFT listening files
+
+60 s each, 48 kHz stereo, cut from the game master after the limiter: what the speakers would get.
+"on" = new recorded samples (apex.Audio.Samples 1). "off" = old synthesised sounds (apex.Audio.Samples 0).
+Engines and music are synthesised in both.
+Nobody has listened to these yet. All times are seconds from the start of the file and come from the game logs.
+
+PART 1. RACES (use these first; the log clock and the audio clock agree within 0.1 s, so nothing was skipped)
+The game drives itself. On and off are two separate races cut at the same race time, so the cars do not do the same things.
+
+harbor_race_samples_on_60s.wav   (race time 57 to 117 s after GO)
+    1.9  NitroLoop_Normal       (loop starts)
+    1.9  NitroIgnite_Normal     level 0.15, 20 m away
+    2.4  NitroEnd               level 0.27, 19 m away
+    3.1  NitroLoop_Shockwave    (loop starts)
+    5.7  RoadDry                (loop starts)
+    5.7  AmbHarborTunnel        (loop starts)
+    6.3  NitroLoop_Normal       (loop starts)
+    6.3  NitroIgnite_Normal     level 0.10, 30 m away
+    6.6  PassBy_02              level 0.24, 19 m away
+    7.1  NearMiss_03            level 0.74
+    7.2  NearMiss_03            level 0.35
+    7.5  NitroLoop_Shockwave    (loop starts)
+    7.5  NitroIgnite_Shockwave  level 0.99
+    7.5  ShockwaveBlast_01      level 0.84
+    7.7  NitroEnd               level 0.65
+    8.1  NitroLoop_Normal       (loop starts)
+    8.1  NitroIgnite_Normal     level 0.86
+   10.3  NitroLoop_Normal       (loop starts)
+   11.3  PassBy_01              level 0.52, 13 m away
+   13.2  PassBy_02              level 0.24, 25 m away
+   14.6  PassBy_03              level 0.35, 20 m away
+   14.8  RoadWet                (loop starts)
+   14.8  AmbHarborCity          (loop starts)
+   16.1  CrashHeavy_03          level 0.17, 47 m away
+   19.8  NitroReady             level 0.50
+   19.8  Takedown_02            level 1.32
+   26.9  NearMiss_01            level 0.17
+   28.0  NearMiss_03            level 0.37
+   29.3  PassBy_03              level 0.39, 11 m away
+   31.7  NitroLoop_Shockwave    (loop starts)
+   31.7  NitroIgnite_Shockwave  level 1.09
+   31.7  ShockwaveBlast_02      level 0.79
+   32.8  NitroEnd               level 0.66
+   33.9  PassBy_02              level 0.34, 11 m away
+   34.2  PassBy_01              level 0.52, 14 m away
+   34.5  NearMiss_03            level 0.32
+   34.6  NitroLoop_Normal       (loop starts)
+   34.6  NitroIgnite_Normal     level 0.86
+   36.4  Land_04                level 0.12, 32 m away
+   37.1  NitroLoop_Normal       (loop starts)
+   38.4  LapDone                level 0.60
+   39.5  PassBy_03              level 0.30, 24 m away
+   42.4  PassBy_01              level 0.54, 13 m away
+   43.4  CrashHeavy_01          level 0.20, 35 m away
+   43.5  PassBy_03              level 0.34, 18 m away
+   45.2  PassBy_02              level 0.23, 20 m away
+   45.5  Takedown_01            level 1.20
+   47.8  PassBy_01              level 0.38, 7 m away
+   49.2  CrashHeavy_02          level 0.16, 46 m away
+   50.4  NitroLoop_Normal       (loop starts)
+   50.4  CrashHeavy_01          level 0.17, 42 m away
+   50.5  NearMiss_02            level 0.39
+   50.5  NitroReady             level 0.50
+   50.9  NearMiss_02            level 0.37
+   50.9  NitroLoop_Shockwave    (loop starts)
+   50.9  NitroIgnite_Shockwave  level 0.89
+   50.9  ShockwaveBlast_02      level 0.72
+   51.5  AirRush                (loop starts)
+   53.1  NitroLoop_Normal       (loop starts)
+   53.6  NitroEnd               level 0.61
+   54.1  NitroLoop_Normal       (loop starts)
+   54.6  NitroLoop_Normal       (loop starts)
+   54.6  NitroIgnite_Normal     level 0.87
+   54.9  RoadWet                (loop starts)
+   54.9  Land_03                level 0.96
+   54.9  NearMiss_03            level 0.31
+   54.9  NitroEnd               level 0.64
+   58.2  CrashHeavy_03          level 0.14, 57 m away
+   58.9  AirRush                (loop starts)
+
+harbor_race_samples_off_60s.wav   (race time 57 to 117 s after GO)
+    1.7  Shockwave              level 1.00, 57 m away
+    1.7  Takedown               level 1.00, 57 m away
+    2.0  Whoosh                 level 0.35
+    2.5  Crash                  level 0.35, 44 m away
+    2.6  NitroStart             level 0.80
+    3.0  Land                   level 0.73, 35 m away
+    3.7  Crash                  level 0.38, 22 m away
+    4.4  Whoosh                 level 0.70, 6 m away
+    4.7  NitroStart             level 0.80
+    6.8  NitroStart             level 0.60, 35 m away
+    7.4  NearMiss               level 0.90
+    7.6  NitroStart             level 0.60, 37 m away
+    8.9  NitroStart             level 0.80
+    9.1  Crash                  level 1.00, 46 m away
+    9.1  Takedown               level 1.00, 46 m away
+    9.1  NitroStart             level 0.60, 45 m away
+    9.5  NearMiss               level 0.90
+    9.9  PerfectNitro           level 0.90
+   10.8  PerfectNitro           level 0.90
+   10.9  NitroStart             level 0.60, 40 m away
+   11.8  PerfectNitro           level 0.90
+   14.2  Crash                  level 1.00, 40 m away
+   14.2  Takedown               level 1.00, 40 m away
+   20.1  Crash                  level 0.47, 41 m away
+   20.1  Takedown               level 1.00, 37 m away
+   21.2  Crash                  level 0.76, 32 m away
+   21.9  Crash                  level 1.00, 23 m away
+   22.6  Whoosh                 level 0.70, 6 m away
+   23.4  Bump                   level 0.35, 42 m away
+   24.2  Bump                   level 0.35, 54 m away
+   25.2  Bump                   level 0.61, 49 m away
+   30.0  NitroStart             level 0.60, 37 m away
+   30.5  NitroStart             level 0.80
+   31.1  Shockwave              level 1.00, 28 m away
+   31.3  PerfectNitro           level 0.60, 53 m away
+   31.4  NitroStart             level 0.80
+   31.9  Shockwave              level 1.00, 54 m away
+   33.0  NitroStart             level 0.60, 31 m away
+   34.9  PerfectNitro           level 0.60, 53 m away
+   38.5  Whoosh                 level 0.50, 42 m away
+   39.0  NearMiss               level 0.90
+   41.0  Whoosh                 level 0.80
+   41.3  NearMiss               level 0.90
+   41.5  Crash                  level 1.00, 16 m away
+   41.5  Takedown               level 1.00, 16 m away
+   44.4  Whoosh                 level 0.35
+   46.6  Crash                  level 0.35, 34 m away
+   46.9  NearMiss               level 0.90
+   47.4  Shockwave              level 1.00, 25 m away
+   47.4  Crash                  level 0.90, 33 m away
+   47.4  Takedown               level 1.00, 25 m away
+   47.6  Crash                  level 1.00, 44 m away
+   47.6  Takedown               level 1.00, 44 m away
+   47.6  NitroStart             level 0.60, 44 m away
+   47.8  Whoosh                 level 0.50, 49 m away
+   48.0  Crash                  level 1.00, 16 m away
+   48.0  Takedown               level 1.00, 16 m away
+   48.6  Whoosh                 level 0.50, 41 m away
+   48.7  Whoosh                 level 0.80
+   49.2  Whoosh                 level 0.80
+   49.2  NitroStart             level 0.80
+   49.2  Whoosh                 level 0.50, 27 m away
+   49.7  Whoosh                 level 0.50, 32 m away
+   50.0  Shockwave              level 1.00, 35 m away
+   53.2  Whoosh                 level 0.70
+   53.2  Land                   level 1.00
+   53.9  Land                   level 1.00, 15 m away
+   54.8  Shockwave              level 1.00, 21 m away
+   59.7  Crash                  level 1.00
+   59.7  Takedown               level 1.00
+
+canyon_race_samples_on_60s.wav   (race time 18 to 78 s after GO)
+    0.6  PassBy_01              level 0.48, 9 m away
+    0.7  NearMiss_02            level 0.68
+    0.8  CrashHeavy_02          level 0.88, 9 m away
+    1.4  CrashHeavy_04          level 0.36, 21 m away
+    1.4  NearMiss_01            level 0.19
+    1.6  NitroReady             level 0.50
+    1.6  Takedown_03            level 1.37
+    2.1  AirRush                (loop starts)
+    2.2  Land_02                level 0.18, 15 m away
+    2.3  Land_04                level 0.38
+    2.8  Land_02                level 0.10, 22 m away
+    4.0  AirRush                (loop starts)
+    6.3  Land_01                level 0.18, 32 m away
+    6.5  RoadDry                (loop starts)
+    6.5  NitroLoop_Shockwave    (loop starts)
+    6.5  Land_03                level 0.81
+    6.5  NearMiss_03            level 0.37
+    6.5  NitroIgnite_Shockwave  level 0.98
+    6.5  ShockwaveBlast_01      level 0.75
+    7.0  Land_01                level 0.17, 33 m away
+    7.1  NitroLoop_Shockwave    (loop starts)
+    7.1  NitroIgnite_Shockwave  level 1.09
+    7.1  ShockwaveBlast_02      level 0.86
+    7.2  NitroReady             level 0.50
+    8.2  NearMiss_01            level 0.17
+   14.7  NearMiss_01            level 0.16
+   17.6  Bump_03                level 0.28, 27 m away
+   19.5  NearMiss_03            level 0.34
+   21.6  PassBy_03              level 0.36, 13 m away
+   24.4  PassBy_02              level 0.28, 10 m away
+   24.7  NearMiss_01            level 0.64
+   27.6  PassBy_01              level 0.30, 5 m away
+   30.3  Bump_02                level 0.58
+   30.6  PassBy_02              level 0.25, 5 m away
+   30.7  Bump_04                level 0.44
+   33.3  PassBy_04              level 0.50, 12 m away
+   33.4  NitroLoop_Normal       (loop starts)
+   34.2  NitroLoop_Normal       (loop starts)
+   35.0  NitroEnd               level 0.20, 25 m away
+   35.1  NitroLoop_Shockwave    (loop starts)
+   35.1  NitroIgnite_Shockwave  level 1.09
+   35.1  ShockwaveBlast_01      level 0.72
+   35.9  PassBy_02              level 0.25, 16 m away
+   36.1  Takedown_02            level 1.32
+   36.3  NearMiss_01            level 0.17
+   39.0  NitroLoop_Normal       (loop starts)
+   39.0  NitroIgnite_Shockwave  level 0.13, 27 m away
+   39.0  ShockwaveBlast_02      level 0.11, 27 m away
+   39.6  NitroEnd               level 0.21, 22 m away
+   39.7  NitroLoop_Shockwave    (loop starts)
+   39.7  NitroIgnite_Shockwave  level 0.96
+   39.7  ShockwaveBlast_01      level 0.73
+   41.6  AmbSolarFarm           (loop starts)
+   48.5  NitroLoop_Shockwave    (loop starts)
+   48.5  NitroIgnite_Shockwave  level 0.99
+   48.5  ShockwaveBlast_02      level 0.84
+   48.7  NitroLoop_Normal       (loop starts)
+   49.2  NitroEnd               level 0.58
+   49.3  PassBy_02              level 0.31, 13 m away
+   50.2  NearMiss_03            level 0.33
+   50.3  PassBy_01              level 0.54, 12 m away
+   50.5  PassBy_02              level 0.22, 22 m away
+   50.8  NitroLoop_Normal       (loop starts)
+   50.8  NitroIgnite_Normal     level 0.91
+   50.8  Takedown_01            level 1.22
+   51.1  NitroEnd               level 0.60
+   51.7  NitroLoop_Perfect      (loop starts)
+   51.7  NitroIgnite_Perfect    level 0.85
+   52.1  NitroEnd               level 0.53
+   52.6  PassBy_04              level 0.53, 12 m away
+   52.7  NitroLoop_Perfect      (loop starts)
+   52.7  NitroIgnite_Perfect    level 0.85
+   52.9  AirRush                (loop starts)
+   53.0  Land_02                level 0.31, 11 m away
+   53.1  Land_04                level 0.35
+   54.3  NitroLoop_Normal       (loop starts)
+   54.3  NitroIgnite_Normal     level 0.80
+   54.8  AirRush                (loop starts)
+   55.3  NearMiss_03            level 0.39
+   57.5  Land_03                level 0.17, 38 m away
+   57.5  NitroLoop_Normal       (loop starts)
+   57.9  NitroLoop_Normal       (loop starts)
+   57.9  Land_01                level 0.67, 10 m away
+   57.9  NitroIgnite_Normal     level 0.25, 10 m away
+   58.0  NitroEnd               level 0.44, 11 m away
+   58.2  RoadDry                (loop starts)
+   58.2  Land_03                level 1.06
+   58.2  NearMiss_03            level 0.37
+   58.2  NitroEnd               level 0.63
+   58.8  Land_01                level 0.12, 42 m away
+
+canyon_race_samples_off_60s.wav   (race time 18 to 78 s after GO)
+    0.0  NitroStart             level 0.80
+    1.7  Land                   level 0.48, 55 m away
+    2.1  Land                   level 0.47, 31 m away
+    2.5  Land                   level 0.47
+    6.4  Land                   level 1.00, 44 m away
+    6.7  Whoosh                 level 0.70
+    6.7  Land                   level 1.00
+   11.7  Whoosh                 level 0.35
+   15.4  Shockwave              level 1.00
+   16.4  Whoosh                 level 0.70, 6 m away
+   17.0  Bump                   level 0.60, 22 m away
+   17.4  Crash                  level 1.00, 33 m away
+   17.4  Takedown               level 1.00, 33 m away
+   17.7  Whoosh                 level 0.70, 6 m away
+   17.8  Crash                  level 1.00
+   17.8  Takedown               level 1.00
+   18.7  Whoosh                 level 0.70, 6 m away
+   20.3  Whoosh                 level 0.70, 6 m away
+   27.6  NearMiss               level 0.90
+   29.5  Whoosh                 level 0.70, 6 m away
+   29.5  Crash                  level 0.43, 21 m away
+   29.6  Bump                   level 0.36, 18 m away
+   30.3  Shockwave              level 1.00
+   35.6  Whoosh                 level 0.35
+   45.4  NearMiss               level 0.90
+   46.1  Land                   level 0.49, 38 m away
+   46.5  Land                   level 0.48
+   51.2  Land                   level 1.00, 54 m away
+   51.5  Whoosh                 level 0.70
+   51.5  Land                   level 1.00
+   56.4  Crash                  level 1.00, 56 m away
+   56.4  Takedown               level 1.00, 56 m away
+   59.0  NitroStart             level 0.60, 38 m away
+
+
+PART 2. SCRIPTED DRIVES (same places and speeds in on and off, so each part starts at the same moment)
+Single hits inside a part can still differ, because cars are free to move.
+CAUTION: canyon_script_samples_off was recorded while the Mac was overloaded; about 0.6 s is missing in total, in small skips between 11 and 44 s. Its recording ended early, so the last 1.7 s (from 58.3 s) are silent. The other three script files have no skips.
+
+harbor: what the script does
+    3.4  GO: full throttle from the grid among the rivals
+    6.0  nitro on, normal tier (0.8 s)
+    6.8  nitro off
+    7.3  nitro on again, timed press (perfect tier)
+    8.9  light throttle, no nitro
+   10.3  big jump, hard landing about 5.4 s later
+   15.8  235 km/h past four traffic cars
+   20.0  rams a traffic car from behind at 190 km/h
+   22.4  into a slower car at 95 km/h
+   24.4  handbrake turn at 130 km/h
+   24.9  slide on wet road, ends in a wall
+   26.9  nearly standing
+   27.6  170 km/h along the wall
+   30.6  barrel-roll ramp at 185 km/h
+   34.6  docks
+   37.6  235 km/h in the tunnel
+   45.1  210 km/h
+   46.1  wrecked
+   50.1  back on the road
+   53.1  full brakes from 200 km/h
+   56.1  full throttle again
+   58.1  full throttle to the end
+
+harbor_script_samples_on_60s.wav
+    0.4  CountBeep              level 0.80
+    1.3  CountBeep              level 0.80
+    2.4  CountBeep              level 0.80
+    3.3  RoadWet                (loop starts)
+    3.3  CountGo                level 0.92
+    3.3  NitroIgnite_Perfect    level 0.96
+    3.8  CrashMedium_01         level 0.77
+    3.9  Bump_01                level 0.48
+    4.1  NearMiss_03            level 0.39
+    5.8  NearMiss_03            level 0.33
+    5.9  NitroLoop_Normal       (loop starts)
+    5.9  NitroIgnite_Normal     level 0.96
+    6.7  NitroEnd               level 0.59
+    7.1  NearMiss_01            level 0.19
+    7.2  NitroLoop_Perfect      (loop starts)
+    7.2  NitroIgnite_Perfect    level 0.93
+    7.3  Bump_02                level 0.58
+    7.4  NearMiss_03            level 0.37
+    8.2  NitroEnd               level 0.66
+   10.6  NearMiss_03            level 0.35
+   11.1  NearMiss_02            level 0.41
+   11.5  NearMiss_02            level 0.37
+   12.2  AirRush                (loop starts)
+   15.6  RoadWet                (loop starts)
+   15.6  Land_01                level 0.93
+   15.6  NearMiss_03            level 0.34
+   15.7  AmbHarborTunnel        (loop starts)
+   15.7  RoadDry                (loop starts)
+   17.9  PassBy_03              level 0.34, 18 m away
+   18.8  PassBy_02              level 0.23, 26 m away
+   20.6  PassBy_02              level 0.22, 24 m away
+   20.9  Takedown_03            level 1.20
+   23.0  NitroReady             level 0.50
+   23.0  Takedown_01            level 1.19
+   24.3  AmbHarborCity          (loop starts)
+   24.3  RoadWet                (loop starts)
+   25.1  CrashHeavy_02          level 0.89
+   26.3  UIConfirm              level 0.26
+   26.5  Bump_01                level 0.61
+   27.5  AmbHarborTunnel        (loop starts)
+   27.5  RoadDry                (loop starts)
+   27.9  NearMiss_03            level 0.38
+   28.6  Bump_02                level 0.68
+   28.7  CrashMedium_04         level 0.79
+   28.9  CrashHeavy_04          level 0.81, 9 m away
+   30.5  AmbHarborCity          (loop starts)
+   30.5  AmbHarborDocks         (loop starts)
+   30.5  RoadWet                (loop starts)
+   31.9  Bump_01                level 0.65
+   32.6  AirRush                (loop starts)
+   32.6  BarrelRoll             level 0.83
+   34.2  BarrelRoll             level 0.87
+   34.5  RoadWet                (loop starts)
+   34.5  Land_03                level 0.90
+   34.5  NitroLoop_Normal       (loop starts)
+   34.6  NitroLoop_Normal       (loop starts)
+   34.6  NitroIgnite_Shockwave  level 0.44, 13 m away
+   34.6  ShockwaveBlast_01      level 0.32, 13 m away
+   35.1  NitroEnd               level 0.16, 32 m away
+   35.1  CrashHeavy_01          level 0.92
+   35.2  RoadWet                (loop starts)
+   35.2  Land_04                level 0.34
+   35.4  Bump_02                level 0.57
+   37.9  NearMiss_03            level 0.32
+   39.4  RoadDry                (loop starts)
+   39.4  AmbHarborTunnel        (loop starts)
+   46.0  CrashHeavy_02          level 0.99
+   48.2  NearMiss_03            level 0.29
+   48.3  RoadDry                (loop starts)
+   53.4  AmbHarborCity          (loop starts)
+   53.4  RoadWet                (loop starts)
+
+harbor_script_samples_off_60s.wav
+    0.4  CountBeep              level 1.00
+    1.4  CountBeep              level 1.00
+    2.4  CountBeep              level 1.00
+    3.4  CountGo                level 1.00
+    3.4  Whoosh                 level 0.50, 36 m away
+    3.4  PerfectNitro           level 1.00
+    4.0  Crash                  level 0.53, 11 m away
+    4.1  Whoosh                 level 0.70, 6 m away
+    4.5  Bump                   level 0.76, 13 m away
+    6.0  NitroStart             level 0.80
+    6.3  Whoosh                 level 0.70, 6 m away
+    7.2  Whoosh                 level 0.35
+    7.3  PerfectNitro           level 0.90
+    8.4  Whoosh                 level 0.50, 20 m away
+    8.5  Whoosh                 level 0.70, 6 m away
+    8.8  Whoosh                 level 0.50, 16 m away
+    9.1  Whoosh                 level 0.50, 31 m away
+   10.6  Whoosh                 level 0.70, 6 m away
+   11.2  Whoosh                 level 0.80
+   11.2  Crash                  level 1.00
+   11.2  Takedown               level 1.00
+   11.5  Whoosh                 level 0.80
+   15.6  Whoosh                 level 0.70
+   15.6  Land                   level 1.00
+   21.0  Crash                  level 1.00
+   21.0  Takedown               level 1.00
+   23.1  Crash                  level 0.57
+   23.1  Takedown               level 1.00
+   25.1  Crash                  level 1.00
+   25.3  Bump                   level 0.73
+   26.3  UIConfirm              level 0.44
+   27.9  Whoosh                 level 0.70, 6 m away
+   28.6  Bump                   level 0.63
+   32.0  Bump                   level 0.59
+   34.6  Land                   level 1.00
+   35.6  Crash                  level 0.79
+   35.7  Bump                   level 0.46
+   37.9  Whoosh                 level 0.70, 6 m away
+   46.1  Crash                  level 1.00
+   48.5  Whoosh                 level 0.60
+
+canyon: what the script does
+    3.4  GO: full throttle from the grid among the rivals
+    6.0  nitro on, normal tier (0.8 s)
+    6.8  nitro off
+    7.3  nitro on again, timed press (perfect tier)
+    8.9  light throttle, no nitro
+   10.3  big jump, hard landing about 5.4 s later
+   15.8  235 km/h past four traffic cars
+   20.0  rams a traffic car from behind at 190 km/h
+   22.4  into a slower car at 95 km/h
+   24.4  handbrake turn at 130 km/h
+   24.9  slide on dry road and gravel, ends in a wall
+   26.9  nearly standing
+   27.6  170 km/h along the wall
+   30.6  barrel-roll ramp at 185 km/h
+   34.6  jump through the billboard at 265 km/h
+   39.1  150 km/h beside the solar tower
+   42.6  210 km/h
+   43.6  wrecked
+   47.6  back on the road
+   50.6  full brakes from 200 km/h
+   53.6  full throttle again
+   55.6  full throttle to the end
+
+canyon_script_samples_on_60s.wav
+    0.4  CountBeep              level 0.80
+    1.4  CountBeep              level 0.80
+    2.4  CountBeep              level 0.80
+    3.4  RoadDry                (loop starts)
+    3.4  CountGo                level 0.92
+    3.4  NearMiss_02            level 0.43
+    3.4  NitroIgnite_Perfect    level 0.96
+    3.8  CrashHeavy_04          level 0.88
+    4.2  NearMiss_03            level 0.33
+    6.0  NitroLoop_Normal       (loop starts)
+    6.0  NitroIgnite_Normal     level 0.85
+    6.8  NitroEnd               level 0.57
+    7.3  NitroLoop_Perfect      (loop starts)
+    7.3  NitroIgnite_Perfect    level 0.98
+    7.6  NearMiss_01            level 0.17
+    7.9  PassBy_03              level 0.30, 5 m away
+    8.0  NitroEnd               level 0.57
+    8.1  NearMiss_03            level 0.37
+    8.5  NitroLoop_Normal       (loop starts)
+    8.5  NearMiss_02            level 0.44
+    8.5  NitroIgnite_Normal     level 0.84
+    8.6  PassBy_04              level 0.35, 8 m away
+    8.8  NearMiss_01            level 0.27, 7 m away
+    8.9  NitroEnd               level 0.65
+    9.2  NearMiss_03            level 0.31
+    9.5  Gravel                 (loop starts)
+   10.0  Bump_02                level 0.65
+   10.3  AmbSolarFarm           (loop starts)
+   10.5  PassBy_04              level 0.48, 10 m away
+   10.6  NearMiss_03            level 0.32
+   11.0  AirRush                (loop starts)
+   11.2  Land_02                level 0.39
+   12.4  AirRush                (loop starts)
+   15.7  RoadDry                (loop starts)
+   15.7  Land_03                level 1.08
+   15.7  NearMiss_03            level 0.37
+   18.0  PassBy_01              level 0.54, 12 m away
+   19.2  PassBy_01              level 0.54, 12 m away
+   21.0  PassBy_04              level 0.48, 11 m away
+   21.0  Takedown_03            level 1.26
+   23.0  Takedown_01            level 1.11
+   25.1  Gravel                 (loop starts)
+   25.1  CrashHeavy_02          level 0.94
+   25.3  Bump_01                level 0.72
+   26.4  UIConfirm              level 0.26
+   27.6  RoadDry                (loop starts)
+   28.6  Gravel                 (loop starts)
+   29.0  Bump_03                level 0.79
+   30.9  NearMiss_03            level 0.37
+   32.7  AirRush                (loop starts)
+   32.8  BarrelRoll             level 0.86
+   34.6  RoadDry                (loop starts)
+   34.6  Land_01                level 0.99
+   37.0  AirRush                (loop starts)
+   37.1  PropSmash_03           level 0.67
+   37.2  NitroReady             level 0.50
+   39.1  AmbSolarFarm           (loop starts)
+   39.1  RoadDry                (loop starts)
+   39.1  AmbCrowd               (loop starts)
+   39.1  Land_03                level 0.96
+   42.9  NearMiss_03            level 0.36
+   43.6  CrashHeavy_03          level 0.93
+   46.0  NearMiss_03            level 0.29
+   46.1  RoadDry                (loop starts)
+
+canyon_script_samples_off_60s.wav
+    0.4  CountBeep              level 1.00
+    1.4  CountBeep              level 1.00
+    2.4  CountBeep              level 1.00
+    3.4  CountGo                level 1.00
+    3.4  Whoosh                 level 0.50, 42 m away
+    3.4  PerfectNitro           level 1.00
+    3.8  Crash                  level 0.71, 11 m away
+    4.1  Whoosh                 level 0.70, 6 m away
+    6.0  NitroStart             level 0.80
+    7.0  Whoosh                 level 0.50, 59 m away
+    7.1  Whoosh                 level 0.35
+    7.3  PerfectNitro           level 0.90
+    7.4  Whoosh                 level 0.50, 42 m away
+    7.9  Whoosh                 level 0.50, 25 m away
+    8.1  Whoosh                 level 0.50, 11 m away
+    8.1  Whoosh                 level 0.80
+    8.1  NitroStart             level 0.80
+    8.7  Bump                   level 0.44, 8 m away
+    9.4  Whoosh                 level 0.70, 6 m away
+    9.7  Bump                   level 0.71
+   10.0  Whoosh                 level 0.50, 24 m away
+   10.7  Whoosh                 level 0.70, 9 m away
+   11.9  Land                   level 0.58
+   15.8  Land                   level 1.00
+   21.0  Crash                  level 1.00
+   21.0  Takedown               level 1.00
+   23.0  Crash                  level 0.58
+   23.0  Takedown               level 1.00
+   25.5  Crash                  level 1.00
+   25.6  Bump                   level 0.70
+   26.7  UIConfirm              level 0.44
+   29.0  Bump                   level 0.91
+   30.9  Whoosh                 level 0.70, 6 m away
+   34.8  Land                   level 0.80
+   37.4  Crash                  level 1.20, 6 m away
+   39.3  Land                   level 1.00
+   43.2  Whoosh                 level 0.70, 8 m away
+   43.8  Crash                  level 1.00
+   46.2  Whoosh                 level 0.60
+
+PART 3. RACES AFTER THE REVIEW (24 Dec, afternoon). These replace the two "on" race files of part 1: rivals' nitro sounds now
+travel with the car, so the cars around you are 3 to 4 dB louder than in part 1. Everything else is as before. Not listened to either.
+
+harbor_race_samples_on_reviewed_60s.wav   (race time 35 to 95 s after GO)
+    0.7  PassBy_03              level 0.34, 11 m away
+    0.7  Takedown_01            level 1.37
+    1.3  NitroLoop_Normal       (loop starts)
+    1.3  NitroIgnite_Shockwave  level 0.26, 18 m away
+    1.3  ShockwaveBlast_01      level 0.24, 18 m away
+    1.8  NitroEnd               level 0.36, 15 m away
+    2.0  PassBy_01              level 0.44, 12 m away
+    2.2  CrashHeavy_02          level 0.63, 10 m away
+    2.6  Takedown_03            level 1.19
+    3.9  CrashMedium_02         level 0.71, 9 m away
+    4.3  CrashMedium_01         level 0.12, 49 m away
+    4.5  CrashHeavy_04          level 0.75, 2 m away
+    5.1  NearMiss_01            level 0.17
+    6.0  NitroLoop_Normal       (loop starts)
+    6.0  NitroIgnite_Normal     level 0.30, 10 m away
+    6.0  NitroLoop_Normal       (loop starts)
+    6.0  NitroIgnite_Normal     level 0.81
+    6.2  WheelspinDry           (loop starts)
+    6.2  NitroEnd               level 0.57, 9 m away
+    6.8  NitroIgnite_Perfect    level 0.38, 8 m away
+    7.0  NitroIgnite_Shockwave  level 0.05, 60 m away
+    7.0  ShockwaveBlast_02      level 0.04, 60 m away
+    7.1  NitroEnd               level 0.67, 7 m away
+    7.5  AirRush                (loop starts)
+    8.7  RoadWet                (loop starts)
+    8.7  WheelspinDry           (loop starts)
+    8.7  Land_02                level 0.49
+    8.7  NearMiss_03            level 0.35
+    8.7  NitroEnd               level 0.59
+    8.8  ScrapeMetal            (loop starts)
+    8.8  ScrapeMetal            (loop starts)
+   11.3  NearMiss_01            level 0.16
+   14.9  ScrapeMetal            (loop starts)
+   14.9  ScrapeMetal            (loop starts)
+   14.9  Bump_01                level 0.62
+   16.2  ScrapeMetal            (loop starts)
+   16.2  ScrapeMetal            (loop starts)
+   16.2  Bump_04                level 0.65
+   18.6  ScrapeMetal            (loop starts)
+   18.6  ScrapeMetal            (loop starts)
+   18.6  Bump_02                level 0.48
+   18.6  NearMiss_03            level 0.39
+   19.0  NearMiss_03            level 0.61
+   19.1  CrashHeavy_01          level 1.00, 4 m away
+   19.1  NitroIgnite_Shockwave  level 0.77, 4 m away
+   19.1  NitroLoop_Normal       (loop starts)
+   19.1  ShockwaveBlast_01      level 0.65, 4 m away
+   19.1  PassBy_02              level 0.25, 23 m away
+   19.3  AirRush                (loop starts)
+   19.4  PassBy_01              level 0.44, 8 m away
+   19.6  NearMiss_03            level 0.38
+   19.8  RoadWet                (loop starts)
+   19.8  WheelspinDry           (loop starts)
+   19.8  Land_04                level 0.43
+   19.8  ScrapeMetal            (loop starts)
+   19.8  CrashMedium_02         level 0.54, 6 m away
+   20.1  CrashHeavy_02          level 0.79, 7 m away
+   20.2  ScrapeMetal            (loop starts)
+   20.3  CrashMedium_04         level 0.67
+   20.6  Bump_03                level 0.43
+   21.1  Bump_01                level 0.48
+   21.3  CrashHeavy_03          level 0.37, 25 m away
+   21.3  NitroEnd               level 0.20, 26 m away
+   21.5  Bump_02                level 0.50
+   21.6  ScrapeMetal            (loop starts)
+   21.6  CrashMedium_01         level 0.20, 36 m away
+   22.0  Bump_01                level 0.46
+   22.2  CrashMedium_03         level 0.13, 54 m away
+   22.9  NitroLoop_Normal       (loop starts)
+   23.0  NitroIgnite_Normal     level 0.91
+   23.1  WheelspinDry           (loop starts)
+   23.3  CrashMedium_04         level 0.06, 75 m away
+   23.3  PassBy_02              level 0.26, 22 m away
+   23.4  NitroEnd               level 0.59
+   23.5  NitroLoop_Normal       (loop starts)
+   23.5  NitroIgnite_Normal     level 0.07, 34 m away
+   25.0  NitroLoop_Normal       (loop starts)
+   25.0  NitroIgnite_Normal     level 0.94
+   25.5  PassBy_04              level 0.54, 13 m away
+   25.9  NitroLoop_Normal       (loop starts)
+   25.9  NitroIgnite_Normal     level 0.94
+   25.9  PassBy_02              level 0.23, 28 m away
+   26.1  RoadDry                (loop starts)
+   26.1  AmbHarborTunnel        (loop starts)
+   26.1  NitroEnd               level 0.64
+   26.2  PassBy_03              level 0.33, 20 m away
+   26.5  NearMiss_01            level 0.70
+   26.7  NitroLoop_Perfect      (loop starts)
+   26.7  NitroIgnite_Perfect    level 0.95
+   26.8  WheelspinDry           (loop starts)
+   27.2  CrashHeavy_02          level 0.17, 38 m away
+   27.2  NitroLoop_Normal       (loop starts)
+   27.2  NitroIgnite_Normal     level 0.07, 38 m away
+   27.4  NitroEnd               level 0.58
+   27.8  CrashHeavy_03          level 0.02, 94 m away
+   28.4  PassBy_01              level 0.53, 12 m away
+   28.5  NitroLoop_Normal       (loop starts)
+   28.5  NearMiss_03            level 0.65
+   28.5  NitroIgnite_Normal     level 0.95
+   29.4  NitroLoop_Normal       (loop starts)
+   29.4  CrashHeavy_02          level 0.16, 45 m away
+   29.4  NitroIgnite_Normal     level 0.05, 45 m away
+   30.3  CrashMedium_01         level 0.08, 62 m away
+   31.3  NitroEnd               level 0.56
+   33.6  RoadWet                (loop starts)
+   33.7  AmbHarborCity          (loop starts)
+   34.0  NearMiss_01            level 0.18
+   34.8  PassBy_02              level 0.23, 23 m away
+   35.1  Takedown_01            level 1.29
+   35.9  CrashHeavy_04          level 0.69, 9 m away
+   37.1  AirRush                (loop starts)
+   37.7  CrashMedium_01         level 0.09, 54 m away
+   38.1  NearMiss_01            level 0.17
+   39.3  CrashMedium_03         level 0.09, 69 m away
+   43.8  ScrapeMetal            (loop starts)
+   43.8  Takedown_02            level 1.31
+   44.7  CrashHeavy_03          level 0.92, 12 m away
+   45.1  NearMiss_03            level 0.35
+   46.3  ScrapeMetal            (loop starts)
+   46.3  ScrapeMetal            (loop starts)
+   46.3  Bump_03                level 0.50
+   47.6  ScrapeMetal            (loop starts)
+   47.6  ScrapeMetal            (loop starts)
+   48.3  NitroReady             level 0.50
+   48.7  ScrapeMetal            (loop starts)
+   48.7  ScrapeMetal            (loop starts)
+   48.7  Bump_02                level 0.43
+   49.0  NearMiss_01            level 0.17
+   50.7  PassBy_04              level 0.31, 5 m away
+   51.2  NitroLoop_Normal       (loop starts)
+   51.2  NitroIgnite_Normal     level 0.09, 29 m away
+   51.4  NitroEnd               level 0.15, 29 m away
+   51.8  NitroLoop_Normal       (loop starts)
+   51.8  NitroIgnite_Normal     level 0.38, 8 m away
+   52.3  NearMiss_01            level 0.19
+   52.3  NitroLoop_Shockwave    (loop starts)
+   52.3  NitroEnd               level 0.64, 6 m away
+   52.3  NitroIgnite_Shockwave  level 0.93
+   52.3  ShockwaveBlast_02      level 0.72
+   52.4  WheelspinDry           (loop starts)
+   52.7  NitroLoop_Normal       (loop starts)
+   52.7  NitroIgnite_Normal     level 0.08, 34 m away
+   52.8  CrashMedium_01         level 0.17, 37 m away
+   52.8  NitroEnd               level 0.59
+   53.0  NitroLoop_Normal       (loop starts)
+   53.0  NitroIgnite_Normal     level 0.80
+   53.1  NitroEnd               level 0.11, 34 m away
+   53.2  NitroLoop_Normal       (loop starts)
+   53.2  NitroIgnite_Normal     level 0.15, 16 m away
+   53.4  NitroEnd               level 0.20, 18 m away
+   54.4  NitroLoop_Normal       (loop starts)
+   54.4  NitroIgnite_Normal     level 0.07, 38 m away
+   55.0  NitroLoop_Normal       (loop starts)
+   55.0  NitroIgnite_Normal     level 0.06, 40 m away
+   55.1  NitroLoop_Normal       (loop starts)
+   55.1  NitroIgnite_Shockwave  level 0.17, 23 m away
+   55.1  ShockwaveBlast_01      level 0.13, 23 m away
+   55.2  NitroLoop_Normal       (loop starts)
+   55.2  NitroIgnite_Normal     level 0.80
+   55.3  WheelspinDry           (loop starts)
+   55.3  NitroEnd               level 0.17, 21 m away
+   55.5  NitroEnd               level 0.61
+   55.7  NitroLoop_Normal       (loop starts)
+   55.7  NitroIgnite_Normal     level 0.07, 42 m away
+   56.1  NitroLoop_Perfect      (loop starts)
+   56.1  NitroIgnite_Perfect    level 0.94
+   56.2  WheelspinDry           (loop starts)
+   56.2  NitroLoop_Normal       (loop starts)
+   56.2  NitroIgnite_Normal     level 0.13, 18 m away
+   56.4  NitroEnd               level 0.22, 18 m away
+   57.0  NitroLoop_Normal       (loop starts)
+   57.0  NitroIgnite_Perfect    level 0.05, 48 m away
+   57.6  NitroEnd               level 0.58
+   57.7  NitroLoop_Normal       (loop starts)
+   57.8  NitroIgnite_Normal     level 0.05, 48 m away
+   58.2  FinishLose             level 0.90
+   58.5  NitroLoop_Normal       (loop starts)
+   58.5  NitroEnd               level 0.15, 28 m away
+   58.5  NitroIgnite_Shockwave  level 0.14, 28 m away
+   58.5  ShockwaveBlast_02      level 0.12, 28 m away
+   58.8  NitroLoop_Normal       (loop starts)
+   58.8  NitroIgnite_Normal     level 0.05, 45 m away
+   59.5  NitroIgnite_Shockwave  level 0.17, 22 m away
+   59.5  ShockwaveBlast_01      level 0.16, 22 m away
+   59.5  NitroLoop_Normal       (loop starts)
+   59.5  NearMiss_01            level 0.09, 21 m away
+   59.8  NitroLoop_Normal       (loop starts)
+   59.8  NitroIgnite_Normal     level 0.92
+   60.0  NitroEnd               level 0.47, 11 m away
+
+canyon_race_samples_on_reviewed_60s.wav   (race time 35 to 95 s after GO)
+    0.1  PassBy_01              level 0.53, 13 m away
+    0.9  NearMiss_01            level 0.16
+    2.8  PassBy_02              level 0.24, 17 m away
+    3.3  NearMiss_03            level 0.68
+    3.6  CrashMedium_01         level 0.03, 86 m away
+    5.2  CrashHeavy_02          level 0.55, 14 m away
+    5.3  CrashHeavy_04          level 0.61, 12 m away
+    5.6  ScrapeMetal            (loop starts)
+    5.6  NitroReady             level 0.50
+    5.6  Takedown_03            level 1.27
+    5.9  Gravel                 (loop starts)
+    6.8  CrashMedium_04         level 0.11, 50 m away
+    7.0  NearMiss_03            level 0.38
+    7.2  PassBy_02              level 0.30, 7 m away
+    7.4  CrashHeavy_04          level 1.00, 5 m away
+    8.2  PassBy_04              level 0.51, 10 m away
+    8.5  PassBy_03              level 0.35, 18 m away
+    9.1  CrashHeavy_01          level 0.13, 57 m away
+    9.6  CrashHeavy_02          level 0.02, 94 m away
+   10.7  CrashMedium_02         level 0.12, 53 m away
+   10.8  PassBy_01              level 0.49, 11 m away
+   11.1  CrashMedium_01         level 0.06, 77 m away
+   12.0  NitroLoop_Normal       (loop starts)
+   12.1  NitroIgnite_Shockwave  level 0.08, 54 m away
+   12.1  ShockwaveBlast_02      level 0.06, 54 m away
+   12.2  NitroIgnite_Shockwave  level 0.03, 70 m away
+   12.2  ShockwaveBlast_01      level 0.02, 70 m away
+   13.0  NearMiss_01            level 0.16
+   13.0  CrashMedium_02         level 0.03, 85 m away
+   14.1  NitroLoop_Shockwave    (loop starts)
+   14.1  NitroIgnite_Shockwave  level 1.07
+   14.1  ShockwaveBlast_02      level 0.77
+   14.2  WheelspinDry           (loop starts)
+   14.4  NitroLoop_Normal       (loop starts)
+   14.4  NitroIgnite_Shockwave  level 0.27, 18 m away
+   14.4  ShockwaveBlast_01      level 0.21, 18 m away
+   16.0  NearMiss_03            level 0.37
+   16.3  NitroEnd               level 0.59
+   16.6  NitroEnd               level 0.49, 4 m away
+   17.3  ScrapeMetal            (loop starts)
+   17.3  ScrapeMetal            (loop starts)
+   17.3  Bump_04                level 0.46
+   18.3  ScrapeMetal            (loop starts)
+   18.3  ScrapeMetal            (loop starts)
+   19.5  NearMiss_03            level 0.34
+   19.6  AmbSolarFarm           (loop starts)
+   20.7  CrashHeavy_01          level 0.03, 91 m away
+   23.4  CrashHeavy_01          level 0.12, 58 m away
+   23.6  PassBy_04              level 0.52, 12 m away
+   23.7  CrashHeavy_03          level 0.91, 8 m away
+   25.5  PassBy_04              level 0.50, 12 m away
+   25.7  NitroLoop_Normal       (loop starts)
+   25.7  NitroIgnite_Normal     level 0.23, 11 m away
+   25.9  CrashMedium_03         level 0.13, 47 m away
+   26.2  PassBy_01              level 0.36, 7 m away
+   26.3  NitroEnd               level 0.49, 6 m away
+   27.0  CrashMedium_04         level 0.75
+   27.0  NearMiss_01            level 0.16
+   27.6  CrashHeavy_04          level 0.26, 29 m away
+   29.0  CrashMedium_02         level 0.11, 54 m away
+   29.4  NitroIgnite_Shockwave  level 0.05, 61 m away
+   29.4  ShockwaveBlast_02      level 0.04, 61 m away
+   29.6  PassBy_04              level 0.49, 13 m away
+   29.8  NearMiss_03            level 0.38
+   31.5  AirRush                (loop starts)
+   31.7  WheelspinDry           (loop starts)
+   31.7  Land_02                level 0.37
+   33.4  AirRush                (loop starts)
+   36.7  RoadDry                (loop starts)
+   36.7  WheelspinDry           (loop starts)
+   36.7  Land_03                level 1.10
+   36.7  NearMiss_03            level 0.38
+   37.8  Land_01                level 0.18, 36 m away
+   38.0  NitroIgnite_Normal     level 0.00, 80 m away
+   42.9  CrashMedium_03         level 0.07, 76 m away
+   44.1  CrashHeavy_03          level 0.82, 8 m away
+   44.3  PassBy_01              level 0.54, 15 m away
+   44.8  PassBy_04              level 0.50, 16 m away
+   45.4  CrashMedium_01         level 0.09, 62 m away
+   46.9  CrashHeavy_01          level 0.74, 9 m away
+   50.4  NitroIgnite_Normal     level 0.02, 70 m away
+   51.5  NitroIgnite_Normal     level 0.02, 68 m away
+   54.4  PassBy_01              level 0.53, 13 m away
+   54.5  ScrapeMetal            (loop starts)
+   54.5  Takedown_01            level 1.36
+   55.1  CrashHeavy_04          level 0.08, 76 m away
+   55.6  PassBy_03              level 0.38, 10 m away
+   56.1  CrashHeavy_01          level 0.76, 13 m away
+   56.2  PassBy_01              level 0.48, 14 m away
+   56.2  CrashHeavy_04          level 1.04, 10 m away
+   56.8  PassBy_02              level 0.23, 21 m away
+   56.8  CrashMedium_03         level 0.07, 78 m away
+   57.1  Takedown_03            level 1.19
+   58.0  CrashHeavy_04          level 0.72, 13 m away
+   58.1  PassBy_03              level 0.36, 15 m away
+   58.3  CrashMedium_02         level 0.05, 81 m away
+   58.8  PassBy_04              level 0.47, 14 m away
+   59.1  ScrapeMetal            (loop starts)
+   59.1  ScrapeMetal            (loop starts)
+   59.2  CrashHeavy_02          level 0.74, 9 m away
+   59.5  CrashMedium_02         level 0.05, 82 m away
+
+NOTE: the harbor file of part 3 was recorded before one later change: a rival's nitro-end puff is now about 4 dB quieter than heard there.
+The canyon file has every change.
