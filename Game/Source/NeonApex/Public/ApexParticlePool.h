@@ -28,6 +28,7 @@ enum class EApexParticleAlign : uint8
 	Tumble,     // Rotation * spin around SpinAxis
 	Velocity,   // +X follows the velocity direction (sparks, streaks)
 	Fixed,      // Rotation as spawned (rings, skid marks)
+	Camera,     // flat card (Plane mesh) turned to the lens, rolled by SpinDegPerSec * age + RollRad (smoke)
 };
 
 /** Everything needed to spawn one particle. Plain struct: fill the fields you care about. */
@@ -49,6 +50,8 @@ struct FApexParticleSpawn
 	FQuat Rotation = FQuat::Identity;
 	FVector SpinAxis = FVector::UpVector;
 	float SpinDegPerSec = 0.f;
+	float RollRad = 0.f;                      // Camera align: roll at birth
+	int32 Variant = 0;                        // Camera align: atlas row
 	float FadeIn = 0.05f;                     // fraction of life
 	float FadeOut = 0.3f;                     // fraction of life
 };
@@ -72,6 +75,8 @@ struct FApexParticle
 	float GroundZ = -1.0e9f;
 	float Bounce = 0.f;
 	float SpinRad = 0.f;
+	float RollRad = 0.f;
+	int32 Variant = 0;
 	float FadeIn = 0.05f;
 	float FadeOut = 0.3f;
 	EApexParticleAlign Align = EApexParticleAlign::Tumble;
@@ -88,15 +93,19 @@ public:
 	 * Create the ISM on Owner and pre-allocate Capacity instances.
 	 * @param bMaterialReadsCustomData  true if Material uses per-instance custom data 0..3 for colour/opacity
 	 *                                  (fades become opacity fades); false = fades shrink the particle.
+	 * @param NumCustomFloats          4 (R, G, B, opacity), or 6 for smoke cards (+ atlas row and life, roll)
 	 * Returns false if no mesh is available (the pool then silently ignores Spawn calls).
 	 */
-	bool Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Capacity, bool bMaterialReadsCustomData, FName DebugName);
+	bool Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Capacity, bool bMaterialReadsCustomData, FName DebugName, int32 NumCustomFloats = 4);
 
 	/** Spawn one particle (recycles the oldest-ish slot when full). Returns the slot index or INDEX_NONE. */
 	int32 Spawn(const FApexParticleSpawn& Params);
 
 	/** Simulate and write instance transforms. ParkLocation: where dead instances are parked (owner location). */
 	void Tick(float DeltaTime, const FVector& ParkLocation);
+
+	/** Lens position and up axis for Camera-aligned particles; set it before Tick. */
+	void SetView(const FVector& Eye, const FVector& Up) { ViewEye = Eye; ViewUp = Up; }
 
 	/** Kill every particle immediately (instances parked on the next Tick). */
 	void Clear();
@@ -109,6 +118,7 @@ public:
 
 	/** Set any scalar parameter on the pool's MID (no-op for non-MID materials). */
 	void SetMaterialScalar(FName Param, float Value);
+	UMaterialInstanceDynamic* GetMID() const { return MID; }
 
 	int32 GetNumAlive() const { return NumAlive; }
 	int32 GetCapacity() const { return Particles.Num(); }
@@ -129,4 +139,7 @@ private:
 	bool bNeedsFlush = false;        // something died / was cleared: park it next tick
 	bool bVisible = false;
 	bool bOpacityFromCustomData = false;
+	int32 CustomFloats = 4;
+	FVector ViewEye = FVector::ZeroVector;
+	FVector ViewUp = FVector::UpVector;
 };

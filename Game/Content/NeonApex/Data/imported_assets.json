@@ -1708,7 +1708,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -1754,7 +1755,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -1800,7 +1802,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -1846,7 +1849,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -1892,7 +1896,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -1938,7 +1943,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -1984,7 +1990,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -2030,7 +2037,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -2076,7 +2084,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -2122,7 +2131,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -2766,7 +2776,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [],
@@ -2809,7 +2820,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [],
@@ -2852,7 +2864,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [],
@@ -2895,7 +2908,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [],
@@ -2938,7 +2952,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [],
@@ -2981,7 +2996,8 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock"
+          "M_Canyon_Rock",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [],
@@ -3061,7 +3077,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3107,7 +3124,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3153,7 +3171,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3199,7 +3218,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3245,7 +3265,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3291,7 +3312,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3337,7 +3359,8 @@
         ],
         "material_slots": [
           "M_Canyon_Rock",
-          "M_Canyon_Sand"
+          "M_Canyon_Sand",
+          "M_Canyon_Rock_Far"
         ],
         "nanite": false,
         "sockets": [
@@ -3424,6 +3447,1194 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/roadside/meshes/SM_Canyon_MileMarker_37.SM_Canyon_MileMarker_37",
       "source": "environment/canyon/roadside/meshes/SM_Canyon_MileMarker_37.fbx"
+    },
+    "SM_Canyon_Outpost_Billboard": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintCream",
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 1552
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Billboard",
+        "asset": "SM_Canyon_Outpost_Billboard",
+        "collision (UCX count, drivable?)": "5 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_Canyon_Signs, M_Canyon_PaintCream, M_SteelGalv",
+        "notes": "building: weathered 12 x 3.75 m billboard (invented QUILL MESA DINER ad: sunset pictogram, coffee cup, arrow, peeled paper), timber poles + knee braces + stringers, steel catwalk with grating, 3 gooseneck lamps (emissive bulbs).",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "12.20 \u00d7 3.14 \u00d7 8.03",
+        "tris LOD0/1/2/3": "1552 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Billboard.SM_Canyon_Outpost_Billboard",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Billboard.fbx"
+    },
+    "SM_Canyon_Outpost_CattleGuard": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintCream",
+          "M_SteelGalv",
+          "M_Canyon_Signs"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 710
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_CattleGuard",
+        "asset": "SM_Canyon_Outpost_CattleGuard",
+        "collision (UCX count, drivable?)": "3 UCX: flat drive-over slab DRIVABLE + 2 wing blockers",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_RustMetal, M_Canyon_PaintCream, M_SteelGalv, M_Canyon_Signs",
+        "notes": "prop: flush steel-pipe cattle guard across the whole road (15.6 m along Y, 2.4 m along X) in a concrete frame, pit to z -0.46 m, cream pipe wing panels + cattle warning sign (pictogram); drivable.",
+        "pivot": "road surface centre: z 0 = road top, pit to z -0.46 (flush insert)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.88 \u00d7 16.32 \u00d7 2.56",
+        "tris LOD0/1/2/3": "710 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_CattleGuard.SM_Canyon_Outpost_CattleGuard",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_CattleGuard.fbx"
+    },
+    "SM_Canyon_Outpost_Crate": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 372
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Crate",
+        "asset": "SM_Canyon_Outpost_Crate",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered",
+        "notes": "prop: 1 m slatted timber crate with braced face.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "1.00 \u00d7 1.02 \u00d7 0.85",
+        "tris LOD0/1/2/3": "372 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Crate.SM_Canyon_Outpost_Crate",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Crate.fbx"
+    },
+    "SM_Canyon_Outpost_CrateStack": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 1236
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_CrateStack",
+        "asset": "SM_Canyon_Outpost_CrateStack",
+        "collision (UCX count, drivable?)": "2 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered",
+        "notes": "prop: pallet + 1 m crate + 0.6 m crate on top + one beside.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.02 \u00d7 1.17 \u00d7 1.49",
+        "tris LOD0/1/2/3": "1236 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_CrateStack.SM_Canyon_Outpost_CrateStack",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_CrateStack.fbx"
+    },
+    "SM_Canyon_Outpost_Crate_Small": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 372
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Crate_Small",
+        "asset": "SM_Canyon_Outpost_Crate_Small",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered",
+        "notes": "prop: 0.6 m slatted crate.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.60 \u00d7 0.62 \u00d7 0.51",
+        "tris LOD0/1/2/3": "372 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Crate_Small.SM_Canyon_Outpost_Crate_Small",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Crate_Small.fbx"
+    },
+    "SM_Canyon_Outpost_Diner": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Diner_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Diner_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Diner_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_PaintCream",
+          "M_Canyon_Signs",
+          "M_SteelGalv",
+          "M_Canyon_PaintRed",
+          "M_Canyon_Stucco",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_Rubber"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Door"
+        ],
+        "tris_lod0": 4094
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Diner",
+        "asset": "SM_Canyon_Outpost_Diner",
+        "collision (UCX count, drivable?)": "4 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_PaintCream, M_Canyon_Signs, M_SteelGalv, M_Canyon_PaintRed, M_Canyon_Stucco, M_Canyon_WoodWeathered, M_Canyon_RustMetal, M_Canyon_PaintTeal, M_Canyon_Rubber",
+        "notes": "building: QUILL MESA diner body 18 x 9 m: ribbon of 6 framed lit windows + glass double door to the road, cream / red / steel banding, pink neon tubes along the fascia, cyan neon sill line + vestibule canopy, rooftop DINER box with 3D red neon letters (LOD0-1) on a steel frame, kitchen block + exhaust hood, AC units, lamps, bins. Sockets: SOCKET_Door.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "19.38 \u00d7 13.20 \u00d7 7.15",
+        "tris LOD0/1/2/3": "4094/2250/900/307"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Diner.SM_Canyon_Outpost_Diner",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Diner.fbx"
+    },
+    "SM_Canyon_Outpost_DinerSign": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DinerSign_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DinerSign_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DinerSign_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_PaintRed",
+          "M_Canyon_Signs",
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 3308
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_DinerSign",
+        "asset": "SM_Canyon_Outpost_DinerSign",
+        "collision (UCX count, drivable?)": "4 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_PaintTeal, M_Canyon_PaintRed, M_Canyon_Signs, M_SteelGalv",
+        "notes": "building: 10 m pylon: QUILL MESA box with 3D pink neon letters + neon outline on both faces (LOD2+ swaps to the painted-letter face), DINER arrow panel with chase bulbs, amber neon starburst; service ladder + catwalk.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "6.96 \u00d7 1.52 \u00d7 10.14",
+        "tris LOD0/1/2/3": "3308/1818/342/190"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_DinerSign.SM_Canyon_Outpost_DinerSign",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DinerSign.fbx"
+    },
+    "SM_Canyon_Outpost_Drum": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustMetal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 488
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Drum",
+        "asset": "SM_Canyon_Outpost_Drum",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_RustMetal",
+        "notes": "prop: 55-gal rusty drum with rolling hoops + bungs.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.60 \u00d7 0.60 \u00d7 0.89",
+        "tris LOD0/1/2/3": "488 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Drum.SM_Canyon_Outpost_Drum",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Drum.fbx"
+    },
+    "SM_Canyon_Outpost_DrumGroup": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DrumGroup_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DrumGroup_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DrumGroup_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_PaintRed"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 2072
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_DrumGroup",
+        "asset": "SM_Canyon_Outpost_DrumGroup",
+        "collision (UCX count, drivable?)": "2 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_Canyon_RustMetal, M_Canyon_PaintTeal, M_Canyon_PaintRed",
+        "notes": "prop: pallet + 3 standing drums (rust / teal / red, dented) + 1 tipped drum.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.29 \u00d7 1.20 \u00d7 1.02",
+        "tris LOD0/1/2/3": "2072/1138/392/158"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_DrumGroup.SM_Canyon_Outpost_DrumGroup",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_DrumGroup.fbx"
+    },
+    "SM_Canyon_Outpost_Fence_4m": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 492
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Fence_4m",
+        "asset": "SM_Canyon_Outpost_Fence_4m",
+        "collision (UCX count, drivable?)": "1 UCX on posts / gate (wires none), not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_SteelGalv",
+        "notes": "prop: ranch fence module x -2..+2: timber post at x = -2 (start), steel T-post mid-span, 4 barbed wires (no collision on wires; UCX on the post only); chain by SOCKET_End -> next SOCKET_Start, close a run with Fence_Post or Fence_Brace. Sockets: SOCKET_End, SOCKET_Start.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.08 \u00d7 0.18 \u00d7 1.40",
+        "tris LOD0/1/2/3": "492 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_4m.SM_Canyon_Outpost_Fence_4m",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_4m.fbx"
+    },
+    "SM_Canyon_Outpost_Fence_Brace": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 324
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Fence_Brace",
+        "asset": "SM_Canyon_Outpost_Fence_Brace",
+        "collision (UCX count, drivable?)": "2 UCX on posts / gate (wires none), not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_SteelGalv",
+        "notes": "prop: H-brace end / corner assembly 2.4 m (two heavy posts, rail, twisted brace wire, 4 wires). Sockets: SOCKET_End, SOCKET_Start.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.61 \u00d7 0.21 \u00d7 1.60",
+        "tris LOD0/1/2/3": "324 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_Brace.SM_Canyon_Outpost_Fence_Brace",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_Brace.fbx"
+    },
+    "SM_Canyon_Outpost_Fence_Gate": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_RustMetal"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": 196
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Fence_Gate",
+        "asset": "SM_Canyon_Outpost_Fence_Gate",
+        "collision (UCX count, drivable?)": "3 UCX on posts / gate (wires none), not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_Canyon_RustMetal",
+        "notes": "prop: 4 m ranch gate between two heavy posts (x = -2 / +2), timber frame with diagonal, hinges, chain latch; same sockets as Fence_4m. Sockets: SOCKET_End, SOCKET_Start.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "4.23 \u00d7 0.25 \u00d7 1.80",
+        "tris LOD0/1/2/3": "196 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_Gate.SM_Canyon_Outpost_Fence_Gate",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_Gate.fbx"
+    },
+    "SM_Canyon_Outpost_Fence_Post": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 24
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Fence_Post",
+        "asset": "SM_Canyon_Outpost_Fence_Post",
+        "collision (UCX count, drivable?)": "1 UCX on posts / gate (wires none), not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered",
+        "notes": "prop: single timber line post (run end).",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.18 \u00d7 0.17 \u00d7 1.45",
+        "tris LOD0/1/2/3": "24 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_Post.SM_Canyon_Outpost_Fence_Post",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Fence_Post.fbx"
+    },
+    "SM_Canyon_Outpost_FuelCanopy": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_PaintCream",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintRed",
+          "M_SteelGalv",
+          "M_Concrete",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_Rubber",
+          "M_Canyon_RustMetal"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Pump_0",
+          "Pump_1",
+          "Pump_2",
+          "Pump_3"
+        ],
+        "tris_lod0": 1772
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_FuelCanopy",
+        "asset": "SM_Canyon_Outpost_FuelCanopy",
+        "collision (UCX count, drivable?)": "5 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_PaintCream, M_Canyon_Signs, M_Canyon_PaintRed, M_SteelGalv, M_Concrete, M_Canyon_PaintTeal, M_Canyon_Rubber, M_Canyon_RustMetal",
+        "notes": "building: 16 x 10 m canopy, 4.9 m clearance; RIFT FUEL fascia band (game name) on all 4 sides, 6 soffit light panels (emissive), 2 concrete pump islands with bollards, hanging price sign; SOCKET_Pump_0..3 = pump spots on the islands. Sockets: SOCKET_Pump_0, SOCKET_Pump_1, SOCKET_Pump_2, SOCKET_Pump_3.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "16.12 \u00d7 10.12 \u00d7 5.90",
+        "tris LOD0/1/2/3": "1772 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_FuelCanopy.SM_Canyon_Outpost_FuelCanopy",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_FuelCanopy.fbx"
+    },
+    "SM_Canyon_Outpost_FuelPump": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_PaintRed",
+          "M_SteelGalv",
+          "M_Canyon_PaintCream",
+          "M_Canyon_Signs",
+          "M_Canyon_Rubber"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 368
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_FuelPump",
+        "asset": "SM_Canyon_Outpost_FuelPump",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_PaintRed, M_SteelGalv, M_Canyon_PaintCream, M_Canyon_Signs, M_Canyon_Rubber",
+        "notes": "prop: retro dispenser: red cabinet, cream rounded head, amber price display (emissive), price topper, hoses + nozzles both sides; snap to the canopy SOCKET_Pump_n.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "1.44 \u00d7 0.70 \u00d7 2.25",
+        "tris LOD0/1/2/3": "368 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_FuelPump.SM_Canyon_Outpost_FuelPump",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_FuelPump.fbx"
+    },
+    "SM_Canyon_Outpost_FuelSign": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_PaintCream",
+          "M_Canyon_PaintRed",
+          "M_Canyon_Signs",
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 368
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_FuelSign",
+        "asset": "SM_Canyon_Outpost_FuelSign",
+        "collision (UCX count, drivable?)": "4 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_PaintCream, M_Canyon_PaintRed, M_Canyon_Signs, M_SteelGalv",
+        "notes": "prop: roadside price pylon 6.9 m: twin poles, octagonal RIFT FUEL roundel (game name, both faces) with amber neon ring, price board (emissive digits).",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.80 \u00d7 0.70 \u00d7 6.90",
+        "tris LOD0/1/2/3": "368 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_FuelSign.SM_Canyon_Outpost_FuelSign",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_FuelSign.fbx"
+    },
+    "SM_Canyon_Outpost_Mailboxes": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_PaintCream",
+          "M_SteelGalv",
+          "M_Canyon_PaintRed",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_RustMetal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 536
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Mailboxes",
+        "asset": "SM_Canyon_Outpost_Mailboxes",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_Canyon_PaintCream, M_SteelGalv, M_Canyon_PaintRed, M_Canyon_Signs, M_Canyon_PaintTeal, M_Canyon_RustMetal",
+        "notes": "prop: 5 tunnel mailboxes (cream / red / galv / teal / rust) on a timber rail + 2 posts, door plates, flags, number plates, newspaper tube.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.68 \u00d7 0.71 \u00d7 1.42",
+        "tris LOD0/1/2/3": "536 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Mailboxes.SM_Canyon_Outpost_Mailboxes",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Mailboxes.fbx"
+    },
+    "SM_Canyon_Outpost_Pallet": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 120
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Pallet",
+        "asset": "SM_Canyon_Outpost_Pallet",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered",
+        "notes": "prop: timber pallet 1.2 x 1.1 m.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "1.20 \u00d7 1.10 \u00d7 0.13",
+        "tris LOD0/1/2/3": "120 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Pallet.SM_Canyon_Outpost_Pallet",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Pallet.fbx"
+    },
+    "SM_Canyon_Outpost_PowerPole": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv",
+          "M_Glass",
+          "M_Canyon_Signs"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Wire_C",
+          "Wire_L",
+          "Wire_R"
+        ],
+        "tris_lod0": 664
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_PowerPole",
+        "asset": "SM_Canyon_Outpost_PowerPole",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_SteelGalv, M_Glass, M_Canyon_Signs",
+        "notes": "prop: 11 m timber pole, crossarm + braces, 3 glass insulators, step bolts, ground wire, tag plate; SOCKET_Wire_L/R/C = conductor attach points. Sockets: SOCKET_Wire_C, SOCKET_Wire_L, SOCKET_Wire_R.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.34 \u00d7 2.50 \u00d7 11.47",
+        "tris LOD0/1/2/3": "664 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_PowerPole.SM_Canyon_Outpost_PowerPole",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_PowerPole.fbx"
+    },
+    "SM_Canyon_Outpost_PowerPole_Lamp": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv",
+          "M_Glass",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintCream",
+          "M_Canyon_Rubber"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Wire_C",
+          "Wire_L",
+          "Wire_R"
+        ],
+        "tris_lod0": 762
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_PowerPole_Lamp",
+        "asset": "SM_Canyon_Outpost_PowerPole_Lamp",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_SteelGalv, M_Glass, M_Canyon_Signs, M_Canyon_PaintCream, M_Canyon_Rubber",
+        "notes": "prop: same pole + cobra-head street lamp on a curved arm reaching 2.8 m toward the road (-Y), warm emissive lens (light_panel cell). Sockets: SOCKET_Wire_C, SOCKET_Wire_L, SOCKET_Wire_R.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.34 \u00d7 4.55 \u00d7 11.47",
+        "tris LOD0/1/2/3": "762 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_PowerPole_Lamp.SM_Canyon_Outpost_PowerPole_Lamp",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_PowerPole_Lamp.fbx"
+    },
+    "SM_Canyon_Outpost_PowerPole_Transformer": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv",
+          "M_Glass",
+          "M_Canyon_Signs"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Wire_C",
+          "Wire_L",
+          "Wire_R"
+        ],
+        "tris_lod0": 886
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_PowerPole_Transformer",
+        "asset": "SM_Canyon_Outpost_PowerPole_Transformer",
+        "collision (UCX count, drivable?)": "2 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_WoodWeathered, M_SteelGalv, M_Glass, M_Canyon_Signs",
+        "notes": "prop: same pole + transformer can with bushings and drop leads. Sockets: SOCKET_Wire_C, SOCKET_Wire_L, SOCKET_Wire_R.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.01 \u00d7 2.50 \u00d7 11.47",
+        "tris LOD0/1/2/3": "886 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_PowerPole_Transformer.SM_Canyon_Outpost_PowerPole_Transformer",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_PowerPole_Transformer.fbx"
+    },
+    "SM_Canyon_Outpost_RoadSign_Cattle": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SteelGalv",
+          "M_Canyon_Signs"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 24
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_RoadSign_Cattle",
+        "asset": "SM_Canyon_Outpost_RoadSign_Cattle",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_SteelGalv, M_Canyon_Signs",
+        "notes": "prop: yellow diamond cattle-crossing warning (pictogram), single post; pair with the cattle guard.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.90 \u00d7 0.09 \u00d7 2.60",
+        "tris LOD0/1/2/3": "24 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_RoadSign_Cattle.SM_Canyon_Outpost_RoadSign_Cattle",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_RoadSign_Cattle.fbx"
+    },
+    "SM_Canyon_Outpost_RoadSign_Route": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SteelGalv",
+          "M_Canyon_Signs"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 36
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_RoadSign_Route",
+        "asset": "SM_Canyon_Outpost_RoadSign_Route",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_SteelGalv, M_Canyon_Signs",
+        "notes": "prop: green route guide sign SOLAR CANYON 12 (track name) on 2 galvanised posts.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "2.60 \u00d7 0.11 \u00d7 2.80",
+        "tris LOD0/1/2/3": "36 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_RoadSign_Route.SM_Canyon_Outpost_RoadSign_Route",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_RoadSign_Route.fbx"
+    },
+    "SM_Canyon_Outpost_RoadSign_Speed": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SteelGalv",
+          "M_Canyon_Signs"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 24
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_RoadSign_Speed",
+        "asset": "SM_Canyon_Outpost_RoadSign_Speed",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_SteelGalv, M_Canyon_Signs",
+        "notes": "prop: speed limit 55 sign, single post.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.60 \u00d7 0.09 \u00d7 2.60",
+        "tris LOD0/1/2/3": "24 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_RoadSign_Speed.SM_Canyon_Outpost_RoadSign_Speed",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_RoadSign_Speed.fbx"
+    },
+    "SM_Canyon_Outpost_Shop": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Shop_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Shop_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Shop_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_PaintCream",
+          "M_Canyon_RustMetal",
+          "M_SteelGalv",
+          "M_Canyon_PaintTeal"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Door"
+        ],
+        "tris_lod0": 2440
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Shop",
+        "asset": "SM_Canyon_Outpost_Shop",
+        "collision (UCX count, drivable?)": "4 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_Stucco, M_Canyon_Signs, M_Canyon_WoodWeathered, M_Canyon_PaintCream, M_Canyon_RustMetal, M_SteelGalv, M_Canyon_PaintTeal",
+        "notes": "building: TRADING POST: stucco block 10 x 7 m with stepped false front + timber sign board, recessed framed windows (one lit interior), glass door, timber boardwalk porch with corrugated rust roof, ice chest (ICE lightbox), OPEN neon in the window, gooseneck lamps, roof AC + stovepipe, rain barrel. Sockets: SOCKET_Door.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "10.40 \u00d7 10.20 \u00d7 5.95",
+        "tris LOD0/1/2/3": "2440/1342/508/186"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Shop.SM_Canyon_Outpost_Shop",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Shop.fbx"
+    },
+    "SM_Canyon_Outpost_Trailer": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_PaintCream",
+          "M_Canyon_PaintTeal",
+          "M_SteelGalv",
+          "M_Canyon_Signs",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_RustMetal",
+          "M_Concrete",
+          "M_Glass"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Door"
+        ],
+        "tris_lod0": 1472
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Trailer",
+        "asset": "SM_Canyon_Outpost_Trailer",
+        "collision (UCX count, drivable?)": "3 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_PaintCream, M_Canyon_PaintTeal, M_SteelGalv, M_Canyon_Signs, M_Canyon_WoodWeathered, M_Canyon_RustMetal, M_Concrete, M_Glass",
+        "notes": "building: single-wide trailer home 14 x 3.6 m: cream body with rounded roof edges, teal band, lap siding lips, 7 framed windows with awnings (lit curtains), door + corrugated awning + timber steps, rusty skirting, A-frame hitch, propane tank on a pad, window AC, roof vents, TV antenna. Sockets: SOCKET_Door.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "15.57 \u00d7 7.79 \u00d7 5.55",
+        "tris LOD0/1/2/3": "1472 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Trailer.SM_Canyon_Outpost_Trailer",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Trailer.fbx"
+    },
+    "SM_Canyon_Outpost_WaterTower": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_WaterTower_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_WaterTower_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_WaterTower_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Concrete",
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintCream"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 3246
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_WaterTower",
+        "asset": "SM_Canyon_Outpost_WaterTower",
+        "collision (UCX count, drivable?)": "5 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_Canyon_WoodWeathered, M_SteelGalv, M_Canyon_RustMetal, M_Canyon_PaintCream",
+        "notes": "building: timber 4-leg tower, steel X-bracing, rust stave tank with hoops (r 2.6 m, tank bottom at 9 m), cream cone roof + finial, plank catwalk ring with railing, ladder with cage hoops, outlet pipe + spout.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "7.10 \u00d7 7.10 \u00d7 15.60",
+        "tris LOD0/1/2/3": "3246/1785/711/247"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_WaterTower.SM_Canyon_Outpost_WaterTower",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_WaterTower.fbx"
+    },
+    "SM_Canyon_Outpost_WindPump": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Concrete",
+          "M_SteelGalv",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintCream",
+          "M_Canyon_PaintRed"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Wheel"
+        ],
+        "tris_lod0": 1176
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_WindPump",
+        "asset": "SM_Canyon_Outpost_WindPump",
+        "collision (UCX count, drivable?)": "1 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Concrete, M_SteelGalv, M_Canyon_WoodWeathered, M_Canyon_RustMetal, M_Canyon_PaintCream, M_Canyon_PaintRed",
+        "notes": "building: galvanised 4-leg lattice tower (10 m), girts + X-rods, platform, ladder, gearbox head, tail boom + vane (cream / red), pump rod + standpipe; SOCKET_Wheel = hub for WindPump_Wheel. Sockets: SOCKET_Wheel.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "5.20 \u00d7 3.20 \u00d7 11.45",
+        "tris LOD0/1/2/3": "1176 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_WindPump.SM_Canyon_Outpost_WindPump",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_WindPump.fbx"
+    },
+    "SM_Canyon_Outpost_WindPump_Wheel": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_RustMetal",
+          "M_SteelGalv",
+          "M_Canyon_PaintCream"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 1176
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_WindPump_Wheel",
+        "asset": "SM_Canyon_Outpost_WindPump_Wheel",
+        "collision (UCX count, drivable?)": "none (out of reach, spinning)",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_RustMetal, M_SteelGalv, M_Canyon_PaintCream",
+        "notes": "prop: 18-blade rotor 3.2 m, 2 rings + 6 spokes; pivot = hub, spins about local X (rotating movement component); attach to WindPump SOCKET_Wheel.",
+        "pivot": "hub centre (spins about local X)",
+        "size (m, X\u00d7Y\u00d7Z)": "0.52 \u00d7 3.20 \u00d7 3.20",
+        "tris LOD0/1/2/3": "1176 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_WindPump_Wheel.SM_Canyon_Outpost_WindPump_Wheel",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_WindPump_Wheel.fbx"
+    },
+    "SM_Canyon_Outpost_Wire_20m": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 576
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Wire_20m",
+        "asset": "SM_Canyon_Outpost_Wire_20m",
+        "collision (UCX count, drivable?)": "none (wires: NoCollision)",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_SteelGalv",
+        "notes": "prop: 3 sagging conductors (sag 0.5 m) from a pole at x = 0 to the next at x = 20 m; NO collision.",
+        "pivot": "ground point of the start pole (wires hang at 9.3-11.2 m)",
+        "size (m, X\u00d7Y\u00d7Z)": "20.00 \u00d7 2.12 \u00d7 1.35",
+        "tris LOD0/1/2/3": "576 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wire_20m.SM_Canyon_Outpost_Wire_20m",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wire_20m.fbx"
+    },
+    "SM_Canyon_Outpost_Wire_40m": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 864
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Wire_40m",
+        "asset": "SM_Canyon_Outpost_Wire_40m",
+        "collision (UCX count, drivable?)": "none (wires: NoCollision)",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_SteelGalv",
+        "notes": "prop: 3 sagging conductors (sag 1.12 m), pole spacing 40 m; NO collision.",
+        "pivot": "ground point of the start pole (wires hang at 9.3-11.2 m)",
+        "size (m, X\u00d7Y\u00d7Z)": "40.00 \u00d7 2.12 \u00d7 1.95",
+        "tris LOD0/1/2/3": "864 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wire_40m.SM_Canyon_Outpost_Wire_40m",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wire_40m.fbx"
+    },
+    "SM_Canyon_Outpost_Wreck_Pickup": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_PaintTeal",
+          "M_Canyon_RustMetal",
+          "M_Canyon_Signs",
+          "M_SteelGalv",
+          "M_Canyon_Rubber",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 1878
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Wreck_Pickup",
+        "asset": "SM_Canyon_Outpost_Wreck_Pickup",
+        "collision (UCX count, drivable?)": "2 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_PaintTeal, M_Canyon_RustMetal, M_Canyon_Signs, M_SteelGalv, M_Canyon_Rubber, M_Canyon_WoodWeathered, M_Canyon_Sand",
+        "notes": "prop: original 70s-style pickup (no brand), faded teal cab, rusted hood / bed floor, open bed, tailgate lying behind, 3 flat tyres, one corner on a timber block (wheel gone), chrome grille cell, blank invented plate; settled with a 2.5 deg roll.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "6.90 \u00d7 2.60 \u00d7 1.90",
+        "tris LOD0/1/2/3": "1878 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wreck_Pickup.SM_Canyon_Outpost_Wreck_Pickup",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wreck_Pickup.fbx"
+    },
+    "SM_Canyon_Outpost_Wreck_Sedan": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_PaintRed",
+          "M_Canyon_RustMetal",
+          "M_Canyon_Signs",
+          "M_SteelGalv",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_Rubber",
+          "M_Canyon_Sand"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": 1112
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "SM_Canyon_Outpost_Wreck_Sedan",
+        "asset": "SM_Canyon_Outpost_Wreck_Sedan",
+        "collision (UCX count, drivable?)": "2 UCX, blocking, not drivable",
+        "format": "FBX (cm, USF 1)",
+        "license": "original (procedural)",
+        "material slots": "M_Canyon_PaintRed, M_Canyon_RustMetal, M_Canyon_Signs, M_SteelGalv, M_Canyon_WoodWeathered, M_Canyon_Rubber, M_Canyon_Sand",
+        "notes": "prop: original long sedan (no brand), faded red, rusted roof + hood, trunk lid ajar, no wheels (brake drums on the sand, one corner on stacked blocks), loose tyre beside it, chrome trim cells.",
+        "pivot": "base centre (z 0 = ground)",
+        "size (m, X\u00d7Y\u00d7Z)": "7.12 \u00d7 2.73 \u00d7 1.53",
+        "tris LOD0/1/2/3": "1112 (single LOD, < 2k)"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wreck_Sedan.SM_Canyon_Outpost_Wreck_Sedan",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Outpost_Wreck_Sedan.fbx"
     },
     "SM_Canyon_PVBlock_4Row": {
       "group": "environment_canyon_solar",
@@ -5224,6 +6435,193 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_SwitchYard.SM_Canyon_SwitchYard",
       "source": "environment/canyon/solar/meshes/SM_Canyon_SwitchYard.fbx"
     },
+    "SM_Canyon_Town_AdobeHouse": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_WoodWeathered",
+          "M_SteelGalv",
+          "M_Concrete",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintCream"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse.SM_Canyon_Town_AdobeHouse",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse.fbx"
+    },
+    "SM_Canyon_Town_AdobeStore": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeStore_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeStore_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeStore_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintTeal",
+          "M_Concrete",
+          "M_Canyon_PaintRed",
+          "M_SteelGalv",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintCream"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeStore.SM_Canyon_Town_AdobeStore",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeStore.fbx"
+    },
+    "SM_Canyon_Town_Garage": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Garage_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Garage_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Garage_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_PaintCream",
+          "M_Canyon_Signs",
+          "M_Canyon_RustMetal",
+          "M_SteelGalv",
+          "M_Canyon_PaintRed",
+          "M_Concrete",
+          "M_Canyon_Rubber",
+          "M_Canyon_PaintTeal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_Garage.SM_Canyon_Town_Garage",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Garage.fbx"
+    },
+    "SM_Canyon_Town_Motel": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Motel_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Motel_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Motel_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintCream",
+          "M_Concrete",
+          "M_Canyon_PaintTeal",
+          "M_SteelGalv",
+          "M_Canyon_PaintRed",
+          "M_Canyon_RustMetal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_Motel.SM_Canyon_Town_Motel",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Motel.fbx"
+    },
+    "SM_Canyon_Town_YardWall_6m": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Concrete"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_YardWall_6m.SM_Canyon_Town_YardWall_6m",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_YardWall_6m.fbx"
+    },
     "SM_Canyon_Wash_Channel": {
       "group": "environment_canyon_ground",
       "import": {
@@ -5409,6 +6807,236 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.SM_Canyon_Wash_GravelBar",
       "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.fbx"
+    },
+    "SM_City_FloodMast": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_FloodMast_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_FloodMast_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Bld_Paint",
+          "M_Bld_Frame",
+          "M_Bld_Metal",
+          "M_Neon_White"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_FloodMast.SM_City_FloodMast",
+      "source": "environment/city/ground/SM_City_FloodMast.fbx"
+    },
+    "SM_City_Portal_Lights": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Portal_Lights_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Portal_Lights_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Bld_Paint",
+          "M_Bld_Metal",
+          "M_Bld_Frame",
+          "M_Neon_Cyan",
+          "M_Neon_Magenta",
+          "M_Neon_White"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Portal_Lights.SM_City_Portal_Lights",
+      "source": "environment/city/ground/SM_City_Portal_Lights.fbx"
+    },
+    "SM_City_Portal_Signs": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Portal_Signs_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Portal_Signs_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Bld_Paint",
+          "M_Bld_Metal",
+          "M_Bld_Frame",
+          "M_Neon_Cyan",
+          "M_Neon_Magenta",
+          "M_Neon_White",
+          "M_Neon_Amber"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Portal_Signs.SM_City_Portal_Signs",
+      "source": "environment/city/ground/SM_City_Portal_Signs.fbx"
+    },
+    "SM_City_TunnelCeiling": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_City_TunnelLiner"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelCeiling.SM_City_TunnelCeiling",
+      "source": "environment/city/ground/SM_City_TunnelCeiling.fbx"
+    },
+    "SM_City_TunnelCeiling_5m": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_City_TunnelLiner"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelCeiling_5m.SM_City_TunnelCeiling_5m",
+      "source": "environment/city/ground/SM_City_TunnelCeiling_5m.fbx"
+    },
+    "SM_City_TunnelWall_5m": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_City_TunnelLiner"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelWall_5m.SM_City_TunnelWall_5m",
+      "source": "environment/city/ground/SM_City_TunnelWall_5m.fbx"
+    },
+    "SM_City_TunnelWall_A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_City_TunnelLiner"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelWall_A.SM_City_TunnelWall_A",
+      "source": "environment/city/ground/SM_City_TunnelWall_A.fbx"
+    },
+    "SM_City_TunnelWall_B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_City_TunnelLiner"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelWall_B.SM_City_TunnelWall_B",
+      "source": "environment/city/ground/SM_City_TunnelWall_B.fbx"
+    },
+    "SM_City_TunnelWall_C": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_City_TunnelLiner"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelWall_C.SM_City_TunnelWall_C",
+      "source": "environment/city/ground/SM_City_TunnelWall_C.fbx"
     },
     "SM_Env_Bld_BalconyStack01": {
       "group": "environment_city",
@@ -9545,6 +11173,280 @@
       },
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_D.SM_Env_Shopfront_D",
       "source": "environment/city/ground/SM_Env_Shopfront_D.fbx"
+    },
+    "SM_Env_Shopfront_E": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_E_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Magenta",
+          "M_ShopGlass",
+          "M_Bld_Metal",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint",
+          "M_Neon_White",
+          "M_Awning_Magenta"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_E.SM_Env_Shopfront_E",
+      "source": "environment/city/ground/SM_Env_Shopfront_E.fbx"
+    },
+    "SM_Env_Shopfront_F": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_F_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Amber",
+          "M_Bld_Metal",
+          "M_ShopGlass",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint",
+          "M_Neon_White"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_F.SM_Env_Shopfront_F",
+      "source": "environment/city/ground/SM_Env_Shopfront_F.fbx"
+    },
+    "SM_Env_Shopfront_G": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_G_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Cyan",
+          "M_ShopGlass",
+          "M_Bld_Metal",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint",
+          "M_Neon_White",
+          "M_Awning_Cyan"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_G.SM_Env_Shopfront_G",
+      "source": "environment/city/ground/SM_Env_Shopfront_G.fbx"
+    },
+    "SM_Env_Shopfront_H": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_H_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Violet",
+          "M_ShopGlass",
+          "M_Bld_Metal",
+          "M_Neon_White",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_H.SM_Env_Shopfront_H",
+      "source": "environment/city/ground/SM_Env_Shopfront_H.fbx"
+    },
+    "SM_Env_Shopfront_I": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_I_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Cyan",
+          "M_ShopGlass",
+          "M_Bld_Metal",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint",
+          "M_Neon_White"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_I.SM_Env_Shopfront_I",
+      "source": "environment/city/ground/SM_Env_Shopfront_I.fbx"
+    },
+    "SM_Env_Shopfront_J": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_J_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Amber",
+          "M_ShopGlass",
+          "M_Bld_Metal",
+          "M_Neon_White",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint",
+          "M_Awning_Amber"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_J.SM_Env_Shopfront_J",
+      "source": "environment/city/ground/SM_Env_Shopfront_J.fbx"
+    },
+    "SM_Env_Shopfront_K": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_K_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_White",
+          "M_ShopGlass",
+          "M_Bld_Metal",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_K.SM_Env_Shopfront_K",
+      "source": "environment/city/ground/SM_Env_Shopfront_K.fbx"
+    },
+    "SM_Env_Shopfront_L": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_Env_Shopfront_L_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_ShopWall",
+          "M_Bld_Frame",
+          "M_Neon_Magenta",
+          "M_Bld_Metal",
+          "M_ShopGlass",
+          "M_ShopInterior",
+          "M_Bld_Roof",
+          "M_Bld_Paint",
+          "M_Neon_White"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_Env_Shopfront_L.SM_Env_Shopfront_L",
+      "source": "environment/city/ground/SM_Env_Shopfront_L.fbx"
     },
     "SM_Env_Sidewalk_10m": {
       "group": "environment_city",
@@ -27504,7 +29406,20 @@
         "collision": "ucx",
         "combine_meshes": true,
         "lod_group": null,
-        "lods": [],
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeA_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeA_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeA_LOD3.fbx"
+          }
+        ],
         "material_slots": [
           "M_Street_Trim",
           "M_Street_Cards"
@@ -27531,7 +29446,20 @@
         "collision": "ucx",
         "combine_meshes": true,
         "lod_group": null,
-        "lods": [],
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeB_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeB_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeB_LOD3.fbx"
+          }
+        ],
         "material_slots": [
           "M_Street_Trim",
           "M_Street_Cards"
@@ -27558,7 +29486,20 @@
         "collision": "ucx",
         "combine_meshes": true,
         "lod_group": null,
-        "lods": [],
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeC_Small_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeC_Small_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/street/meshes/foliage/SM_Street_TreeC_Small_LOD3.fbx"
+          }
+        ],
         "material_slots": [
           "M_Street_Trim",
           "M_Street_Cards"
@@ -29218,7 +31159,7 @@
       "source": "environment/canyon/solar/textures/T_Canyon_ChainLink_ORM.png"
     },
     "T_Canyon_Concrete_BC": {
-      "group": "environment_canyon_roadside",
+      "group": "environment_canyon_outpost",
       "import": {
         "compression": "default",
         "flip_green": false,
@@ -29226,22 +31167,13 @@
       },
       "kind": "texture",
       "notes": {
-        "Asset": "T_Canyon_Concrete_BC / _N / _ORM",
-        "asset": "T_Canyon_Concrete_BC / _N / _ORM",
-        "collision (UCX count, drivable?)": "\u2013",
-        "format": "PNG 2048\u00b2, 8-bit",
-        "license": "CC0: derived from ambientCG Concrete047A",
-        "material slots": "M_Canyon_Concrete",
-        "notes": "warm sandy concrete with stains",
-        "pivot": "\u2013",
-        "size (m, X\u00d7Y\u00d7Z)": "1 UV = 2 m",
-        "tris LOD0/1/2/3": "\u2013"
+        "Asset": "canyon group texture"
       },
-      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Concrete_BC.T_Canyon_Concrete_BC",
-      "source": "environment/canyon/roadside/textures/T_Canyon_Concrete_BC.png"
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Concrete_BC.T_Canyon_Concrete_BC",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Concrete_BC.png"
     },
     "T_Canyon_Concrete_N": {
-      "group": "environment_canyon_roadside",
+      "group": "environment_canyon_outpost",
       "import": {
         "compression": "normalmap",
         "flip_green": true,
@@ -29251,11 +31183,11 @@
       "notes": {
         "Asset": "canyon group texture"
       },
-      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Concrete_N.T_Canyon_Concrete_N",
-      "source": "environment/canyon/roadside/textures/T_Canyon_Concrete_N.png"
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Concrete_N.T_Canyon_Concrete_N",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Concrete_N.png"
     },
     "T_Canyon_Concrete_ORM": {
-      "group": "environment_canyon_roadside",
+      "group": "environment_canyon_outpost",
       "import": {
         "compression": "masks",
         "flip_green": false,
@@ -29265,8 +31197,8 @@
       "notes": {
         "Asset": "canyon group texture"
       },
-      "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Concrete_ORM.T_Canyon_Concrete_ORM",
-      "source": "environment/canyon/roadside/textures/T_Canyon_Concrete_ORM.png"
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Concrete_ORM.T_Canyon_Concrete_ORM",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Concrete_ORM.png"
     },
     "T_Canyon_DeadWood_BC": {
       "group": "environment_canyon_flora",
@@ -29666,6 +31598,48 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_Netting_ORM.T_Canyon_Netting_ORM",
       "source": "environment/canyon/roadside/textures/T_Canyon_Netting_ORM.png"
     },
+    "T_Canyon_PaintedMetal_BC": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_PaintedMetal_BC.T_Canyon_PaintedMetal_BC",
+      "source": "environment/canyon/outpost/textures/T_Canyon_PaintedMetal_BC.png"
+    },
+    "T_Canyon_PaintedMetal_N": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_PaintedMetal_N.T_Canyon_PaintedMetal_N",
+      "source": "environment/canyon/outpost/textures/T_Canyon_PaintedMetal_N.png"
+    },
+    "T_Canyon_PaintedMetal_ORM": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_PaintedMetal_ORM.T_Canyon_PaintedMetal_ORM",
+      "source": "environment/canyon/outpost/textures/T_Canyon_PaintedMetal_ORM.png"
+    },
     "T_Canyon_RockDetail_BC": {
       "group": "environment_canyon_materials",
       "import": {
@@ -29716,6 +31690,48 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_RockDetail_ORM.T_Canyon_RockDetail_ORM",
       "source": "environment/canyon/materials/textures/T_Canyon_RockDetail_ORM.png"
+    },
+    "T_Canyon_RustMetal_BC": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_RustMetal_BC.T_Canyon_RustMetal_BC",
+      "source": "environment/canyon/outpost/textures/T_Canyon_RustMetal_BC.png"
+    },
+    "T_Canyon_RustMetal_N": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_RustMetal_N.T_Canyon_RustMetal_N",
+      "source": "environment/canyon/outpost/textures/T_Canyon_RustMetal_N.png"
+    },
+    "T_Canyon_RustMetal_ORM": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_RustMetal_ORM.T_Canyon_RustMetal_ORM",
+      "source": "environment/canyon/outpost/textures/T_Canyon_RustMetal_ORM.png"
     },
     "T_Canyon_RustSteel_BC": {
       "group": "environment_canyon_roadside",
@@ -29892,6 +31908,62 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/roadside/textures/T_Canyon_SignAtlas_ORM.T_Canyon_SignAtlas_ORM",
       "source": "environment/canyon/roadside/textures/T_Canyon_SignAtlas_ORM.png"
+    },
+    "T_Canyon_Signs_BC": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Signs_BC.T_Canyon_Signs_BC",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Signs_BC.png"
+    },
+    "T_Canyon_Signs_E": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Signs_E.T_Canyon_Signs_E",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Signs_E.png"
+    },
+    "T_Canyon_Signs_N": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Signs_N.T_Canyon_Signs_N",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Signs_N.png"
+    },
+    "T_Canyon_Signs_ORM": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Signs_ORM.T_Canyon_Signs_ORM",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Signs_ORM.png"
     },
     "T_Canyon_Sky_HDR": {
       "group": "environment_canyon_sky",
@@ -30176,6 +32248,48 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_Strata_ORM.T_Canyon_Strata_ORM",
       "source": "environment/canyon/materials/textures/T_Canyon_Strata_ORM.png"
     },
+    "T_Canyon_Stucco_BC": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Stucco_BC.T_Canyon_Stucco_BC",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Stucco_BC.png"
+    },
+    "T_Canyon_Stucco_N": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Stucco_N.T_Canyon_Stucco_N",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Stucco_N.png"
+    },
+    "T_Canyon_Stucco_ORM": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_Stucco_ORM.T_Canyon_Stucco_ORM",
+      "source": "environment/canyon/outpost/textures/T_Canyon_Stucco_ORM.png"
+    },
     "T_Canyon_Timber_BC": {
       "group": "environment_canyon_roadside",
       "import": {
@@ -30249,6 +32363,48 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/materials/textures/T_Canyon_Varnish_M.T_Canyon_Varnish_M",
       "source": "environment/canyon/materials/textures/T_Canyon_Varnish_M.png"
+    },
+    "T_Canyon_WoodWeathered_BC": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "default",
+        "flip_green": false,
+        "srgb": true
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_WoodWeathered_BC.T_Canyon_WoodWeathered_BC",
+      "source": "environment/canyon/outpost/textures/T_Canyon_WoodWeathered_BC.png"
+    },
+    "T_Canyon_WoodWeathered_N": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "normalmap",
+        "flip_green": true,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_WoodWeathered_N.T_Canyon_WoodWeathered_N",
+      "source": "environment/canyon/outpost/textures/T_Canyon_WoodWeathered_N.png"
+    },
+    "T_Canyon_WoodWeathered_ORM": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "compression": "masks",
+        "flip_green": false,
+        "srgb": false
+      },
+      "kind": "texture",
+      "notes": {
+        "Asset": "canyon group texture"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/textures/T_Canyon_WoodWeathered_ORM.T_Canyon_WoodWeathered_ORM",
+      "source": "environment/canyon/outpost/textures/T_Canyon_WoodWeathered_ORM.png"
     },
     "T_CarPaint_Flake_N": {
       "group": "cars_shared",
@@ -74789,7 +76945,7 @@
       "staged": "NeonApex/Data/src/cars_vanta/vanta/car.json"
     }
   },
-  "generated": "2026-12-23T12:38:37",
+  "generated": "2026-12-24T08:58:35",
   "groups": {
     "cars_aurora": {
       "folder": "cars/aurora/",
@@ -74898,6 +77054,12 @@
       "status": "ready",
       "title": "environment/canyon/mesas \u2014 Solar Canyon hero mesas and buttes",
       "usage_notes": "Seven original procedural sandstone hero formations (Blender 5.2.1 headless, `src/`). Strata ledges, treads and caprock soffits sit on the 12 m world-Z band boundaries (3/4/7/8/11/12 m). Every piece also has vertical joints, joint-bounded fracture panels (tilted planes that change across crisp joint faces at the facet corners), erosion channels and bays, shelter alcoves (floor and roof on band boundaries, one side on a joint), undercut bases, a caprock lip, and a talus/scree apron with fallen blocks built into the mesh. Ledge depth varies band to band and about a third of the 4 m / 8 m ledges are skipped, so the towers do not repeat one ledge profile. Elevated tiers (Terrace, Twins, Fin) carry tread sand clipped >= 1 m inside the cliff lip of the tier below. Each piece ships LOD0 + `_LOD1/_LOD2/_LOD3` (50/20/7 %) and a `_LODGroup.fbx`. All files are in `environment/canyon/mesas/meshes/`.\n\n\nPreviews: `preview/contact_sheet.jpg` (all pieces with a 15 m road strip, 1.8 m human and 4.5 m car block for scale, plus a plan view), `preview/roadside_near.jpg`, `preview/roadside_close.jpg`, `preview/roadside_vista.jpg` (1.5 m camera beside a 15 m asphalt strip, golden hour), `preview/lods.jpg`, `preview/collision_ucx.jpg`.\n\n#### Placement notes\n- Place at Z = 0 or on 4 m steps, so ledges stay on the world strata bands the shared materials project. Yaw is free. Avoid pitch and roll, which tilt ledges against the world-Z strata.\n- Collision: each LOD0 FBX carries `UCX_<Mesh>_NNN` hulls (134-239, three-digit suffix). They are cliff wedges, talus sectors in 4 radial bands with toe sectors split until they hug the toe within 0.8 m, tread sand on elevated tiers, and one hull per fallen block or tight pile (pieces closer than 1.2 m, pile span <= 12 m) for every block/scree piece >= 0.9 m that reaches below 3 m and is not already >= 90 % inside the cliff/talus hulls (blocks >= 3.5 m always). `src/check_collision.py` results: 100 % of rock blocks 3.5-40 m with their base <= 4 m are covered (0 uncovered of 343). Horizontal rays at 0.5 m and 1.5 m cross at most 0.44-2.92 m of visible rock before a hull (p95 0-1.09 m). The invisible-wall air gap where a hull is hit first is p95 0.55-0.74 m, max 1.32 m. Import with \"Combine Meshes\" and custom collision on. The apron is a hard wall, not drivable: keep the road a few metres clear of the toe.\n- If the hull count is too heavy for a platform, the block/pile hulls are the last `ucx_piece_hulls` entries of each file (count in `work/build_report.json`). They can be dropped, but cars then clip the fallen blocks again.\n- Talus uses slot M_Canyon_Sand. Cliffs, ledges, blocks and scree use M_Canyon_Rock.\n- UV0 is box-projected at 1 UV = 4 m. No UV1 is shipped, to keep the FBX lean: leave UE \"Generate Lightmap UVs\" on.\n- `SOCKET_Summit` sits on the cap centre vertex of the highest column (the mesh top at that point), parented to the mesh. Use it for VFX, beacons or helicopter-cam targets.\n- LOD screen sizes suggested in `mesas.json`: 1.0 / 0.45 / 0.18 / 0.06. Use either the `_LODGroup.fbx` (one import) or LOD0 plus the separate `_LODn.fbx` files. The `_LODGroup` files duplicate LOD0-3 (about half of the ~108 MB of FBX). Ship only one of the two variants if repo size matters.\n- `mesas.json` has UE-space metadata per mesa: bounds (cm, Y mirrored), footprint radius, summit socket and UCX count.\n- Fallen blocks of 2 m and up have chipped corners and 1-3 fracture facets. Scree and blocks under 2 m have 2-4 chipped corners. Scree is placed in clusters: fans below channels, bays and joints, plus debris piles along the toe, with a sparse scatter between. Every block and scree piece is settled: its lower half reaches >= 0.15 m below the slope under it, so nothing hovers.\n- Rebuild with `Blender -b --factory-startup --python-exit-code 1 --python src/build_mesas.py`, then run `src/validate_fbx.py`, `src/check_treads.py`, `src/check_collision.py`, `src/render_previews.py` and `src/make_sheets.sh`.\n- Known: the talus aprons are open sheets and the blocks are buried closed hulls, so the render mesh has 198-857 boundary edges over 0.5 m per mesa. All are buried in rock or sand. Sand creases over 60\u00b0 rose (Terrace 108, Twins 92, Fin 183) because the 0.35 m joint pairs also split the talus sheet at the cliff foot, mostly in shadow at the wall junction.\n\n---"
+    },
+    "environment_canyon_outpost": {
+      "folder": "environment/canyon/outpost/",
+      "status": "ready",
+      "title": "environment/canyon/outpost \u2014 Solar Canyon roadside outpost (fuel stop, diner + neon pylon, trading post, water tower, wind pump, ranch fence, power line, trailer, wrecks, props)",
+      "usage_notes": "Every mesh > 2k tris ships `_LOD1/_LOD2/_LOD3` (~50/20/7 %, rebuilt from the same parametric builder with fewer segments and\ndropped small parts, then collapse-decimated to the ratio if needed) + `_LODGroup.fbx` (Empty `fbx_type = \"LodGroup\"`, children\n`<Name>_LOD0..3`, UCX at the root). LOD1-3 carry no UCX (UE uses LOD0 collision). Pieces under 2k tris ship LOD0 only.\nFronts face **-Y** (road side when placed on the +Y side; yaw 180 for the other side). All names / words are invented\n(QUILL MESA diner, web-checked: no company found) or the game's own (RIFT FUEL, SOLAR CANYON route sign); everything else is pictograms.\nVehicle wrecks are original non-brand shapes. No downloads were used (all textures procedural, Blender's bundled font for sign lettering).\n\n### Materials (all textures `environment/canyon/outpost/textures/`, PNG 8-bit, normals OpenGL \u2192 flip green in UE, ORM = AO/Rough/Metal)\n\n| slot | textures | tint | notes |\n|---|---|---|---|\n| M_Canyon_WoodWeathered | T_Canyon_WoodWeathered_BC/N/ORM (1024\u00b2, 1 tile = 2 m) | \u2013 | sun-bleached grey timber, grain along V |\n| M_Canyon_RustMetal | T_Canyon_RustMetal_BC/N/ORM (1024\u00b2, 1 tile = 2 m) | \u2013 | heavy rust, pitted steel, bare-steel spots (metal from ORM.B) |\n| M_Canyon_PaintCream | T_Canyon_PaintedMetal_BC/N/ORM (1024\u00b2, 1 tile = 2 m, BC alpha = paint mask) | #E6DCC4 | chipped paint over rust: BaseColor = lerp(BC, BC * Tint / 0.69, BC.A) |\n| M_Canyon_PaintRed | T_Canyon_PaintedMetal_BC/N/ORM (1024\u00b2, 1 tile = 2 m, BC alpha = paint mask) | #B8402F | same as PaintCream, red tint |\n| M_Canyon_PaintTeal | T_Canyon_PaintedMetal_BC/N/ORM (1024\u00b2, 1 tile = 2 m, BC alpha = paint mask) | #3F8C8A | same as PaintCream, teal tint |\n| M_Canyon_Stucco | T_Canyon_Stucco_BC/N/ORM (1024\u00b2, 1 tile = 2 m) | \u2013 | sun-baked stucco |\n| M_Concrete | T_Canyon_Concrete_BC/N/ORM (1024\u00b2, 1 tile = 2 m) | \u2013 | kit-wide slot name reused; Canyon concrete textures provided |\n| M_Canyon_Signs | T_Canyon_Signs_BC/N/ORM/E (BC + E 2048\u00b2, N + ORM 1024\u00b2; atlas UV regions in outpost.json) | \u2013 | sign / neon / window / bulb atlas; Emissive = T_Canyon_Signs_E x EmissiveStrength (night 10-14, day 1-1.5; preview day 0.8 / dusk 6 in Blender units) |\n| M_Glass | \u2013 | \u2013 | constant (kit slot): dusty green-grey glass #596F6B, roughness 0.15, translucent 0.4 (insulators) |\n| M_SteelGalv | \u2013 | \u2013 | constant (kit slot): galvanised steel #8A8F94, metallic 1, roughness 0.55 |\n| M_Canyon_Rubber | \u2013 | \u2013 | constant: sun-cracked rubber #1C1B1A, roughness 0.9 |\n| M_Canyon_Sand | \u2013 | \u2013 | shared canyon slot (environment/canyon/materials, MM_Canyon_Sand): sand drifts piled against the wrecks |\n\nUV0: tileable slots are box-mapped per primitive at **1 UV = 2 m** (timber grain follows each beam / post); `M_Canyon_Signs` faces map\nto atlas regions (list in `outpost.json`, Blender UV, V up). Neon tubes / bulbs sample solid emissive cells (pink #FF2BD6, cyan #19E6FF,\namber #FFB000, red #FF2A1A, warm bulb, white light panel). Night windows (diner, shop, trailer) are lit interior cells in the same atlas.\nUV1: none (let UE generate lightmap UVs if baked lighting is used).\n\n### Placement (UE: road 15 m wide along +X, cliffs 12-40 m from the centreline)\n\n| asset | where |\n|---|---|\n| FuelCanopy | +Y side, canopy front edge 6-8 m behind the road edge (centre ~ 17 m from the centreline) |\n| FuelPump | on canopy sockets |\n| FuelSign | road edge in front of the canopy, 10-12 m from the centreline |\n| Shop | +Y side 20-26 m from the centreline, beside / behind the canopy |\n| Diner | +Y side 18-24 m (front faces the road) |\n| DinerSign | road edge, 11-14 m from the centreline (sign box clear of the road) |\n| WaterTower | 30-45 m (landmark silhouette; legs need 7 x 7 m) |\n| WindPump | 25-60 m, open desert; wheel facing into the wind (yaw free) |\n| Fence_4m | parallel to the road 12-15 m from the centreline (between road and cliffs), or around the ranch yard |\n| PowerPole | every 40 m (Wire_40m) or 20 m (Wire_20m) at 10-12 m from the centreline; same yaw for pole and wire |\n| Trailer | 15-30 m, either side (yaw 180 on the -Y side so the door faces the road) |\n| Wreck_Pickup | 10-25 m, beside the trailer / shop yard, random yaw |\n| Wreck_Sedan | 10-25 m, random yaw |\n| CattleGuard | on the road surface, pivot on the centreline (x along the road); z 0 = road top |\n| RoadSign_Route | road edge 9-10 m from the centreline, facing traffic |\n| Mailboxes | road edge 9.5-11 m from the centreline, doors to the road |\n| Billboard | 14-25 m from the centreline facing the road (yaw 180 on the -Y side) |\n\n- Outpost cluster used in the previews (Blender metres, road centre y = 0; UE = x*100, -y*100 cm): fuel canopy (30, 17.5) with 4 pumps on its\n  sockets, trading post (49, 24), diner (2, 22), diner pylon (-10, 12.5), water tower (68, 34), wind pump (-36, 30), trailer (88, -25, yaw 180),\n  wrecks around (77, -19) and (100, -18.5), billboard (-48, -16, yaw 180), mailboxes (-22, -10.5), power line at y = -11 every 40 m,\n  fence at y = -13.5, cattle guard on the road at x = -95. Exact list: `outpost.json` \u2192 `preview_layout`.\n- Fence: chain `Fence_4m` by sockets (4 m pitch); start/end a run with `Fence_Brace` or `Fence_Post`; `Fence_Gate` drops into the chain.\n- Power line: pole at x, `Wire_40m` (or `Wire_20m`) at the same transform, next pole at x + 40 m (20 m). Wire ends meet the insulator sockets.\n- Wind pump: place `WindPump_Wheel` at the tower's `SOCKET_Wheel` and give it a rotating movement about its local X (~40-90 deg/s).\n- Clearance: keep the canopy, pylon box and billboard >= 3.5 m off the road edge; the cattle guard is the only piece meant to be driven on.\n\n### Previews (`environment/canyon/outpost/preview/`)\n- `contact_sheet.jpg`: every piece on sand with a 1.8 m figure, golden-hour sun + Solar Canyon sky HDR.\n- `roadside_golden.jpg`, `roadside_golden_b.jpg`, `roadside_wrecks.jpg`: 1.5 m camera beside the 15 m asphalt strip, golden hour\n  (sky HDR rotated so the sun is at Blender azimuth -150 deg, elevation 9 deg, warm sun lamp), approved mesas / cliffs / flora behind.\n- `dusk_neon.jpg`: same set at dusk, neon / bulbs / windows lit (Signs emissive x6) + a few practical area lights.\n\n### Checks (`src/validate.py` \u2192 `work/validate.json`)\n33 FBX files re-imported: UnitScaleFactor 1 and unit model scales, object origin at 0, min Z = 0 (except the cattle guard, wires and\nwheel, which state their pivot), LOD0 budgets (buildings <= 20k, props <= 3k), LOD ratios (<= 60/30/12 %), LOD bounds within 5 % of LOD0,\nUCX names + convexity, SOCKET_ parenting, slot names from the table above and LOD slots \u2286 LOD0 slots, LODGroup attribute + child order,\nno inside-out closed islands. Result: PASS.\n\n### Rebuild\n```\nB=\"/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python\"\nscripts/editor_lock.sh $B src/build_textures.py      # textures (renders the sign atlas: lock)\n$B src/build_assets.py                               # FBX + LODs + LODGroups -> work/summary.json\n$B src/validate.py                                   # -> work/validate.json\nscripts/editor_lock.sh $B src/render_previews.py     # renders (lock)\nsh src/make_sheets.sh && python3 src/write_manifest.py\n```\n\n### Status\n- Finished: all 33 pieces built, exported, validated (PASS, 33/33); textures; sign atlas; manifest + outpost.json;\n  previews re-rendered at 10:17 IST (contact sheet 33 tiles, 3 golden-hour road-side shots, dusk neon shot,\n  fix_dinersign_pump_closeup.jpg).\n- Fix round (10:14-10:20 IST): DinerSign chase bulbs now sit on the arrowhead face, 0.14 m inside both diagonal\n  edges (16 bulbs LOD0/LOD1, 8 LOD2, 0 outside the outline, measured); FuelPump readout quads face outward\n  (normal -Y / +Y) with u running left-to-right as seen from outside, so '188.4' reads correctly and survives\n  back-face culling; pickup tyres deflated (sag 0.38-0.42 r, sidewall bulge, 22 sides; 1518 -> 1878 tris; sedan\n  loose tyre 992 -> 1112); Wire_20m sag 0.5 m (measured 0.500; Wire_40m 1.12 m). WindPump checked: the tower holds\n  no wheel geometry (16 verts outside 1.2 m of the hub axis above 9 m, those are the tail vane); the equal 1176-tri\n  counts are a coincidence.\n- Not done / known limits: wreck panel dents / bed liner / door gaps not added; trailer end-wall texture not\n  revisited; inverted-normal flags on CattleGuard / FuelCanopy / Wire_20m not re-checked in UE. LOD0 counts are\n  modest (buildings 1.5-4k of the 20k budget); LOD1-3 are parametric rebuilds plus collapse decimation, checked by the\n  validator only; no lightmap UV1; fence wires are 4 mm tubes that alias at distance (use a masked wire material or\n  cull past about 60 m)."
     },
     "environment_canyon_roadside": {
       "folder": "environment/canyon/roadside/",

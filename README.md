@@ -113,7 +113,8 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexNoRoadDecals` | no road decals or drains (same as `apex.RoadDecals 0`) |
 | `-ApexWheelTest[=<steps>]` | wheel close-ups: drives the player car through scripted wheel states (`rest`, `<n>kmh`, `launch`, `nitro`, `brake`, `stop`, `lock`, `drift`, `air`, `reverse`, `wreck`, `ai`, `traffic`, `side`, `ramp`, `probe`) with a camera beside one wheel, takes consecutive frames of each, then quits. Add `-ApexWheelCars=<id,id\|all>`, `-ApexWheelIndex=<0..3>`, `-ApexWheelDist=<cm>`, `-ApexWheelNoShots`. `drift@0` films wheel 0 in that step. `probe` films an AI car (`-ApexWheelProbe=<car id>`) and hides one more part touching its wheel in every shot. Use `-UseFixedTimeStep -FPS=60` so the shots are one frame apart. |
 | `-ApexWheelCsv=<file>` / `-ApexWheelLog=<s>` | every frame of every wheel (road speed / radius, drawn turn rate, slip, blur, steer, height); with `-ApexWheelLog` it records all cars of a normal race; add `-ApexWheelPerf` to toggle the spinning rims every 12 frames and log their GPU cost |
-| `-ApexAudioCapture=<s>` (`-ApexAudioCaptureDelay=<s>`) | record that many seconds of audio to `Game/Saved/AudioCapture/<prefix>_<map>_<stem>.wav`: one file per stem (player engine, AI engines, 2D and 3D effects, music) and `master`, the real output bus after spatialization and the limiter. The speakers stay silent unless `-ApexAudioAudible` is given. When the window is not focused, add `"-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0"`. Works with `-nullrhi`. |
+| `-ApexAudioCapture=<s>` (`-ApexAudioCaptureDelay=<s>`) | record that many seconds of audio to `Game/Saved/AudioCapture/<prefix>_<map>_<stem>.wav`: one file per stem (player engine, AI engines, synthesized 2D and 3D effects, music, and the sample layer's `sample_player`, `sample_world`, `sample_car` loops and `sample_places`) and `master`, the real output bus after spatialization and the limiter. The speakers stay silent unless `-ApexAudioAudible` is given. When the window is not focused, add `"-ini:Engine:[Audio]:UnfocusedVolumeMultiplier=1.0"`. Works with `-nullrhi`. |
+| `-ApexSampleTest` / `-ApexSampleToggle=<s>` | in a race: play every recorded sound of this track once, alone, one after the other / switch between recorded and synthesized sounds every s seconds |
 | `-ApexAudioLog` | log every one-shot, engine voice start and stop, and every 2 s the voice counts, render cost and master peak |
 | `-ApexAudioMute` / `-ApexNoMusic` / `-ApexMusicVolume=<x>` | silence the device (capture still works) / no music / music level |
 | `-ApexMenuScreen=<main\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
@@ -170,6 +171,7 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.NightVolumetricFog` | 1 | night tracks: volumetric fog (the neon halos). 0 turns it off. |
 | `apex.World.MoonShadows` | 0 | night tracks: 1 lets the moon cast virtual shadows |
 | `apex.World.StaticSkyCapture` | 1 | day tracks: capture the sky light once after the world spawns. 0 captures every frame. |
+| `apex.Audio.Samples` | 1 | the recorded-style sounds (`ApexSampleAudio.cpp`). 0 plays the synthesized ones. Works live. `apex.Audio.SampleGain` is the level of the layer; `apex.Audio.PlaySample <name>` plays one sound. |
 | `apex.RoadDecals` | 1 | build: road decals and drains on the ribbon. 0 turns them off; the ribbon textures still apply. |
 
 Screenshots go to `Game/Saved/Screenshots/MacEditor/`. Add `-stdout -FullStdOutLogOutput` and grep the output
@@ -258,6 +260,7 @@ Source, config, content and `assets-src/` are never touched.
 │       │   ApexTypes, ApexCatalog, ApexGameInstance, ApexSaveGame   core data and session state
 │       │   ApexVehicle, ApexPlayerController, ApexInputConfig       arcade physics, input
 │       │   ApexVehicleFXComponent, ApexParticlePool, ApexEngineAudioComponent, ApexSfx   feel: camera, particles, sound
+│       │   ApexSampleAudio                       recorded-style sounds: loading, mixer, what plays when
 │       │   ApexTrack, ApexTrackLayouts, ApexTrackPieces, ApexEnvironment, ApexScenery    tracks and world
 │       │   ApexRaceGameMode, ApexRaceGameState, ApexAIDriverComponent, ApexTraffic*     race rules, AI, traffic
 │       │   ApexHUD, ApexMenuGameMode, ApexMenuWidgets, ApexUIStyle                      HUD and menus
@@ -292,6 +295,9 @@ headless (`-run=pythonscript -script=<file>`).
   `KitScreen`, `KitScreenAdd`) and an `MI_W_<group>__<slot>` for every slot of the facades, signage, rooftops,
   street and set-piece meshes. Wet surfaces follow `MPC_ApexWorld` Wetness and RainAmount; neon flickers and
   pulses with NeonPulse; LED screens play flipbooks chosen by the screen's own aspect.
+- `apex_import_audio.py` imports the 65 sounds of `Game/SourceArt/Audio` (loop flag, mono/stereo, PCM or ADPCM from `manifest.json`)
+  to `/Game/NeonApex/Audio`. `ApexSampleAudio.cpp` decodes them to memory when a map opens; a sound that is missing falls back to
+  its synthesized version.
 - `apex_wheel_materials.py` imports the spinning-wheel art of `Game/SourceArt/WheelSpin` to `/Game/NeonApex/Wheels` and
   builds `M_Apex_WheelBlur`. The art is baked from each car's own wheel mesh by `scripts/bake_wheel_spin.py` (Blender;
   re-run it when a wheel mesh changes): the round parts stay sharp, the spokes become a see-through disc smeared by the

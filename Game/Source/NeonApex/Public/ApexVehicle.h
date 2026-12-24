@@ -43,6 +43,14 @@ enum class EApexCameraPreset : uint8
 	Hood,
 };
 
+/** Who is turning the wheel: each has its own steering response (UpdateSteering). */
+enum class EApexSteerFeel : uint8
+{
+	Ai,      // AI drivers and autopilots: the original ramp
+	Keys,    // on/off input: a fast ramp that slows down with speed
+	Stick,   // analog: follows the thumb, light filter
+};
+
 /** Per-wheel simulation + visual state (plain data, not reflected). */
 struct FApexWheelState
 {
@@ -122,6 +130,10 @@ public:
 	/** Cycle chase near -> chase far -> hood. */
 	void CycleCamera();
 
+	/** Test runs: pin the steering response instead of finding out what the player is holding. */
+	void ForceSteerFeel(EApexSteerFeel Feel) { SteerFeel = Feel; bSteerFeelForced = true; }
+	EApexSteerFeel GetSteerFeel() const { return SteerFeel; }
+
 	/** Rubber-banding hook for the AI (clamped 0.8..1.2). Multiplies top speed and drive. 1 = spec. */
 	void SetTopSpeedMultiplier(float Mult);
 
@@ -187,8 +199,9 @@ public:
 	void UpdateStance(float DeltaSeconds);
 	/** Road under tyre i this frame: false when the tyre is off the ground (Gap = cm under the tyre, up to the trace reach). */
 	bool GetTyreGround(int32 i, FVector& OutPoint, FVector& OutNormal) const;
-	/** Night tracks: car paint, glass and rims pick up the city's lights (scalar NightEnv on the car masters). */
-	void SetNightReflections(float Amount);
+	/** Night tracks: car paint, glass and rims pick up the city's lights (scalar NightEnv on the car masters). Day tracks: dark
+	 *  paint picks up the sky (DayEnv, fades out on brighter colours). */
+	void SetNightReflections(float Amount, float Day = 0.f);
 	/** Signed drift direction: +1 right, -1 left, 0 when not drifting. */
 	float GetDriftDirection() const { return bDrifting ? DriftDir : 0.f; }
 
@@ -319,7 +332,12 @@ private:
 	void UpdateStanceOld(const FApexDriveFrame& F);
 	void LogStance(bool bOld);
 	void SettleOnGround();
+	void UpdateSteering(const FApexDriveFrame& F);
 	void UpdateCamera(const FApexDriveFrame& F);
+	/** Cars between the lens and the player's car: 0..1 = how far to look over them. Cars the lens is inside are hidden. */
+	float LookOverTraffic(const FApexDriveFrame& F, const FVector& Lens);
+	void ShowHiddenCars();
+	void UpdateWreckCamera(const FApexDriveFrame& F);
 	void UpdateEngineRPM(const FApexDriveFrame& F);
 	void UpdateSlowMo();
 	float ComputeEffectiveTopSpeed() const;
@@ -330,6 +348,8 @@ private:
 	void HandleVehicleHit(AApexVehicle* Other, const FHitResult& Hit);
 	void HandleTrafficHit(AActor* Traffic, const FHitResult& Hit);
 	void HandleWorldHit(const FVector& NormalImpulse, const FHitResult& Hit);
+	/** Slow contact with a civilian car: a shove. Takes up the closing speed along the contact, never lifts or spins the racer. */
+	void ShoveOff(class AApexTrafficCar* TrafficCar, const FHitResult& Hit);
 	void RegisterTakedown(AActor* Victim, bool bRival);
 	bool WasRecentVictim(const AActor* Actor, float Now, float Window) const;
 	void AddRecentVictim(AActor* Actor, float Now);
@@ -382,6 +402,8 @@ private:
 	float LeanPitchDeg = 0.f;        // shell lean from acceleration (UpdateVisuals), applied with the lift in UpdateStance
 	float LeanRollDeg = 0.f;
 	float NightReflections = -1.f;
+	float DayReflections = -1.f;
+	float LensDistance = 0.f;        // AI cars: distance to the camera (stance level of detail)
 	bool bOldStance = false;         // -ApexOldStance(AB) test switch: pre-fix wheel / shell placement
 	bool bSettled = false;           // stood on its wheels once after spawning
 	bool bTyreHit[4] = { false, false, false, false };
@@ -434,6 +456,9 @@ private:
 	bool bHandbrakeInput = false, bNitroHeldInput = false;
 	bool bInputEnabled = true;
 	float SteerSmoothed = 0.f;
+	EApexSteerFeel SteerFeel = EApexSteerFeel::Ai;
+	bool bSteerFeelForced = false;
+	float SteerHandsOff = 0.f;      // s since a key or the stick last steered
 
 	// ground / air
 	int32 NumWheelsOnGround = 0;
@@ -542,6 +567,12 @@ private:
 	float CameraInterpSpeed = 9.f;
 	FRotator CameraRotation = FRotator::ZeroRotator;
 	bool bCameraRotationInit = false;
+	FVector BaseTargetOffset = FVector::ZeroVector;
+	float CameraPitchSmoothed = 0.f; // road grade part of the pitch
+	float CameraArmFrac = 1.f;       // < 1 while a wall is behind the car: in fast, out slowly
+	float CameraRaise = 0.f;         // 0..1 looking over a car that is between the lens and ours
+	FVector WreckCamDir = FVector::ForwardVector;
+	TArray<TWeakObjectPtr<AActor>> CarsHiddenFromLens;
 	float DebugCamYaw = 0.f;        // -ApexCamYaw=<deg> / -ApexCamOrbit=<deg/s>: chase camera swung around the car (test shots)
 
 	// visuals

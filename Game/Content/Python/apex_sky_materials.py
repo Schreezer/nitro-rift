@@ -45,6 +45,12 @@ float disc = saturate((M.r - 0.9) * 10.0);
 float3 v = c * lerp(1.0, SunDiscScale, disc);
 float l = dot(v, float3(0.2126, 0.7152, 0.0722));
 v = lerp(float3(l, l, l), v, Saturation);
+// The panorama is mauve from edge to edge. A real sunset is only warm round the sun: the higher sky and the far side go
+// cool blue, which is also what fills the canyon's shade. Bright warm cloud rims keep their colour.
+float e = saturate(((0.5 - UV.y) * 180.0 - 4.0) / 34.0);
+float warm = saturate((v.r - v.b) / max(v.r, 1e-3) * 1.4);
+float away = abs(frac(UV.x - 0.3944 + 0.5) - 0.5) * 2.0;      // 0 at the sun's azimuth (sky.json), 1 opposite it
+v *= lerp(float3(1.0, 1.0, 1.0), ZenithTint, saturate(0.8 * e * (2.0 - e) + 0.55 * smoothstep(0.2, 0.85, away)) * (1.0 - 0.75 * warm));
 return v * Tint * Strength;
 """
 # The panorama's sun is painted 5 deg up; a key light that low leaves the road and every flat face in shadow. The lookup
@@ -63,6 +69,12 @@ float disc = saturate((M.r - 0.9) * 10.0);
 float3 v = c * (1.0 - disc);
 float l = dot(v, float3(0.2126, 0.7152, 0.0722));
 v = lerp(float3(l, l, l), v, Saturation);
+// The panorama is mauve from edge to edge. A real sunset is only warm round the sun: the higher sky and the far side go
+// cool blue, which is also what fills the canyon's shade. Bright warm cloud rims keep their colour.
+float e = saturate(((0.5 - UV.y) * 180.0 - 4.0) / 34.0);
+float warm = saturate((v.r - v.b) / max(v.r, 1e-3) * 1.4);
+float away = abs(frac(UV.x - 0.3944 + 0.5) - 0.5) * 2.0;      // 0 at the sun's azimuth (sky.json), 1 opposite it
+v *= lerp(float3(1.0, 1.0, 1.0), ZenithTint, saturate(0.8 * e * (2.0 - e) + 0.55 * smoothstep(0.2, 0.85, away)) * (1.0 - 0.75 * warm));
 return min(v * Tint * Strength * CaptureScale, CaptureClamp);
 """
 
@@ -152,7 +164,8 @@ def build_master(ctx, mat, w):
     strength = w.scalar("Strength", 8.0)
     tint = w.vector("Tint", (1.0, 1.0, 1.0))
     sat = w.scalar("Saturation", 1.0)
-    common = [("T", sky), ("M", mask), ("Strength", strength), ("Tint", tint), ("Saturation", sat)]
+    common = [("T", sky), ("M", mask), ("Strength", strength), ("Tint", tint), ("Saturation", sat),
+              ("UV", w.uv(0)), ("ZenithTint", w.vector("ZenithTint", (1.0, 1.0, 1.0)))]
     visible = w.custom("CanyonSkyVisible", SKY_HLSL, common + [("SunDiscScale", w.scalar("SunDiscScale", 0.02))],
                        3, col=2)
     capture = w.custom("CanyonSkyCapture", CAPTURE_HLSL,
@@ -174,7 +187,7 @@ def sky_mis():
     return [
         AWM.mi(AWM.slot_mi_name("M_Canyon_Sky", GROUP), MASTER,
                {"Strength": 8.0, "HorizonStretch": 0.256, "Saturation": 0.95, "SunDiscScale": 0.02, "CaptureScale": 1.0, "CaptureClamp": 400.0},
-               {"Tint": (0.97, 1.08, 1.0)}, {"SkyTex": HDR, "SunMaskTex": SUNMASK}),
+               {"Tint": (0.97, 1.08, 1.0), "ZenithTint": (0.60, 0.95, 1.30)}, {"SkyTex": HDR, "SunMaskTex": SUNMASK}),
     ]
 
 

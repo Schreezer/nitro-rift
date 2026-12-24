@@ -29,6 +29,11 @@ static TAutoConsoleVariable<float> CVarApexWorldTraffic(
 	TEXT("Side-traffic density multiplier, read when the world is built (0 = no side traffic)."),
 	ECVF_Default);
 
+static TAutoConsoleVariable<int32> CVarApexWorldTrafficContact(
+	TEXT("apex.World.TrafficContact"), 1,
+	TEXT("Contact shadow under side-traffic cars (one instanced road decal per car). 0 leaves it out. Read at world build."),
+	ECVF_Default);
+
 static TAutoConsoleVariable<int32> CVarApexWorldTrafficTeleport(
 	TEXT("apex.World.TrafficTeleport"), 1,
 	TEXT("Side-traffic lanes that were not pushed for 0.25 s (out of range, over budget, camera jump) or whose cars wrapped push with ")
@@ -65,6 +70,7 @@ namespace ApexLifeMovers
 	};
 
 	constexpr float NearLaneRange = 60000.f;    // street lanes update within 600 m of the camera
+	constexpr float ContactRange = 14000.f;     // side-traffic contact shadows (a few pixels tall beyond this)
 	constexpr float TrailLaneRange = 150000.f;  // light-trail lanes are 2 boxes per car, so they animate further out
 	constexpr float ShowCycle = 15.f;           // drone show: one formation every 15 s
 	constexpr float ShowMorph = 3.f;
@@ -435,6 +441,13 @@ void AApexWorldLife::BuildTraffic()
 	const float TrailScale = WantedTrail > MaxTrail ? MaxTrail / WantedTrail : 1.f;
 
 	TrafficLightBatch = NewBatch(CubeMesh, Glow(FLinearColor::White, bNight ? 30.f : 6.f), NAME_None, true, 0.f, TEXT("LifeTrafficLights"));
+	if (CVarApexWorldTrafficContact.GetValueOnGameThread() != 0)
+	{
+		if (UMaterialInterface* ContactMat = LoadWorldMaterial(TEXT("M_Apex_LifeContact")))
+		{
+			TrafficShadowBatch = NewBatch(PlaneMesh, ContactMat, NAME_None, true, ContactRange, TEXT("LifeCarContact"));
+		}
+	}
 	const FLinearColor HeadTint(1.f, 0.9f, 0.75f);
 	const FLinearColor TailTint(1.f, 0.03f, 0.05f);
 	const float HeadI = bNight ? 1.f : 0.3f;
@@ -459,6 +472,7 @@ void AApexWorldLife::BuildTraffic()
 		L.WheelInst.Init(INDEX_NONE, Count);
 		L.RimInst.Init(INDEX_NONE, Count);
 		L.LightInst.Init(INDEX_NONE, Count);
+		L.ShadowInst.Init(INDEX_NONE, Count);
 		L.LensHidden.Init(0, Count);
 
 		Before.SetNum(Batches.Num());
@@ -504,6 +518,10 @@ void AApexWorldLife::BuildTraffic()
 				{
 					AddInstance(CT.RimBatch, FTransform::Identity);
 				}
+			}
+			if (TrafficShadowBatch != INDEX_NONE)
+			{
+				L.ShadowInst[c] = AddInstance(TrafficShadowBatch, FTransform::Identity);
 			}
 			if (CT.bProcedural)
 			{
@@ -600,6 +618,10 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 					}
 				}
 			}
+			if (L.ShadowInst[c] != INDEX_NONE)
+			{
+				Batches[TrafficShadowBatch].Xforms[L.ShadowInst[c]] = Hidden;
+			}
 			if (LightBatch && L.LightInst[c] != INDEX_NONE)
 			{
 				LightBatch->Xforms[L.LightInst[c]] = Hidden;
@@ -638,6 +660,12 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 				if (L.RimInst[c] != INDEX_NONE) { Batches[CT.RimBatch].Xforms[L.RimInst[c] + k] = CT.WheelLocal[k] * Car; }
 			}
 		}
+		if (L.ShadowInst[c] != INDEX_NONE)
+		{
+			// The material fades to nothing over the outer 60 cm on every side.
+			Batches[TrafficShadowBatch].Xforms[L.ShadowInst[c]] = FTransform(Q, P + Q.RotateVector(FVector(0.f, 0.f, 2.5f)),
+				FVector((CT.Length + 120.f) * 0.01f, (CT.Width + 120.f) * 0.01f, 1.f));
+		}
 		if (LightBatch && L.LightInst[c] != INDEX_NONE)
 		{
 			const FVector LampScale(0.06f, CT.Width * 0.0075f, 0.12f);
@@ -649,6 +677,7 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 	{
 		return;
 	}
+	const bool bRebuild = !ApexLife::CheapBatches();
 	L.LastPush = Now;
 	NumTeleportPushes += bTeleport ? 1 : 0;
 	for (const ApexLife::FRange& R : L.Ranges)
@@ -657,7 +686,7 @@ void AApexWorldLife::UpdateLane(ApexLife::FLane& L, double Now, bool bPush)
 		if (B.ISM && B.ISM->GetInstanceCount() >= R.Start + R.Count)
 		{
 			B.ISM->BatchUpdateInstancesTransforms(R.Start, TArrayView<const FTransform>(B.Xforms.GetData() + R.Start, R.Count),
-				/*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, bTeleport);
+				/*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ bRebuild, bTeleport);
 		}
 	}
 }
@@ -1425,7 +1454,10 @@ int32 AApexWorldLife::TickDroneShow(double Now)
 			B.ISM->SetCustomDataValue(i, ApexWorldCD::TintG, Colors[i].G, false);
 			B.ISM->SetCustomDataValue(i, ApexWorldCD::TintB, Colors[i].B, false);
 		}
-		B.ISM->MarkRenderStateDirty();
+		if (!ApexLife::CheapBatches())
+		{
+			B.ISM->MarkRenderStateDirty();
+		}
 	}
 
 	const float Scale = ShowScale;

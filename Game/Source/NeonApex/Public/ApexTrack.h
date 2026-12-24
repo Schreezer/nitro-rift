@@ -14,7 +14,9 @@
 // The block after it is extra read access for the scenery / debugging; nothing else depends on it.
 //
 // UV convention for M_Apex_Road: UV0.x = metres from the LEFT road edge, UV0.y = metres along the road;
-// vertex colour R = 0..1 across the width (left -> right), G = width / 40 m, B = 1 on main road, 0 on shortcuts.
+// vertex colour R = 0..1 across the width (left -> right), G = width / 40 m, B = 1 on main road, 0 on shortcuts,
+// A = 1 under the open sky, 0 in the tunnel (no rain falls there). UV1.y = whole ribbon periods (ApexRoadDecals::RibbonUVPeriodCm)
+// subtracted from UV0.y, so the material knows the lap distance.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -31,6 +33,7 @@ class UStaticMesh;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class UTexture2D;
 class AApexScenery;
 
 /** One precomputed sample along a road (main loop or shortcut). Plain data. */
@@ -109,6 +112,7 @@ struct NEONAPEX_API FApexMeshBuilder
 	TArray<int32> Triangles;
 	TArray<FVector> Normals;
 	TArray<FVector2D> UVs;
+	TArray<FVector2D> UV1s;                 // optional: empty, or one per vertex
 	TArray<FLinearColor> Colors;
 	TArray<FProcMeshTangent> Tangents;
 
@@ -190,6 +194,9 @@ public:
 	/** The scenery actor spawned by the last build (null before a build). */
 	AApexScenery* GetScenery() const { return Scenery; }
 
+	/** The lighting path: 1 with fast lighting, less when Lumen traces the wet road as well. */
+	void SetStreetReflectionGain(float Gain) { StreetPathGain = Gain; }
+
 	/** Start the race build automatically on BeginPlay (for test maps without the race game mode). */
 	UPROPERTY(EditAnywhere, Category = "Apex|Track")
 	bool bBuildOnBeginPlay = false;
@@ -214,6 +221,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaSeconds) override;
 
 private:
 	struct FApexTrackFrame
@@ -250,6 +258,11 @@ private:
 	void ValidateLayout() const;
 	void SpawnScenery();
 	void NotifyEnvironment();
+	/** Night: draws the scenery's lamps, signs and shopfronts along a road into the two textures the wet road reflects
+	 *  (ROAD_STREET_HLSL in apex_world_materials.py). */
+	void BakeStreetLight(int32 RoadIndex, UMaterialInstanceDynamic* MID);
+	/** Hands the nearest cars to the road material: they block the street's reflection and carry their own tail lamps. */
+	void UpdateRoadCars();
 
 	// helpers
 	void SampleSpline(USplineComponent* Spline, const TArray<FApexTrackPoint>& Points, FApexTrackRoad& Road);
@@ -301,6 +314,15 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> LaneDashMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> DarkMetalMID;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ContainerMIDs;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StripTopMID;      // barrier neon: keeps a minimum width on screen
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StripLowMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ChevronMID;
+	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> StreetTextures;
+	TArray<TWeakObjectPtr<AActor>> RoadCars;
+	float NextCarScan = 0.f;
+	int32 LastCarSlots = 0;
+	float StreetPathGain = 1.f;
+	float LastStreetGain = -1.f;
 
 	// generated content
 	UPROPERTY() TArray<TObjectPtr<UActorComponent>> GeneratedComponents;

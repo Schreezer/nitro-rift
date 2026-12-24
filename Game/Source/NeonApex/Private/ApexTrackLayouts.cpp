@@ -202,12 +202,14 @@ namespace
 		T.SkyLuminanceFactor = FLinearColor(0.025f, 0.03f, 0.07f);
 		T.SkyLightIntensity = 1.5f;
 		T.SkyLowerHemisphere = FLinearColor(0.01f, 0.008f, 0.02f);
-		T.FogColor = FLinearColor(0.06f, 0.035f, 0.14f);
-		T.FogDirectionalColor = FLinearColor(0.15f, 0.18f, 0.4f);
-		T.FogDensity = 0.025f;
+		// Clear night air with a haze that only builds over the far city. Twice this much laid a violet veil over the street
+		// itself: no black anywhere, and the neon and the wet road lost their contrast.
+		T.FogColor = FLinearColor(0.032f, 0.021f, 0.075f);
+		T.FogDirectionalColor = FLinearColor(0.08f, 0.09f, 0.2f);
+		T.FogDensity = 0.016f;
 		T.FogHeightFalloff = 0.12f;
 		T.FogStartDistance = 1500.f;
-		T.VolumetricFogExtinction = 1.f;
+		T.VolumetricFogExtinction = 0.55f;
 		T.bVolumetricClouds = false;
 		T.ExposureEV100 = 1.0f;
 		T.BloomIntensity = 1.2f;
@@ -334,7 +336,7 @@ namespace
 
 		FApexTrackTheme& T = L.Theme;
 		T.bNight = false;
-		T.RoadColor = FLinearColor(0.15f, 0.145f, 0.15f);   // cool mid-grey asphalt: stays readable in the walls' shade
+		T.RoadColor = FLinearColor(0.145f, 0.15f, 0.15f);   // cool mid-grey asphalt: stays readable in the walls' shade
 		T.WallColor = FLinearColor(0.26f, 0.19f, 0.14f);
 		T.UndersideColor = FLinearColor(0.12f, 0.07f, 0.05f);
 		T.BuildingColor = FLinearColor(0.2f, 0.1f, 0.06f);
@@ -356,10 +358,10 @@ namespace
 		T.SunIntensityLux = 42.f;
 		T.SunSourceAngleDeg = 0.545f;
 		T.SkyLuminanceFactor = FLinearColor::White;
-		// The captured dome (strength 8) fills the shade. Its average is twice as red as blue, which turned shaded asphalt a
-		// dark magenta: the tint cools the fill to a neutral violet-blue, against the warm key.
-		T.SkyLightIntensity = 1.5f;
-		T.SkyLightTint = FLinearColor(0.72f, 1.f, 1.2f);
+		// The captured dome (strength 8) fills the shade: cool blue from the high sky (ZenithTint, apex_sky_materials.py)
+		// against the warm key. Bright enough to read asphalt grain and car colours in the walls' shadow.
+		T.SkyLightIntensity = 1.85f;
+		T.SkyLightTint = FLinearColor(0.70f, 1.02f, 0.99f);   // keeps shaded asphalt grey, not mauve
 		T.SkyLowerHemisphere = FLinearColor(0.8f, 0.42f, 0.28f);   // sunlit sand
 		// Clear air: haze only builds up in the far distance (mesas on the ring), starting 150 m out, and matches the dome's
 		// horizon. No volumetric fog by day (extinction 0): it laid a warm veil over the first 140 m.

@@ -16,7 +16,16 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SplineComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
+#include "PipelineStateCache.h"
+#include "RHIStats.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -24,6 +33,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "UnrealClient.h"
 #include "HAL/PlatformTime.h"
+#include "UObject/UObjectIterator.h"
 
 #define LOCTEXT_NAMESPACE "ApexRaceGameMode"
 
@@ -33,6 +43,9 @@ namespace
 	constexpr float OvertakeHoldSeconds = 0.35f; // a position change must hold this long to count
 	constexpr float WrongWayDelay = 1.2f;
 	constexpr float ShortcutConfirmSeconds = 1.0f;
+
+	TAutoConsoleVariable<int32> CVarWarmUp(TEXT("apex.Race.WarmUp"), 1,
+		TEXT("1: draw every car effect once, too small to see, during the flyby, and hold the countdown (3 s at most) until its pipelines are ready. Read at race start."));
 
 	template <typename T>
 	void ShuffleArray(TArray<T>& A)
@@ -449,9 +462,11 @@ void AApexRaceGameMode::EnterPhase(EApexRacePhase NewPhase)
 			PC->SetViewTarget(OrbitCamera);
 		}
 		ApexSfx::Play(this, EApexSfx::Whoosh, GridCenter, 0.6f);
+		StartWarmUp();
 		break;
 
 	case EApexRacePhase::Countdown:
+		StopWarmUp();
 		if (GEngine)
 		{
 			// The engine's own 61 s timer froze the game thread for 100-150 ms in the middle of the race. Loading the map
@@ -487,6 +502,146 @@ void AApexRaceGameMode::EnterPhase(EApexRacePhase NewPhase)
 	OnPhaseChanged.Broadcast(Phase);
 }
 
+void AApexRaceGameMode::StartWarmUp()
+{
+	WarmUpFrames = 0;
+	CalmFrames = 0;
+	WarmUpHold = 0.f;
+	if (CVarWarmUp.GetValueOnGameThread() == 0 || !OrbitCamera || !OrbitCamera->GetCameraComponent() || !FApp::CanEverRender())
+	{
+		return;
+	}
+	// What the cars keep hidden until it is needed: flames, jets, smoke, sparks, trails, shockwave, wreck parts. A pipeline
+	// depends on the mesh, the material and the kind of component, so one tiny copy of each combination is enough.
+	TSet<uint32> Seen;
+	USceneComponent* Anchor = OrbitCamera->GetCameraComponent();
+	auto AddTwin = [&](UStaticMeshComponent* Src)
+	{
+		UStaticMesh* Mesh = Src->GetStaticMesh();
+		const UInstancedStaticMeshComponent* SrcISM = Cast<UInstancedStaticMeshComponent>(Src);
+		if (!Mesh || (Src->IsVisible() && !Src->bHiddenInGame && (!SrcISM || SrcISM->GetInstanceCount() > 0)))
+		{
+			return;   // drawn already
+		}
+		uint32 Key = HashCombine(GetTypeHash(Mesh), SrcISM ? 1u : 0u);
+		for (int32 m = 0; m < Src->GetNumMaterials(); ++m)
+		{
+			// Instances of one master share its pipelines: compare the masters.
+			UMaterialInterface* Mat = Src->GetMaterial(m);
+			Key = HashCombine(Key, GetTypeHash(Mat ? static_cast<const void*>(Mat->GetMaterial()) : nullptr));
+		}
+		bool bKnown = false;
+		Seen.Add(Key, &bKnown);
+		if (bKnown || WarmUpParts.Num() >= 96)
+		{
+			return;
+		}
+		UStaticMeshComponent* Twin = SrcISM ? NewObject<UInstancedStaticMeshComponent>(OrbitCamera) : NewObject<UStaticMeshComponent>(OrbitCamera);
+		Twin->SetMobility(EComponentMobility::Movable);
+		Twin->SetStaticMesh(Mesh);
+		for (int32 m = 0; m < Src->GetNumMaterials(); ++m)
+		{
+			Twin->SetMaterial(m, Src->GetMaterial(m));
+		}
+		Twin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Twin->SetGenerateOverlapEvents(false);
+		Twin->SetCanEverAffectNavigation(false);
+		Twin->SetCastShadow(Src->CastShadow);
+		Twin->bReceivesDecals = Src->bReceivesDecals;
+		Twin->SetRenderCustomDepth(Src->bRenderCustomDepth);
+		Twin->SetupAttachment(Anchor);
+		// 4 m in front of the lens, a third of a millimetre across: inside the view, never a visible pixel.
+		const float Radius = FMath::Max(1.f, float(Mesh->GetBounds().SphereRadius));
+		const FTransform Local(FQuat::Identity, FVector(400.f, 0.f, 0.f), FVector(0.03f / Radius));
+		if (UInstancedStaticMeshComponent* ISM = Cast<UInstancedStaticMeshComponent>(Twin))
+		{
+			ISM->SetNumCustomDataFloats(SrcISM->NumCustomDataFloats);
+			ISM->AddInstance(Local);
+		}
+		else
+		{
+			Twin->SetRelativeTransform(Local);
+		}
+		Twin->RegisterComponent();
+		WarmUpParts.Add(Twin);
+	};
+	for (AApexVehicle* V : Vehicles)
+	{
+		if (V)
+		{
+			TInlineComponentArray<UStaticMeshComponent*> Meshes(V);
+			for (UStaticMeshComponent* M : Meshes)
+			{
+				AddTwin(M);
+			}
+		}
+	}
+	UE_LOG(LogApex, Display, TEXT("ApexRace: warm-up draws %d hidden effects"), WarmUpParts.Num());
+}
+
+void AApexRaceGameMode::StopWarmUp()
+{
+	for (UPrimitiveComponent* P : WarmUpParts)
+	{
+		if (IsValid(P))
+		{
+			P->DestroyComponent();
+		}
+	}
+	if (WarmUpParts.Num() > 0)
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexRace: warm-up over after %d frames, countdown held %.1f s, %d pipelines still compiling"), WarmUpFrames, WarmUpHold,
+			int32(PipelineStateCache::NumActivePrecacheRequests()));
+	}
+	WarmUpParts.Reset();
+}
+
+bool AApexRaceGameMode::IsWarm(float RealDt)
+{
+	++WarmUpFrames;
+	CalmFrames = RealDt < 0.034f ? CalmFrames + 1 : 0;
+	if (CVarWarmUp.GetValueOnGameThread() == 0 || FApp::UseFixedTimeStep() || PhaseTime < PreRaceDuration)
+	{
+		return true;   // off, a scripted run that has to be repeatable, or not time yet
+	}
+	const bool bReady = WarmUpFrames > 8 && CalmFrames >= 6 && PipelineStateCache::NumActivePrecacheRequests() == 0;
+	WarmUpHold += bReady ? 0.f : FMath::Min(RealDt, 0.25f);
+	return bReady || WarmUpHold >= WarmUpMaxHold;
+}
+
+// -ApexTrackSwitch=<s>: after that long in a race, start one on the next track, and log what the game holds in memory each
+// time. Do not give -ApexTrack with it (every race map would select that track again).
+static void TickTrackSwitch(UWorld* World, FName TrackId)
+{
+	static float Every = -1.f;
+	if (Every < 0.f)
+	{
+		Every = 0.f;
+		FParse::Value(FCommandLine::Get(), TEXT("ApexTrackSwitch="), Every);
+	}
+	if (Every <= 0.f || World->GetTimeSeconds() < Every)
+	{
+		return;
+	}
+	UApexGameInstance* GI = World->GetGameInstance<UApexGameInstance>();
+	const TArray<FApexTrackInfo>& Tracks = ApexCatalog::GetTracks();
+	const int32 Now = Tracks.IndexOfByPredicate([TrackId](const FApexTrackInfo& T) { return T.Id == TrackId; });
+	static double LastSwitch = 0.0;
+	if (!GI || Tracks.Num() < 2 || FPlatformTime::Seconds() - LastSwitch < 5.0)
+	{
+		return;
+	}
+	LastSwitch = FPlatformTime::Seconds();
+	int32 Meshes = 0, Textures = 0;
+	uint64 Bytes = 0;
+	for (TObjectIterator<UStaticMesh> It; It; ++It) { ++Meshes; Bytes += It->GetResourceSizeBytes(EResourceSizeMode::Exclusive); }
+	for (TObjectIterator<UTexture2D> It; It; ++It) { ++Textures; Bytes += It->GetResourceSizeBytes(EResourceSizeMode::Exclusive); }
+	UE_LOG(LogApex, Display, TEXT("ApexRace: track switch test, leaving %s: %d meshes and %d textures loaded, %.0f MB; process %.0f MB"), *TrackId.ToString(), Meshes, Textures,
+		Bytes / 1048576.0, FPlatformMemory::GetStats().UsedPhysical / 1048576.0);
+	GI->SelectTrack(Tracks[(Now + 1) % Tracks.Num()].Id);
+	GI->StartRace();
+}
+
 void AApexRaceGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -494,8 +649,10 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	TickTrackSwitch(GetWorld(), TrackId);
 
-	PhaseTime += DeltaSeconds;
+	// The first frames of a race can take seconds (the city's proxies, shaders). The flyby starts when the player can see it.
+	PhaseTime += Phase == EApexRacePhase::PreRace ? FMath::Min(DeltaSeconds, 0.1f) : DeltaSeconds;
 
 	switch (Phase)
 	{
@@ -514,7 +671,7 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 		}
 		UpdateOrbitCamera(DeltaSeconds);
 		UpdateProgress(DeltaSeconds);
-		if (PhaseTime >= PreRaceDuration)
+		if (IsWarm(FApp::GetDeltaTime()) && PhaseTime >= PreRaceDuration)
 		{
 			EnterPhase(EApexRacePhase::Countdown);
 		}

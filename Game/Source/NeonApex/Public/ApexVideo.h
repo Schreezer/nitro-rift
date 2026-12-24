@@ -46,6 +46,10 @@ namespace ApexVideo
 	/** Borderless full screen at the display's real pixels, or a window that fits the desktop. */
 	NEONAPEX_API void SetFullscreen(bool bOn);
 
+	/** Frame rate: a steady 60 (default), or as fast as it goes. Vsync stays on either way: no tearing. Saved. */
+	NEONAPEX_API bool IsFrameRateCapped();
+	NEONAPEX_API void SetFrameRateCapped(bool bCapped);
+
 	/** Real pixels of the game viewport (0,0 before there is one). */
 	NEONAPEX_API FIntPoint ViewportSize();
 	/** What the 3D view is shaded at and reconstructed to right now. */
@@ -72,17 +76,37 @@ public:
 
 private:
 	void Migrate();
-	void MatchDisplay();
 	void SetPercentages(const FIntPoint& Size);
 	void TickDynamicResolution(float RealDt);
+	void TickLog(float RealDt, float RawGpuMs);
+	float FullRenderLines(const FIntPoint& Size, float& OutFloor) const;
 
 	bool bReady = false;
+	bool bEnterFullscreen = false; // the player plays full screen; asked for once the game is drawing
+	int32 FramesDrawn = 0;
 	FIntPoint LastSize = FIntPoint(0, 0);
-	float GpuMs = 0.f;       // smoothed
-	float SmoothFrameMs = 0.f;
-	float SinceStepUp = 1000.f;
-	float RetryDelay = 5.f;  // seconds at 60 fps before trying the next step up
-	float OverTime = 0.f;
-	float UnderTime = 0.f;
-	float LinesScale = 1.f;  // dynamic part, 1 = the mode's RenderLines
+
+	// Dynamic resolution (see TickDynamicResolution). Lines are what is shaded now; Scale = Lines / the mode's RenderLines.
+	float LinesScale = 1.f;
+	float FastMs = 0.f;            // about 4 frames
+	float SlowMs = 0.f;            // about half a second
+	uint32 LateBits = 0;           // the last 32 frames, 1 = missed its slot
+	int32 OverFrames = 0;          // frames in a row over budget
+	float SinceStep = 1000.f;
+	float SinceUp = 1000.f;
+	float SinceHitch = 0.f;
+	float RoomTime = 0.f;          // how long the next size up would have fitted
+	float SteadyTime = 0.f;        // how long every frame made its slot
+	float RetryDelay = 4.f;        // seconds before a size that did not hold is tried again
+	int32 NumDown = 0, NumUp = 0;
+
+	// -ApexVideoCsv=<file>, -ApexPresentLog
+	TArray<FString> CsvRows;
+	FString CsvPath;
+	bool bPresentLog = false;
+	bool bPresentAB = false;       // -ApexPresentAB: even frames on and off, 10 s each
+	double MinimumPictureTime = 0.0;
+	double LastPresent = 0.0;
+	int32 PresentBuckets[6] = {};  // refreshes each picture stayed up: 1, 2, 3, 4, 5+; [0] unused
+	float PresentLogTime = 0.f;
 };

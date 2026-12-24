@@ -1026,6 +1026,63 @@ namespace ApexSetPiecesHarbor
 		B.Light(B.MainFrame(ZA - 1500.f).At(0.f, 900.f), L.Theme.GlowSecondary, 6000.f, 4000.f);
 		B.Light(B.MainFrame(ZB + 1500.f).At(0.f, 900.f), L.Theme.GlowPrimary, 6000.f, 4000.f);
 
+		// The lining, in 25 m bays from light rib to light rib (AApexTrack::BuildTunnels): enamel panels, cable tray and
+		// luminaires on the walls, ducts on the ceiling, with the tunnel's light baked in. The panels stand 7 cm proud and
+		// leave the track's neon lines free; the collision wall behind them is unchanged.
+		{
+			FApexSetPieceOpts O;
+			O.bShadow = false;
+			O.CullDistance = 60000.f;
+			// One straight piece of lining from D to D + Len. False where the road bends or crests within it.
+			auto Line = [&](float D, float Len, const TCHAR* WallR, const TCHAR* WallL, const TCHAR* Ceiling, float MaxSag) -> bool
+			{
+				const FTransform X0 = B.Track->GetRoadTransform(0, D);
+				const FTransform X1 = B.Track->GetRoadTransform(0, D + Len);
+				const FTransform Xm = B.Track->GetRoadTransform(0, D + Len * 0.5f);
+				const FVector Mid = (X0.GetLocation() + X1.GetLocation()) * 0.5f;
+				if (FVector::Dist(Mid, Xm.GetLocation()) > MaxSag)
+				{
+					return false;
+				}
+				const FVector Fw = (X1.GetLocation() - X0.GetLocation()).GetSafeNormal();
+				const FVector UpM = (Fw ^ (Xm.GetRotation().GetUpVector() ^ Fw)).GetSafeNormal();
+				const FVector Rt = (UpM ^ Fw).GetSafeNormal();
+				const float Hw = B.MainFrame(D + Len * 0.5f).HalfWidth;
+				for (int32 S = -1; S <= 1; S += 2)
+				{
+					const FQuat Q = FRotationMatrix::MakeFromYZ(Rt * (float)-S, UpM).ToQuat();   // front (+Y) toward the road
+					B.Named(FName(S > 0 ? WallR : WallL), FTransform(Q, Mid + Rt * (S * Hw)), O);
+					const FQuat Qc = FRotationMatrix::MakeFromYZ(Rt * (float)S, UpM).ToQuat();
+					B.Named(FName(Ceiling), FTransform(Qc, Mid + UpM * (TH - 14.f), FVector(1.f, Hw / 1000.f, 1.f)), O);
+				}
+				return true;
+			};
+			auto Short = [&](float D)
+			{
+				Line(D, 500.f, TEXT("SM_City_TunnelWall_5m"), TEXT("SM_City_TunnelWall_5m"), TEXT("SM_City_TunnelCeiling_5m"), 1000.f);
+			};
+			// An escape door every 150 m a side, a telephone bay half way between, plain lining otherwise.
+			static const TCHAR* const Kinds[6] = { TEXT("SM_City_TunnelWall_C"), TEXT("SM_City_TunnelWall_B"), TEXT("SM_City_TunnelWall_C"),
+				TEXT("SM_City_TunnelWall_C"), TEXT("SM_City_TunnelWall_A"), TEXT("SM_City_TunnelWall_C") };
+			Short(ZA + 200.f);
+			Short(ZA + 700.f);
+			float D = ZA + 1200.f;
+			for (int32 Bay = 0; D + 2500.f < ZB; D += 2500.f, ++Bay)
+			{
+				if (!Line(D, 2500.f, Kinds[(Bay + 1) % 6], Kinds[Bay % 6], TEXT("SM_City_TunnelCeiling"), 5.f))
+				{
+					for (int32 K = 0; K < 5; ++K)
+					{
+						Short(D + K * 500.f);
+					}
+				}
+			}
+			for (; D + 500.f <= ZB; D += 500.f)
+			{
+				Short(D);
+			}
+		}
+
 		// Jet fans every 40 m on the ceiling.
 		FApexSetPieceOpts Ceil;
 		Ceil.bShadow = false;
@@ -1092,13 +1149,41 @@ namespace ApexSetPiecesHarbor
 					}
 					B.Box(SPM::Concrete, To3(P, (Bottom + TopZ) * 0.5f), F.Flat(), UpV(), FVector(1010.f, 60.f, TopZ - Bottom));
 					B.Box((s == 0) ? SPM::GlowSecondary : SPM::GlowPrimary, To3(P, TopZ - 20.f) + In * 35.f, F.Flat(), UpV(), FVector(1010.f, 10.f, 12.f));
-					if ((Panel % 3) == 0 && Depth > 400.f)
+					// The wall is built like a road trench: a pilaster at every joint, a coping, a plinth and two cable trays,
+					// then in turn a framed screen and a tube of light standing in the bay.
+					const FVector Fl = F.Flat();
+					const float H = TopZ - Bottom;
+					const FVector2D J = F.At2D(S * (F.HalfWidth + B.Wall + 350.f)) - FVector2D(Fl.X, Fl.Y) * 505.f;
+					B.Box(SPM::Concrete, To3(J, (Bottom + TopZ) * 0.5f) + In * 52.f, Fl, UpV(), FVector(85.f, 50.f, H));
+					B.Box(SPM::Concrete, To3(P, TopZ + 18.f) + In * 30.f, Fl, UpV(), FVector(1010.f, 150.f, 36.f));
+					B.Box(SPM::Dark, To3(P, (float)F.Loc.Z + 55.f) + In * 42.f, Fl, UpV(), FVector(1010.f, 26.f, 210.f));
+					if (Depth > 420.f)
 					{
-						const FVector GC = To3(P, (float)F.Loc.Z + FMath::Min(Depth * 0.55f, 500.f)) + In * 40.f;
-						B.Glyph(GC, In, FMath::Clamp(Depth * 0.6f, 250.f, 600.f), B.Rng.RandRange(0, 7), (Panel / 3) % 3, false);
-						if ((Panel % 6) == 0)
+						for (const float Tray : { 0.80f, 0.85f })
 						{
-							B.Light(GC + In * 300.f, (Panel / 3) % 2 ? L.Theme.GlowPrimary : L.Theme.GlowSecondary, 3000.f, 2200.f);
+							B.Box(SPM::Dark, To3(P, Bottom + H * Tray) + In * 44.f, Fl, UpV(), FVector(1010.f, 16.f, 13.f));
+						}
+						const float Room = H * 0.78f - 220.f;
+						UStaticMesh* Screen = B.NamedMesh(FName(TEXT("SM_Screen_Portrait_S")));
+						const int32 Bay = Panel / 2;
+						if (Bay % 2 == 0 && Screen && Room > 200.f)
+						{
+							const FBox SB = Screen->GetBoundingBox();
+							const float K = FMath::Min(Room * 0.92f / (float)SB.GetSize().Z, 900.f / (float)SB.GetSize().X);
+							FApexSetPieceOpts O;
+							O.bShadow = false;
+							O.CullDistance = 30000.f;
+							const FVector2D In2(In.X, In.Y);
+							B.Named(FName(TEXT("SM_Screen_Portrait_S")), FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(In2), 0.f),
+								To3(P, (float)F.Loc.Z + 190.f - (float)SB.Min.Z * K) + In * (34.f - (float)SB.Min.Y * K), FVector(K)), O);
+							if (Bay % 4 == 0)
+							{
+								B.Light(To3(P, (float)F.Loc.Z + 420.f) + In * 330.f, Bay % 8 ? L.Theme.GlowPrimary : L.Theme.GlowSecondary, 2200.f, 2000.f);
+							}
+						}
+						else if (Room > 200.f)
+						{
+							B.Box(SPM::GlowWhite, To3(P, (float)F.Loc.Z + 190.f + Room * 0.45f) + In * 38.f, Fl, UpV(), FVector(9.f, 9.f, Room * 0.8f));
 						}
 					}
 					++Panel;

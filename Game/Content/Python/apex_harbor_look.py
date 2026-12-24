@@ -8,15 +8,21 @@ MI_W_<slot>, so an MI named MI_W_environment_city__M_ShopWall wins over MI_W_Sho
   M_Apex_CityNeon         M_Apex_Neon's job for the M_Neon_* slots of environment_city, plus the shopfront blade box:
                           instances with custom data 4 = 7 (FApexCityGenerator::PlaceShopModule) get a lit word instead
                           of a blank glowing slab.
-  M_Apex_ShopRooms        the shopfront back wall: two rooms per shop from the 512 px interior atlas (the old 4x1 atlas
-                          is 58 px per metre), a dark bulkhead above.
+  M_Apex_ShopRooms        the shopfront back wall: two rooms per shop out of sixteen (T_City_ShopRooms_E, rendered by
+                          Game/SourceArt/HarborShops/build_rooms.py), a dark bulkhead above.
+  M_Apex_FacadeWords      the facade kit's neon, with 32 vertical words instead of eight.
   M_Apex_HarborGround     the city floor: wet asphalt, paving, bay lines and puddles in world space (replaces the grid).
+
+  M_Apex_TreeLeaf         the street trees' leaf cards (Game/SourceArt/StreetTrees): vertex colour carries how much light
+                          reaches each card, so the inside of a crown stays dark and only the rim catches a lamp; light
+                          passes through leaves; mips keep the leaf coverage, so far crowns do not thin out.
 
   Surfaces: textured shop walls and frames, darker wet sidewalk and curb.
 
 Safe to re-run. Standalone: -run=pythonscript -script=<this file>.
 """
 
+import os
 import traceback
 
 import unreal
@@ -52,21 +58,27 @@ float h = frac(sin(dot(cell, float2(12.9898, 78.233)) + seed) * 43758.5453);
 float h2 = frac(h * 7.31 + 0.17);
 float h3 = frac(h * 31.7 + 0.43);
 
-// Interior mapping: one room per cell (same convention as M_Apex_FacadeInterior).
-float3 V = Vt;
-V.z = -V.z;
-float3 l = float3(V.xy, max(V.z, 1e-3));
-float2 s = step(0.0, l.xy);
-float2 t2 = (s - f) / (l.xy + (s * 2.0 - 1.0) * 1e-5);
-float t = min(min(t2.x, t2.y), 1.0 / l.z);
-float3 hit = float3(f + l.xy * t, l.z * t);
-float k = 1.0 / (1.0 + hit.z);
-float2 inner = clamp(0.5 + (hit.xy - 0.5) * k, 0.01, 0.99);
-// Rooms of the 4x4 atlas that read as a lit flat, office or bar.
-float pick = floor(h2 * 8.0);
-float2 room = pick < 1.0 ? float2(0.0, 0.0) : (pick < 2.0 ? float2(1.0, 0.0) : (pick < 3.0 ? float2(2.0, 0.0) : (pick < 4.0 ? float2(3.0, 0.0)
-	: (pick < 5.0 ? float2(1.0, 1.0) : (pick < 6.0 ? float2(1.0, 2.0) : (pick < 7.0 ? float2(0.0, 3.0) : float2(3.0, 3.0)))))));
-float3 r = Rooms.SampleGrad(RoomsSampler, (room + inner) / 4.0, ddx(UVo) * 4.0, ddy(UVo) * 4.0).rgb;
+// Towers where a window is under three pixels take the rooms' average: no mapping, no texture fetch.
+float2 gx = ddx(UVo) * 4.0, gy = ddy(UVo) * 4.0;
+float3 r = float3(0.2, 0.17, 0.15);
+[branch] if (max(dot(gx, gx), dot(gy, gy)) < 0.0072)
+{
+	// Interior mapping: one room per cell (same convention as M_Apex_FacadeInterior).
+	float3 V = Vt;
+	V.z = -V.z;
+	float3 l = float3(V.xy, max(V.z, 1e-3));
+	float2 s = step(0.0, l.xy);
+	float2 t2 = (s - f) / (l.xy + (s * 2.0 - 1.0) * 1e-5);
+	float t = min(min(t2.x, t2.y), 1.0 / l.z);
+	float3 hit = float3(f + l.xy * t, l.z * t);
+	float k = 1.0 / (1.0 + hit.z);
+	float2 inner = clamp(0.5 + (hit.xy - 0.5) * k, 0.01, 0.99);
+	// Rooms of the 4x4 atlas that read as a lit flat, office or bar.
+	float pick = floor(h2 * 8.0);
+	float2 room = pick < 1.0 ? float2(0.0, 0.0) : (pick < 2.0 ? float2(1.0, 0.0) : (pick < 3.0 ? float2(2.0, 0.0) : (pick < 4.0 ? float2(3.0, 0.0)
+		: (pick < 5.0 ? float2(1.0, 1.0) : (pick < 6.0 ? float2(1.0, 2.0) : (pick < 7.0 ? float2(0.0, 3.0) : float2(3.0, 3.0)))))));
+	r = Rooms.SampleGrad(RoomsSampler, (room + inner) / 4.0, gx, gy).rgb;
+}
 
 float glass = 1.0 - smoothstep(0.1, 0.2, ORM.g);
 float lum = dot(E.rgb, float3(0.3, 0.59, 0.11));
@@ -114,11 +126,11 @@ if (Var > 6.5 && LP.x > 950.0 && LP.x < 990.0 && LP.y > 17.0 && LP.y < 123.0 && 
 	bool face = LP.x > 985.0 || LP.x < 955.0;
 	float2 e = min(float2(u * 102.0, v * 282.0), float2((1.0 - u) * 102.0, (1.0 - v) * 282.0));
 	if (!face || min(e.x, e.y) < 5.0) { return tube; }
-	// Word cells: 8 columns in atlas v 0.5..0.75, each 1:4.
+	// Word cells: 8 x 4, each 1:4 (SourceArt/HarborShops/build_words.py).
 	float2 w = float2((u * 102.0 - 16.0) / 70.0, v);
-	float k = floor(frac(Rnd * 9.37 + Phase) * 8.0);
+	float k = floor(frac(Rnd * 9.37 + Phase * 3.1) * 32.0);
 	float inside = step(0.0, w.x) * step(w.x, 1.0);
-	float2 auv = float2((k + clamp(w.x, 0.02, 0.98)) / 8.0, 0.5 + clamp(w.y, 0.005, 0.995) * 0.25);
+	float2 auv = float2((fmod(k, 8.0) + clamp(w.x, 0.02, 0.98)) / 8.0, (floor(k / 8.0) + clamp(w.y, 0.005, 0.995)) * 0.25);
 	float2 dx = float2(ddx(u) * 102.0 / 70.0 / 8.0, ddx(v) * 0.25);
 	float2 dy = float2(ddy(u) * 102.0 / 70.0 / 8.0, ddy(v) * 0.25);
 	float3 word = Words.SampleGrad(WordsSampler, auv, dx, dy).rgb * inside;
@@ -134,9 +146,11 @@ float side = min(floor(s), 1.0);
 float x = s - side;
 float hgt = (1.0 - UV.y) * 6.0 / 4.4;
 float h = frac(sin(Rnd * 91.7 + side * 17.3 + Phase * 7.1) * 43758.5453);
-float pick = floor(h * 6.0);
-float2 room = pick < 1.0 ? float2(0.0, 3.0) : (pick < 2.0 ? float2(1.0, 3.0) : (pick < 3.0 ? float2(2.0, 3.0) : (pick < 4.0 ? float2(3.0, 3.0)
-	: (pick < 5.0 ? float2(1.0, 1.0) : float2(0.0, 2.0)))));
+// Sixteen shops (SourceArt/HarborShops/build_rooms.py); the second room of a front is never the first one's twin.
+float pick = floor(h * 16.0);
+float other = floor(frac(sin(Rnd * 91.7 + Phase * 7.1) * 43758.5453) * 16.0);
+if (side > 0.5 && pick == other) { pick = fmod(pick + 5.0, 16.0); }
+float2 room = float2(fmod(pick, 4.0), floor(pick / 4.0));
 float3 c;
 if (hgt < 1.0)
 {
@@ -147,7 +161,7 @@ if (hgt < 1.0)
 }
 else
 {
-	c = lerp(float3(0.35, 0.3, 0.26), float3(0.02, 0.02, 0.03), smoothstep(1.0, 1.12, hgt));
+	c = lerp(float3(0.10, 0.09, 0.08), float3(0.012, 0.012, 0.018), smoothstep(1.0, 1.12, hgt));
 }
 c *= smoothstep(0.0, 0.02, min(x, 1.0 - x));
 return c * Strength * I3;
@@ -210,14 +224,14 @@ def build_city_windows(ctx, mat, w):
     nrm = w.tex("WindowsN", ("T_Env_Windows_N",), uvo, (0.0, 0.0, 1.0, 1.0))
     orm = w.tex("WindowsORM", ("T_Env_Windows_ORM",), uvo, (1.0, 0.3, 0.3, 1.0))
     e = w.tex("WindowsE", ("T_Env_Windows_E",), uvo, (0.0, 0.0, 0.0, 0.0))
-    w.out(w.custom("WindowBase", CITY_WIN_BASE_HLSL, [("BC", bc), ("ORM", orm), ("Rnd", w.rnd())], 3), "MP_BASE_COLOR")
+    w.out(w.custom("WindowBase", CITY_WIN_BASE_HLSL, [("BC", bc), ("ORM", orm), ("Rnd", KIT.inst_rnd(w))], 3), "MP_BASE_COLOR")
     w.out(w.custom("WindowRoughness", "return saturate(ORM.g * Roughness);",
                    [("ORM", orm), ("Roughness", w.scalar("Roughness", 1.0))], 1), "MP_ROUGHNESS")
     w.out(w.custom("WindowMetallic", "return ORM.b;", [("ORM", orm)], 1), "MP_METALLIC")
     w.out(w.custom("WindowAO", "return ORM.r;", [("ORM", orm)], 1), "MP_AMBIENT_OCCLUSION")
     w.out(w.custom("WindowNormal", "return N.xyz;", [("N", nrm)], 3), "MP_NORMAL")
     w.out(w.custom("WindowEmissive", CITY_WIN_HLSL,
-                   [("E", e), ("ORM", orm), ("UVo", uvo), ("Vt", tangent_view(w)), ("Rnd", w.rnd()),
+                   [("E", e), ("ORM", orm), ("UVo", uvo), ("Vt", tangent_view(w)), ("Rnd", KIT.inst_rnd(w)),
                     ("Rooms", KIT.tex_object(w, "Rooms", ("T_Env_Interior_E",), BLACK)),
                     ("LitFraction", w.cd(AWM.CD_LIT)), ("WP", w.wp()), ("Cam", w.cam()),
                     ("RoomBase", w.scalar("RoomBase", 0.22)), ("RoomGain", w.scalar("RoomGain", 2.0)),
@@ -231,9 +245,9 @@ def build_city_neon(ctx, mat, w):
     w.out(w.custom("CityNeonEmissive", CITY_NEON_HLSL,
                    [("Color", w.vector("Color", AWM.CYAN)), ("Strength", w.scalar("EmissiveStrength", 25.0)),
                     ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
-                    ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE)), ("Rnd", w.rnd()), ("Time", w.time()),
+                    ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE)), ("Rnd", KIT.inst_rnd(w)), ("Time", w.time()),
                     ("LP", KIT.local_position(w)),
-                    ("Words", KIT.tex_object(w, "Words", ("T_Env_FacadeNeon_E",), BLACK)),
+                    ("Words", KIT.tex_object(w, "Words", ("T_City_BladeWords_E", "T_Env_FacadeNeon_E"), BLACK)),
                     ("WordStrength", w.scalar("WordStrength", 9.0)),
                     ("FlickerChance", w.scalar("FlickerChance", 0.0)),
                     ("NeonResponse", w.scalar("NeonResponse", 0.15)), ("NeonPulse", w.mpc("NeonPulse"))], 3, col=1),
@@ -243,9 +257,49 @@ def build_city_neon(ctx, mat, w):
 def build_shop_rooms(ctx, mat, w):
     AWM.configure_world(mat, shading="unlit", nanite=True)
     w.out(w.custom("ShopRooms", SHOP_ROOM_HLSL,
-                   [("UV", w.uv(0)), ("Rnd", w.rnd()), ("Phase", w.cd(AWM.CD_PHASE)),
-                    ("Rooms", KIT.tex_object(w, "Rooms", ("T_Env_Interior_E",), BLACK)),
+                   [("UV", w.uv(0)), ("Rnd", KIT.inst_rnd(w)), ("Phase", w.cd(AWM.CD_PHASE)),
+                    ("Rooms", KIT.tex_object(w, "Rooms", ("T_City_ShopRooms_E", "T_Env_Interior_E"), BLACK)),
                     ("Strength", w.scalar("EmissiveStrength", 5.0)), ("I3", w.cd(3))], 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+# The facade kit's neon atlas has eight vertical words for the whole city. Vertical words come from the 32-word atlas
+# instead; everything else (colour bars, horizontal signs) stays with apex_world_materials' version.
+FAC_WORDS_HLSL = r"""
+float k = floor(((Var < 1.0) ? Var * 16.0 : Var) + 0.5);
+float2 dx = ddx(UV), dy = ddy(UV);
+float3 c;
+if (UV.y > 0.5 && UV.y < 0.75)
+{
+	float col = floor(frac(UV.x) * 8.0);
+	float idx = fmod(col * 5.0 + k * 7.0 + floor(frac(Rnd * 5.17 + 0.13) * 32.0), 32.0);
+	float2 f = float2(frac(UV.x * 8.0), (UV.y - 0.5) * 4.0);
+	float2 auv = float2((fmod(idx, 8.0) + clamp(f.x, 0.01, 0.99)) / 8.0, (floor(idx / 8.0) + clamp(f.y, 0.004, 0.996)) * 0.25);
+	c = Words.SampleGrad(WordsSampler, auv, dx, dy).rgb;
+}
+else
+{
+	float2 uv = UV;
+	if (uv.y >= 0.75)
+	{
+		uv.x = frac(uv.x + fmod(k, 2.0) * 0.5);
+		uv.y = 0.75 + frac((uv.y - 0.75) / 0.25 + fmod(floor(k / 2.0), 4.0) * 0.25) * 0.25;
+	}
+	c = Atlas.SampleGrad(AtlasSampler, uv, dx, dy).rgb;
+}
+return c * Strength * float3(I0, I1, I2) * I3 * (1.0 + NeonResponse * NeonPulse);
+"""
+
+
+def build_facade_words(ctx, mat, w):
+    AWM.configure_world(mat, shading="unlit", nanite=True)
+    w.out(w.custom("FacadeWords", FAC_WORDS_HLSL,
+                   [("UV", w.uv(0)), ("Var", w.cd(AWM.CD_VARIANT)), ("Rnd", KIT.inst_rnd(w)),
+                    ("Words", KIT.tex_object(w, "Words", ("T_City_BladeWords_E", "T_Env_FacadeNeon_E"), BLACK)),
+                    ("Atlas", KIT.tex_object(w, "Atlas", ("T_Env_FacadeNeon_E",), BLACK)),
+                    ("Strength", w.scalar("EmissiveStrength", 14.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
+                    ("NeonResponse", w.scalar("NeonResponse", 0.15)), ("NeonPulse", w.mpc("NeonPulse"))], 3, col=1),
+          "MP_EMISSIVE_COLOR")
 
 
 def build_harbor_ground(ctx, mat, w):
@@ -274,10 +328,98 @@ def build_harbor_ground(ctx, mat, w):
     w.out(w.scalar("Specular", 0.5), "MP_SPECULAR")
 
 
+# ----------------------------------------------------------------------------------------- street trees
+
+STREET = "environment_street"
+TREE_DIR = "/Game/NeonApex/Trees"
+# name, compression, sRGB, alpha coverage, SourceArt folder, content folder
+TREE_TEXTURES = (("T_Tree_Leaves_BC", "TC_BC7", True, 0.42, "StreetTrees", TREE_DIR),
+                 ("T_Tree_Leaves_N", "TC_NORMALMAP", False, 0.0, "StreetTrees", TREE_DIR),
+                 ("T_Tree_Bark_BC", "TC_BC7", True, 0.0, "StreetTrees", TREE_DIR),
+                 ("T_Tree_Bark_N", "TC_NORMALMAP", False, 0.0, "StreetTrees", TREE_DIR))
+SHOP_DIR = "/Game/NeonApex/Shops"
+SHOP_TEXTURES = (("T_City_ShopRooms_E", "TC_BC7", True, 0.0, "HarborShops", SHOP_DIR),
+                 ("T_City_BladeWords_E", "TC_BC7", True, 0.0, "HarborShops", SHOP_DIR),
+                 ("T_City_Posters_E", "TC_BC7", True, 0.0, "HarborShops", SHOP_DIR),
+                 ("T_City_TunnelLiner", "TC_BC7", True, 0.0, "HarborTunnel", SHOP_DIR))
+
+
+def import_source_textures(ctx, textures):
+    """Textures built in Game/SourceArt, handed to the material helpers by name."""
+    root = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "SourceArt")
+    ok = True
+    for name, comp, srgb, coverage, folder, dest in textures:
+        src = os.path.join(root, folder, name + ".png")
+        path = "{}/{}".format(dest, name)
+        disk = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()),
+                            path[len("/Game/"):] + ".uasset")
+        tex = EAL.load_asset(path) if EAL.does_asset_exist(path) else None
+        if os.path.isfile(src) and (tex is None or not os.path.isfile(disk) or os.path.getmtime(disk) < os.path.getmtime(src)):
+            task = unreal.AssetImportTask()
+            for k, v in (("filename", src), ("destination_path", dest), ("destination_name", name), ("automated", True),
+                         ("replace_existing", True), ("save", True)):
+                task.set_editor_property(k, v)
+            unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+            tex = EAL.load_asset(path)
+            if tex is not None:
+                AWM.S.set_prop(tex, "compression_settings", AWM.S.enum_value(unreal.TextureCompressionSettings, comp))
+                AWM.S.set_prop(tex, "srgb", srgb)
+                if coverage:
+                    AWM.S.set_prop(tex, "do_scale_mips_for_alpha_coverage", True, required=False)
+                    AWM.S.set_prop(tex, "alpha_coverage_thresholds", unreal.Vector4(0.0, 0.0, 0.0, coverage), required=False)
+                EAL.save_loaded_asset(tex, only_if_is_dirty=False)
+        if tex is None:
+            error("texture {} is missing (rebuild it in SourceArt/{})".format(name, folder))
+            ok = False
+            continue
+        ctx.imported.cache[name] = tex
+    return ok
+
+
+def import_shop_textures(ctx, awm):
+    global AWM
+    AWM = awm
+    return import_source_textures(ctx, SHOP_TEXTURES)
+
+
+# VC.r = light reaching the card (0 deep inside the crown, 1 rim), VC.g = random per card.
+TREE_BASE_HLSL = r"""
+float k = lerp(Inside, 1.0, VC.r) * lerp(0.7, 1.3, VC.g);
+float3 c = BC.rgb * Color * k;
+c *= lerp(float3(1.12, 1.0, 0.8), float3(0.9, 1.0, 1.1), frac(VC.g * 7.3));
+return c;
+"""
+
+
+def build_tree_leaf(ctx, mat, w):
+    AWM.configure_world(mat, blend="masked", shading="lit", two_sided=True, nanite=False)
+    AWM.S.set_prop(mat, "shading_model", AWM.S.enum_value(unreal.MaterialShadingModel, "MSM_TWO_SIDED_FOLIAGE"))
+    AWM.S.set_prop(mat, "opacity_mask_clip_value", 0.42, required=False)
+    uv = w.uv(0)
+    bc = w.tex("LeafBC", ("T_Tree_Leaves_BC",), uv, (0.05, 0.1, 0.02, 1.0))
+    nrm = w.tex("LeafN", ("T_Tree_Leaves_N",), uv, (0.0, 0.0, 1.0, 1.0))
+    vc = w.vcolor()
+    base = w.custom("TreeBase", TREE_BASE_HLSL, [("BC", bc), ("VC", vc), ("Color", w.vector("Color", (0.26, 0.27, 0.25))),
+                                                 ("Inside", w.scalar("Inside", 0.12))], 3, col=1)
+    w.out(base, "MP_BASE_COLOR")
+    w.out(w.custom("TreeMask", "return BC.a;", [("BC", bc)], 1, col=1), "MP_OPACITY_MASK")
+    w.out(w.custom("TreeSSS", "return B * Tint * VC.r;", [("B", base), ("VC", vc), ("Tint", w.vector("Translucency", (0.6, 0.75, 0.25)))],
+                   3, col=1), "MP_SUBSURFACE_COLOR")
+    w.out(w.scalar("Roughness", 0.62), "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.22), "MP_SPECULAR")
+    w.out(w.custom("TreeAO", "return lerp(0.25, 1.0, VC.r);", [("VC", vc)], 1, col=1), "MP_AMBIENT_OCCLUSION")
+    # The normals are bent around the crown: undo the engine's back-face flip or half the cards go dark on the lit side.
+    side = w.g.expr(unreal.MaterialExpressionTwoSidedSign, *w.pos(5))
+    w.out(w.custom("TreeNormal", "return normalize(float3(N.xy * Strength, max(N.z, 0.05))) * Side;",
+                   [("N", nrm), ("Side", side), ("Strength", w.scalar("NormalStrength", 0.8))], 3, col=1), "MP_NORMAL")
+
+
 MASTERS = (
+    ("M_Apex_TreeLeaf", build_tree_leaf),
     ("M_Apex_CityWindows", build_city_windows),
     ("M_Apex_CityNeon", build_city_neon),
     ("M_Apex_ShopRooms", build_shop_rooms),
+    ("M_Apex_FacadeWords", build_facade_words),
     ("M_Apex_HarborGround", build_harbor_ground),
 )
 
@@ -302,7 +444,13 @@ def specs():
         cneon("M_Neon_Magenta", AWM.MAGENTA, 25.0),
         cneon("M_Neon_Violet", AWM.VIOLET, 30.0),
         cneon("M_Neon_Amber", AWM.AMBER, 20.0),
+        cneon("M_Neon_White", (1.0, 0.9, 0.78), 14.0),
+        AWM.mi(n("M_FacadeNeon", "environment_facades"), "M_Apex_FacadeWords", {"EmissiveStrength": 14.0}, None, None, None,
+               "environment_facades"),
         AWM.mi(n("M_ShopInterior", CITY), "M_Apex_ShopRooms", {"EmissiveStrength": 5.0}, None, None, None, CITY),
+        # The bay tunnel's lining carries its own baked light (SourceArt/HarborTunnel); headlamps still add to it.
+        k(n("M_City_TunnelLiner", CITY), CITY, bc="T_City_TunnelLiner", e="T_City_TunnelLiner", color=(0.6, 0.6, 0.6), rough=0.55, wet=0.0,
+          emis=2.4),
         # Shopfronts: box-projected UVs, 1 UV = 4 m.
         k(n("M_ShopWall", CITY), CITY, color=(0.3, 0.28, 0.36), rough=0.9, wet=0.8, streak=0.5, macro=0.35, grime=0.5,
           grime_h=160.0, uv=1.0, **conc),
@@ -312,6 +460,11 @@ def specs():
         k(n("M_Sidewalk", CITY), CITY, color=(0.42, 0.43, 0.5), rough=1.0, wet=0.9, macro=0.3, **walk),
         k(n("M_Curb", CITY), CITY, color=(0.5, 0.5, 0.55), rough=1.0, wet=0.8, macro=0.2,
           bc=AWM.CONC[0], n=AWM.CONC[1], orm=AWM.CONC[2]),
+        AWM.mi(n("M_Street_Leaves", STREET), "M_Apex_TreeLeaf", None, None, None, None, STREET),
+        k(n("M_Street_Bark", STREET), STREET, bc="T_Tree_Bark_BC", n="T_Tree_Bark_N", rough=0.9, metal=0.0, spec=0.3, wet=0.35,
+          normal=1.0),
+        k(n("M_ChainLink", "track_kit_roadside"), "track_kit_roadside", bc="T_ChainLink_BC", rough=0.45, metal=0.7, wet=0.0, masked=True,
+          clip=0.5, net=(-1000.0, -1000.0, 1.0)),
         AWM.mi("MI_W_HarborGround", "M_Apex_HarborGround", None, None, None, None, CITY),
     ]
 
@@ -324,6 +477,9 @@ def main(ctx, awm, kit):
     if not ctx.imported.has_group(CITY):
         log("environment_city not imported; nothing to do")
         return 0
+    if ctx.imported.has_group(STREET):
+        import_source_textures(ctx, TREE_TEXTURES)
+    import_source_textures(ctx, SHOP_TEXTURES)
     for name, builder in MASTERS:
         try:
             if not awm.build_master(ctx, name, builder):

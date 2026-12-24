@@ -1,0 +1,23 @@
+Start (seconds)  Sound
+00.000  Bump_01
+00.928  Bump_02
+01.765  Bump_03
+02.595  Bump_04
+03.354  CrashMedium_01
+04.843  CrashMedium_02
+06.493  CrashMedium_03
+08.143  CrashMedium_04
+09.793  CrashHeavy_01
+12.391  CrashHeavy_02
+15.018  CrashHeavy_03
+17.503  CrashHeavy_04
+19.952  Takedown_01
+23.202  Takedown_02
+26.452  Takedown_03
+29.675  PropSmash_01
+31.342  PropSmash_02
+32.766  PropSmash_03
+34.394  Land_01
+35.790  Land_02
+36.981  Land_03
+38.401  Land_04

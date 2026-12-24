@@ -24,8 +24,8 @@ namespace ApexWheel
 	// Degrees of blur over which the spinning rim fades in on top of the modelled spokes, and where the two swap.
 	constexpr float FadeFrom = 2.5f, FadeTo = 5.f, SwapIn = 5.4f, SwapOut = 5.f;
 
-	constexpr float LaunchSpin = 900.f;        // cm/s of wheelspin at full throttle from rest (cubed: feathering grips)
-	constexpr float LaunchSpinEnd = 1500.f;    // cm/s of road speed where it has gone
+	constexpr float LaunchSpin = 1500.f;       // cm/s of wheelspin at full throttle from rest (cubed: feathering grips)
+	constexpr float LaunchSpinEnd = 2100.f;    // cm/s of road speed where it has gone
 	constexpr float NitroSpin = 0.05f;         // share of road speed the driven tyres overrun under nitro
 	constexpr float NitroPunchSpin = 0.16f;    // on top, when it lights
 	constexpr float DriftSpin = 0.12f, DriftSpinAngle = 0.22f;
@@ -482,8 +482,6 @@ void UApexWheelMotionComponent::ApplyVisual(int32 i, const FApexWheelDrive& D)
 		W.RimOpacity = Opacity;
 		Rim->SetCustomPrimitiveDataFloat(0, Opacity);
 	}
-	Rim->SetCustomPrimitiveDataFloat(1, Level);
-	Rim->SetCustomPrimitiveDataFloat(2, W.SpinSign * W.AngleDeg / 360.f);
 
 	// Past one spoke gap of blur the rim is an even disc and nothing shows that it turns. A faint spoke pattern keeps
 	// moving on it, in step with the wheel while the eye can follow and then no faster than 0.16 gaps per 60 Hz frame,
@@ -492,8 +490,8 @@ void UApexWheelMotionComponent::ApplyVisual(int32 i, const FApexWheelDrive& D)
 	const float Limit = 0.16f * Gap * 60.f;
 	const float Sweep = FMath::SmoothStep(Gap, 2.f * Gap, W.BlurDeg);
 	W.GhostDeg = Sweep <= 0.f ? W.AngleDeg : FMath::Fmod(W.GhostDeg + FMath::Clamp(FMath::RadiansToDegrees(W.Omega), -Limit, Limit) * D.Dt + 360.f, 360.f);
-	Rim->SetCustomPrimitiveDataFloat(3, Sweep);
-	Rim->SetCustomPrimitiveDataFloat(4, W.SpinSign * W.GhostDeg / 360.f);
+	// One write for the four values that move every frame (blur band, angle, sweep, ghost angle).
+	Rim->SetCustomPrimitiveDataVector4(1, FVector4(Level, W.SpinSign * W.AngleDeg / 360.f, Sweep, W.SpinSign * W.GhostDeg / 360.f));
 }
 
 float UApexWheelMotionComponent::GetSlipRatio(int32 i) const

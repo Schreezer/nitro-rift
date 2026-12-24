@@ -1,0 +1,11 @@
+Start (seconds)  Sound
+00.000  UIMove
+00.350  UIConfirm
+01.171  UIBack
+01.893  UIBuy
+02.999  CountBeep
+03.822  CountGo
+05.019  LapDone
+06.423  FinishWin
+10.197  FinishLose
+12.284  NitroReady

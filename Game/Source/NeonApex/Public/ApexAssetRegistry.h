@@ -91,6 +91,11 @@ public:
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	void Reload();
+	/**
+	 * Lets go of every mesh, texture and material handed out so far (the next garbage collection frees those nothing else
+	 * uses; a later lookup loads them again). For a track change, before the map load that collects.
+	 */
+	void ReleaseLoaded();
 	bool IsAvailable() const;                       // JSON parsed, schema >= 2
 	bool HasGroup(FName GroupSlug) const;
 	const FApexAssetEntry* Find(FName AssetName) const;

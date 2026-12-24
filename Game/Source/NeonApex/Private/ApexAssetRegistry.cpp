@@ -477,6 +477,22 @@ bool UApexAssetRegistry::HasGroup(FName GroupSlug) const
 	return Groups.Contains(GroupSlug);
 }
 
+void UApexAssetRegistry::ReleaseLoaded()
+{
+	int32 Released = 0;
+	for (auto It = Loaded.CreateIterator(); It; ++It)
+	{
+		if (It.Value())          // nulls stay: a missing asset is still only looked for once
+		{
+			++Released;
+			It.RemoveCurrent();
+		}
+	}
+	// Plain pointers into the same assets.
+	ApexRegistryLocal::SidecarFor(this).TrafficCache.Reset();
+	UE_LOG(LogApex, Display, TEXT("ApexAssetRegistry: released %d assets of the last track"), Released);
+}
+
 const FApexAssetEntry* UApexAssetRegistry::Find(FName AssetName) const
 {
 	return Entries.Find(AssetName);

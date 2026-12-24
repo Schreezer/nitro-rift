@@ -7,7 +7,7 @@ Creates:
   /Game/NeonApex/Materials/M_Apex_Glass     dark translucent glass    (Color, Opacity, Roughness, ...)
   /Game/NeonApex/Materials/M_Apex_Smoke     translucent unlit puffs   (Color, Opacity; ISM custom data 0-2 RGB, 3 alpha)
   /Game/NeonApex/Materials/M_Apex_Ground    dark ground + neon grid   (Color, GlowColor, EmissiveStrength, GridSize)
-  /Game/NeonApex/Materials/M_Apex_SpeedPP   post process outer-edge radial blur, speed lines, nitro edge tint (SpeedAmount, NitroAmount)
+  /Game/NeonApex/Materials/M_Apex_SpeedPP   post process outer-edge radial blur, nitro edge tint (SpeedAmount, NitroAmount)
   /Game/Maps/MainMenu   GameMode override = /Script/NeonApex.ApexMenuGameMode, one PlayerStart
   /Game/Maps/Race       GameMode override = /Script/NeonApex.ApexRaceGameMode, one PlayerStart
 
@@ -514,53 +514,31 @@ def build_ground(mat, g):
 
 # ----------------------------------------------------------------------------------------- M_Apex_SpeedPP
 
-TAP_HLSL = r"""
-// Move this pixel's sample toward the screen centre. r is in screen heights: 0.5 is the bottom centre (the car), 0.89
-// the side edge, 1.02 the corner. Everything inside EdgeStart stays untouched.
+SPEED_HLSL = r"""
+// Outer frame edge only: r is in screen heights, 0.5 is the bottom centre (the car), 0.89 the side edge, 1.02 the corner.
+// Everything inside EdgeStart stays untouched, and costs one tap.
 float2 d = UV - 0.5;
 float aspect = InvSize.y / max(InvSize.x, 1e-6);
 float r = length(d * float2(aspect, 1.0));
 float edge = smoothstep(EdgeStart, EdgeEnd, r);
-return UV - d * ({k} * Amount * edge);
-"""
-
-COMBINE_HLSL = r"""
-float2 d = UV - 0.5;
-float aspect = InvSize.y / max(InvSize.x, 1e-6);
-float2 da = d * float2(aspect, 1.0);
-float r = length(da);
-float edge = smoothstep(EdgeStart, EdgeEnd, r);
-float spd = saturate(Speed);
-float nit = saturate(Nitro);
-
-// Radial blur: average of taps pulled toward the centre.
 float3 col = Base.rgb;
-float3 blur = (Base.rgb + T1.rgb + T2.rgb + T3.rgb + T4.rgb ) * (1.0 / 5.0);
-col = lerp(col, blur, saturate(spd * 1.25) * edge);
-
-// Speed lines: angular bins, each with a streak that races outward.
-float ang = atan2(da.y, da.x);
-float seg = (ang * 0.15915494 + 0.5) * LineCount;
-float id = floor(seg);
-float f = frac(seg);
-float h1 = frac(sin(id * 127.1 + 3.7) * 43758.5453);
-float h2 = frac(sin(id * 269.5 + 1.3) * 18731.731);
-float h3 = frac(sin(id * 419.2 + 7.1) * 27183.157);
-float thick = lerp(0.08, 0.3, h1);
-float lineMask = 1.0 - smoothstep(thick * 0.5, thick, abs(f - 0.5) * 2.0);
-float head = frac(Time * lerp(1.1, 2.8, h2) * (0.6 + spd) + h3);
-float rr = saturate((r - 0.18) / 0.62);
-float tail = lerp(0.15, 0.45, h1);
-float streak = smoothstep(head - tail, head, rr) * (1.0 - smoothstep(head, head + 0.02, rr));
-float density = lerp(0.2, 0.75, max(spd, nit));
-float active = step(1.0 - density, h3);
-float amount = saturate(max(spd, nit) * 1.5 - 0.3);
-float lines = lineMask * streak * active * smoothstep(EdgeStart - 0.15, EdgeEnd, r) * amount;
-float3 lc = lerp(LineColor, NitroTint, nit);
-col += lc * (lines * LineIntensity);
-
-// Nitro edge tint.
-col = lerp(col, col * NitroTint * 1.6 + NitroTint * 0.05, nit * edge * edge * 0.35);
+[branch]
+if (edge > 0.002)
+{
+    // Radial blur: taps pulled toward the centre, jittered per pixel so five of them never show as ghosts.
+    float j = frac(52.9829189 * frac(dot(floor(UV / max(InvSize, 1e-6)), float2(0.06711056, 0.00583715)))) - 0.5;
+    float pull = saturate(Speed) * BlurStrength * edge;
+    float3 sum = col;
+    for (int i = 1; i <= 5; ++i)
+    {
+        float2 p = UV - d * (pull * (i + j) / 5.0);
+        sum += SceneTextureLookup(ViewportUVToSceneTextureUV(p, 14), 14, true).rgb;
+    }
+    col = lerp(col, sum / 6.0, saturate(Speed * 1.6));
+    // Nitro cools the very corners a little.
+    float nit = saturate(Nitro);
+    col = lerp(col, col * NitroTint * 1.5, nit * edge * edge * 0.22);
+}
 return col;
 """
 
@@ -571,47 +549,19 @@ def build_speed_pp(mat, g):
              enum_value(unreal.BlendableLocation,
                         "BL_SCENE_COLOR_AFTER_TONEMAPPING", "BL_AFTER_TONEMAPPING"))  # UE-API-CHECK: enum name in 5.8
     set_prop(mat, "blendable_priority", 10, required=False)
-
-    speed = g.scalar("SpeedAmount", 0.0, -2000, -600)
-    nitro = g.scalar("NitroAmount", 0.0, -2000, -500)
-    blur_strength = g.scalar("BlurStrength", 0.08, -2000, -400)
-    edge_start = g.scalar("EdgeStart", 0.55, -2000, -800)
-    edge_end = g.scalar("EdgeEnd", 1.0, -2000, -700)
-    edge_in = [("EdgeStart", edge_start), ("EdgeEnd", edge_end)]
-    # In post process materials TexCoord 0 is the viewport UV, which is what SceneTexture UVs expect.
-    uv = g.texcoord(0, -2000, -150)  # UE-API-CHECK: SceneTexture 'UVs' pin takes viewport UV in PP domain
-    pp_id = enum_value(unreal.SceneTextureId, "PPI_POST_PROCESS_INPUT0")
-
-    def scene(x, y, uv_src=None):
-        node = g.expr(unreal.MaterialExpressionSceneTexture, x, y, scene_texture_id=pp_id)
-        set_prop(node, "filtered", True, required=False)
-        if uv_src is not None:
-            g.link(uv_src, "", node, "UVs")
-        return node
-
-    base = scene(-1200, -700)
-    inv_size_src = scene(-2000, 0)  # its InvSize output gives 1/viewport size for the aspect ratio
-    amount = g.mul(speed, blur_strength, -1700, -450)
-
-    taps = []
-    for i, k in enumerate((0.25, 0.5, 0.75, 1.0)):
-        y = -550 + i * 160
-        tap_uv = g.custom("BlurTapUV{}".format(i + 1), TAP_HLSL.replace("{k}", repr(k)),
-                          [("UV", uv), ("Amount", amount), ("InvSize", inv_size_src, "InvSize")] + edge_in,
-                          out_type(2), -1500, y)
-        taps.append(scene(-1200, y, tap_uv))
-
-    time = g.expr(unreal.MaterialExpressionTime, -1200, 800)
-    inputs = [("Base", base, "Color")]
-    inputs += [("T{}".format(i + 1), t, "Color") for i, t in enumerate(taps)]
-    inputs += [("UV", uv), ("InvSize", inv_size_src, "InvSize"), ("Time", time),
-               ("Speed", speed), ("Nitro", nitro),
-               ("LineColor", g.vector("LineColor", (0.75, 0.95, 1.0), -1200, 900)),
-               ("NitroTint", g.vector("NitroTint", (0.3, 0.6, 1.0), -1200, 1050)),
-               ("LineCount", g.scalar("LineCount", 72.0, -1200, 1200)),
-               ("LineIntensity", g.scalar("LineIntensity", 0.55, -1200, 1300))]
-    inputs += edge_in
-    combined = g.custom("SpeedFX", COMBINE_HLSL, inputs, out_type(3), -700, 0)
+    # In post process materials TexCoord 0 is the viewport UV.
+    uv = g.texcoord(0, -2000, -150)
+    base = g.expr(unreal.MaterialExpressionSceneTexture, -1200, -700,
+                  scene_texture_id=enum_value(unreal.SceneTextureId, "PPI_POST_PROCESS_INPUT0"))
+    set_prop(base, "filtered", True, required=False)
+    combined = g.custom("SpeedFX", SPEED_HLSL,
+                        [("Base", base, "Color"), ("UV", uv), ("InvSize", base, "InvSize"),
+                         ("Speed", g.scalar("SpeedAmount", 0.0, -2000, -600)),
+                         ("Nitro", g.scalar("NitroAmount", 0.0, -2000, -500)),
+                         ("BlurStrength", g.scalar("BlurStrength", 0.085, -2000, -400)),
+                         ("NitroTint", g.vector("NitroTint", (0.55, 0.75, 1.0), -1200, 1050)),
+                         ("EdgeStart", g.scalar("EdgeStart", 0.55, -2000, -800)),
+                         ("EdgeEnd", g.scalar("EdgeEnd", 1.0, -2000, -700))], out_type(3), -700, 0)
     g.out(combined, MP.MP_EMISSIVE_COLOR)
 
 
@@ -766,7 +716,8 @@ def main():
         except Exception as exc:  # noqa: BLE001
             error("{}: {}\n{}".format(mod_name, exc, traceback.format_exc()))
 
-    for mod_name in ("apex_car_materials", "apex_wheel_materials", "apex_bind_slots"):
+    # Recorded-style sounds (Game/SourceArt/Audio -> /Game/NeonApex/Audio).
+    for mod_name in ("apex_car_materials", "apex_wheel_materials", "apex_bind_slots", "apex_import_audio"):
         try:
             import importlib
             mod = importlib.import_module(mod_name)

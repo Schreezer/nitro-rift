@@ -38,7 +38,7 @@ namespace ApexCity
 				FNW{ TEXT("SM_Street_BoxPile"), 0.5f }, FNW{ TEXT("SM_Street_SandwichBoard_A"), 0.5f }, FNW{ TEXT("SM_Street_PotPlant_Shrub"), 0.5f },
 				FNW{ TEXT("SM_Street_Dumpster_Closed"), 0.3f }, FNW{ TEXT("SM_Prop_VendingMachine"), 0.5f } };
 			const TArray<FNW> Clusters = {
-				FNW{ TEXT("SM_Street_Cluster_NoodleCorner"), 1.f }, FNW{ TEXT("SM_Street_Cluster_CafeTerrace"), 1.f }, FNW{ TEXT("SM_Street_Cluster_BusStop"), 0.8f },
+				FNW{ TEXT("SM_Street_Cluster_NoodleCorner"), 1.f }, FNW{ TEXT("SM_Street_Cluster_CafeTerrace"), 1.f },   // no BusStop cluster: the old tree is baked into it
 				FNW{ TEXT("SM_Street_Cluster_MotoParking"), 1.f }, FNW{ TEXT("SM_Street_Cluster_BackAlley"), 0.6f } };
 			const TArray<FNW> Bikes = {
 				FNW{ TEXT("SM_Street_Motorbike_Cafe"), 1.f }, FNW{ TEXT("SM_Street_Motorbike_Cafe_B"), 1.f }, FNW{ TEXT("SM_Street_Motorbike_Sport"), 1.f },
@@ -354,6 +354,9 @@ namespace ApexCityCanyon
 	inline FVector2D Rot90(const FVector2D& V) { return FVector2D(-V.Y, V.X); }
 	inline float Len2(const FVector2D& V) { return (float)V.Size(); }
 
+	/** Ground level with the road (no viaduct, no cut). */
+	inline bool AtGradeOf(float GroundZ, float RoadZ) { return GroundZ <= RoadZ + 200.f && GroundZ >= RoadZ - 350.f; }
+
 	/** Unit vector toward the sun (the theme's azimuth is the direction the light travels toward). */
 	inline FVector ToSun(const FApexTrackTheme& T)
 	{
@@ -362,6 +365,338 @@ namespace ApexCityCanyon
 		const FVector Travel(FMath::Cos(El) * FMath::Cos(Az), FMath::Cos(El) * FMath::Sin(Az), -FMath::Sin(El));
 		return -Travel;
 	}
+}
+
+bool FApexCityGenerator::BuildDesertTown()
+{
+	using namespace ApexCityCanyon;
+	const FPick* House = Named(TEXT("SM_Canyon_Town_AdobeHouse"));
+	const FPick* Store = Named(TEXT("SM_Canyon_Town_AdobeStore"));
+	const FPick* Diner = Named(TEXT("SM_Canyon_Outpost_Diner"));
+	const FPick* Canopy = Named(TEXT("SM_Canyon_Outpost_FuelCanopy"));
+	if (!House || !Store || !Diner || !Canopy || LayoutPtr->Points.Num() <= 57 || CtrlD(57) < 0.f || CtrlD(3) < 0.f)
+	{
+		return false;
+	}
+	const FApexTrackRoad& Main = TrackPtr->GetRoad(0);
+	// Buildings cast shadows (low: the grid keeps its sun); small things do not and go early.
+	const FStyle Bld{ EApexWorldLayer::Near, true, true, 0.f, true, 0 };
+	const FStyle Mid{ EApexWorldLayer::Street, false, true, 45000.f, false, 0 };
+	const FStyle Small{ EApexWorldLayer::Street, false, false, 18000.f, false, 0 };
+	const FStyle Wire{ EApexWorldLayer::Street, false, false, 30000.f, false, 0 };
+
+	auto SampleAt = [&Main](float D) -> const FApexTrackSample&
+	{
+		const float Dd = FMath::Fmod(D + 2.f * Main.Length, Main.Length);
+		return Main.Samples[FMath::Clamp(FMath::RoundToInt(Dd / FMath::Max(Main.Spacing, 1.f)), 0, Main.Samples.Num() - 1)];
+	};
+	// A point beside the road: D along it, Lat beyond the wall's outer face.
+	auto At = [&SampleAt, this](float D, float Side, float Lat)
+	{
+		const FApexTrackSample& S = SampleAt(D);
+		return To2(S.Location) + Flat(S.Right) * (Side * (S.HalfWidth + WallT + Lat));
+	};
+	int32 Buildings = 0;
+	int32 Things = 0;
+	/** Front (local +Y) toward the road, turned by YawOff; Lat = wall to the front face. */
+	auto PlaceBuilding = [&](const FPick* P, float D, float Side, float Lat, float YawOff) -> bool
+	{
+		if (!P)
+		{
+			return false;
+		}
+		const FApexTrackSample& S = SampleAt(D);
+		const FVector2D N = Flat(S.Right) * Side;
+		const float Yaw = ApexWorldMath::YawForLocalY(-N) + YawOff;
+		const FVector Ext = P->Box.GetExtent();
+		const FVector2D C = At(D, Side, Lat + (float)Ext.Y);
+		FObb O;
+		O.C = C;
+		O.AX = FVector2D(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)));
+		O.Half = FVector2D(Ext.X, Ext.Y);
+		if (!Query->FootprintClear(C, O.AX, (float)Ext.X, (float)Ext.Y, 250.f) || !ObbFree(O, 150.f) || !PriorClaimFree(O))
+		{
+			return false;
+		}
+		float GMin = TNumericLimits<float>::Max();
+		float GMax = -TNumericLimits<float>::Max();
+		const FVector2D AY = Rot90(O.AX);
+		for (int32 I = -2; I <= 2; ++I)
+		{
+			for (int32 J = -1; J <= 1; ++J)
+			{
+				const float G = Query->GroundHeight(C + O.AX * (Ext.X * I * 0.5) + AY * (Ext.Y * J));
+				GMin = FMath::Min(GMin, G);
+				GMax = FMath::Max(GMax, G);
+			}
+		}
+		if (GMax - GMin > 170.f || !AirClear(To3(C, GMax + (float)P->Box.Max.Z * 0.5f), 400.f))
+		{
+			return false;
+		}
+		// Limewash, clay, ochre, faded pink and blue: no two neighbours were painted from one bucket.
+		// (Factors on an ochre plaster: whitewash and blue have to win back the blue it lacks.)
+		static const FLinearColor Washes[] = { FLinearColor(1.f, 1.f, 1.f), FLinearColor(1.12f, 1.3f, 1.65f), FLinearColor(0.86f, 0.52f, 0.42f), FLinearColor(1.05f, 0.82f, 0.55f),
+			FLinearColor(1.12f, 0.84f, 0.92f), FLinearColor(0.66f, 0.98f, 1.4f), FLinearColor(0.72f, 0.66f, 0.62f), FLinearColor(1.1f, 1.12f, 1.2f) };
+		const FLinearColor Wash = Washes[(Buildings * 5 + 3) % UE_ARRAY_COUNT(Washes)];
+		const float WashCD[ApexWorldCD::Num] = { Wash.R, Wash.G, Wash.B, 1.f, 0.f, 0.f, 0.3f, 0.f };
+		AddPiece(*P, PlaceCentered(*P, C, Yaw, FMath::Max(GMin, GMax - 45.f) - 6.f, FVector::OneVector), Bld, WashCD);
+		AddObb(O);
+		// What grows along a wall: the roof drains there. A shrub or a prickly pear at one corner, dry grass along the foot.
+		{
+			static const TCHAR* Plants[] = { TEXT("SM_Canyon_Plant_PricklyPear_01"), TEXT("SM_Canyon_Plant_Creosote_02"), TEXT("SM_Canyon_Plant_Sagebrush_01"),
+				TEXT("SM_Canyon_Plant_DryGrass_01"), TEXT("SM_Canyon_Plant_DryGrass_02"), TEXT("SM_Canyon_Plant_DryGrass_03"), TEXT("SM_Canyon_Plant_Sagebrush_02") };
+			const FStyle Green{ EApexWorldLayer::Street, false, false, 22000.f, false, 0 };
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const FPick* Pl = Named(I < 2 ? Plants[(Buildings + I * 2) % 3] : Plants[3 + (Buildings + I) % 4]);
+				const bool bEnd = I % 3 == 0;
+				const float Sx = I % 2 ? 1.f : -1.f;
+				const FVector2D P2 = bEnd ? C + O.AX * (Sx * (Ext.X + 130.f)) + AY * (Ext.Y * Stream.FRandRange(-0.9f, 0.9f))
+					: C + O.AX * (Ext.X * Sx * Stream.FRandRange(0.55f, 1.f)) + AY * ((I < 4 ? 1.f : -1.f) * (Ext.Y + Stream.FRandRange(60.f, 220.f)));
+				if (Pl && Query->RoadClearance(P2, 3000.f) > 200.f && !Query->IsOccupied(P2))
+				{
+					AddPiece(*Pl, FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), To3(P2, Query->GroundHeight(P2) - 6.f), FVector(Stream.FRandRange(0.7f, 1.15f))), Green);
+				}
+			}
+		}
+		++Buildings;
+		return true;
+	};
+	auto PlaceThing = [&](const TCHAR* Name, const FVector2D& P, float Yaw, const FStyle& St, float Bury = 4.f) -> bool
+	{
+		const FPick* Pk = Named(Name);
+		if (!Pk || Query->IsOccupied(P) || Query->RoadClearance(P, 3000.f) < 60.f + 0.5f * (float)FMath::Min(Pk->Box.GetSize().X, Pk->Box.GetSize().Y))
+		{
+			return false;
+		}
+		AddPiece(*Pk, FTransform(FRotator(0.f, Yaw, 0.f), To3(P, Query->GroundHeight(P) - Bury)), St);
+		++Things;
+		return true;
+	};
+
+	// The street, from the bottom of the hill (point 57) to the first bend (point 3). Each entry: building, gap after it,
+	// front line behind the road wall. Shops stand close, houses further back, with yards between them.
+	struct FLot { const TCHAR* Name; float GapM; float LatM; };
+	static const FLot Right[] = {
+		{ TEXT("SM_Canyon_Outpost_Trailer"), 9.f, 11.f }, { TEXT("SM_Canyon_Town_AdobeHouse"), 8.f, 9.f }, { TEXT("SM_Canyon_Town_Garage"), 7.f, 8.f },
+		{ TEXT("SM_Canyon_Outpost_FuelCanopy"), 6.f, 5.5f }, { TEXT("SM_Canyon_Town_AdobeStore"), 5.f, 5.f }, { TEXT("SM_Canyon_Outpost_Diner"), 10.f, 7.f },
+		{ TEXT("SM_Canyon_Outpost_Shop"), 6.f, 6.f }, { TEXT("SM_Canyon_Town_AdobeHouse"), 12.f, 8.f } };
+	static const FLot Left[] = {
+		{ TEXT("SM_Canyon_Town_AdobeHouse"), 10.f, 11.f }, { TEXT("SM_Canyon_Outpost_Trailer"), 12.f, 13.f }, { TEXT("SM_Canyon_Town_Motel"), 10.f, 12.f },
+		{ TEXT("SM_Canyon_Outpost_Shop"), 9.f, 9.f }, { TEXT("SM_Canyon_Town_AdobeHouse"), 7.f, 12.f }, { TEXT("SM_Canyon_Town_AdobeStore"), 14.f, 10.f },
+		{ TEXT("SM_Canyon_Town_Garage"), 9.f, 12.f } };
+	const float D0 = CtrlD(57) - Main.Length + 1500.f;
+	const float D1 = CtrlD(3) - 1000.f;
+	for (const float Side : { 1.f, -1.f })
+	{
+		const FLot* Lots = Side > 0.f ? Right : Left;
+		const int32 NumLots = Side > 0.f ? UE_ARRAY_COUNT(Right) : UE_ARRAY_COUNT(Left);
+		int32 K = 0;
+		int32 Misses = 0;
+		for (float D = D0; D < D1;)
+		{
+			const FLot& Lot = Lots[K % NumLots];
+			const FPick* P = Named(Lot.Name);
+			if (!P)
+			{
+				++K;
+				if (++Misses > 200) { break; }
+				continue;
+			}
+			const float HalfX = (float)P->Box.GetExtent().X;
+			const float YawOff = P == Canopy ? 0.f : Stream.FRandRange(-4.f, 4.f);
+			const float DC = D + HalfX;
+			if (!PlaceBuilding(P, DC, Side, Lot.LatM * 100.f + Stream.FRandRange(0.f, 250.f), YawOff))
+			{
+				D += 600.f;   // a grandstand, the gantry or a slope: slide on
+				if (++Misses > 200) { break; }
+				continue;
+			}
+			const FApexTrackSample& S = SampleAt(DC);
+			const FVector2D N = Flat(S.Right) * Side;
+			const FVector2D F = Flat(S.Forward);
+			const float Face = ApexWorldMath::YawForLocalY(-N);
+			const FVector2D Front = At(DC, Side, Lot.LatM * 100.f);
+			if (P == Canopy)
+			{
+				const FVector2D C = At(DC, Side, Lot.LatM * 100.f + (float)P->Box.GetExtent().Y);
+				if (const FPick* Pump = Named(TEXT("SM_Canyon_Outpost_FuelPump")))
+				{
+					const float G = Query->GroundHeight(C) + 18.f;
+					for (const float Px : { -400.f, 400.f })
+					{
+						for (const float Py : { -220.f, 220.f })
+						{
+							AddPiece(*Pump, FTransform(FRotator(0.f, Face, 0.f), To3(C + F * Px + N * Py, G)), Mid);
+						}
+					}
+				}
+				PlaceThing(TEXT("SM_Canyon_Outpost_FuelSign"), At(D - 250.f, Side, 260.f), ApexWorldMath::YawForLocalY(-F), Mid);
+			}
+			else if (P == Diner)
+			{
+				PlaceThing(TEXT("SM_Canyon_Outpost_DinerSign"), At(D - 200.f, Side, 330.f), ApexWorldMath::YawForLocalY((-F * 0.9f - N * 0.44f).GetSafeNormal()), Mid);
+			}
+			// Yard clutter in the gap after the building and along its front.
+			const float DGap = D + 2.f * HalfX + Lot.GapM * 50.f;
+			static const TCHAR* Yard[] = { TEXT("SM_Canyon_Outpost_CrateStack"), TEXT("SM_Canyon_Outpost_DrumGroup"), TEXT("SM_Canyon_Outpost_Wreck_Pickup"),
+				TEXT("SM_Canyon_Outpost_Mailboxes"), TEXT("SM_Canyon_Outpost_Wreck_Sedan"), TEXT("SM_Canyon_Outpost_Pallet"), TEXT("SM_Canyon_Outpost_CrateStack") };
+			const TCHAR* Piece = Yard[(K + (Side > 0.f ? 0 : 3)) % UE_ARRAY_COUNT(Yard)];
+			PlaceThing(Piece, At(DGap, Side, Lot.LatM * 100.f + Stream.FRandRange(-250.f, 250.f)),
+				FString(Piece).Contains(TEXT("Mailboxes")) ? Face : Stream.FRandRange(0.f, 360.f), Mid);
+			PlaceThing(K % 2 ? TEXT("SM_Canyon_Outpost_Drum") : TEXT("SM_Canyon_Outpost_Crate"), Front + F * (HalfX * 0.8f) - N * 120.f, Stream.FRandRange(0.f, 360.f), Small);
+			// A stretch of yard wall between houses, set back to the front line.
+			if (const FPick* YardWall = Lot.GapM >= 8.f ? Named(TEXT("SM_Canyon_Town_YardWall_6m")) : nullptr)
+			{
+				const FVector2D W = At(DGap, Side, Lot.LatM * 100.f + 320.f);
+				if (!Query->IsOccupied(W) && Query->RoadClearance(W, 2000.f) > 300.f)
+				{
+					AddPiece(*YardWall, FTransform(FRotator(0.f, Face, 0.f), To3(W, Query->GroundHeight(W) - 25.f)), Mid);
+				}
+			}
+			D += 2.f * HalfX + Lot.GapM * 100.f;
+			++K;
+		}
+		// The power line: poles every 40 m just behind the wall on the right, one lamp in three, with the kit's sagging wires.
+		if (Side > 0.f)
+		{
+			const FPick* Span = Named(TEXT("SM_Canyon_Outpost_Wire_40m"));
+			FVector Prev = FVector::ZeroVector;
+			bool bPrev = false;
+			int32 Np = 0;
+			for (float D = D0 - 4000.f; D < D1 + 12000.f; D += 4000.f)
+			{
+				const FVector2D P = At(D, Side, 330.f);
+				const FApexTrackSample& S = SampleAt(D);
+				const float G = Query->GroundHeight(P);
+				if (Query->IsOccupied(P) || Query->RoadClearance(P, 2000.f) < 120.f || !AirClear(To3(P, G + 1000.f), 300.f) || !AtGradeOf(G, (float)S.Location.Z))
+				{
+					bPrev = false;
+					continue;
+				}
+				const FVector Base = To3(P, G - 15.f);
+				const TCHAR* Name = Np % 5 == 2 ? TEXT("SM_Canyon_Outpost_PowerPole_Transformer") : (Np % 3 == 0 ? TEXT("SM_Canyon_Outpost_PowerPole_Lamp") : TEXT("SM_Canyon_Outpost_PowerPole"));
+				const FPick* Pole = Named(Name);
+				if (!Pole)
+				{
+					break;
+				}
+				const FVector2D F = Flat(S.Forward);
+				// The lamp arm reaches along local -Y (over the road).
+				AddPiece(*Pole, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(F), 0.f), Base), Mid);
+				LampSpots.Add(P);
+				if (bPrev && Span)
+				{
+					const FVector V = Base - Prev;
+					const float Flat2 = (float)V.Size2D();
+					AddPiece(*Span, FTransform(FRotator(FMath::RadiansToDegrees(FMath::Atan2((float)V.Z, Flat2)), ApexWorldMath::YawForLocalX(FVector2D(V.X, V.Y).GetSafeNormal()), 0.f),
+						Prev, FVector((float)V.Size() / 4000.f, 1.f, 1.f)), Wire);
+				}
+				Prev = Base;
+				bPrev = true;
+				++Np;
+				++Things;
+			}
+		}
+	}
+	// Behind the street: the water tower, a wind pump and a loose second row of houses that thins out into the desert.
+	for (int32 T = 0; T < 40; ++T)
+	{
+		if (PlaceBuilding(Named(TEXT("SM_Canyon_Outpost_WaterTower")), 9000.f + T * 700.f, 1.f, 3800.f, 20.f)) { break; }
+	}
+	for (int32 T = 0; T < 40; ++T)
+	{
+		const FPick* Pump = Named(TEXT("SM_Canyon_Outpost_WindPump"));
+		const float D = 4000.f + T * 700.f;
+		if (Pump && PlaceBuilding(Pump, D, -1.f, 4200.f, 0.f))
+		{
+			if (const FPick* Wheel = Named(TEXT("SM_Canyon_Outpost_WindPump_Wheel")))
+			{
+				const FObb& O = Obbs.Last();
+				const FApexTrackSample& S = SampleAt(D);
+				const float Yaw = ApexWorldMath::YawForLocalY(Flat(S.Right));
+				const FTransform X = PlaceCentered(*Pump, O.C, Yaw, Query->GroundHeight(O.C) - 6.f, FVector::OneVector);
+				AddPiece(*Wheel, FTransform(X.GetRotation(), X.TransformPosition(FVector(-80.f, 0.f, 1055.f))), Mid);
+			}
+			break;
+		}
+	}
+	const FPick* Row[] = { House, Store, House, Named(TEXT("SM_Canyon_Outpost_Trailer")), House };
+	// Two back streets on each side, parallel to the road, with gaps where a yard or nothing stands.
+	for (const float Side : { 1.f, -1.f })
+	{
+		for (int32 Street = 0; Street < 2; ++Street)
+		{
+			int32 K = Street * 2 + (Side > 0.f ? 1 : 0);
+			for (float D = D0 + Stream.FRandRange(0.f, 2000.f); D < D1; D += Stream.FRandRange(2300.f, 3400.f), ++K)
+			{
+				if (Stream.FRand() < 0.22f + 0.16f * Street)
+				{
+					continue;
+				}
+				const FPick* P = Row[K % UE_ARRAY_COUNT(Row)];
+				if (P)
+				{
+					PlaceBuilding(P, D, Side, 3300.f + 3300.f * Street + Stream.FRandRange(-250.f, 350.f), (Stream.FRand() < 0.5f ? 0.f : 180.f) + Stream.FRandRange(-5.f, 5.f));
+				}
+			}
+		}
+	}
+	const int32 Want = FMath::RoundToInt(14.f * DensityScale);
+	for (int32 T = 0, Got = 0; T < 400 && Got < Want; ++T)
+	{
+		const float D = Stream.FRandRange(D0, D1);
+		const float Side = Stream.FRand() < 0.55f ? 1.f : -1.f;
+		const float Lat = 9500.f + 11000.f * FMath::Square(Stream.FRand());
+		const FPick* P = Row[T % UE_ARRAY_COUNT(Row)];
+		Got += P && PlaceBuilding(P, D, Side, Lat, 90.f * Stream.RandRange(0, 3) + Stream.FRandRange(-9.f, 9.f)) ? 1 : 0;
+	}
+	// The open ground of the street: dry grass in tufts, sage and stones, thickest along the road wall and round the lots.
+	{
+		struct FGrowth { const TCHAR* Name; float Cull; float Near; };
+		static const FGrowth Growth[] = { { TEXT("SM_Canyon_Plant_DryGrass_01"), 11000.f, 0.75f }, { TEXT("SM_Canyon_Plant_DryGrass_02"), 11000.f, 0.75f }, { TEXT("SM_Canyon_Plant_DryGrass_03"), 11000.f, 0.75f },
+			{ TEXT("SM_Canyon_Plant_Sagebrush_01"), 20000.f, 0.4f }, { TEXT("SM_Canyon_Plant_Sagebrush_02"), 20000.f, 0.4f }, { TEXT("SM_Canyon_Plant_Creosote_01"), 22000.f, 0.2f },
+			{ TEXT("SM_Canyon_Plant_PricklyPear_01"), 18000.f, 0.3f }, { TEXT("SM_Canyon_Plant_Tumbleweed_01"), 14000.f, 0.5f } };
+		int32 Grown = 0;
+		const int32 Clumps = FMath::RoundToInt(190.f * DensityScale);
+		for (int32 T = 0; T < Clumps; ++T)
+		{
+			const FGrowth& G = Growth[Stream.RandRange(0, UE_ARRAY_COUNT(Growth) - 1)];
+			const FPick* P = Named(G.Name);
+			if (!P)
+			{
+				continue;
+			}
+			const float D = Stream.FRandRange(D0 - 2000.f, D1 + 1000.f);
+			const float Side = Stream.FRand() < 0.6f ? 1.f : -1.f;
+			const float Lat = Stream.FRand() < G.Near ? Stream.FRandRange(130.f, 900.f) : 900.f + 4500.f * FMath::Square(Stream.FRand());
+			const FVector2D C = At(D, Side, Lat);
+			const int32 Count = G.Cull < 12000.f ? Stream.RandRange(3, 7) : Stream.RandRange(1, 2);
+			for (int32 K = 0; K < Count; ++K)
+			{
+				const FVector2D Q2 = C + FVector2D(Stream.FRandRange(-1.f, 1.f), Stream.FRandRange(-1.f, 1.f)) * (60.f * Count);
+				FObb O;
+				O.C = Q2;
+				O.AX = FVector2D(1.f, 0.f);
+				O.Half = FVector2D(40.f, 40.f);
+				// The start straight is claimed whole; on the left the tents stand on it, on the right it is open sand.
+				if (Query->RoadClearance(Q2, 3000.f) < 90.f || (Side < 0.f && Query->IsOccupied(Q2)) || !ObbFree(O, 10.f))
+				{
+					continue;
+				}
+				AddPiece(*P, FTransform(FRotator(0.f, Stream.FRandRange(0.f, 360.f), 0.f), To3(Q2, Query->GroundHeight(Q2) - 6.f), FVector(Stream.FRandRange(0.7f, 1.2f))),
+					FStyle{ EApexWorldLayer::Street, false, false, G.Cull, false, 0 });
+				++Grown;
+			}
+		}
+		Things += Grown;
+	}
+	FlushClaims();
+	Result.Buildings += Buildings;
+	Result.Props += Things;
+	UE_LOG(LogApex, Log, TEXT("ApexCity: desert town: %d buildings, %d pieces."), Buildings, Things);
+	return Buildings >= 4;
 }
 
 void FApexCityGenerator::BuildSolarSpire(const FVector& Site)

@@ -1,0 +1,17 @@
+Start (seconds)  Sound
+00.000  SkidDry
+04.250  SkidWet
+08.500  WheelspinDry
+12.750  RoadWet
+17.000  RoadDry
+21.250  Gravel
+25.500  ScrapeMetal
+29.750  PassBy_01
+31.569  PassBy_02
+33.239  PassBy_03
+34.738  PassBy_04
+36.243  NearMiss_01
+37.261  NearMiss_02
+38.270  NearMiss_03
+39.340  AirRush
+43.590  BarrelRoll

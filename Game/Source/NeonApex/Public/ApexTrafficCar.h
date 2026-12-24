@@ -49,6 +49,9 @@ public:
 	/** Same as Smash with an impulse derived from the instigator's velocity (mirrors AApexVehicle::Wreck). */
 	UFUNCTION(BlueprintCallable, Category = "Traffic") void Wreck(AActor* InstigatorActor);
 
+	/** Slow contact with a racer: give way instead of being an immovable block. Push = horizontal, away from the racer; Dv in cm/s. */
+	void Shove(const class AApexVehicle* By, const FVector& Push, float Dv);
+
 	/** True once smashed (or launched off a ramp), and also while parked in the pool: i.e. "not a valid
 	 *  near-miss / takedown target". Use IsActiveTraffic() to tell parked from wrecked. */
 	UFUNCTION(BlueprintCallable, Category = "Traffic") bool IsSmashed() const { return bSmashed || !bActive; }
@@ -143,6 +146,9 @@ private:
 	float CurrentSpeed = 3000.f;
 	float SpeedLimit = 1.e6f;
 	float DespawnTimer = 0.f;
+	float ShoveTimer = 0.f;     // > 0: speed and lane are the shove's, not the driver's
+	float ShoveSpeed = 0.f;     // cm/s along the lane
+	float ShoveLateral = 0.f;   // cm/s across it, fades
 	float JumpCheckTimer = 0.f;
 	FVector KinematicVelocity = FVector::ZeroVector;
 	FVector LastLocation = FVector::ZeroVector;

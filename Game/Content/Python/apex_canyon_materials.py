@@ -65,6 +65,7 @@ ROCK_FAR = "M_Canyon_RockFarMaster"
 TERRAIN = "M_Canyon_TerrainMaster"
 ROADSIDE = "environment_canyon_roadside"
 SOLAR = "environment_canyon_solar"
+OUTPOST = "environment_canyon_outpost"
 KIT_MASKED = "M_Apex_KitSurfaceMasked"
 NEON = "M_Apex_Neon"
 KIT_SURFACE = "M_Apex_KitSurface"
@@ -97,6 +98,29 @@ def _bind_helpers():
         awm.S = apex_setup
     AWM = awm
     return awm
+
+
+# ----------------------------------------------------------------------------------------- HLSL: vertical joints
+
+# Erosion joints for the wall projections: the wall is cut into columns of about JointWidth, each with its beds slipped up or
+# down a little (so no stripe runs on for ever) and some of the cuts opened into dark cracks that start and stop. ALU only.
+# Needs P, wn (warp noise, -1..1) and jpx (pixel size, cm, taken outside branches); H = the horizontal wall coordinate. Leaves fault (cm) and crack (0..1).
+def joints_hlsl(sfx, h):
+    return r"""
+float jh%(s)s = (%(h)s) + wn * 160.0 + sin(P.z * 0.0019 + (%(h)s) * 0.0006) * 60.0;
+float jc%(s)s = jh%(s)s / JointWidth;
+float ji%(s)s = floor(jc%(s)s);
+float jf%(s)s = jc%(s)s - ji%(s)s;
+float3 jr%(s)s = frac(sin(float3(ji%(s)s, ji%(s)s + 1.0, ji%(s)s + 0.37) * 127.1) * 43758.5453);
+float2 jz%(s)s = floor(P.z / 1900.0 + jr%(s)s.xy * 7.0);
+float2 jo%(s)s = step(0.34, frac(sin(float2(ji%(s)s, ji%(s)s + 1.0) * 41.3 + jz%(s)s * 17.7) * 9631.7));
+float2 jw%(s)s = lerp(5.0, 17.0, jr%(s)s.xy);
+float2 jp%(s)s = max(jw%(s)s, jpx * 0.9);
+float2 jd%(s)s = float2(jf%(s)s, 1.0 - jf%(s)s) * JointWidth;
+float2 jk%(s)s = jo%(s)s * (1.0 - smoothstep(jp%(s)s * 0.6, jp%(s)s * 1.9, jd%(s)s)) * saturate(jw%(s)s / jp%(s)s * 1.4);
+float fault%(s)s = (jr%(s)s.z - 0.5) * JointFault;
+float crack%(s)s = max(jk%(s)s.x, jk%(s)s.y);
+""" % {"s": sfx, "h": h}
 
 
 # ----------------------------------------------------------------------------------------- HLSL: rock
@@ -164,19 +188,24 @@ float2 vcy = float2((P.x + T.w * VarnishOffset) / vtu, -zz);
 float2 gvx0 = ddx(vcx), gvx1 = ddy(vcx), gvy0 = ddx(vcy), gvy1 = ddy(vcy);
 float3 w = pow(abs(N), StrataBlendSharpness);
 w /= max(w.x + w.y + w.z, 1e-5);
+float wn = T.w;
+float jpx = length(fwidth(P));
+//JOINTS
+float fzx = clamp(frac(zz + faultX / per), 0.0045, 0.9955);
+float fzy = clamp(frac(zz + faultY / per), 0.0045, 0.9955);
 float3 sbc = float3(0.0, 0.0, 0.0);
 float var = 0.0;
 float wsum = 0.0;
 // Varnish streaks only matter on walls (faded out above |N.z| 0.45-0.8), so the top projection skips it.
 [branch] if (w.x > 0.02)
 {
-    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, 1.0 - fz), gxX, gyX).rgb * w.x;
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, 1.0 - fzx), gxX, gyX).rgb * w.x;
     var += Varnish.SampleGrad(VarnishSampler, float2(vcx.x, 1.0 - fz), gvx0, gvx1).r * w.x;
     wsum += w.x;
 }
 [branch] if (w.y > 0.02)
 {
-    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, 1.0 - fz), gxY, gyY).rgb * w.y;
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, 1.0 - fzy), gxY, gyY).rgb * w.y;
     var += Varnish.SampleGrad(VarnishSampler, float2(vcy.x, 1.0 - fz), gvy0, gvy1).r * w.y;
     wsum += w.y;
 }
@@ -202,9 +231,12 @@ float lum = T.x;
 float dl = lum / max(DetailLumMean, 1e-3) - 1.0;
 float3 alb = sbc * (1.0 + dl * DetailAlbedoStrength);
 rough = saturate(rough - dl * 0.08 + RoughnessOffset);
-float m = BlendM.Sample(BlendMSampler, float2(P.x + P.y, P.z + P.y) / MacroTile).g;
-alb *= 1.0 + (m - 0.5) * 2.0 * MacroStrength;
+float3 m3 = BlendM.Sample(BlendMSampler, float2(P.x + P.y, P.z + P.y) / MacroTile).rgb;
+alb *= 1.0 + (m3.g - 0.5) * 2.0 * MacroStrength;
+alb *= lerp(float3(1.0, 1.0, 1.0), lerp(float3(1.07, 0.96, 0.88), float3(0.93, 1.03, 1.12), m3.b), HueVariation);
 float wall = 1.0 - smoothstep(0.45, 0.8, an);
+float crack = max(crackX * w.x, crackY * w.y) * wall * JointStrength;
+alb *= 1.0 - 0.82 * saturate(crack);
 float v = saturate(var * wall * VC.r * VarnishStrength);
 float3 vc = lerp(VarnishColor, alb * VarnishDarken, 0.35);
 alb = lerp(alb, vc, v);
@@ -222,11 +254,18 @@ float2 g10 = ddx(u1), g11 = ddy(u1), g20 = ddx(u2), g21 = ddy(u2), gb0 = ddx(ub)
     alb = lerp(alb, sand, s);
     rough = lerp(rough, SandRoughness, s);
 }
+// Talus apron (slopes of about 25 to 55 degrees): broken rock, no beds.
+float rub = smoothstep(0.52, 0.68, N.z) * (1.0 - smoothstep(0.94, 0.99, N.z)) * RubbleAmount;
+float rl = lum / max(DetailLumMean, 1e-3);
+alb = lerp(alb, RubbleColor * (0.12 + 0.88 * rl * rl) * (0.72 + 0.56 * m3.r) * (1.0 + (m3.g - 0.5) * 0.7), rub);
+rough = lerp(rough, 0.94, rub);
 alb = lerp(dot(alb, float3(0.2126, 0.7152, 0.0722)).xxx, alb, Saturation);
 return float4(max(alb * Tint, 0.0), saturate(rough));
 """
 
 # World-space normal (Tangent Space Normal is off on the master).
+ROCK_COLOR_HLSL = ROCK_COLOR_HLSL.replace("//JOINTS", joints_hlsl("X", "P.y") + joints_hlsl("Y", "P.x"))
+
 ROCK_NORMAL_HLSL = r"""
 float3 N = normalize(Nws);
 float3 P = WP;
@@ -275,7 +314,8 @@ float3 ps = float3(0.0, 0.0, 0.0);
     float2 sy = StrataN.SampleGrad(StrataNSampler, float2(cy.x, 1.0 - fz), gcy0, gcy1).xy * 2.0 - 1.0;
     ps += sw.y * (sy.x * float3(1.0, 0.0, 0.0) + sy.y * float3(0.0, 0.0, -1.0));
 }
-float3 rockN = normalize(N + StrataNormalStrength * ps + DetailNormalStrength * pd);
+float rub = smoothstep(0.52, 0.68, N.z) * RubbleAmount;
+float3 rockN = normalize(N + StrataNormalStrength * (1.0 - rub) * ps + DetailNormalStrength * (1.0 + 0.8 * rub) * pd);
 float s = T.y;
 float a = radians(SandBombRotation);
 float ca = cos(a);
@@ -377,18 +417,22 @@ float2 vy = float2((P.x + wn * VarnishOffset) / vtu, -zz);
 float2 hx0 = ddx(vx), hx1 = ddy(vx), hy0 = ddx(vy), hy1 = ddy(vy);
 float3 w = N * N;
 w /= max(w.x + w.y + w.z, 1e-5);
+float jpx = length(fwidth(P));
+//JOINTS
+float fzx = clamp(frac(zz + faultX / per), 0.0045, 0.9955);
+float fzy = clamp(frac(zz + faultY / per), 0.0045, 0.9955);
 float3 sbc = float3(0.0, 0.0, 0.0);
 float var = 0.0;
 float ws = 0.0;
 [branch] if (w.x > 0.03)
 {
-    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, 1.0 - fz), gx0, gx1).rgb * w.x;
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, 1.0 - fzx), gx0, gx1).rgb * w.x;
     var += Varnish.SampleGrad(VarnishSampler, float2(vx.x, 1.0 - fz), hx0, hx1).r * w.x;
     ws += w.x;
 }
 [branch] if (w.y > 0.03)
 {
-    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, 1.0 - fz), gy0, gy1).rgb * w.y;
+    sbc += StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, 1.0 - fzy), gy0, gy1).rgb * w.y;
     var += Varnish.SampleGrad(VarnishSampler, float2(vy.x, 1.0 - fz), hy0, hy1).r * w.y;
     ws += w.y;
 }
@@ -411,8 +455,10 @@ float2 ud = an > 0.7 ? P.xy : (abs(N.x) > abs(N.y) ? float2(P.y, -P.z) : float2(
 float3 dbc = DetailBC.SampleLevel(DetailBCSampler, ud / DetailTile, 3.0).rgb;
 float lum = dot(dbc, float3(0.2126, 0.7152, 0.0722));
 float3 alb = sbc * (1.0 + (lum / max(DetailLumMean, 1e-3) - 1.0) * DetailAlbedoStrength);
-float m = BlendM.Sample(BlendMSampler, float2(P.x + P.y, P.z + P.y) / MacroTile).g;
-alb *= 1.0 + (m - 0.5) * 2.0 * MacroStrength;
+float3 m3 = BlendM.Sample(BlendMSampler, float2(P.x + P.y, P.z + P.y) / MacroTile).rgb;
+alb *= 1.0 + (m3.g - 0.5) * 2.0 * MacroStrength;
+alb *= lerp(float3(1.0, 1.0, 1.0), lerp(float3(1.07, 0.96, 0.88), float3(0.93, 1.03, 1.12), m3.b), HueVariation);
+alb *= 1.0 - 0.82 * saturate(max(crackX * w.x, crackY * w.y) * (1.0 - smoothstep(0.45, 0.8, an)) * JointStrength);
 float v = saturate(var * (1.0 - smoothstep(0.45, 0.8, an)) * VC.r * VarnishStrength);
 alb = lerp(alb, lerp(VarnishColor, alb * VarnishDarken, 0.35), v);
 float bz = fz * 12.0;
@@ -421,9 +467,17 @@ rough = lerp(rough, 0.58, v);
 float s = smoothstep(0.68, 0.92, N.z) * smoothstep(0.55, 0.75, N.z) * VC.g * SandAmount;
 alb = lerp(alb, SandFarColor, s);
 rough = lerp(rough, 0.93, s);
+// Talus: slopes of broken rock (RubbleForce 1 = the whole surface, for the mesas' apron slot).
+float rub = saturate(max(RubbleForce, smoothstep(0.52, 0.68, N.z) * (1.0 - smoothstep(0.94, 0.99, N.z)) * RubbleAmount));
+float rl = lum / max(DetailLumMean, 1e-3);
+float2 rb = BlendM.Sample(BlendMSampler, P.xy / 1100.0).rg;
+alb = lerp(alb, RubbleColor * (0.3 + 0.7 * rl * rl) * (0.62 + 0.76 * rb.r) * (0.8 + 0.4 * m3.r), rub);
+rough = lerp(rough, 0.94, rub);
 alb = lerp(dot(alb, float3(0.2126, 0.7152, 0.0722)).xxx, alb, Saturation);
 return float4(max(alb * Tint, 0.0), saturate(rough));
 """
+
+ROCK_FAR_HLSL = ROCK_FAR_HLSL.replace("//JOINTS", joints_hlsl("X", "P.y") + joints_hlsl("Y", "P.x"))
 
 # ----------------------------------------------------------------------------------------- HLSL: terrain
 
@@ -449,17 +503,38 @@ float3 grav = GravelTint * (0.25 + 0.75 * dl) * (1.0 + (b57.r - 0.5) * 0.4);
 float g = smoothstep(0.46, 0.62, b57.b * 0.55 + b310.r * 0.45 + (dl - 1.0) * 0.08 + VC.a * ShoulderGravel + (b13.r - 0.5) * 0.25);
 float3 alb = lerp(sand, grav, g * GravelAmount);
 float rough = lerp(0.9, 0.95, g);
+float jpx = length(fwidth(P));
+// Two-track: where trucks have driven beside the road. The vertex alpha is the distance to the centreline (12 m at 1, 42 m
+// at 0), so the ruts follow the road; noise makes them wander, stop and split.
+[branch] if (VC.a > 0.3 && VC.a < 0.97)
+{
+    float rd = 1200.0 + (1.0 - VC.a) * 3000.0;
+    float wob = (b57.r - 0.5) * 380.0 + (b310.b - 0.5) * 760.0;
+    float2 car = abs(float2(rd - 2080.0 - wob, rd - 2420.0 - wob * 0.35));
+    float2 d2 = abs(car - 84.0);
+    float2 rut = 1.0 - smoothstep(9.0 + jpx * 0.4, 26.0 + jpx, d2);
+    rut *= float2(smoothstep(0.47, 0.55, b310.g), smoothstep(0.54, 0.60, b57.b * 0.4 + b310.r * 0.6));
+    float r = max(rut.x, rut.y * 0.8) * saturate(1.4 - jpx / 45.0) * (0.75 + 0.5 * (b13.g - 0.5));
+    alb *= 1.0 - RutAmount * r;
+    rough -= 0.12 * r;
+}
 float steep = 1.0 - smoothstep(StrataNzMin, StrataNzMax, N.z + (b13.r - 0.5) * 0.10);
 float zz = P.z / 1200.0;
 float2 cx = float2(P.y / 4200.0, -zz), cy = float2(P.x / 4200.0, -zz);
 float2 g0 = ddx(cx), g1 = ddy(cx), g2 = ddx(cy), g3 = ddy(cy);
+float2 ga = float2(P.y / 3100.0, P.z / 17000.0), gb = float2(P.x / 3100.0, P.z / 17000.0);
+float2 gax = ddx(ga), gay = ddy(ga), gbx = ddx(gb), gby = ddy(gb);
 [branch] if (steep > 0.01)
 {
     float2 w = N.xy * N.xy + 1e-4;
     w /= w.x + w.y;
-    float fz = 1.0 - clamp(frac(zz), 0.0045, 0.9955);
-    float3 st = StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, fz), g0, g1).rgb * w.x
-              + StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, fz), g2, g3).rgb * w.y;
+    float wn = (b57.g - 0.5) * 2.0;
+//JOINTS
+    zz += wn * 0.12;
+    float fzx = 1.0 - clamp(frac(zz + faultX / 1200.0), 0.0045, 0.9955);
+    float fzy = 1.0 - clamp(frac(zz + faultY / 1200.0), 0.0045, 0.9955);
+    float3 st = StrataBC.SampleGrad(StrataBCSampler, float2(cx.x, fzx), g0, g1).rgb * w.x
+              + StrataBC.SampleGrad(StrataBCSampler, float2(cy.x, fzy), g2, g3).rgb * w.y;
     // The kit's raw palette (white, violet, red) reads as candy stripes at road scale: pull every band toward one sunburnt
     // sandstone hue, keeping most of its brightness step.
     float ul = dot(st, float3(0.2126, 0.7152, 0.0722));
@@ -467,11 +542,22 @@ float2 g0 = ddx(cx), g1 = ddy(cx), g2 = ddx(cy), g3 = ddy(cy);
     st = lerp(st, UnifyColor * pow(max(ul, 1e-3) / 0.28, lerp(UnifyContrast, 0.22, cyc.x)), lerp(StrataUnify, 0.92, cyc.x));
     st *= lerp(0.84, 1.08, cyc.y);
     st *= 0.6 + 0.4 * dl;
+    st *= 1.0 - 0.8 * max(crackX * w.x, crackY * w.y);
+    // Below about 60 degrees the bank is a slide of broken rock, not bedded cliff.
+    float slide = smoothstep(0.38, 0.62, N.z + (b13.g - 0.5) * 0.3 + (b57.b - 0.5) * 0.25);
+    st = lerp(st, RubbleColor * (0.12 + 0.88 * dl * dl) * (0.65 + 0.7 * b13.r), slide);
+    // Gullies: water has cut runnels straight down every bank; darker, coarser rubble in them, pale crests between.
+    float gu = BlendM.SampleGrad(BlendMSampler, ga, gax, gay).r * w.x + BlendM.SampleGrad(BlendMSampler, gb, gbx, gby).r * w.y;
+    float gf = BlendM.SampleGrad(BlendMSampler, ga * 3.7 + 0.4, gax * 3.7, gay * 3.7).g * w.x + BlendM.SampleGrad(BlendMSampler, gb * 3.7 + 0.4, gbx * 3.7, gby * 3.7).g * w.y;
+    float cut = 1.0 - smoothstep(0.0, 0.11, abs(gu - 0.5));
+    st *= (1.0 - GullyAmount * cut) * lerp(0.80, 1.18, smoothstep(0.35, 0.65, gf));
     alb = lerp(alb, st, steep);
-    rough = lerp(rough, 0.86, steep);
+    rough = lerp(rough, 0.9, steep);
 }
 return float4(max(alb * Tint, 0.0), rough);
 """
+
+TERRAIN_COLOR_HLSL = TERRAIN_COLOR_HLSL.replace("//JOINTS", joints_hlsl("X", "P.y") + joints_hlsl("Y", "P.x"))
 
 TERRAIN_NORMAL_HLSL = r"""
 float3 N = normalize(Nws);
@@ -564,6 +650,8 @@ def p(w, name, default):
 
 # ----------------------------------------------------------------------------------------- masters
 
+RUBBLE = (0.40, 0.205, 0.115)   # fallen rock: the wall's hue, a little greyer and darker
+
 def build_rock(ctx, mat, w):
     AWM.configure_world(mat, blend="opaque", shading="lit", nanite=True)
     world_space_normal(mat)
@@ -590,6 +678,7 @@ def build_rock(ctx, mat, w):
     bomb_tile = w.scalar("SandBombTile", 1300.0)
     bomb_rot = w.scalar("SandBombRotation", 8.0)
     bomb_scale = w.scalar("SandBombScale", 1.0)
+    rubble = w.scalar("RubbleAmount", 0.0)
 
     terms = w.custom("CanyonRockTerms", ROCK_TERMS_HLSL, [
         ("WP", wp), ("Nws", nws), ("VC", vc), ("Warp", t_warp), ("DetailBC", t_dbc), ("BlendM", t_blend),
@@ -611,7 +700,9 @@ def build_rock(ctx, mat, w):
         p(w, "VarnishDarken", 0.25), p(w, "VarnishRoughness", 0.58),
         ("SandTile", sand_tile), ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot),
         ("SandBombScale", bomb_scale), ("SandTint", w.vector("SandTint", (1.0, 1.0, 1.0))),
-        p(w, "StrataUnify", 0.5), p(w, "UnifyContrast", 0.62), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "StrataUnify", 0.74), p(w, "UnifyContrast", 0.5), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "JointWidth", 720.0), p(w, "JointFault", 150.0), p(w, "JointStrength", 1.0), p(w, "HueVariation", 1.0),
+        ("RubbleAmount", rubble), ("RubbleColor", w.vector("RubbleColor", RUBBLE)),
         p(w, "SandRoughness", 0.9), ("Tint", w.vector("Tint", (1.0, 1.0, 1.0))), p(w, "Saturation", 1.0)], 4, col=1)
     normal = w.custom("CanyonRockNormal", ROCK_NORMAL_HLSL, [
         ("WP", wp), ("Nws", nws), ("T", terms), ("DetailN", t_dn), ("SandN", t_sandn), ("BlendM", t_blend),
@@ -619,6 +710,7 @@ def build_rock(ctx, mat, w):
         p(w, "StrataNormalStrength", 1.0), ("DetailOffset", doff),
         ("DetailTile", dtile), ("TriplanarSharpness", tsharp), p(w, "DetailNormalStrength", 1.5),
         ("SandTile", sand_tile), ("SandBombTile", bomb_tile), ("SandBombRotation", bomb_rot),
+        ("RubbleAmount", rubble),
         ("SandBombScale", bomb_scale), p(w, "SandNormalStrength", 1.0)], 3, col=1)
     mask, rmask = split_rgb_a(w, color)
     w.out(mask, "MP_BASE_COLOR")
@@ -708,7 +800,9 @@ def build_rock_far(ctx, mat, w):
         ("VarnishColor", w.vector("VarnishColor", "#2B1B15")),
         p(w, "VarnishDarken", 0.25), p(w, "DetailTile", 400.0), p(w, "DetailLumMean", 0.2902),
         p(w, "DetailAlbedoStrength", 0.33), p(w, "MacroTile", 4800.0), p(w, "MacroStrength", 0.12),
-        p(w, "StrataUnify", 0.5), p(w, "UnifyContrast", 0.62), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "StrataUnify", 0.74), p(w, "UnifyContrast", 0.5), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "JointWidth", 720.0), p(w, "JointFault", 150.0), p(w, "JointStrength", 1.0), p(w, "HueVariation", 1.0),
+        p(w, "RubbleAmount", 0.0), p(w, "RubbleForce", 0.0), ("RubbleColor", w.vector("RubbleColor", RUBBLE)),
         p(w, "SandAmount", 1.0), ("SandFarColor", w.vector("SandFarColor", "#C99A6A")),
         ("Tint", w.vector("Tint", (1.0, 1.0, 1.0))), p(w, "Saturation", 1.0)], 4, col=1)
     rgb, rough = split_rgb_a(w, color)
@@ -734,8 +828,9 @@ def build_terrain(ctx, mat, w):
         ("StrataBC", tex_object(w, "StrataBC", ("T_Canyon_Strata_BC",), ENGINE_WHITE)),
         ("SandTile", sand_tile), ("GravelTile", grav_tile),
         ("SandTint", w.vector("SandTint", (1.0, 1.0, 1.0))), ("GravelTint", w.vector("GravelTint", (0.6, 0.45, 0.36))),
-        p(w, "StrataUnify", 0.5), p(w, "UnifyContrast", 0.62), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
-        p(w, "GravelAmount", 0.85), p(w, "ShoulderGravel", 0.22), p(w, "StrataNzMin", 0.80), p(w, "StrataNzMax", 0.90),
+        p(w, "StrataUnify", 0.74), p(w, "UnifyContrast", 0.5), ("UnifyColor", w.vector("UnifyColor", (0.52, 0.23, 0.115))),
+        p(w, "JointWidth", 720.0), p(w, "JointFault", 150.0), ("RubbleColor", w.vector("RubbleColor", RUBBLE)),
+        p(w, "GravelAmount", 0.85), p(w, "RutAmount", 0.5), p(w, "GullyAmount", 0.5), p(w, "ShoulderGravel", 0.22), p(w, "StrataNzMin", 0.80), p(w, "StrataNzMax", 0.90),
         ("Tint", w.vector("Tint", (1.0, 1.0, 1.0)))], 4, col=1)
     normal = w.custom("CanyonTerrainNormal", TERRAIN_NORMAL_HLSL, [
         ("WP", wp), ("Nws", nws), ("VC", vca), ("BlendM", t_blend),
@@ -805,13 +900,15 @@ def kit_surface(name, bc=None, n=None, orm=None, rough=1.0, color=(1.0, 1.0, 1.0
         t["KitORM"] = orm
     if e:
         t["KitE"] = e
-    if masked:
-        s.update({"AlphaClip": clip, "MaskFromEmissive": 0.0, "SubsurfaceAmount": 0.0, "Opacity": 1.0})
+    v = {"Color": color}
+    if masked:      # netting and chain-link only: they turn into a dithered veil once a wire is under a pixel
+        s.update({"AlphaClip": clip, "MaskFromEmissive": 0.0, "SubsurfaceAmount": 0.0, "Opacity": 1.0, "NetFade": 1.0, "NetTexels": 1024.0})
+        v["NetMin"] = (-1000.0, -1000.0, 0.0)
     else:
         s.update({"NormalStrength": normal if n else 0.0, "NormalUVScale": 1.0})
         if n:
             t["KitN"] = n
-    return AWM.mi(name, KIT_MASKED if masked else KIT_SURFACE, s, {"Color": color}, t, {"UseKitE": bool(e)}, req)
+    return AWM.mi(name, KIT_MASKED if masked else KIT_SURFACE, s, v, t, {"UseKitE": bool(e)}, req)
 
 
 def tset(base, *parts):
@@ -827,7 +924,8 @@ TERRAIN_TEX = {"StrataBC": "T_Canyon_Strata_BC", "DetailBC": "T_Canyon_RockDetai
 
 
 # cliffs MANIFEST suggests 1.8 / 0.08 for its previews; softened, the walls went near-black in the shade.
-CLIFF_VARNISH = {"VarnishStrength": 1.25, "VarnishDarken": 0.18}
+CLIFF_VARNISH = {"VarnishStrength": 1.25, "VarnishDarken": 0.18, "RubbleAmount": 1.0}
+MESAS = "environment_canyon_mesas"
 
 
 def mi_specs():
@@ -845,6 +943,12 @@ def mi_specs():
         m("MI_W_Canyon_Rock_Far", ROCK_FAR, {}, None, dict(FAR_TEX)),
         m(AWM.slot_mi_name("M_Canyon_Rock_Far", CLIFFS), ROCK_FAR, dict(CLIFF_VARNISH), None, dict(FAR_TEX)),
         m("MI_W_Canyon_RockFar", ROCK_FAR, {"MacroStrength": 0.18}, None, dict(FAR_TEX)),
+        # Mesas are never nearer than about 100 m: the cheap rock on every LOD, and their apron slot as broken rock.
+        m(AWM.slot_mi_name("M_Canyon_Rock", MESAS), ROCK_FAR, {"MacroStrength": 0.18, "JointWidth": 1500.0, "JointFault": 260.0,
+                                                               "VarnishStrength": 1.1}, None, dict(FAR_TEX)),
+        m(AWM.slot_mi_name("M_Canyon_Rock_Far", MESAS), ROCK_FAR, {"MacroStrength": 0.18, "JointWidth": 1500.0, "JointFault": 260.0,
+                                                                   "VarnishStrength": 1.1}, None, dict(FAR_TEX)),
+        m(AWM.slot_mi_name("M_Canyon_Sand", MESAS), ROCK_FAR, {"RubbleForce": 1.0, "SandAmount": 0.0}, None, dict(FAR_TEX)),
         # Terrain grid + ground ring (AApexScenery::CreateMaterials).
         m("MI_W_Canyon_Terrain", TERRAIN, {}, None, dict(TERRAIN_TEX)),
         m("MI_W_Canyon_Sand", SAND, {}, None, dict(SAND_TEX)),
@@ -870,6 +974,22 @@ def mi_specs():
         kit_surface(n("M_Canyon_SignFace", ROADSIDE), *tset("SignAtlas"), metal_scale=1.0, req=ROADSIDE),
         kit_surface(n("M_Canyon_Netting", ROADSIDE), "T_Canyon_Netting_BC", None, "T_Canyon_Netting_ORM", metal_scale=1.0,
                     masked=True, clip=0.33, req=ROADSIDE),
+    ]
+    # ---- desert outpost (the town at the start). Paint slots: one chipped-paint set, tinted (texture mean 0.69).
+    paint = tset("PaintedMetal")
+    tint = lambda h: tuple(c / 0.69 for c in AWM.lin(h)[:3])  # noqa: E731
+    specs += [
+        kit_surface(n("M_Canyon_WoodWeathered", OUTPOST), *tset("WoodWeathered"), macro=0.25, req=OUTPOST),
+        kit_surface(n("M_Canyon_RustMetal", OUTPOST), *tset("RustMetal"), metal_scale=1.0, req=OUTPOST),
+        kit_surface(n("M_Canyon_PaintCream", OUTPOST), *paint, color=tint("#D9CCB0"), metal_scale=0.5, macro=0.2, req=OUTPOST),
+        kit_surface(n("M_Canyon_PaintRed", OUTPOST), *paint, color=tint("#B8402F"), metal_scale=0.5, macro=0.2, req=OUTPOST),
+        kit_surface(n("M_Canyon_PaintTeal", OUTPOST), *paint, color=tint("#3F8C8A"), metal_scale=0.5, macro=0.2, req=OUTPOST),
+        kit_surface(n("M_Canyon_Stucco", OUTPOST), *tset("Stucco"), macro=0.35, req=OUTPOST),
+        kit_surface(n("M_Concrete", OUTPOST), *tset("Concrete"), macro=0.35, req=OUTPOST),
+        kit_surface(n("M_Canyon_Signs", OUTPOST), *tset("Signs"), e="T_Canyon_Signs_E", emis=2.2, req=OUTPOST),
+        kit_surface(n("M_Glass", OUTPOST), color=(0.1, 0.13, 0.12), rough=0.15, spec=0.8, req=OUTPOST),
+        kit_surface(n("M_SteelGalv", OUTPOST), color=(0.36, 0.36, 0.37), rough=0.55, metal=0.8, req=OUTPOST),
+        kit_surface(n("M_Canyon_Rubber", OUTPOST), color=(0.012, 0.011, 0.01), rough=0.9, req=OUTPOST),
     ]
     # ---- solar farm. The reused slots get their own dry versions: the track kit's are tuned for the wet harbor.
     specs += [

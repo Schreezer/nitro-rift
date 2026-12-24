@@ -120,4 +120,6 @@ private:
 	FApexRaceRewards LastRewards;
 	/** Set by ReturnToMenu, read by ConsumeMenuEntryScreen. */
 	bool bReturningFromRace = false;
+	/** Track of the last race this session (its assets are released when another one starts). */
+	FName LastRacedTrack;
 };

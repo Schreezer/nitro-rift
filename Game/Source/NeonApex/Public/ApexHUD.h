@@ -95,6 +95,7 @@ private:
 		FontMedium,
 		FontSmall,
 		FontTiny,
+		FontTag,
 		FontNum
 	};
 
@@ -124,8 +125,10 @@ private:
 	void DrawTimeBlock(const struct FApexRacerStanding* Me, float RaceTime);
 	void DrawMinimap(AApexVehicle* V);
 	void DrawProgressBar(const struct FApexRacerStanding* Me, int32 TotalLaps);
-	void DrawSpeedo(AApexVehicle* V);
-	void DrawNitro(AApexVehicle* V);
+	/** Bottom right: speed, speed strip, nitro bar and its state. */
+	void DrawDrivePanel(AApexVehicle* V);
+	/** Place numbers over the rivals in view, and an arrow for a car right behind. */
+	void DrawRivalTags(AApexVehicle* V, const struct FApexRacerStanding* Me);
 	void DrawDriftAndAir(AApexVehicle* V);
 	void DrawPopups();
 	void DrawMinorPopups();
@@ -155,11 +158,8 @@ private:
 	// --- HUD kit textures (assets-src ui/hud, authored @2x: Scale 1 = half the pixel size at 1080p) ---
 	enum EHudTex : int32
 	{
-		TexSpeedoRing, TexSpeedoTicksOff, TexSpeedoTicksOn, TexSpeedoNeedle, TexSpeedoHub,
-		TexNitroFrame, TexNitroFill1, TexNitroFill2, TexNitroFill3, TexNitroGlow1, TexNitroGlow2, TexNitroGlow3,
 		TexPos1, TexPos2, TexPos3, TexPos4, TexPos5, TexPos6, TexPos7, TexPos8, TexPosBlank,
 		TexLapFrame,
-		TexMapFrame, TexMapPlayer, TexMapRival, TexMapTarget,
 		TexPopNearMiss, TexPopTakedown, TexPopDrift, TexPopPerfect, TexPopAirtime, TexPopBarrel, TexPopRibbon,
 		TexCount3, TexCount2, TexCount1, TexCountGo,
 		TexNum
@@ -170,8 +170,6 @@ private:
 	void DrawTexCentered(int32 Id, const FVector2D& Center, float Scale, const FLinearColor& Tint, float RotDeg = 0.f);
 	/** Draw a sub-rectangle of a texture (UV0..UV1) into a screen rectangle. */
 	void DrawTexRect(int32 Id, float X, float Y, float RW, float RH, const FVector2D& UV0, const FVector2D& UV1, const FLinearColor& Tint);
-	/** Textured wedge (clockwise from 12 o'clock, degrees) of a square texture centred at Center: reveals radial art. */
-	void DrawTexWedge(int32 Id, const FVector2D& Center, float Scale, float StartDeg, float EndDeg, const FLinearColor& Tint);
 
 	FVector2D MeasureText(const FText& Text, int32 Font) const;
 	void DrawTextAt(const FText& Text, int32 Font, float X, float Y, const FLinearColor& Color, float AlignX = 0.f, float AlignY = 0.f, float Scale = 1.f, bool bShadow = true);
@@ -217,7 +215,6 @@ private:
 
 	// --- Batching ---
 	TArray<FCanvasUVTri> TriBatch;
-	TArray<FCanvasUVTri> TexTriBatch;
 
 	// --- Kit textures (rooted by ApexUI::HudTexture; null = not imported, procedural fallback) ---
 	UTexture2D* Kit[TexNum] = {};
@@ -230,6 +227,25 @@ private:
 	double NextMapAttempt = 0.0;
 	float MapZoom = 50000.f;
 	FLinearColor MapColor = FLinearColor(0.f, 0.88f, 1.f);
+
+	// --- Rival tags ---
+	struct FRivalTag
+	{
+		TWeakObjectPtr<AApexVehicle> Car;
+		FVector2D At = FVector2D::ZeroVector;
+		float Alpha = 0.f;
+		float Dist = 0.f;
+		double NextTrace = 0.0;
+		int32 Position = 0;
+		bool bInSight = false;
+		bool bWant = false;
+		bool bTarget = false;
+	};
+	FRivalTag Tags[12];
+	float BehindAlpha = 0.f;
+	float BehindX = 0.f;
+	float BehindGap = 0.f;
+	int32 BehindPos = 0;
 
 	// --- Popups (fixed ring, newest first; no allocation when events fire) ---
 	static constexpr int32 MaxPopups = 4;

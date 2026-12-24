@@ -6,6 +6,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/Actor.h"
+#include "Math/RotationMatrix.h"
 
 namespace
 {
@@ -16,7 +17,7 @@ namespace
 	}
 }
 
-bool UApexParticlePool::Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Capacity, bool bMaterialReadsCustomData, FName DebugName)
+bool UApexParticlePool::Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Capacity, bool bMaterialReadsCustomData, FName DebugName, int32 NumCustomFloats)
 {
 	Release();
 	if (!Owner || !Mesh || Capacity <= 0)
@@ -32,6 +33,7 @@ bool UApexParticlePool::Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterfac
 	}
 	ISM = NewISM;
 	bOpacityFromCustomData = bMaterialReadsCustomData;
+	CustomFloats = FMath::Clamp(NumCustomFloats, 4, 6);
 
 	// Cheap, purely visual instances: no collision, no shadows, not part of Lumen / distance fields / RT.
 	NewISM->SetMobility(EComponentMobility::Movable);
@@ -54,7 +56,7 @@ bool UApexParticlePool::Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterfac
 		NewISM->SetMaterial(0, Material);
 	}
 	MID = Cast<UMaterialInstanceDynamic>(Material);
-	NewISM->SetNumCustomDataFloats(4);                 // R, G, B, Opacity
+	NewISM->SetNumCustomDataFloats(CustomFloats);      // R, G, B, Opacity (+ atlas row and life, roll)
 	NewISM->SetVisibility(false);
 	bVisible = false;
 
@@ -172,12 +174,14 @@ int32 UApexParticlePool::Spawn(const FApexParticleSpawn& S)
 	P.Drag = S.Drag;
 	P.GroundZ = S.GroundZ;
 	P.Bounce = S.Bounce;
+	P.RollRad = S.RollRad;
+	P.Variant = S.Variant;
 	P.FadeIn = S.FadeIn;
 	P.FadeOut = S.FadeOut;
 	P.Align = S.Align;
 
-	const float Data[4] = { S.Color.R, S.Color.G, S.Color.B, bOpacityFromCustomData ? 0.f : S.Color.A };
-	ISM->SetCustomData(Slot, TArrayView<const float>(Data, 4), false); // UE-API-CHECK: SetCustomData(int32, TArrayView<const float>, bool)
+	const float Data[6] = { S.Color.R, S.Color.G, S.Color.B, bOpacityFromCustomData ? 0.f : S.Color.A, (float)S.Variant, S.RollRad };
+	ISM->SetCustomData(Slot, TArrayView<const float>(Data, CustomFloats), false); // UE-API-CHECK: SetCustomData(int32, TArrayView<const float>, bool)
 
 	bNeedsFlush = true;
 	SetVisible(true);
@@ -257,15 +261,33 @@ void UApexParticlePool::Tick(float DeltaTime, const FVector& ParkLocation)
 			break;
 		}
 		case EApexParticleAlign::Fixed:
+			// Ribbons and skid marks are laid end to end: they may grow thin while they fade, but a piece that got shorter
+			// would turn the line into dashes.
+			if (bOpacityFromCustomData) { L = P.Size0 * P.Aspect * 0.01f; }
 			Q = P.Rot;
 			break;
+		case EApexParticleAlign::Camera:
+		{
+			// Card axes: Z to the lens, X to the right on screen, Y down the screen (the plane's V).
+			const FVector ToEye = (ViewEye - P.Pos).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+			const float Roll = P.RollRad + P.SpinRad * P.Age;
+			Q = FRotationMatrix::MakeFromZY(ToEye, -ViewUp).ToQuat() * FQuat(FVector::UpVector, Roll);
+			if (CustomFloats >= 6)
+			{
+				ISM->SetCustomDataValue(i, 4, (float)P.Variant + FMath::Min(U, 0.999f), false);
+				ISM->SetCustomDataValue(i, 5, Roll, false);
+			}
+			break;
+		}
 		case EApexParticleAlign::Tumble:
 		default:
 			Q = P.SpinRad != 0.f ? P.Rot * FQuat(P.SpinAxis, P.SpinRad * P.Age) : P.Rot;
 			break;
 		}
 
-		Transforms[i] = FTransform(Q, P.Pos, FVector(L, W, W));
+		// Tumbling pieces are torn sheet metal, not dice: flat, and each a little different.
+		const bool bShard = P.Align == EApexParticleAlign::Tumble && P.Bounce > 0.f;
+		Transforms[i] = FTransform(Q, P.Pos, bShard ? FVector(L, W * (0.45f + 0.35f * FMath::Frac(P.Aspect * 7.3f)), W * 0.1f) : FVector(L, W, W));
 
 		if (bOpacityFromCustomData)
 		{
@@ -274,6 +296,7 @@ void UApexParticlePool::Tick(float DeltaTime, const FVector& ParkLocation)
 	}
 
 	NumAlive = Alive;
+	// The write below also refreshes the bounds.
 	// One batched write for the whole pool. Teleport: no motion-vector smears when a recycled slot jumps.
 	// Not bMarkRenderStateDirty: that destroys and rebuilds the scene proxy every frame for every live pool (skids, smoke
 	// and trails of 8 cars). The batch write already sends the instance data and

@@ -49,4 +49,33 @@ rm -f "$TICKET"
 trap 'rm -rf "$LOCK"' EXIT
 echo $$ > "$LOCK/pid"
 echo "$*" | cut -c1-200 > "$LOCK/what"
-"$@"
+# A hung run must not block everyone else: after EDITOR_LOCK_MAX seconds (default 40 min) the command and its children
+# are ended. Packaging gets 150 min; other long jobs set EDITOR_LOCK_MAX themselves.
+DEFAULT_MAX=2400
+[[ "$*" == *package_mac* ]] && DEFAULT_MAX=9000
+MAX="${EDITOR_LOCK_MAX:-$DEFAULT_MAX}"
+kill_tree() {
+  local c
+  for c in $(pgrep -P "$1"); do kill_tree "$c" "$2"; done
+  kill "-$2" "$1" 2>/dev/null
+}
+"$@" <&0 &
+CMD=$!
+trap 'kill_tree "$CMD" TERM; exit 130' INT TERM HUP
+(
+  trap - EXIT
+  end=$((SECONDS + MAX))
+  while kill -0 "$CMD" 2>/dev/null; do
+    if (( SECONDS > end )); then
+      echo "editor_lock: ended after ${MAX} s: $*" >&2
+      kill_tree "$CMD" TERM
+      sleep 15
+      kill_tree "$CMD" KILL
+      break
+    fi
+    sleep 3
+  done
+) >/dev/null &
+wait "$CMD"
+rc=$?
+exit "$rc"

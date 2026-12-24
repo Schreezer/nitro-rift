@@ -12,6 +12,7 @@ class AApexVehicle;
 class AApexTrack;
 class AApexRaceGameState;
 class AApexTrafficManager;
+class UPrimitiveComponent;
 class ACameraActor;
 class APlayerController;
 
@@ -229,4 +230,15 @@ private:
 	bool bResultsShown = false;
 	bool bResultSubmitted = false;
 	FApexRaceResult PendingResult;
+
+	// Warm-up behind the orbit shot: every effect the race can show is drawn once, too small to see, so its shaders and
+	// pipelines are ready before the countdown. The countdown waits for that, WarmUpMaxHold at most.
+	void StartWarmUp();
+	void StopWarmUp();
+	bool IsWarm(float RealDt);
+	UPROPERTY(Transient) TArray<TObjectPtr<UPrimitiveComponent>> WarmUpParts;
+	int32 WarmUpFrames = 0;
+	int32 CalmFrames = 0;
+	float WarmUpHold = 0.f;
+	static constexpr float WarmUpMaxHold = 3.f;
 };

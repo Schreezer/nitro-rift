@@ -593,6 +593,7 @@ void AApexTrafficCar::PlaceOnTrack(float InDistance, float LaneOffset, float Cru
 	Lateral = TargetLane = LaneOffset;
 	CruiseSpeed = CurrentSpeed = FMath::Max(CruiseKmh, 20.f) * ApexConst::KmhToCms;
 	SpeedLimit = 1.e6f;
+	ShoveTimer = ShoveLateral = 0.f;
 	bSmashed = false;
 	SetImportedWrecked(false);
 	WheelMotion->Snap();
@@ -690,14 +691,32 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 	}
 
 	// Cruise along the lane; the manager lowers SpeedLimit when boxed in behind slower traffic.
-	CurrentSpeed = FMath::FInterpTo(CurrentSpeed, FMath::Min(CruiseSpeed, SpeedLimit), Dt, 1.2f);
+	if (ShoveTimer > 0.f)
+	{
+		ShoveTimer -= Dt;
+		CurrentSpeed = ShoveSpeed;
+	}
+	else
+	{
+		CurrentSpeed = FMath::FInterpTo(CurrentSpeed, FMath::Min(CruiseSpeed, SpeedLimit), Dt, 1.2f);
+	}
 	Distance = FMath::Fmod(Distance + CurrentSpeed * Dt, L);
 	if (Distance < 0.f)
 	{
 		Distance += L;
 	}
 	const float PrevLateral = Lateral;
-	Lateral = FMath::FInterpConstantTo(Lateral, TargetLane, Dt, LaneChangeRate);
+	if (FMath::Abs(ShoveLateral) > 5.f)
+	{
+		// Slides aside, then the driver steers back to the lane (the pull back starts when the shove has died down).
+		const float Limit = FMath::Max(Track->GetWidthAtDistance(Distance) * 0.5f - HalfExtent.Y - 20.f, 0.f);
+		Lateral = FMath::Clamp(Lateral + ShoveLateral * Dt, -Limit, Limit);
+		ShoveLateral *= FMath::Exp(-4.f * Dt);
+	}
+	else
+	{
+		Lateral = FMath::FInterpConstantTo(Lateral, TargetLane, Dt, LaneChangeRate);
+	}
 
 	FTransform T = ComputeTrackTransform();
 	const float LateralVel = (Lateral - PrevLateral) / Dt;
@@ -771,11 +790,33 @@ void AApexTrafficCar::OnBodyHit(UPrimitiveComponent* HitComp, AActor* OtherActor
 	const float ClosingKmh = FVector::DotProduct(RelVel, Dir) * ApexConst::CmsToKmh;
 	// Mirror the vehicle's takedown gate (racing speed + enough closing speed) so nearly every smash is also
 	// a credited Takedown; slow bumps just bounce off the kinematic body.
+	// (No impulse test: a slow racer against this kinematic body reports impulses of any size. AApexVehicle::ShoveOff has it.)
 	const bool bFastEnough = V->GetSpeedKmh() >= 75.f && ClosingKmh >= SmashClosingKmh;
-	if (bFastEnough || NormalImpulse.Size() > MassKg * 2500.f)
+	if (bFastEnough)
 	{
 		Smash(V, RelVel * 0.8f + Dir * 600.f);
 	}
+}
+
+void AApexTrafficCar::Shove(const AApexVehicle* By, const FVector& Push, float Dv)
+{
+	if (!bActive || bSmashed || !By)
+	{
+		return;
+	}
+	const FVector Fwd = GetActorForwardVector();
+	const FVector Right = GetActorRightVector();
+	const float Along = (float)FVector::DotProduct(Push, Fwd);
+	const float Across = (float)FVector::DotProduct(Push, Right);
+	const float Theirs = (float)FVector::DotProduct(By->GetVelocity(), Fwd);
+	// Pushed from behind: roll a little faster than the racer. Ran into one: brake to a little below its speed. Then the two
+	// part, and nothing keeps pressing.
+	ShoveSpeed = CurrentSpeed;
+	if (Along > 0.35f) { ShoveSpeed = FMath::Max(CurrentSpeed, Theirs + 90.f); }
+	else if (Along < -0.35f) { ShoveSpeed = FMath::Clamp(Theirs - 120.f, 0.f, CurrentSpeed); }
+	CurrentSpeed = ShoveSpeed;
+	ShoveLateral = FMath::Clamp(Across * FMath::Max(FMath::Abs(Dv), 160.f), -320.f, 320.f);
+	ShoveTimer = 0.7f;
 }
 
 void AApexTrafficCar::Wreck(AActor* InstigatorActor)

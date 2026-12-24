@@ -15,6 +15,7 @@
 // Every imported mesh and world material is optional: missing pieces fall back to basic shapes with
 // ApexAssets::MakeGlow / MakePaint, or the feature is skipped when it has no sensible fallback (rain, crowds).
 // CVars (owned here): apex.World.Life, apex.World.Rain, apex.World.LightPool, apex.World.Traffic. Flag: -ApexRain.
+// apex.World.CheapBatches (1 = transform-only pushes, no proxy rebuild), apex.World.TrafficContact (contact shadows, build).
 // Per-feature switches read at world build (bisecting): apex.World.Flights, apex.World.DroneShow, apex.World.Searchlights.
 // Diagnostics: apex.World.DroneShowColors (0 freezes the show's colours), apex.World.TrafficTeleport (0 = old lane pushes),
 // apex.World.Steam (0 hides the steam plumes at runtime), apex.World.SteamDebug (1 at build: test plumes 12 m ahead of the camera).
@@ -50,6 +51,9 @@ class USceneComponent;
 /** Plain data used by AApexWorldLife (not reflected). */
 namespace ApexLife
 {
+	/** apex.World.CheapBatches: moving batches send new transforms only; 0 rebuilds each batch's render proxy every frame. */
+	bool CheapBatches();
+
 	/** One ISM whose instances live in world space (the component sits at the origin with absolute transforms). */
 	struct FBatch
 	{
@@ -116,6 +120,7 @@ namespace ApexLife
 		TArray<int32> WheelInst;                       // first of 4
 		TArray<int32> RimInst;                         // first of 4
 		TArray<int32> LightInst;                       // first of 2 (head, tail), INDEX_NONE if none
+		TArray<int32> ShadowInst;                      // contact shadow on the road, INDEX_NONE if none
 		TArray<uint8> LensHidden;                      // 1: collapsed by the lens clearance at the last update
 		TArray<FRange> Ranges;
 		int32 InstancesPerUpdate = 0;
@@ -324,6 +329,7 @@ private:
 	TArray<int32> NearLanes;
 	int32 LaneCursor = 0;
 	int32 TrafficLightBatch = INDEX_NONE;
+	int32 TrafficShadowBatch = INDEX_NONE;             // M_Apex_LifeContact: one road decal quad per side-traffic car
 	int32 NumCars = 0;
 	int32 NumTrailCars = 0;
 	int32 NumTrailLanes = 0;

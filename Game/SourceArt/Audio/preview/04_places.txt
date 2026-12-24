@@ -1,0 +1,9 @@
+Start (seconds)  Sound
+00.000  AmbHarborCity
+06.750  AmbHarborTunnel
+13.500  AmbHarborDocks
+20.250  AmbCanyonWind
+27.000  AmbSolarFarm
+33.750  AmbCrowd
+40.500  Steam
+46.270  HelicopterFar

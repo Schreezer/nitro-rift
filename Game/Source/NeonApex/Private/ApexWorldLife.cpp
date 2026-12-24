@@ -46,6 +46,17 @@ static TAutoConsoleVariable<int32> CVarApexWorldRain(
 	TEXT("Rain: -1 auto (on with -ApexRain or when the game asks), 0 off, 1 on."),
 	ECVF_Default);
 
+static TAutoConsoleVariable<int32> CVarApexWorldCheapBatches(
+	TEXT("apex.World.CheapBatches"), 1,
+	TEXT("1: moving city batches (side traffic, flights, drone show, rain) send only their new instance transforms. ")
+	TEXT("0: the old path, which rebuilt each batch's render proxy and buffers every frame (A/B)."),
+	ECVF_Default);
+
+bool ApexLife::CheapBatches()
+{
+	return CVarApexWorldCheapBatches.GetValueOnGameThread() != 0;
+}
+
 static TAutoConsoleVariable<int32> CVarApexWorldLightPool(
 	TEXT("apex.World.LightPool"), 24,
 	TEXT("Pooled unshadowed point lights that follow the best light anchors near the camera (8 max by day)."),
@@ -258,7 +269,7 @@ void AApexWorldLife::Init(const AApexTrack* Track, const FApexWorldAnchors& InAn
 	HeliRoot = nullptr;
 	HeliBeamPivot = nullptr;
 	bHeliPlaced = false;
-	ShowBatch = RainBatch = TrafficLightBatch = FlightGlowBatch = SteamBatch = INDEX_NONE;
+	ShowBatch = RainBatch = TrafficShadowBatch = TrafficLightBatch = FlightGlowBatch = SteamBatch = INDEX_NONE;
 	SteamDebugBatches.Reset();
 	bSteamVisible = true;
 	bSteamDebugLogged = false;
@@ -1292,11 +1303,14 @@ void AApexWorldLife::SetLifeVisible(bool bVisible)
 
 void AApexWorldLife::PushDirtyBatches()
 {
+	// Without the dirty mark the instance data manager still sends the changed transforms (and new bounds) at the end of the
+	// frame; the mark on top destroyed and rebuilt the whole proxy, about 25 of them every frame.
+	const bool bRebuild = !ApexLife::CheapBatches();
 	for (ApexLife::FBatch& B : Batches)
 	{
 		if (B.bDirty && B.ISM && B.Xforms.Num() > 0 && B.ISM->GetInstanceCount() == B.Xforms.Num())
 		{
-			B.ISM->BatchUpdateInstancesTransforms(0, B.Xforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ true, B.bTeleport);
+			B.ISM->BatchUpdateInstancesTransforms(0, B.Xforms, /*bWorldSpace*/ false, /*bMarkRenderStateDirty*/ bRebuild, B.bTeleport);
 		}
 		B.bDirty = false;
 		B.bTeleport = false;

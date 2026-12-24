@@ -81,6 +81,7 @@ namespace ApexEnvLocal
 	} GLightingHooks;
 
 	constexpr float CubemapSkyLightIntensity = 3.5f;
+	constexpr int32 NumWarmSkyCaptures = 3;           // day dome: captures during the pre-race shot, while the sky streams in
 
 	TAutoConsoleVariable<int32> CVarMoonShadows(
 		TEXT("apex.World.MoonShadows"), 0,
@@ -367,13 +368,22 @@ void AApexEnvironment::ApplyLightingPath()
 		S.bOverride_ScreenSpaceReflectionIntensity = true;
 		S.ScreenSpaceReflectionIntensity = 100.f;
 		S.bOverride_ScreenSpaceReflectionQuality = true;
-		S.ScreenSpaceReflectionQuality = 100.f;
+		// Medium = one mirror ray of 16 steps. High spends 4 glossy rays of 8 steps, which only add grain on surfaces this
+		// smooth, and costs 0.7 ms more GPU at 2992x1870 (interleaved A/B, harbor).
+		S.ScreenSpaceReflectionQuality = 50.f;
 		S.bOverride_ScreenSpaceReflectionMaxRoughness = true;
-		S.ScreenSpaceReflectionMaxRoughness = 1.f;
+		// Puddles, water, glass and paint only. At 1 the dry canyon asphalt mirrored the car as a brown smudge behind it that
+		// read as a second shadow, and the wet film's rays came back as grain. The film's streaks are analytic now
+		// (ROAD_STREET_HLSL), so the rough half of the screen skips the ray march.
+		S.ScreenSpaceReflectionMaxRoughness = Applied.bNight ? 0.32f : 0.22f;
 	}
 	if (SkyLight && !bMapHasSkyLight)
 	{
 		SkyLight->SetIntensity(AuthoredSkyIntensity * FMath::Max(0.f, CVarSkyScale.GetValueOnGameThread()) * (bLumen ? 1.f : FastSkyFill));
+	}
+	if (AApexTrack* Track = AApexTrack::Get(this))
+	{
+		Track->SetStreetReflectionGain(bLumen ? 0.4f : 1.f);
 	}
 	UE_LOG(LogApex, Log, TEXT("ApexEnvironment: %s lighting"), bLumen ? TEXT("full (Lumen)") : TEXT("fast"));
 }
@@ -395,11 +405,10 @@ void AApexEnvironment::ScheduleStaticSkyCapture(const FApexTrackTheme& T)
 	{
 		return;
 	}
-	if (!SkyLight->bRealTimeCapture)
-	{
-		SkyLight->SetRealTimeCapture(true);
-	}
-	FreezeSkyIn(2.5f);
+	// The dome is an ordinary mesh, which the real-time capture does not draw: until the static capture the canyon had no
+	// sky at all, and the whole pre-race shot was a black grid under orange lamps. Capture at once, and again when the
+	// 4k sky has streamed in.
+	FreezeSkyIn(bDayDome ? 0.05f : 2.5f);
 }
 
 void AApexEnvironment::FreezeSkyIn(float Seconds)
@@ -419,8 +428,16 @@ void AApexEnvironment::FreezeSkyIn(float Seconds)
 				bDayDome ? TEXT(", sunset dome") : TEXT(""));
 			if (UWorld* W = GetWorld())
 			{
-				W->GetTimerManager().SetTimer(SkyVerifyTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { VerifyStaticSkyCapture(); }),
-					1.5f, false);
+				if (bDayDome && SkyCaptureTries < NumWarmSkyCaptures)
+				{
+					++SkyCaptureTries;
+					FreezeSkyIn(0.4f * (float)SkyCaptureTries);
+				}
+				else
+				{
+					W->GetTimerManager().SetTimer(SkyVerifyTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { VerifyStaticSkyCapture(); }),
+						1.5f, false);
+				}
 			}
 		}
 	}), Seconds, false);
@@ -450,7 +467,7 @@ void AApexEnvironment::VerifyStaticSkyCapture()
 		SkyLight->RecaptureSky();
 		// The dome's shaders or its 4k sky texture may simply not be ready yet (first run after a material change, slow
 		// disk): try again a few times before paying for the real-time capture the whole race.
-		if (++SkyCaptureTries <= 4)
+		if (++SkyCaptureTries <= NumWarmSkyCaptures + 4)
 		{
 			UE_LOG(LogApex, Log, TEXT("ApexEnvironment: the static sky capture is empty; try %d in 6 s."), SkyCaptureTries + 1);
 			FreezeSkyIn(6.f);
@@ -480,6 +497,8 @@ void AApexEnvironment::ApplyLight(const FApexTrackTheme& T)
 	Sun->SetDynamicShadowDistanceMovableLight(T.bNight ? 15000.f : 40000.f); // UE-API-CHECK: setter exists on UDirectionalLightComponent
 	// World pass: the canyon sun keeps its VSM shadows; the moon's are off unless apex.World.MoonShadows asks.
 	Sun->SetCastShadows(!T.bNight || CVarMoonShadows.GetValueOnGameThread() != 0);
+	// A moon mirrored in wet asphalt laid a field of white sparks over the left half of the boulevard.
+	Sun->SetSpecularScale(T.bNight ? 0.12f : 1.f);
 	Sun->SetVolumetricScatteringIntensity(T.bNight ? 2.f : 1.2f);
 	Sun->SetEnableLightShaftBloom(!T.bNight);       // UE-API-CHECK: light shaft bloom setters
 	Sun->SetBloomScale(0.08f);
@@ -672,9 +691,9 @@ void AApexEnvironment::ApplyPost(const FApexTrackTheme& T)
 	S.bOverride_ColorSaturationShadows = bDayGrade;
 	S.ColorSaturationShadows = FVector4(1.f, 1.f, 1.f, 1.1f);
 	S.bOverride_ColorGainShadows = bDayGrade;
-	S.ColorGainShadows = FVector4(0.96f, 0.97f, 1.06f, 1.f);
+	S.ColorGainShadows = FVector4(0.97f, 0.99f, 1.04f, 1.f);
 	S.bOverride_ColorOffsetShadows = bDayGrade;
-	S.ColorOffsetShadows = FVector4(0.002f, 0.002f, 0.006f, 0.f);
+	S.ColorOffsetShadows = FVector4(0.002f, 0.0025f, 0.004f, 0.f);
 	S.bOverride_ColorGainHighlights = bDayGrade;
 	S.ColorGainHighlights = FVector4(1.04f, 1.f, 0.94f, 1.f);
 	S.bOverride_ColorSaturationHighlights = bDayGrade;

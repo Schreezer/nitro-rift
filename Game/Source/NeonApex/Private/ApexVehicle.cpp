@@ -3,6 +3,7 @@
 
 #include "ApexCarGround.h"
 #include "ApexCatalog.h"
+#include "ApexDriveTest.h"
 #include "ApexTrack.h"
 #include "ApexTrafficCar.h"
 #include "ApexVehicleFXComponent.h"
@@ -10,12 +11,15 @@
 #include "ApexWheelMotion.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/EngineTypes.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -66,8 +70,16 @@ namespace ApexVeh
 
 	// steering
 	constexpr float MinTurnRadius = 520.f;
-	constexpr float SteerRateIn = 5.5f;           // input units / s
+	constexpr float SteerRateIn = 5.5f;           // input units / s: AI, and the keys above SteerFast
 	constexpr float SteerRateOut = 9.f;
+	constexpr float SteerSlow = 130.f * ApexConst::KmhToCms;   // quick hands up to here,
+	constexpr float SteerFast = 230.f * ApexConst::KmhToCms;   // the calm high-speed response from here
+	constexpr float KeyRateIn = 13.f, KeyRateOut = 18.f;       // keys at low speed: full lock in 77 ms (AI ramp: 182 ms)
+	constexpr float StickTauLow = 0.022f, StickTauHigh = 0.055f;   // s, first-order filter on the stick
+	constexpr float StickRateLow = 24.f, StickRateHigh = 8.f;      // and the fastest it may move
+	constexpr float StickExpo = 1.25f;            // small corrections stay small
+	constexpr float PlayerYawBoost = 1.35f;       // the car answers the wheel quicker below SteerFast
+	constexpr float ShoveMaxDv = 450.f;           // cm/s a slow bump into a civilian car may cost or give
 
 	// drift
 	constexpr float DriftMinSpeed = 70.f * ApexConst::KmhToCms;
@@ -143,6 +155,12 @@ namespace ApexVeh
 	constexpr float AutoRespawnUpsideDown = 2.5f;
 	constexpr float AutoRespawnStuck = 2.5f;
 	constexpr float AutoRespawnOffTrack = 3.0f;
+
+	TAutoConsoleVariable<int32> CVarCheapStance(TEXT("apex.Car.CheapStance"), 1,
+		TEXT("1: AI cars beyond 60 m stand on the planes their suspension traced. 0: every car traces again after physics."));
+
+	TAutoConsoleVariable<int32> CVarShove(TEXT("apex.Car.Shove"), 1,
+		TEXT("1: a slow bump into a civilian car is a shove. 0: the solver's answer against the kinematic body (test runs)."));
 
 	FORCEINLINE float SafeDiv(float A, float B) { return FMath::Abs(B) > KINDA_SMALL_NUMBER ? A / B : 0.f; }
 
@@ -290,6 +308,7 @@ void AApexVehicle::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 		bOwnsSlowMo = false;
 	}
+	ShowHiddenCars();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -1060,7 +1079,7 @@ UMaterialInstanceDynamic* AApexVehicle::CreateSlotMaterial(const FString& Short,
 		MID->SetScalarParameterValue(ApexConst::ParamMetallic, PaintMetallic);
 		MID->SetScalarParameterValue(ApexConst::ParamRoughness, PaintRoughness);
 		MID->SetScalarParameterValue(GParamClearCoat, PaintCoat);
-		MID->SetScalarParameterValue(GParamClearCoatRoughness, Imp.ClearCoatRoughness);
+		MID->SetScalarParameterValue(GParamClearCoatRoughness, FMath::Max(Imp.ClearCoatRoughness, 0.11f));   // a mirror-sharp coat prints the mesh and the noise of screen-space rays into every panel
 		MID->SetScalarParameterValue(GParamFlakeIntensity, Imp.FlakeIntensity);
 		MID->SetVectorParameterValue(GParamAccentColor, PaintAccent);
 		MID->SetScalarParameterValue(GParamPearl, PaintPearl);
@@ -1155,6 +1174,9 @@ UStaticMeshComponent* AApexVehicle::AddImportedMesh(UStaticMesh* Mesh, USceneCom
 	C->SetGenerateOverlapEvents(false);
 	C->SetCanEverAffectNavigation(false);
 	C->bReceivesDecals = false;
+	// Nine moving parts a car: out of the Lumen scene and the distance fields (Epic quality only; the paint is lit all the same).
+	C->bAffectDynamicIndirectLighting = false;
+	C->bAffectDistanceFieldLighting = false;
 	if (PartKind == ApexCarPart::Caliper)
 	{
 		C->CastShadow = false; // tucked inside the rim
@@ -1379,7 +1401,7 @@ void AApexVehicle::ApplyCameraPreset(bool bSnap)
 	case EApexCameraPreset::Hood:
 		BaseArmLength = 0.f;
 		SpringArm->TargetOffset = FVector::ZeroVector;
-		SpringArm->SetRelativeLocation(FVector(BodyLength * 0.12f, 0.f, GroundZ + BodyHeight * 0.80f));
+		SpringArm->SetRelativeLocation(FVector(BodyLength * 0.17f, 0.f, GroundZ + BodyHeight * 0.84f));
 		SpringArm->bEnableCameraLag = false;
 		CameraBasePitch = -3.f;
 		CameraInterpSpeed = 30.f;
@@ -1403,6 +1425,10 @@ void AApexVehicle::ApplyCameraPreset(bool bSnap)
 		Camera->SetFieldOfView(CameraPreset == EApexCameraPreset::ChaseNear ? 84.f : 90.f);   // base; the FX component adds speed and nitro
 	}
 	SpringArm->TargetArmLength = BaseArmLength;
+	SpringArm->ProbeSize = 20.f;     // the corners of a wide view reach further out than the lens
+	BaseTargetOffset = SpringArm->TargetOffset;
+	CameraArmFrac = 1.f;
+	CameraRaise = 0.f;
 	if (bSnap)
 	{
 		bCameraRotationInit = false;
@@ -1693,11 +1719,13 @@ void AApexVehicle::Wreck(AActor* InstigatorActor)
 	if (bIsPlayer)
 	{
 		StartSlowMo(0.3f, 0.6f);
-		// Camera holds its position and watches the wreck. We pin the spring arm (not the camera: the FX
+		// The camera lets go of the car and follows the wreck down the road (UpdateWreckCamera). We move the spring arm (not the camera: the FX
 		// component owns the camera's relative transform for shake / pull-in deltas).
 		if (Camera && Camera->IsActive() && SpringArm)
 		{
-			HeldCameraLocation = Camera->GetComponentLocation() + FVector(0.f, 0.f, 60.f);
+			HeldCameraLocation = Camera->GetComponentLocation();
+			WreckCamDir = PreHitVelocity.SizeSquared2D() > FMath::Square(500.f) ? PreHitVelocity.GetSafeNormal2D() : GetActorForwardVector().GetSafeNormal2D();
+			ShowHiddenCars();
 			SpringArm->SetUsingAbsoluteLocation(true);
 			SpringArm->bEnableCameraLag = false;
 			SpringArm->bDoCollisionTest = false;
@@ -1917,6 +1945,10 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	{
 		SettleOnGround();
 	}
+	if (bIsPlayer && ApexDriveTest::IsOn())
+	{
+		ApexDriveTest::Tick(*this, DeltaSeconds);
+	}
 
 	const float Dt = FMath::Clamp(DeltaSeconds, 0.0005f, 1.f / 30.f);
 	TrackLookupCooldown -= Dt;
@@ -1954,13 +1986,7 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	DriftCooldown = FMath::Max(0.f, DriftCooldown - Dt);
 	DriftRecoverTimer = FMath::Max(0.f, DriftRecoverTimer - Dt);
 
-	// steering smoothing (keyboard -> analog feel); faster back to centre
-	{
-		const float Target = bInputEnabled ? SteerInput : 0.f;
-		const bool bTowardCentre = FMath::Abs(Target) < FMath::Abs(SteerSmoothed) || (Target * SteerSmoothed < 0.f);
-		const float Rate = bTowardCentre ? ApexVeh::SteerRateOut : ApexVeh::SteerRateIn;
-		SteerSmoothed = FMath::FInterpConstantTo(SteerSmoothed, Target, Dt, Rate);
-	}
+	UpdateSteering(F);
 
 	if (NumWheelsOnGround > 0)
 	{
@@ -1977,6 +2003,42 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	UpdateCamera(F);
 	UpdateEngineRPM(F);
 	PrevVelocity = F.Vel;
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Steering response. The commanded yaw rate is already limited by grip at every speed, so this only decides how fast the
+// command gets there. Low and middle speed: as fast as the hands. Above ~200 km/h: the old calm ramp.
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::UpdateSteering(const FApexDriveFrame& F)
+{
+	using namespace ApexVeh;
+	if (bIsPlayer && !bSteerFeelForced)
+	{
+		if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			const bool bKeys = PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Left) || PC->IsInputKeyDown(EKeys::Right);
+			const bool bStick = FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) > 0.05f;
+			SteerHandsOff = bKeys || bStick ? 0.f : SteerHandsOff + F.Dt;
+			if (bKeys) { SteerFeel = EApexSteerFeel::Keys; }
+			else if (bStick) { SteerFeel = EApexSteerFeel::Stick; }
+			else if (SteerHandsOff > 1.f && FMath::Abs(SteerInput) > 0.02f) { SteerFeel = EApexSteerFeel::Ai; }   // an autopilot has the wheel
+		}
+	}
+	float Target = bInputEnabled ? SteerInput : 0.f;
+	const float K = FMath::SmoothStep(SteerSlow, SteerFast, F.Speed);
+	if (SteerFeel == EApexSteerFeel::Stick)
+	{
+		Target = FMath::Sign(Target) * FMath::Pow(FMath::Abs(Target), StickExpo);
+		const float Step = (Target - SteerSmoothed) * (1.f - FMath::Exp(-F.Dt / FMath::Lerp(StickTauLow, StickTauHigh, K)));
+		const float Cap = FMath::Lerp(StickRateLow, StickRateHigh, K) * F.Dt;
+		SteerSmoothed += FMath::Clamp(Step, -Cap, Cap);
+		return;
+	}
+	const bool bKeysFeel = SteerFeel == EApexSteerFeel::Keys;
+	const float In = bKeysFeel ? FMath::Lerp(KeyRateIn, SteerRateIn, K) : SteerRateIn;
+	const float Out = bKeysFeel ? FMath::Lerp(KeyRateOut, SteerRateOut, K) : SteerRateOut;
+	const bool bTowardCentre = FMath::Abs(Target) < FMath::Abs(SteerSmoothed) || (Target * SteerSmoothed < 0.f);
+	SteerSmoothed = FMath::FInterpConstantTo(SteerSmoothed, Target, F.Dt, bTowardCentre ? Out : In);
 }
 
 // -----------------------------------------------------------------------------------------------------
@@ -2600,6 +2662,10 @@ void AApexVehicle::ApplyGroundForces(FApexDriveFrame& F)
 		const float Target = SteerSmoothed * YawMaxDeg * Dir;
 		const float Current = FVector::DotProduct(F.AngVelDeg, F.GroundN);
 		float Resp = YawResponse;
+		if (SteerFeel != EApexSteerFeel::Ai)
+		{
+			Resp *= FMath::Lerp(PlayerYawBoost, 1.f, FMath::SmoothStep(SteerSlow, SteerFast, F.Speed));
+		}
 		if (FMath::Abs(SteerSmoothed) < 0.05f)
 		{
 			Resp *= 1.4f; // snappier auto-straightening
@@ -3091,16 +3157,7 @@ void AApexVehicle::UpdateAutoRespawn(const FApexDriveFrame& F)
 void AApexVehicle::UpdateWreck(const FApexDriveFrame& F)
 {
 	WreckTimer -= F.Dt;
-	if (bCameraHeld && SpringArm)
-	{
-		const FVector Look = F.Loc - HeldCameraLocation;
-		if (!Look.IsNearlyZero())
-		{
-			CameraRotation = FMath::RInterpTo(CameraRotation, Look.Rotation(), F.Dt, 10.f);
-			CameraRotation.Roll = 0.f;
-			SpringArm->SetWorldRotation(CameraRotation);
-		}
-	}
+	UpdateWreckCamera(F);
 	for (FApexWheelState& Wh : Wheels) { Wh.bSkidding = false; }
 	if (WreckTimer <= 0.f)
 	{
@@ -3325,6 +3382,14 @@ void AApexVehicle::UpdateStance(float DeltaSeconds)
 	constexpr float Squash = 0.4f;         // tyre pressed into the road: a contact patch, not a tangent line
 	const float LowestS = -StaticCompression - ExtraReach;
 
+	// AI cars more than 60 m away: the planes the suspension found this frame are close enough, four traces less per car.
+	if (!bIsPlayer)
+	{
+		const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		LensDistance = PCM ? (float)FVector::Dist(PCM->GetCameraLocation(), TM.GetLocation()) : 0.f;
+	}
+	const bool bCheap = !bIsPlayer && !bOldStance && LensDistance > 6000.f && CVarCheapStance.GetValueOnGameThread() != 0;
+
 	float S[4] = { 0.f, 0.f, 0.f, 0.f };   // wheel centre height over its rest position, body-local
 	int32 NumOn = 0;
 	for (int32 i = 0; i < 4; ++i)
@@ -3332,25 +3397,32 @@ void AApexVehicle::UpdateStance(float DeltaSeconds)
 		FApexWheelState& W = Wheels[i];
 		const FVector A = TM.TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.AttachLocal.Z + 8.f));
 		const float RayLen = W.AttachLocal.Z + 8.f - (W.RestZ + LowestS - W.Radius) + 6.f;
-		FHitResult Hit;
-		bool bHit = World->LineTraceSingleByChannel(Hit, A, A - Up * RayLen, ECC_Visibility, TraceParams)
-			&& !Hit.bStartPenetrating
-			&& FVector::DotProduct(Hit.ImpactNormal, Up) > 0.3f
-			&& Hit.ImpactNormal.Z > 0.4f
-			&& !(Hit.GetActor() && (Hit.GetActor()->IsA<AApexVehicle>() || Hit.GetActor()->IsA<AApexTrafficCar>()));
+		FVector RoadPoint = W.ContactPoint;
+		FVector N = W.ContactNormal;
+		bool bHit = bCheap && W.bGrounded;
+		if (!bCheap)
+		{
+			FHitResult Hit;
+			bHit = World->LineTraceSingleByChannel(Hit, A, A - Up * RayLen, ECC_Visibility, TraceParams)
+				&& !Hit.bStartPenetrating
+				&& FVector::DotProduct(Hit.ImpactNormal, Up) > 0.3f
+				&& Hit.ImpactNormal.Z > 0.4f
+				&& !(Hit.GetActor() && (Hit.GetActor()->IsA<AApexVehicle>() || Hit.GetActor()->IsA<AApexTrafficCar>()));
+			RoadPoint = Hit.ImpactPoint;
+			N = Hit.ImpactNormal;
+		}
 		if (bHit)
 		{
 			// Hub height at which the tyre's lowest point (a cylinder with rounded shoulders, tilted by camber and by the
 			// car's own pitch / roll against the road) meets the road plane.
-			const FVector N = Hit.ImpactNormal;
 			const FQuat Camber = ActiveImport ? ActiveImport->WheelCamber[i] : FQuat::Identity;
 			const FVector Axle = TM.TransformVectorNoScale(FRotator(0.f, W.SteerDeg, 0.f).RotateVector(Camber.RotateVector(FVector::RightVector)));
 			const float AN = FMath::Abs((float)FVector::DotProduct(Axle, N));
 			const float Support = W.Radius * FMath::Sqrt(FMath::Max(0.f, 1.f - AN * AN)) + 0.4f * TireWidth * AN;
 			const FVector Hub0 = TM.TransformPosition(FVector(W.AttachLocal.X, W.AttachLocal.Y, W.RestZ));
-			S[i] = (Support - Squash - (float)FVector::DotProduct(Hub0 - Hit.ImpactPoint, N)) / (float)FVector::DotProduct(Up, N);
+			S[i] = (Support - Squash - (float)FVector::DotProduct(Hub0 - RoadPoint, N)) / (float)FVector::DotProduct(Up, N);
 			bHit = S[i] >= LowestS;
-			TyrePoint[i] = Hit.ImpactPoint;
+			TyrePoint[i] = RoadPoint;
 			TyreNormal[i] = N;
 		}
 		bTyreHit[i] = bHit;
@@ -3490,22 +3562,120 @@ void AApexVehicle::SettleOnGround()
 	}
 }
 
-void AApexVehicle::SetNightReflections(float Amount)
+void AApexVehicle::SetNightReflections(float Amount, float Day)
 {
-	if (FMath::IsNearlyEqual(Amount, NightReflections))
+	if (FMath::IsNearlyEqual(Amount, NightReflections) && FMath::IsNearlyEqual(Day, DayReflections))
 	{
 		return;
 	}
 	NightReflections = Amount;
+	DayReflections = Day;
 	WheelMotion->SetNight(Amount);
 	static const FName ParamNightEnv(TEXT("NightEnv"));
+	static const FName ParamDayEnv(TEXT("DayEnv"));
 	for (const TPair<FName, TObjectPtr<UMaterialInstanceDynamic>>& Slot : SlotMIDs)
 	{
 		if (Slot.Value)
 		{
 			Slot.Value->SetScalarParameterValue(ParamNightEnv, Amount);   // no-op on masters without it
+			Slot.Value->SetScalarParameterValue(ParamDayEnv, Day);
 		}
 	}
+}
+
+// -----------------------------------------------------------------------------------------------------
+// Cars around the lens
+// -----------------------------------------------------------------------------------------------------
+void AApexVehicle::ShowHiddenCars()
+{
+	if (CarsHiddenFromLens.Num() == 0)
+	{
+		return;
+	}
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		for (const TWeakObjectPtr<AActor>& A : CarsHiddenFromLens)
+		{
+			PC->HiddenActors.Remove(A.Get());
+		}
+		PC->HiddenActors.RemoveAll([](const TObjectPtr<AActor>& A) { return !IsValid(A); });
+	}
+	CarsHiddenFromLens.Reset();
+}
+
+float AApexVehicle::LookOverTraffic(const FApexDriveFrame& F, const FVector& Lens)
+{
+	const FVector ToUs = F.Loc - Lens;
+	const FVector Dir = ToUs.GetSafeNormal2D();
+	const float Reach = (float)ToUs.Size2D();
+	const FVector Side(-Dir.Y, Dir.X, 0.f);
+	float Over = 0.f;
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	for (const FApexProximityEntry& E : Proximity)
+	{
+		AActor* Other = E.Actor.Get();
+		if (!Other || Other->IsHidden())
+		{
+			continue;
+		}
+		const FVector Rel = Other->GetActorLocation() - Lens;
+		if (Rel.SizeSquared() > FMath::Square(1600.f))
+		{
+			continue;
+		}
+		const UBoxComponent* Box = Cast<UBoxComponent>(Other->GetRootComponent());
+		const FVector Half = Box ? Box->GetScaledBoxExtent() : FVector(230.f, 95.f, 60.f);
+		const float Along = (float)FVector::DotProduct(Rel, Dir);
+		const float Off = (float)FMath::Abs(FVector::DotProduct(Rel, Side));
+		if (Along > -Half.X && Along < Reach - 120.f && FMath::Abs(Rel.Z) < 400.f)
+		{
+			Over = FMath::Max(Over, 1.f - FMath::SmoothStep((float)Half.Y + 40.f, (float)Half.Y + 190.f, Off));
+		}
+		// Nose to tail with the lens in between: it would look at the inside of that car. Leave it out of this view.
+		const FVector L = Other->GetActorTransform().InverseTransformPosition(Lens);
+		const bool bWas = CarsHiddenFromLens.Contains(Other);
+		const float Room = bWas ? 70.f : 40.f;
+		const bool bInside = FMath::Abs(L.X) < Half.X + Room && FMath::Abs(L.Y) < Half.Y + Room && FMath::Abs(L.Z) < 130.f + Room;
+		if (PC && bInside != bWas)
+		{
+			if (bInside)
+			{
+				PC->HiddenActors.AddUnique(Other);
+				CarsHiddenFromLens.Add(Other);
+			}
+			else
+			{
+				PC->HiddenActors.Remove(Other);
+				CarsHiddenFromLens.Remove(Other);
+			}
+		}
+	}
+	return Over;
+}
+
+void AApexVehicle::UpdateWreckCamera(const FApexDriveFrame& F)
+{
+	if (!bCameraHeld || !SpringArm)
+	{
+		return;
+	}
+	// The lens runs on behind the wreck, above it, and keeps looking down the road: the wreck tumbles through the lower half of
+	// the frame and never covers what comes next.
+	const FVector Wish = F.Loc - WreckCamDir * 640.f + FVector(0.f, 0.f, 330.f);
+	FVector Next = FMath::VInterpTo(HeldCameraLocation, Wish, F.Dt, 3.2f);
+	Next.Z = FMath::Max(Next.Z, F.Loc.Z + 150.f);
+	FHitResult Wall;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(ApexWreckCamera), false, this);
+	if (GetWorld()->SweepSingleByChannel(Wall, F.Loc + FVector(0.f, 0.f, 160.f), Next, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(26.f), Q) && !Wall.bStartPenetrating)
+	{
+		Next = Wall.Location;
+	}
+	HeldCameraLocation = Next;
+	SpringArm->SetWorldLocation(HeldCameraLocation);
+	const FVector Look = F.Loc + WreckCamDir * 700.f + FVector(0.f, 0.f, 60.f) - HeldCameraLocation;
+	CameraRotation = FMath::RInterpTo(CameraRotation, Look.Rotation(), F.Dt, 5.f);
+	CameraRotation.Roll = 0.f;
+	SpringArm->SetWorldRotation(CameraRotation);
 }
 
 // -----------------------------------------------------------------------------------------------------
@@ -3548,12 +3718,36 @@ void AApexVehicle::UpdateCamera(const FApexDriveFrame& F)
 		DebugCamYaw = FMath::Fmod(DebugCamYaw + OrbitRate * F.Dt, 360.f);
 		TargetYaw += FixedYaw + DebugCamYaw;
 	}
-	float TargetPitch = CameraBasePitch;
-	if (NumWheelsOnGround > 0)
+	// Road grade: follows hills, not the joints and bumps under the tyres (those only shake the horizon).
+	const bool bHood = CameraPreset == EApexCameraPreset::Hood;
+	const float GroundPitch = NumWheelsOnGround > 0 ? FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(F.FwdG.Z, -1.f, 1.f))) : 0.f;
+	const float GradeTarget = FMath::Clamp(GroundPitch * (bHood ? 1.f : 0.5f), -12.f, 12.f);
+	CameraPitchSmoothed = bCameraRotationInit ? FMath::FInterpTo(CameraPitchSmoothed, GradeTarget, F.Dt, bHood ? 12.f : 5.f) : GradeTarget;
+
+	if (!bHood)
 	{
-		const float GroundPitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(F.FwdG.Z, -1.f, 1.f)));
-		TargetPitch += FMath::Clamp(GroundPitch * (CameraPreset == EApexCameraPreset::Hood ? 1.f : 0.5f), -12.f, 12.f);
+		// A car between the lens and ours: rise and look over it, so the road ahead stays in view.
+		const FVector Lens = Camera ? Camera->GetComponentLocation() : F.Loc;
+		const float Over = bCameraRotationInit ? LookOverTraffic(F, Lens) : 0.f;
+		CameraRaise = FMath::FInterpTo(CameraRaise, Over, F.Dt, Over > CameraRaise ? 5.f : 1.5f);
+		// A wall behind the car: come in quickly, go back out slowly. (The arm's own test stays on as the hard stop; alone it
+		// snapped in and out at every post.)
+		const FVector Pivot = SpringArm->GetComponentLocation() + BaseTargetOffset;
+		const FVector Wish = Pivot - CameraRotation.Vector() * BaseArmLength;
+		FHitResult Wall;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(ApexCameraArm), false, this);
+		const bool bWall = bCameraRotationInit && GetWorld()->SweepSingleByChannel(Wall, Pivot, Wish, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(26.f), Q);
+		const float Frac = bWall ? FMath::Clamp(Wall.Time - 0.02f, 0.3f, 1.f) : 1.f;
+		CameraArmFrac = FMath::FInterpTo(CameraArmFrac, Frac, F.Dt, Frac < CameraArmFrac ? 16.f : 2.f);
+		SpringArm->TargetArmLength = BaseArmLength * CameraArmFrac;
+		SpringArm->TargetOffset = BaseTargetOffset + FVector(0.f, 0.f, 130.f * CameraRaise);
 	}
+	else
+	{
+		CameraRaise = 0.f;
+		ShowHiddenCars();
+	}
+	const float TargetPitch = CameraBasePitch + CameraPitchSmoothed - 12.f * CameraRaise;
 	const FRotator Target(TargetPitch, TargetYaw, 0.f);
 	if (!bCameraRotationInit)
 	{
@@ -3740,17 +3934,18 @@ void AApexVehicle::HandleTrafficHit(AActor* Traffic, const FHitResult& Hit)
 	}
 	const FVector MyV = PreHitVelocity;
 	const float MySpeed = MyV.Size();
-	if (MySpeed < TakedownMinSpeed)
-	{
-		return; // slow bump: let physics handle it
-	}
-	const FVector D = (Traffic->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-	if (D.IsNearlyZero())
+	AApexTrafficCar* TrafficCar = Cast<AApexTrafficCar>(Traffic);
+	if (!TrafficCar || TrafficCar->IsSmashed())
 	{
 		return;
 	}
-	AApexTrafficCar* TrafficCar = Cast<AApexTrafficCar>(Traffic);
-	if (!TrafficCar || !TrafficCar->IsActiveTraffic())
+	if (MySpeed < TakedownMinSpeed)
+	{
+		ShoveOff(TrafficCar, Hit);
+		return;
+	}
+	const FVector D = (Traffic->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	if (D.IsNearlyZero())
 	{
 		return;
 	}
@@ -3768,6 +3963,7 @@ void AApexVehicle::HandleTrafficHit(AActor* Traffic, const FHitResult& Hit)
 	const float MinClosing = FMath::Max(TrafficCar->SmashClosingKmh * ApexConst::KmhToCms * 0.8f, 300.f);
 	if (OurClosing + TheirClosing < MinClosing || Mass * OurClosing <= AssumedTrafficMass * TheirClosing)
 	{
+		ShoveOff(TrafficCar, Hit);
 		return;
 	}
 
@@ -3778,6 +3974,27 @@ void AApexVehicle::HandleTrafficHit(AActor* Traffic, const FHitResult& Hit)
 	Body->SetPhysicsLinearVelocity(MyV * 0.9f);
 	Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.5f);
 	RegisterTakedown(Traffic, false);
+}
+
+void AApexVehicle::ShoveOff(AApexTrafficCar* TrafficCar, const FHitResult& Hit)
+{
+	// Cruising traffic is kinematic: to the solver it weighs infinitely much, so a nudge at walking pace came back as a kick that
+	// lifted and spun the racer. Throw the solver's answer away and share the closing speed out between two cars.
+	if (ApexVeh::CVarShove.GetValueOnGameThread() == 0)
+	{
+		return;
+	}
+	const FVector MyV = PreHitVelocity;
+	const FVector Between = (TrafficCar->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	FVector N = FVector(Hit.ImpactNormal).GetSafeNormal2D();
+	if (N.SizeSquared() < 0.5f) { N = Between; }
+	if (FVector::DotProduct(N, Between) < 0.f) { N = -N; }           // from us to them
+	const float Closing = (float)FVector::DotProduct(MyV - TrafficCar->GetVelocity(), N);
+	const float Share = ApexVeh::AssumedTrafficMass / (ApexVeh::AssumedTrafficMass + Mass);
+	const FVector NewV = MyV - N * FMath::Clamp(Closing * Share, 0.f, ApexVeh::ShoveMaxDv);
+	Body->SetPhysicsLinearVelocity(NewV);
+	Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.8f);
+	TrafficCar->Shove(this, N, Closing * (1.f - Share));
 }
 
 void AApexVehicle::HandleWorldHit(const FVector& NormalImpulse, const FHitResult& Hit)

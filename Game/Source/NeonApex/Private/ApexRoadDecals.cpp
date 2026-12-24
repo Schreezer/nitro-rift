@@ -43,18 +43,17 @@ namespace ApexRoadDecalsLocal
 	struct FRibbonVariant
 	{
 		const TCHAR* Prefix;    // texture prefix: <Prefix>_BC / _N / _ORM
-		const TCHAR* WetMask;   // shared wet mask of the 4-lane or 2-lane family
 		float WidthM;           // authored cross-section width
 		int32 Lanes;
 		bool bNeon;             // has _E / _M (neon curb)
 		bool bLines;            // markings baked into BC
 	};
 
-	const FRibbonVariant Ribbon4L      = { TEXT("T_Road_Ribbon"),        TEXT("T_Road_Ribbon_WetMask"),   19.f, 4, false, true };
-	const FRibbonVariant RibbonClean   = { TEXT("T_Road_RibbonClean"),   TEXT("T_Road_Ribbon_WetMask"),   19.f, 4, false, false };
-	const FRibbonVariant RibbonNeon    = { TEXT("T_Road_RibbonNeon"),    TEXT("T_Road_Ribbon_WetMask"),   19.f, 4, true,  true };
-	const FRibbonVariant Ribbon2L      = { TEXT("T_Road_Ribbon2L"),      TEXT("T_Road_Ribbon2L_WetMask"), 11.f, 2, false, true };
-	const FRibbonVariant Ribbon2LClean = { TEXT("T_Road_Ribbon2LClean"), TEXT("T_Road_Ribbon2L_WetMask"), 11.f, 2, false, false };
+	const FRibbonVariant Ribbon4L      = { TEXT("T_Road_Ribbon"),        19.f, 4, false, true };
+	const FRibbonVariant RibbonClean   = { TEXT("T_Road_RibbonClean"),   19.f, 4, false, false };
+	const FRibbonVariant RibbonNeon    = { TEXT("T_Road_RibbonNeon"),    19.f, 4, true,  true };
+	const FRibbonVariant Ribbon2L      = { TEXT("T_Road_Ribbon2L"),      11.f, 2, false, true };
+	const FRibbonVariant Ribbon2LClean = { TEXT("T_Road_Ribbon2LClean"), 11.f, 2, false, false };
 
 	// Cross-section (metres from the left curb edge, ribbon.json cross_section_m): curb top 0..0.3, gutter pan 0.3..0.5,
 	// shoulder 0.5..1.5, deck 1.5..W-1.5.
@@ -95,7 +94,6 @@ namespace ApexRoadDecalsLocal
 		float Dust = 0.f;
 		float Neon = 0.f;
 		float Puddles = 1.f;
-		float DampCoat = 0.25f;
 		float LineEmissive = 0.f;
 		float ColorReference = 0.04f;   // M_Apex_Road: albedo tint = Color / ColorReference (master default 0.04)
 		FLinearColor DustColor = FLinearColor(0.3f, 0.17f, 0.09f);
@@ -124,7 +122,6 @@ namespace ApexRoadDecalsLocal
 		SetTex(MID, Registry, TEXT("RibbonBC"), P + TEXT("_BC"));
 		SetTex(MID, Registry, TEXT("RibbonN"), P + TEXT("_N"));
 		SetTex(MID, Registry, TEXT("RibbonORM"), P + TEXT("_ORM"));
-		SetTex(MID, Registry, TEXT("RibbonWetMask"), FString(V.WetMask));
 		if (V.bNeon)
 		{
 			SetTex(MID, Registry, TEXT("RibbonE"), P + TEXT("_E"));
@@ -139,7 +136,6 @@ namespace ApexRoadDecalsLocal
 		MID->SetScalarParameterValue(TEXT("DustAmount"), L.Dust);
 		MID->SetScalarParameterValue(TEXT("NeonCurbStrength"), V.bNeon ? L.Neon : 0.f);
 		MID->SetScalarParameterValue(TEXT("PuddleAmount"), L.Puddles);
-		MID->SetScalarParameterValue(TEXT("DampCoat"), L.DampCoat);
 		MID->SetScalarParameterValue(TEXT("LineEmissive"), L.LineEmissive);
 		MID->SetScalarParameterValue(TEXT("ColorReference"), L.ColorReference);
 		MID->SetVectorParameterValue(TEXT("DustColor"), L.DustColor);
@@ -161,7 +157,7 @@ namespace ApexRoadDecalsLocal
 
 	// ---------------------------------------------------------------------------------------------- placement
 
-	enum ELayer : uint8 { LDamage = 0, LSkid, LPuddle, LMarking, LFurniture, LNum };
+	enum ELayer : uint8 { LDamage = 0, LSkid, LMarking, LFurniture, LNum };
 	constexpr uint8 AllLayers = (1 << LNum) - 1;
 	inline uint8 Bit(ELayer L) { return uint8(1 << L); }
 
@@ -540,7 +536,7 @@ namespace ApexRoadDecalsLocal
 		const FApexTrackLayout& Layout;
 		FPlacer& Placer;
 		uint32 Seed = 0;
-		bool bWet = true;      // night city: puddles, wet tracks, manholes
+		bool bWet = true;      // night city: wet tracks, manholes
 		TArray<const FRibbonVariant*> Variants;   // per road
 
 		FRandomStream Rng(uint32 Salt, int32 Road) const
@@ -679,52 +675,7 @@ namespace ApexRoadDecalsLocal
 			}
 		}
 
-		// --------------------------------------------------------------- puddles (wet tracks)
-		void Puddles()
-		{
-			if (!bWet)
-			{
-				return;
-			}
-			static const TCHAR* Items[] = { TEXT("Puddle_A"), TEXT("Puddle_B"), TEXT("Puddle_C"), TEXT("Puddle_D"),
-				TEXT("Puddle_E"), TEXT("Puddle_F"), TEXT("Puddle_G"), TEXT("Puddle_H") };
-			for (int32 r = 0; r < Track.GetNumRoads(); ++r)
-			{
-				FRandomStream R = Rng(0x9DD1E5, r);
-				const float Len = Placer.Length(r);
-				TArray<float> Lanes;
-				LaneCentresV(*Variants[r], Lanes);
-				for (float D = R.FRandRange(0.f, 2000.f); D < Len; D += R.FRandRange(1300.f, 3200.f))
-				{
-					if (Placer.SampleAt(r, D).bTunnel)
-					{
-						continue;   // dry under the bay
-					}
-					const int32 Cluster = R.FRand() < 0.3f ? R.RandRange(2, 3) : 1;
-					const bool bEdge = R.FRand() < 0.65f;
-					const float Side = R.FRand() < 0.5f ? -1.f : 1.f;
-					float Lat = bEdge ? LatFromEdge(r, D, Side, R.FRandRange(0.9f, 2.6f))
-						: LatFromV(r, D, Lanes[R.RandRange(0, Lanes.Num() - 1)]) + R.FRandRange(-150.f, 150.f);
-					float DC = D;
-					for (int32 c = 0; c < Cluster; ++c)
-					{
-						FPlace P;
-						P.Road = r;
-						P.D = DC;
-						P.Lat = Lat;
-						P.Mesh = DecalMesh(Items[R.RandRange(0, int32(UE_ARRAY_COUNT(Items)) - 1)]);
-						P.YawDeg = R.FRandRange(0.f, 360.f);
-						P.Layer = LPuddle;
-						P.Blocks = Bit(LMarking) | Bit(LFurniture);
-						P.Cull = 16000.f;
-						P.EdgeMargin = 35.f;
-						Placer.Place(P);
-						DC += R.FRandRange(180.f, 380.f);
-						Lat += R.FRandRange(-120.f, 120.f);
-					}
-				}
-			}
-		}
+		// Standing water is not a decal: M_Apex_Road finds the hollows itself (T_Road_WaterField), with a real shoreline.
 
 		// --------------------------------------------------------------- manholes, drains, trench drains
 		void Furniture()
@@ -970,7 +921,7 @@ namespace ApexRoadDecalsLocal
 				P.Lat = LatFromV(Road, D, Lanes[l]);
 				P.Mesh = DecalMesh(Item);
 				P.Layer = LMarking;
-				P.Blocks = Bit(LFurniture) | Bit(LPuddle);
+				P.Blocks = Bit(LFurniture);
 				P.Cull = Cull;
 				P.EdgeMargin = 100.f;
 				Placer.Place(P);
@@ -1168,7 +1119,6 @@ void ApexRoadDecals::Build(const AApexTrack& Track, AActor* Owner, UMaterialInst
 		{
 			L.Neon = 9.f;
 			L.Puddles = 1.f;
-			L.DampCoat = 0.25f;
 		}
 		else
 		{
@@ -1179,7 +1129,6 @@ void ApexRoadDecals::Build(const AApexTrack& Track, AActor* Owner, UMaterialInst
 			L.DustColor = Theme.GroundColor * 0.55f;
 			L.LineColor = FLinearColor(0.62f, 0.58f, 0.48f);
 			L.Puddles = 0.f;
-			L.DampCoat = 0.f;
 			// Sun-bleached asphalt: the canyon RoadColor (0.05) over the master's 0.04 reference left the ribbon at ~0.025
 			// linear albedo, so the near-black skid marks, cracks and patch seams had nothing to darken. ~0.042 is aged
 			// desert asphalt and gives the decals their contrast.
@@ -1199,11 +1148,10 @@ void ApexRoadDecals::Build(const AApexTrack& Track, AActor* Owner, UMaterialInst
 	FPlacer Placer(Track, Registry);
 	FTrackDecals Decals{ Track, *Layout, Placer, Seed, Theme.bNight, Variants };
 	Decals.BuildExclusions();
-	// Order = priority: furniture and markings claim their spots first, then skids, puddles and damage fill in.
+	// Order = priority: furniture and markings claim their spots first, then skids and damage fill in.
 	Decals.Furniture();
 	Decals.Markings();
 	Decals.Skids();
-	Decals.Puddles();
 	Decals.Damage();
 	const int32 Placed = Placer.NumPlaced, Rejected = Placer.NumRejected;
 	const int32 Comps = Placer.Flush(Owner);

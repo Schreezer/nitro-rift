@@ -6,7 +6,7 @@
 //     road MIDs (texture swaps on M_Apex_Road's UseRibbon branch). The main loop's tile length is fitted so the lap holds
 //     a whole number of 40 m wet-mask tiles (no seam at the start line).
 //  2. Decals: deterministic (seeded from the track id) mesh decals from decals.json's atlases, instanced one ISM per
-//     mesh on the scenery actor: skid marks in braking zones, puddles (wet/night tracks), cracks / patches / oil,
+//     mesh on the scenery actor: skid marks in braking zones, cracks / patches / oil,
 //     manholes, curb drains along the gutter lines, trench drains at tunnel portals, arrows before forks and merges,
 //     nitro chevrons before boost pads, a SLOW legend before the tightest corner, crosswalks on the harbor street.
 // Everything is optional: without the environment_road_detail group (or with -ApexNoRoadDecals / apex.RoadDecals 0)

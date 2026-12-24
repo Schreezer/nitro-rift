@@ -36,6 +36,7 @@ constant-value fallback plus a warning; the materials still compile and the game
 The last step prints every material slot in the JSON that has no MI_W_* (coverage report).
 """
 
+import math
 import json
 import os
 import traceback
@@ -650,10 +651,23 @@ if (Dust > 0.001)
 }
 return float3(paint, dust, 0.0);
 """
-# Wet recipe from the road_detail manifest (WetMask at U * 0.25): puddle BC x0.8 and damp film x0.85 (never darker),
-# roughness -> PuddleRoughness (0.035) in puddles, normal kept at 10 % under water for ripple glints.
+# Water on the road (T_Road_WaterField, scripts/bake_road_water.py). R is a percentile rank of how low the spot lies, so the
+# rain level is a threshold on it and the distance above the threshold is depth: damp asphalt, a film between the stones,
+# then standing water, with no edge anywhere. The threshold is roughened by the shoreline noise and by the stones themselves.
+# Returns (standing water 0..1, damp 0..1, mottling 0..1, overall wetness 0..1). Dry = vertex alpha (0 under the bay).
+RIBBON_WATER_HLSL = r"""
+float w = saturate(Wet * PuddleAmount) * saturate(Dry);
+float cov = max(Coverage * w * (1.0 + 0.9 * Rain), 1e-3);
+float x = (WF.r - (1.0 - cov)) / cov;
+float near = saturate(1.0 - length(Cam - WP) / 4500.0);
+float stone = saturate(dot(BC.rgb, float3(9.0, 9.0, 9.0)));
+float rough = ((WF.g - 0.5) * 0.55 + (0.5 - stone) * 0.45) * near;
+float d = x + rough * saturate(1.0 - 1.4 * x) * step(-0.6, x);
+float water = smoothstep(-0.12, 0.85, d) * step(0.01, w);
+float damp = smoothstep(1.0 - 4.5 * cov, 1.0 - 0.9 * cov, WF.r + (WF.g - 0.5) * 0.08);
+return float4(water, damp, WF.b, w);
+"""
 RIBBON_BASE_HLSL = r"""
-float w = saturate(Wet * PuddleAmount);
 // Up to 7x: the ribbon texture averages ~0.02 linear. The old cap of 4 swallowed every brighter Solar Canyon RoadColor.
 float3 tint = clamp(Color / max(ColorReference, 1e-4), 0.0, 7.0);
 float3 c = BC.rgb * tint;
@@ -663,23 +677,26 @@ float grain = clamp((D.x + D.y) * GrainStrength, -0.45, 0.6) * HasDetail * satur
 c *= 1.0 + grain;
 c = lerp(c, LineColor * (1.0 + 0.35 * grain), P.x);
 c = lerp(c, DustColor, P.y);
-return c * lerp(1.0, 0.8, saturate(WM.r * w * PuddleGain)) * lerp(1.0, 0.85, WM.g * w);
+// Water fills the pores: wet asphalt is darker, standing water a little more. Worn stretches dry first.
+c *= lerp(1.0, lerp(0.92, 0.66, saturate(W.y * 0.8 + 0.35 * (1.0 - W.z))), W.w);
+// Looking down into a puddle you see the wet stones through it, not a black hole.
+float3 toCam = Cam - WP;
+float down = smoothstep(0.12, 0.38, abs(toCam.z) / max(length(toCam), 1.0));
+return c * lerp(1.0, lerp(0.7, 0.92, down), W.x);
 """
-# PuddleGain: standing water is either there or not. The harbor rests at Wetness 0.65, and a plain WM.r x Wetness blend
-# left the puddle cores at roughness ~0.09 (a blur, not a mirror); x2 fills them from Wetness 0.5 up and still dries
-# them out with the street.
-# The water lives in the roughness (the road is Default Lit, see build_road): a thin film over the whole wet track
-# (DampCoat, thicker in the damp ring WetMask G), standing water in the puddles (WetMask R) down to a mirror. Everything on
-# a wet track stays under r.Lumen.Reflections.MaxRoughnessToTrace (0.4), so Lumen traces it and the neon mirrors.
+# Roughness of the wet road. The film never gets glossy (FilmRoughness): a glossy film over stones turns every lamp into a
+# field of white sparks. The long reflections come from RIBBON_STREET, the mirror from the standing water.
 RIBBON_ROUGH_HLSL = r"""
-float w = saturate(Wet * PuddleAmount);
 float r = ORM.g * (Roughness / max(RoughnessReference, 1e-3));
 r = lerp(r, 0.6, P.x);
 r = lerp(r, 0.92, P.y);
-float film = saturate(2.0 * DampCoat * w * (0.5 + 0.5 * WM.g));
-r = lerp(r, min(r, FilmRoughness), film);
-r *= 1.0 - 0.35 * WM.g * w;
-r = lerp(r, PuddleRoughness, saturate(WM.r * w * PuddleGain));
+float film = W.w * lerp(0.55, 1.0, W.y);
+r = lerp(r, min(r, FilmRoughness * lerp(1.15, 0.85, W.y) * lerp(0.9, 1.15, W.z)), saturate(film * 1.4));
+// From above (intro and orbit cameras) a mirror-smooth puddle has only black sky to show and reads as a hole in the lit
+// asphalt, so it takes the light of its surroundings like the film does. From the chase camera that starts some 8 m away.
+float3 toCam = Cam - WP;
+float down = smoothstep(0.12, 0.38, abs(toCam.z) / max(length(toCam), 1.0));
+r = lerp(r, lerp(PuddleRoughness, FilmRoughness * 0.9, down), W.x);
 r = clamp(r, 0.03, 1.0);
 // Specular anti-aliasing (Kaplanyan / Tokuyoshi): stones smaller than a pixel widen the highlight instead of flashing on
 // and off as white specks under the street lights. Flat water has no normal variance and stays a mirror.
@@ -693,8 +710,8 @@ return clamp(pow(a2, 0.25), 0.03, 1.0);
 # the 1 m detail normal along the road and keeps its across-road variation, and every ridge facing the sun / neon lights
 # up as a bright stripe. The detail normal therefore fades with distance AND with grazing angle (Vz = sine of the view
 # elevation above the road: ~0.1 at 10 m from a 1 m camera), and the ribbon's own normal is flattened toward grazing.
+# Wet: the film levels the stones, standing water hides them and carries a slight wind ripple.
 RIBBON_NORMAL_HLSL = r"""
-float w = saturate(Wet * PuddleAmount);
 float3 toCam = Cam - WP;
 float dist = length(toCam);
 float vz = abs(toCam.z) / max(dist, 1.0);
@@ -703,17 +720,131 @@ float fade = saturate(1.0 - dist / max(DetailFade, 1.0)) * HasDetail * graze;
 float3 n = N.xyz;
 n.xy *= lerp(0.45, 1.0, graze);
 n.xy += D.xy * (DetailStrength * fade);
-float pud = saturate(WM.r * w * PuddleGain);
-n.xy *= (1.0 - 0.9 * pud) * (1.0 - 0.5 * P.y);
-n.xy += R.xy * (RippleStrength * Rain * pud * HasRipple);
+n.xy *= 1.0 - 0.45 * W.w * lerp(0.6, 1.0, W.y);
+n.xy *= (1.0 - 0.96 * W.x) * (1.0 - 0.5 * P.y);
+float2 q = WP.xy * 0.01;
+float2 rip = float2(cos(q.x * 9.1 + q.y * 4.3 + Time * 2.3) + 0.6 * cos(q.x * 3.7 - q.y * 14.9 - Time * 3.1),
+                    cos(q.y * 10.7 - q.x * 5.1 + Time * 2.7) + 0.6 * cos(q.y * 5.3 + q.x * 13.1 + Time * 2.0));
+n.xy += rip * (0.006 * W.x * saturate(1.0 - dist / 3000.0));
+n.xy += R.xy * (RippleStrength * Rain * W.x * HasRipple);
 return normalize(n);
+"""
+# What the wet road reflects of the street. AApexTrack::BakeStreetLight draws every lamp, sign and shopfront of the lap into
+# two small textures: U = metres along the lap, V = 4 banks (kerb plane left / right, building plane left / right) of 32
+# rows, height above the road = 40 m x (row / 32)^2. The reflected view ray meets those planes in closed form, so a pixel
+# costs a few lookups, has parallax, and needs no ray march, no history and no noise. Street is sharp (puddles); StreetSoft
+# is smeared up and down the way a rough film smears it, which draws the long streaks. Cars are boxes that block the street
+# and carry their own tail lamps.
+ROAD_STREET_HLSL = r"""
+if (Gain <= 0.001 || W.w <= 0.01) { return float3(0.0, 0.0, 0.0); }
+struct FStreet
+{
+    float Row(float h, float bank, float lod)
+    {
+        float p = 0.5 * exp2(lod);
+        return (bank * 32.0 + clamp(sqrt(saturate(h / 40.0)) * 32.0, p, 32.0 - p)) / 128.0;
+    }
+} F;
+float3 T0 = Parameters.TangentToWorld[0];
+float3 T1 = Parameters.TangentToWorld[1];
+float3 Up = Parameters.TangentToWorld[2];
+float3 Fwd = cross(T0, Up);
+float3 toP = WP - Cam;
+float dist = length(toP);
+float3 I = toP / max(dist, 1.0);
+float ndv = saturate(-dot(I, Up));
+float widthM = VC.g * 40.0;
+float lat = UV0.x - 0.5 * widthM;
+float s0 = UV1.y * Tile * 4.0 + UV0.y;
+float3 sum = 0.0;
+float occ = 1.0;
+float3 tail = 0.0;
+
+// Film: the stones tip the reflection up and down a little; sideways it hardly moves.
+float3 Rf = reflect(I, normalize(Up + (T0 * N.x * 0.10 + T1 * N.y * 0.30)));
+float mirror = 1.0 - 0.75 * smoothstep(0.12, 0.38, ndv);   // see RIBBON_ROUGH_HLSL: no black holes from above
+float3 Rm = W.x > 0.02 ? reflect(I, normalize(Up + (T0 * N.x + T1 * N.y))) : Rf;
+
+[loop] for (int k = 0; k < 2; ++k)
+{
+    float wt = k == 0 ? 1.0 - 0.6 * W.x * mirror : W.x * mirror;   // a streak carries on, dimmer, across a puddle instead of stopping at a black hole
+    if (wt < 0.02) { continue; }
+    float3 R = k == 0 ? Rf : Rm;
+    float rl = dot(R, T0), rf = dot(R, Fwd), ru = max(dot(R, Up), 0.012);
+    float inv = 1.0 / max(abs(rl), 0.02);
+    float side = rl > 0.0 ? 1.0 : 0.0;
+    float toWall = 0.5 * widthM - (side > 0.5 ? lat : -lat);
+    float tA = max(toWall + 0.3, 0.05) * inv;
+    float tB = (toWall + 8.0) * inv;
+    float hA = ru * tA, hB = ru * tB;
+    float3 e;
+    if (k == 0)
+    {
+        float lA = clamp(log2(max(tA * inv * 0.05 / 2.7, 1.0)), 0.0, 3.0);
+        float lB = clamp(log2(max(tB * inv * 0.05 / 2.7, 1.0)), 0.0, 3.0);
+        e = Texture2DSampleLevel(StreetSoft, StreetSoftSampler, float2((s0 + rf * tA) / Lap, F.Row(hA, side, lA)), lA).rgb * exp(-tA / 110.0);
+        e += Texture2DSampleLevel(StreetSoft, StreetSoftSampler, float2((s0 + rf * tB) / Lap, F.Row(hB, side + 2.0, lB)), lB).rgb
+            * (exp(-tB / 110.0) * smoothstep(0.2, 2.0, hA));
+        // Toe: between two streaks a wet street is black, not a pastel haze.
+        float pk = max(e.r, max(e.g, e.b));
+        e *= 1.15 * pk / (pk + Toe);
+        float f = 1.0 - ndv;
+        e *= FilmGain * (0.05 + 0.95 * f * f * f) * lerp(0.7, 1.15, W.y) * lerp(1.15, 0.8, W.z);
+    }
+    else
+    {
+        float lA = clamp(log2(max(tA * inv * 0.012 / 0.7, 1.0)), 0.0, 3.0);
+        float lB = clamp(log2(max(tB * inv * 0.012 / 0.7, 1.0)), 0.0, 3.0);
+        e = Texture2DSampleLevel(Street, StreetSampler, float2((s0 + rf * tA) / Lap, F.Row(hA, side, lA)), lA).rgb * exp(-tA / 160.0);
+        e += Texture2DSampleLevel(Street, StreetSampler, float2((s0 + rf * tB) / Lap, F.Row(hB, side + 2.0, lB)), lB).rgb
+            * (exp(-tB / 160.0) * smoothstep(0.9, 1.3, hA));
+        // City glow where the ray finds nothing: hazy air over a lit city, brightest just above the roofs. Never black.
+        // The glow is the street's own: strong between the shopfronts, faint out on the expressway.
+        float3 near = Texture2DSampleLevel(StreetSoft, StreetSoftSampler, float2(s0 / Lap, F.Row(5.0, side + 2.0, 3.0)), 3.0).rgb;
+        e += (GlowColor + 0.25 * near) * (0.35 + 0.65 * exp(-ru * 3.0));
+        float f = 1.0 - ndv;
+        float f2 = f * f;
+        e *= MirrorGain * (0.11 + 0.89 * f2 * f2 * f);
+    }
+    // Cars: slab test in the car's frame, softened by the distance the reflection travels.
+    float2 rd = R.xy;
+    float o = 1.0;
+    float3 tl = 0.0;
+    float blur = k == 0 ? 1.0 : 0.25;
+    float TailBreak = lerp(0.55, 1.35, saturate(W.y * 0.6 + 0.5 * (1.0 - W.z))) * (1.0 + 1.6 * N.y);   // patches and stones break it up
+#define APEX_CAR(A, B) { \
+        float2 q = (WP.xy - A.xy) * 0.01; \
+        if (dot(q, q) < 1600.0) { \
+            float2 pc = float2(dot(q, B.xy), dot(q, float2(-B.y, B.x))); \
+            float2 dc = float2(dot(rd, B.xy), dot(rd, float2(-B.y, B.x))); \
+            float2 iv = 1.0 / float2(abs(dc.x) < 1e-3 ? 1e-3 : dc.x, abs(dc.y) < 1e-3 ? 1e-3 : dc.y); \
+            float2 ta = (float2(-2.2, -0.92) - pc) * iv, tb = (float2(2.2, 0.92) - pc) * iv; \
+            float2 tn = min(ta, tb), tf = max(ta, tb); \
+            float te = max(max(tn.x, tn.y), 0.0), tx = min(tf.x, tf.y); \
+            float h = ru * te, sb = (0.1 + 0.05 * te) * blur; \
+            o *= 1.0 - A.z * smoothstep(-sb, 0.4 + sb, tx - te) * smoothstep(1.9 + 2.0 * sb, 0.6, h); \
+            if (dc.x > 0.0 && pc.x < -2.0) { \
+                float yy = max(abs(abs(pc.y + dc.y * tn.x + N.x * 0.5 * blur) - 0.60) - 0.10, 0.0); \
+                float hh = ru * tn.x - 0.74; \
+                float sy = 0.10 + (0.10 + 0.022 * tn.x) * blur; \
+                float sh = hh < 0.0 ? 0.12 + 0.55 * blur : 0.10 + (0.16 + 0.10 * tn.x) * blur; \
+                tl += (A.z * B.z) * exp(-yy * yy / (sy * sy) - hh * hh / (sh * sh)) / (1.0 + 0.06 * tn.x) * (k == 0 ? 0.42 * TailBreak : 0.7); \
+            } \
+        } }
+    APEX_CAR(CA0, CB0) APEX_CAR(CA1, CB1) APEX_CAR(CA2, CB2) APEX_CAR(CA3, CB3)
+    APEX_CAR(CA4, CB4) APEX_CAR(CA5, CB5) APEX_CAR(CA6, CB6) APEX_CAR(CA7, CB7)
+#undef APEX_CAR
+    float fr = 1.0 - ndv;
+    sum += (e * o + TailColor * tl * (0.06 + 0.94 * fr * fr * fr)) * wt;
+}
+return sum * (Gain * W.w * saturate(1.0 - 0.6 * P.x));
 """
 # Neon curb (RibbonNeon E/M): E x strength, a chase along the curb from M.g, a kick on the MPC NeonPulse beat.
 RIBBON_EMIS_HLSL = r"""
 float chase = frac(M.g - Time * ChaseSpeed);
 float k = lerp(1.0, 0.45 + 0.55 * chase * chase, saturate(ChaseAmount));
 float3 neon = E.rgb * (NeonStrength * k * (1.0 + 0.5 * Pulse));
-return neon + LineColor * (LineEmissive * P.x);
+return neon + LineColor * (LineEmissive * P.x) + Street;
 """
 RIPPLE_UV_HLSL = "return WP.xy / 100.0 + float2(0.0, Time * 0.35);"
 
@@ -848,15 +979,73 @@ return float3(0.0, 0.0, s * Amp * Excite);
 """
 
 # --- M_Apex_Water -----------------------------------------------------------------------------------------
-WATER_UV_HLSL = "return lerp(UV, WP.xy / max(WorldSize, 1.0), saturate(World));"
-WATER_UV1_HLSL = "return UV * Tile1 + Time * float2(0.012, 0.006) * Speed;"
-WATER_UV2_HLSL = "return UV * Tile2 + Time * float2(-0.008, 0.014) * Speed;"
-WATER_UVR_HLSL = "return UV * TileR + Time * float2(0.0, 0.6);"
+# Harbor water at night. Three wave trains in world metres, each turned and sized so that no two repeat together. A wave that is
+# getting smaller than a pixel leaves the normal and goes into the roughness, which is what turns the far bay into long soft
+# light columns instead of glitter. WATER_GLOW paints the city's lights where screen-space reflections have nothing.
+WATER_UV_HLSL = r"""
+float2 p = WP.xy * 0.01;
+// Bend the lattice: a straight tile repeat shows from an expressway even with three of them on top of each other.
+p += float2(sin(p.y * 0.021 + 0.7 * sin(p.x * 0.013)), sin(p.x * 0.017 + 0.9 * sin(p.y * 0.011))) * Size * 0.22;
+float2 q = float2(p.x * C - p.y * Sn, p.x * Sn + p.y * C) / Size;
+return q + Time * float2(Vx, Vy) / Size;
+"""
 WATER_NORMAL_HLSL = r"""
-float3 n = float3(N1.xy + N2.xy, N1.z * N2.z);
-n = normalize(lerp(float3(0.0, 0.0, 1.0), normalize(n), saturate(Intensity)));
-n = normalize(n + float3(R.xy * RippleStrength * Rain, 0.0));
-return n;
+float dist = length(Cam - WP) * 0.01;
+float graze = saturate(abs(Cam.z - WP.z) * 0.01 / max(dist, 0.1) * 8.0);
+float a1 = saturate(1.0 - dist / 1800.0);
+float a2 = saturate(1.0 - dist / 420.0);
+float a3 = saturate(1.0 - dist / 110.0);
+// Gusts: calm lanes and ruffled patches some 60 m across.
+float g = 0.5 + 0.5 * sin(WP.x * 0.00083 + 2.1 * sin(WP.y * 0.00041 + Time * 0.05)) * sin(WP.y * 0.00107 + 1.7 * sin(WP.x * 0.00036));
+float gust = lerp(0.55, 1.25, g);
+float2 n = N1.xy * (0.34 * a1) + N2.xy * (0.62 * a2 * gust) + N3.xy * (0.70 * a3 * gust);
+n *= Intensity * lerp(0.45, 1.0, graze);
+n += R.xy * RippleStrength * Rain * a3;
+return normalize(float3(n, 1.0));
+"""
+WATER_ROUGH_HLSL = r"""
+float dist = length(Cam - WP) * 0.01;
+return lerp(Rough, FarRough, saturate(1.0 - exp(-dist / 260.0)));
+"""
+WATER_GLOW_HLSL = r"""
+float3 v = WP - Cam;
+float dist = length(v);
+float3 I = v / max(dist, 1.0);
+float3 Nw = normalize(float3(N.xy * 0.6, 1.0));
+float3 R = reflect(I, Nw);
+R.z = max(R.z, 0.004);
+// City on the horizon: a violet haze low down, falling off fast; a deep blue sky above it.
+float3 glow = Horizon * exp(-R.z * 9.0) + Zenith * exp(-R.z * 1.2);
+// Columns of light under the far shore. Each lit tower or quay lamp is one column: fixed in azimuth (the shore is far away),
+// as long as the water is rough, torn sideways by the waves and lit only on the faces that lean the right way. Far water
+// sees the lamp itself, near water only the broken top of the column.
+float2 flat = normalize(I.xy);
+float az = atan2(flat.y, flat.x) * 0.1591549;
+float side = dot(N.xy, float2(-flat.y, flat.x));
+float lean = -dot(N.xy, flat);
+float el = saturate(-I.z);
+float3 col = 0.0;
+[loop] for (int k = 0; k < 2; ++k)
+{
+    float cells = k == 0 ? 210.0 : 90.0;
+    float u = az * cells + side * (0.9 + 2.5 * el) + 0.31 * k;
+    float c = floor(u);
+    float f = u - c - 0.5;
+    c = c - cells * floor(c / cells);
+    float h1 = frac(sin(c * 12.9898 + k * 7.1) * 43758.5453);
+    float h2 = frac(h1 * 57.31 + 0.17);
+    float h3 = frac(h1 * 191.7 + 0.43);
+    float on = smoothstep(0.52, 0.95, h1);
+    float x = (f - 0.3 * (h3 - 0.5)) / lerp(0.10, 0.24, h2);
+    float3 tint = h3 < 0.45 ? float3(1.0, 0.72, 0.42) : h3 < 0.68 ? float3(0.15, 0.85, 1.0) : h3 < 0.84 ? float3(1.0, 0.16, 0.65) : float3(0.75, 0.8, 1.0);
+    col += tint * (on * exp(-x * x) * exp(-el * lerp(5.0, 11.0, h2)) * (k == 0 ? 1.0 : 0.6));
+}
+col *= saturate(0.35 + 5.0 * lean + 0.9 * saturate(1.0 - el * 6.0));
+glow += col * ColumnGain;
+float ndv = saturate(-dot(I, Nw));
+float f1 = 1.0 - ndv;
+float F = 0.03 + 0.97 * f1 * f1 * f1 * f1 * f1;
+return glow * (F * Gain);
 """
 
 # --- M_Apex_Steam -----------------------------------------------------------------------------------------
@@ -1032,11 +1221,53 @@ SKYLINE_E = ("T_Env_Skyline_L1_E", "T_Env_Skyline_L2_E", "T_Env_Skyline_L3_E", "
 
 # ----------------------------------------------------------------------------------------- M_Apex_Road
 
-def wetmask_is_srgb(tex):
-    try:
-        return tex is not None and bool(tex.get_editor_property("srgb"))
-    except Exception:  # noqa: BLE001
-        return False
+ROAD_TEX_DIR = "/Game/NeonApex/RoadTex"
+
+
+def import_road_textures(ctx):
+    """T_Road_WaterField (scripts/bake_road_water.py -> Game/SourceArt/RoadWater) and a linear black 4 x 4 that stands in for
+    the street-light textures AApexTrack bakes at runtime. Imported when missing or older than the PNG."""
+    import os
+    src_dir = os.path.normpath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()),
+                                            "SourceArt", "RoadWater"))
+    content = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())
+    for name, comp, wrap_y in (("T_Road_WaterField", "TC_MASKS", False), ("T_Road_Black", "TC_DEFAULT", True)):
+        src = os.path.join(src_dir, name + ".png")
+        path = "{}/{}".format(ROAD_TEX_DIR, name)
+        disk = os.path.join(content, path[len("/Game/"):] + ".uasset")
+        if not os.path.isfile(disk) or (os.path.isfile(src) and os.path.getmtime(disk) < os.path.getmtime(src)):
+            if not os.path.isfile(src):
+                error("{} is missing".format(src))
+                continue
+            task = unreal.AssetImportTask()
+            for k, v in (("filename", src), ("destination_path", ROAD_TEX_DIR), ("destination_name", name),
+                         ("automated", True), ("replace_existing", True), ("save", False)):
+                task.set_editor_property(k, v)
+            unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        tex = EAL.load_asset(path)
+        if tex is None:
+            error("import of {} failed".format(src))
+            continue
+        S.set_prop(tex, "compression_settings", S.enum_value(unreal.TextureCompressionSettings, comp))
+        S.set_prop(tex, "srgb", False)
+        if not wrap_y:
+            S.set_prop(tex, "address_y", S.enum_value(unreal.TextureAddress, "TA_CLAMP"))
+        EAL.save_loaded_asset(tex, only_if_is_dirty=False)
+        ROAD_TEX[name] = tex
+
+
+ROAD_TEX = {}
+
+
+def tex_object(w, param, name):
+    """Texture object parameter (linear colour) for Custom nodes that pick their own coordinates."""
+    x, y = w.pos(5)
+    node = w.g.expr(unreal.MaterialExpressionTextureObjectParameter, x, y)
+    node.set_editor_property("parameter_name", param)
+    node.set_editor_property("group", PARAM_GROUP)
+    node.set_editor_property("texture", ROAD_TEX[name])
+    S.set_prop(node, "sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    return node
 
 
 def build_road(ctx, mat, w):
@@ -1099,7 +1330,7 @@ def build_road(ctx, mat, w):
     # ---- On: road_detail ribbon (T_Road_Ribbon*), wet recipe from its manifest, ripples x RainAmount.
     # Defaults are the plain 4-lane set; ApexRoadDecals.cpp swaps the Ribbon* textures per road (Neon / Clean / 2L)
     # and sets the per-track scalars (tile length, paint, dust, neon curb strength) on the track's MIDs.
-    ribbon_ok = all(w.ctx.imported.texture(n) is not None for n in RIBBON)
+    ribbon_ok = all(w.ctx.imported.texture(n) is not None for n in RIBBON[:3])
     if ribbon_ok:
         mode = w.scalar("RibbonUVMode", 0.0)
         r_tile = w.scalar("RibbonTileMetres", 10.0)
@@ -1111,11 +1342,6 @@ def build_road(ctx, mat, w):
         rbc = w.tex("RibbonBC", (RIBBON[0],), r_uv, (0.04, 0.04, 0.04, 1.0))
         rn = w.tex("RibbonN", (RIBBON[1],), r_uv, (0.0, 0.0, 1.0, 1.0))
         rorm = w.tex("RibbonORM", (RIBBON[2],), r_uv, (1.0, 0.35, 0.0, 1.0))
-        rwm = w.tex("RibbonWetMask", (RIBBON[3],), w_uv, (0.0, 0.0, 0.0, 0.0))
-        # The wet masks hold linear data (R puddle, G damp, B run-off). If the importer brought them in as sRGB colour,
-        # undo the decode here so the feathered shorelines and the ~8 % puddle coverage stay as authored.
-        if wetmask_is_srgb(w.ctx.imported.texture(RIBBON[3])):
-            rwm = w.custom("RibbonWetMaskLinear", "return pow(saturate(WM), 1.0 / 2.2);", [("WM", rwm)], 4, col=4)
         re = w.tex("RibbonE", (RIBBON_NEON[0],), r_uv, (0.0, 0.0, 0.0, 0.0))
         rm = w.tex("RibbonM", (RIBBON_NEON[1],), r_uv, (0.0, 0.0, 0.0, 0.0))
         rd = w.tex("RibbonDetailN", RIBBON_DETAIL, d_uv, (0.0, 0.0, 1.0, 1.0))
@@ -1129,38 +1355,64 @@ def build_road(ctx, mat, w):
                          [("RUV", r_uv), ("UV0", uv0), ("WP", w.wp()), ("Paint", w.scalar("RibbonPaint", 0.0)),
                           ("Wear", w.scalar("PaintWear", 0.0)), ("Dust", w.scalar("DustAmount", 0.0))], 3, col=3)
         dust_color = w.vector("DustColor", (0.30, 0.17, 0.09))
-        puddle_gain = w.scalar("PuddleGain", 2.0)
+        import_road_textures(ctx)
+        x, y = w.pos(4)
+        wf_node = w.g.expr(unreal.MaterialExpressionTextureSampleParameter2D, x, y)
+        wf_node.set_editor_property("parameter_name", "WaterField")
+        wf_node.set_editor_property("group", PARAM_GROUP)
+        wf_node.set_editor_property("texture", ROAD_TEX["T_Road_WaterField"])
+        S.set_prop(wf_node, "sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        w.link_any(w_uv, wf_node, ("UVs", "Coordinates"))
+        wf = (wf_node, "RGBA")
+        water = w.custom("RoadWater (standing, damp, mottling, wetness)", RIBBON_WATER_HLSL,
+                         [("WF", wf), ("BC", rbc), ("Wet", wet), ("PuddleAmount", puddle_amount), ("Rain", rain),
+                          ("Dry", (vc, "A")), ("Coverage", w.scalar("WaterCoverage", 0.30)),
+                          ("WP", w.wp()), ("Cam", w.cam())], 4, col=3)
         on_base = w.custom("RibbonBase", RIBBON_BASE_HLSL,
-                           [("BC", rbc), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
-                            ("PuddleGain", puddle_gain),
+                           [("BC", rbc), ("W", water), ("P", paint),
                             ("Color", color), ("ColorReference", color_ref), ("LineColor", line_color),
                             ("DustColor", dust_color), ("D", rd), ("HasDetail", has_detail), ("WP", w.wp()), ("Cam", w.cam()),
                             ("GrainStrength", w.scalar("GrainStrength", 1.4)), ("GrainFade", w.scalar("GrainFadeCm", 2800.0))], 3)
         on_normal = w.custom("RibbonNormal", RIBBON_NORMAL_HLSL,
-                             [("N", rn), ("D", rd), ("WM", rwm), ("R", ripple), ("P", paint), ("Wet", wet),
-                              ("PuddleAmount", puddle_amount), ("PuddleGain", puddle_gain), ("Rain", rain), ("RippleStrength", ripple_strength),
+                             [("N", rn), ("D", rd), ("W", water), ("R", ripple), ("P", paint), ("Time", w.time()),
+                              ("Rain", rain), ("RippleStrength", ripple_strength),
                               ("HasRipple", has_ripple), ("HasDetail", has_detail), ("WP", w.wp()), ("Cam", w.cam()),
                               ("DetailStrength", w.scalar("DetailNormalStrength", 0.25)),
                               ("DetailFade", w.scalar("DetailFadeCm", 1500.0))], 3)
         on_rough = w.custom("RibbonRoughness", RIBBON_ROUGH_HLSL,
-                            [("ORM", rorm), ("WM", rwm), ("P", paint), ("Wet", wet), ("PuddleAmount", puddle_amount),
-                             ("PuddleGain", puddle_gain), ("Roughness", roughness), ("RoughnessReference", rough_ref),
-                             ("DampCoat", w.scalar("DampCoat", 0.25)),
-                             ("FilmRoughness", w.scalar("FilmRoughness", 0.14)),
-                             ("PuddleRoughness", w.scalar("PuddleRoughness", 0.035)),
+                            [("ORM", rorm), ("W", water), ("P", paint),
+                             ("Roughness", roughness), ("RoughnessReference", rough_ref),
+                             ("FilmRoughness", w.scalar("FilmRoughness", 0.36)),
+                             ("PuddleRoughness", w.scalar("PuddleRoughness", 0.05)), ("WP", w.wp()), ("Cam", w.cam()),
                              ("NOut", on_normal), ("SpecularAA", w.scalar("SpecularAA", 0.6))], 1)
+        on_spec = w.custom("RibbonSpecular", "return lerp(0.5, lerp(FilmSpecular, 0.4, W.x), W.w);",
+                           [("W", water), ("FilmSpecular", w.scalar("FilmSpecular", 0.2))], 1)
+        cars = []
+        for i in range(8):
+            cars.append(("CA{}".format(i), w.vector("CarA{}".format(i), (0.0, 0.0, 0.0))))
+            cars.append(("CB{}".format(i), w.vector("CarB{}".format(i), (1.0, 0.0, 0.0))))
+        street = w.custom("StreetReflections", ROAD_STREET_HLSL,
+                          [("Street", tex_object(w, "StreetTex", "T_Road_Black")),
+                           ("StreetSoft", tex_object(w, "StreetSoftTex", "T_Road_Black")),
+                           ("Gain", w.scalar("StreetGain", 0.0)), ("FilmGain", w.scalar("StreetFilmGain", 1.0)), ("Toe", w.scalar("StreetToe", 0.45)),
+                           ("MirrorGain", w.scalar("StreetMirrorGain", 1.0)), ("Lap", w.scalar("StreetLapM", 5000.0)),
+                           ("Tile", r_tile), ("GlowColor", w.vector("CityGlowColor", (0.075, 0.05, 0.13))),
+                           ("TailColor", w.vector("TailStreakColor", (4.2, 0.12, 0.06))),
+                           ("W", water), ("P", paint), ("N", on_normal), ("UV0", uv0), ("UV1", uv1), ("VC", vc),
+                           ("WP", w.wp()), ("Cam", w.cam())] + cars, 3)
         on_ao = w.custom("RibbonAO", "return ORM.r;", [("ORM", rorm)], 1)
         on_emis = w.custom("RibbonEmissive", RIBBON_EMIS_HLSL,
                            [("E", re), ("M", rm), ("P", paint), ("Time", w.time()), ("Pulse", w.mpc("NeonPulse")),
                             ("NeonStrength", w.scalar("NeonCurbStrength", 0.0)),
                             ("ChaseSpeed", w.scalar("NeonChaseSpeed", 0.6)),
                             ("ChaseAmount", w.scalar("NeonChaseAmount", 0.35)),
-                            ("LineColor", line_color), ("LineEmissive", line_glow)], 3)
+                            ("LineColor", line_color), ("LineEmissive", line_glow), ("Street", street)], 3)
     else:
         log("  M_Apex_Road: road_detail ribbon textures not imported; UseRibbon defaults to off and mirrors the "
             "asphalt branch until they land")
         on_base, on_rough, on_normal, on_ao = off_base, off_rough, off_normal, off_ao
         on_emis = None
+        on_spec = None
 
     default_on = ribbon_ok
     w.out(w.switch("UseRibbon", default_on, on_base, off_base), "MP_BASE_COLOR")
@@ -1168,6 +1420,8 @@ def build_road(ctx, mat, w):
     w.out(w.switch("UseRibbon", default_on, on_normal, off_normal), "MP_NORMAL")
     w.out(w.switch("UseRibbon", default_on, on_ao, off_ao), "MP_AMBIENT_OCCLUSION")
     w.out(metallic, "MP_METALLIC")
+    if on_spec is not None:
+        w.out(on_spec, "MP_SPECULAR")
     # Off: procedural lane paint + edge glow. On: the ribbon carries its own markings, so only the neon curb (RibbonNeon)
     # and the procedural paint of the Clean variants glow; the old procedural lines would sit beside the baked ones.
     off_emis = w.custom("RoadGlow", ROAD_GLOW_HLSL,
@@ -1401,33 +1655,78 @@ def build_crowd(ctx, mat, w):
     w.out(wpo, "MP_WORLD_POSITION_OFFSET")
 
 
+# ----------------------------------------------------------------------------------------- M_Apex_TrackNeon
+
+# Neon tubes along the barriers. A 13 cm tube is thinner than a pixel from 100 m on, and thinner than a pixel means dashes
+# and stair steps. The vertex shader widens the strip to MinPixels on screen (vertex colour = the direction across it) and
+# the pixel shader dims it by the same factor, so the light it gives off stays the same and the line stays whole.
+STRIP_HLSL = r"""
+float3 across = VC.rgb * 2.0 - 1.0;
+float3 toCam = Cam - WP;
+float dist = max(length(toCam), 1.0);
+float3 v = toCam / dist;
+float seen = max(length(cross(normalize(across), v)), 0.15);                       // foreshortening
+float pixel = 2.0 * dist / (ResolvedView.ViewToClip[1][1] * ResolvedView.ViewSizeAndInvSize.y);
+return clamp(MinPixels * pixel / seen, WidthCm, MaxCm);
+"""
+STRIP_WPO_HLSL = r"""
+float3 across = normalize(VC.rgb * 2.0 - 1.0);
+float grow = W - WidthCm;
+return across * grow * (UV.x < 0.5 ? -lerp(0.5, 1.0, Down) : lerp(0.5, 0.0, Down));
+"""
+
+
+def build_track_neon(ctx, mat, w):
+    configure_world(mat, shading="unlit", two_sided=True)
+    vc = w.vcolor()
+    width = w.scalar("WidthCm", 13.0)
+    seen = w.custom("StripWidth", STRIP_HLSL, [("VC", vc), ("WP", w.wp()), ("Cam", w.cam()), ("WidthCm", width),
+                                               ("MinPixels", w.scalar("MinPixels", 1.8)),
+                                               ("MaxCm", w.scalar("MaxCm", 42.0))], 1, col=4)
+    w.out(w.custom("StripWiden", STRIP_WPO_HLSL, [("VC", vc), ("UV", w.uv(0)), ("W", seen), ("WidthCm", width),
+                                                  ("Down", w.scalar("GrowDown", 0.0))], 3), "MP_WORLD_POSITION_OFFSET")
+    # A tube has a hot middle and falls off at the rims; far away it is one flat average.
+    w.out(w.custom("StripGlow", "float x = saturate(UV.x) * 2.0 - 1.0;\nfloat k = WidthCm / max(W, 1.0);\n"
+                                "float near = saturate(k * 2.0 - 1.0);\n"
+                                "float prof = lerp(1.0, 1.32 - 0.95 * x * x, near);\n"
+                                "return Color * (Strength * prof * pow(k, 0.85));",
+                   [("UV", w.uv(0)), ("W", seen), ("WidthCm", width), ("Color", w.vector("Color", (0.0, 0.85, 1.0))),
+                    ("Strength", w.scalar("EmissiveStrength", 4.0))], 3), "MP_EMISSIVE_COLOR")
+
+
 # ----------------------------------------------------------------------------------------- M_Apex_Water
 
 def build_water(ctx, mat, w):
     configure_world(mat, shading="lit")
-    world = w.switch("WorldAligned", False, w.const(1.0, col=3), w.const(0.0, col=3), col=3)
-    base_uv = w.custom("WaterUV", WATER_UV_HLSL,
-                       [("UV", w.uv(0)), ("WP", w.wp()), ("World", world),
-                        ("WorldSize", w.scalar("WorldSizeCm", 200000.0))], 2, col=5)
     speed = w.scalar("PanSpeed", 1.0)
-    uv1 = w.custom("WaterUV1", WATER_UV1_HLSL, [("UV", base_uv), ("Time", w.time()),
-                                                ("Tile1", w.scalar("Tile1", 100.0)), ("Speed", speed)], 2, col=5)
-    uv2 = w.custom("WaterUV2", WATER_UV2_HLSL, [("UV", base_uv), ("Time", w.time()),
-                                                ("Tile2", w.scalar("Tile2", 170.0)), ("Speed", speed)], 2, col=5)
-    uvr = w.custom("WaterUVR", WATER_UVR_HLSL, [("UV", base_uv), ("Time", w.time()),
-                                                ("TileR", w.scalar("RippleTile", 900.0))], 2, col=5)
-    n1 = w.tex("WaterN", ("T_Env_Water_N",), uv1, (0.0, 0.0, 1.0, 1.0))
-    n2 = w.tex("WaterN2", ("T_Env_Water_N",), uv2, (0.0, 0.0, 1.0, 1.0))
+    t = w.custom("WaterTime", "return Time * Speed;", [("Time", w.time()), ("Speed", speed)], 1, col=6)
+    waves = []
+    for i, (size, deg, vx, vy) in enumerate(((67.0, 17.0, 1.6, 0.4), (19.3, 68.0, -0.9, 1.0), (5.3, -31.0, 0.55, 0.7))):
+        c, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+        uv = w.custom("WaveUV{}".format(i + 1), WATER_UV_HLSL,
+                      [("WP", w.wp()), ("Time", t), ("Size", w.scalar("WaveSize{}".format(i + 1), size)),
+                       ("C", w.const(c)), ("Sn", w.const(sn)), ("Vx", w.const(vx)), ("Vy", w.const(vy))], 2, col=5)
+        waves.append(w.tex("WaterN{}".format(i + 1), ("T_Env_Water_N",), uv, (0.0, 0.0, 1.0, 1.0)))
+    uvr = w.custom("WaterUVR", "return WP.xy * 0.005 + Time * float2(0.0, 0.6);", [("WP", w.wp()), ("Time", w.time())], 2, col=5)
     rip = w.tex("RippleN", RIPPLE + ("T_Env_Water_N",), uvr, (0.0, 0.0, 1.0, 1.0))
     normal = w.custom("WaterNormal", WATER_NORMAL_HLSL,
-                      [("N1", n1), ("N2", n2), ("R", rip), ("Rain", w.mpc("RainAmount")),
-                       ("Intensity", w.scalar("NormalIntensity", 0.4)),
-                       ("RippleStrength", w.scalar("RippleStrength", 0.8))], 3, col=1)
+                      [("N1", waves[0]), ("N2", waves[1]), ("N3", waves[2]), ("R", rip), ("Rain", w.mpc("RainAmount")),
+                       ("Time", t), ("WP", w.wp()), ("Cam", w.cam()),
+                       ("Intensity", w.scalar("NormalIntensity", 0.5)),
+                       ("RippleStrength", w.scalar("RippleStrength", 0.8))], 3, col=2)
     w.out(w.vector("Color", "#04060C"), "MP_BASE_COLOR")
-    w.out(w.scalar("Roughness", 0.04), "MP_ROUGHNESS")
-    w.out(w.scalar("Specular", 0.5), "MP_SPECULAR")
+    w.out(w.custom("WaterRoughness", WATER_ROUGH_HLSL,
+                   [("WP", w.wp()), ("Cam", w.cam()), ("Rough", w.scalar("Roughness", 0.06)),
+                    ("FarRough", w.scalar("FarRoughness", 0.22))], 1), "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.22), "MP_SPECULAR")   # screen-space hits; the glow below carries its own Fresnel
     w.out(w.scalar("Metallic", 0.0), "MP_METALLIC")
     w.out(normal, "MP_NORMAL")
+    w.out(w.custom("WaterGlow", WATER_GLOW_HLSL,
+                   [("WP", w.wp()), ("Cam", w.cam()), ("N", normal),
+                    ("Horizon", w.vector("HorizonGlow", (0.07, 0.035, 0.11))),
+                    ("Zenith", w.vector("ZenithGlow", (0.004, 0.006, 0.02))),
+                    ("ColumnGain", w.scalar("ColumnGain", 3.0)), ("Gain", w.scalar("GlowGain", 1.0))], 3),
+          "MP_EMISSIVE_COLOR")
 
 
 # ----------------------------------------------------------------------------------------- M_Apex_Steam
@@ -1552,6 +1851,7 @@ MASTERS = (
     ("M_Apex_Surface", build_surface, None),
     ("M_Apex_SurfaceMasked", build_surface_masked, None),
     ("M_Apex_Neon", build_neon, None),
+    ("M_Apex_TrackNeon", build_track_neon, None),
     ("M_Apex_ScreenAnim", build_screen, None),
     ("M_Apex_Holo", build_holo, None),
     ("M_Apex_BldWindows", build_windows, None),
@@ -1705,11 +2005,11 @@ def mi_table():
                 haze_color=(0.05, 0.015, 0.14)),
         skyline(n("M_Mountains"), "T_Env_Mountains_BC", "T_Env_Mountains_E", 0.55, 1.5),
         mi(n("M_SkyDome"), "M_Apex_SkyDome", {"Strength": 1.0}),
-        mi(n("M_Water"), "M_Apex_Water", None, None, None, {"WorldAligned": False}),
+        mi(n("M_Water"), "M_Apex_Water"),
     ]
     # Extras referenced by name in the plan (scenery water swap, sunset backdrop, life actor).
     T += [
-        mi("MI_W_HarborWater", "M_Apex_Water", {"WorldSizeCm": 200000.0}, None, None, {"WorldAligned": True}),
+        mi("MI_W_HarborWater", "M_Apex_Water"),
         skyline("MI_W_MountainCard_Sunset", "T_Env_Mountains_BC", None, 0.9, 0.0, color=(1.0, 0.55, 0.35),
                 haze=0.25, haze_color=(0.9, 0.4, 0.2)),
         mi("MI_W_Steam", "M_Apex_Steam"),

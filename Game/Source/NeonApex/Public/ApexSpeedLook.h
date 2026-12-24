@@ -1,11 +1,11 @@
-// NITRO RIFT — the lens side of speed: how much blur, colour split, vignette and speed-line overlay the player camera
+// NITRO RIFT — the lens side of speed: how much blur, colour split and vignette the player camera
 // gets for a given speed and nitro state. One formula, used by UApexVehicleFXComponent::UpdatePostProcess and by the
 // image lab (ApexImageLab), so what the lab measures is what the game shows.
 //
 // Rule: the player's car, the rivals, the signs and the road ahead stay sharp at any speed. Blur lives in the outer
 // frame edge only (M_Apex_SpeedPP, masked from EdgeStart out); velocity motion blur is off unless the player asks for it
-// (apex.Video.MotionBlur). Nothing splits the whole picture into colours any more. Speed reads from FOV, streaks, road
-// texture and the edge blur.
+// (apex.Video.MotionBlur). Nothing splits the whole picture into colours any more. Speed reads from FOV, the road
+// texture, a few motes passing at the edge and the edge blur. No drawn speed lines.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -16,9 +16,9 @@ struct FApexSpeedLook
 	float MotionBlurMax = 0.f;      // percent of the screen width
 	float SceneFringe = 0.f;
 	float Vignette = 0.3f;
-	float SpeedPP = 0.f;            // M_Apex_SpeedPP SpeedAmount (edge blur + lines), 0..1
-	float NitroPP = 0.f;            // M_Apex_SpeedPP NitroAmount (edge tint + edge colour split), 0..1
-	float LineIntensity = 0.f;
+	float SpeedPP = 0.f;            // M_Apex_SpeedPP SpeedAmount (edge blur), 0..1
+	float NitroPP = 0.f;            // M_Apex_SpeedPP NitroAmount (edge tint), 0..1
+	float LineIntensity = 0.f;      // only the image lab's old look sets it; the material draws no lines any more
 };
 
 struct FApexSpeedLookInput
@@ -52,7 +52,6 @@ namespace ApexSpeedLook
 		L.Vignette = 0.28f + 0.14f * N + 0.3f * In.WreckDesat + 0.08f * In.ShockFlash;
 		L.SpeedPP = FMath::Clamp(Smooth(0.5f, 1.f, In.SpeedFrac) * 0.5f + 0.4f * N + 0.3f * In.ShockFlash, 0.f, 1.f);
 		L.NitroPP = FMath::Clamp(N * 0.6f + 0.5f * In.ShockFlash + 0.3f * In.PerfectFlash, 0.f, 1.f);
-		L.LineIntensity = 0.22f + 0.4f * L.NitroPP;
 		return L;
 	}
 }

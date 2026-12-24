@@ -661,6 +661,7 @@ class Entry(object):
         self.status = status
         self.group_notes = group_notes
         self.lods = []                     # [(index, rel, abs)]
+        self.override = False              # abs points into Game/SourceArt (apply_overrides)
         self.car_id = None
         self.car_role = None
         self.key = self.name
@@ -740,8 +741,68 @@ def add_data_file(plan, rel, g):
 #  * other canyon groups that MANIFEST.md does not list yet (pending review) import only with --include-wip.
 CANYON_ROOT = "environment/canyon"
 # Canyon groups whose part quotes no LOD screen sizes (formations: arch, hoodoos, slot walls): same chain as the cliffs.
-CANYON_SCREEN_SIZES = {"environment_canyon_formations": [1.0, 0.45, 0.2, 0.07]}
-CANYON_DEPENDENCIES = {"materials": lambda rel: rel.lower().endswith(".png") and "/textures/t_canyon_" in rel.lower()}
+CANYON_SCREEN_SIZES = {"environment_canyon_formations": [1.0, 0.45, 0.2, 0.07], "environment_canyon_outpost": [1.0, 0.3, 0.1, 0.03]}
+CANYON_DEPENDENCIES = {
+    "materials": lambda rel: rel.lower().endswith(".png") and "/textures/t_canyon_" in rel.lower(),
+    # Desert town at the start line. Parked by the asset thread with its fixes committed but not re-reviewed; re-reviewed
+    # for round 7 (marquee bulbs sit on the DinerSign box, the pump readout is no longer mirrored).
+    "outpost": lambda rel: "/outpost/meshes/" in rel.lower() or "/outpost/textures/" in rel.lower(),
+}
+
+# Meshes rebuilt for this game replace the kit's FBX of the same name: Game/SourceArt/CanyonRock (sheer jointed walls over
+# talus aprons) and Game/SourceArt/StreetTrees (night trees with real leaf sizes), Game/SourceArt/Cables (wires with smooth normals).
+# Everything else about the entry
+# (collision, LOD screen sizes, sockets) stays as the manifest says.
+_SOURCE_ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt"))
+OVERRIDE_DIRS = ((CANYON_ROOT + "/", os.path.join(_SOURCE_ART, "CanyonRock", "meshes")),
+                 ("environment/street/", os.path.join(_SOURCE_ART, "StreetTrees", "meshes")),
+                 ("environment/", os.path.join(_SOURCE_ART, "Cables", "meshes")))
+
+
+# New meshes (no kit file of that name) that join a kit group and use its material slots: the desert town houses in
+# Game/SourceArt/CanyonTown, eight more shopfronts in Game/SourceArt/HarborShops, the expressway's portals and masts in
+# Game/SourceArt/HarborLine, the bay tunnel's lining in Game/SourceArt/HarborTunnel. (mesh folder, files)
+EXTRA_DIRS = (("environment/canyon/outpost/meshes", os.path.join(_SOURCE_ART, "CanyonTown", "meshes")),
+              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborShops", "meshes")),
+              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborLine", "meshes")),
+              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborTunnel", "meshes")))
+
+
+def source_art_file(rel):
+    """True when an imported source path stands for a file in Game/SourceArt."""
+    folder, base = os.path.split(rel.replace("\\", "/"))
+    dirs = [d for root, d in OVERRIDE_DIRS if (folder + "/").startswith(root)] + \
+        [d for root, d in EXTRA_DIRS if folder.startswith(root)]
+    return any(os.path.isfile(os.path.join(d, base)) for d in dirs)
+
+
+def add_extras(plan):
+    slugs = {os.path.dirname(e.rel): e.group for e in plan.entries if e.kind == "mesh"}
+    for folder, src in EXTRA_DIRS:
+        if folder not in slugs or not os.path.isdir(src):
+            continue
+        for n in sorted(os.listdir(src)):
+            if n.startswith("SM_") and n.lower().endswith(".fbx"):
+                e = add_entry(plan, Entry(os.path.join(src, n), "{}/{}".format(folder, n), slugs[folder],
+                                          asset_label="Game/SourceArt", status="ready"))
+                e.override = True
+
+
+def apply_overrides(plan):
+    n = 0
+    for e in plan.entries:
+        for root, folder in OVERRIDE_DIRS:
+            cand = os.path.join(folder, os.path.basename(e.abs))
+            if e.kind != "mesh" or not e.rel.startswith(root) or not os.path.isfile(cand):
+                continue
+            e.abs = cand
+            e.override = True
+            stem = os.path.splitext(os.path.basename(cand))[0]
+            e.lods = [(i, "{}/{}_LOD{}.fbx".format(e.rel.rsplit("/", 1)[0], stem, i), os.path.join(folder, "{}_LOD{}.fbx".format(stem, i)))
+                      for i in range(1, 8) if os.path.isfile(os.path.join(folder, "{}_LOD{}.fbx".format(stem, i)))]
+            n += 1
+    if n:
+        log("{} meshes come from SourceArt overrides".format(n))
 
 
 def canyon_path_cell(path_cell, folder):
@@ -1135,6 +1196,7 @@ def add_car(plan, assets_src, cdir, cid, game_id, gslug, status):
 
 
 def attach_lods(plan):
+    add_extras(plan)
     by_dir_stem = {}
     for e in plan.entries:
         by_dir_stem[(os.path.dirname(e.rel), e.name.lower())] = e
@@ -1167,6 +1229,7 @@ def attach_lods(plan):
         if idx and idx != list(range(1, len(idx) + 1)):
             warn("{}: LOD indices {} are not contiguous from 1; UE needs LOD1 before LOD2".format(e.rel, idx))
     plan.entries = keep
+    apply_overrides(plan)
 
 
 # ----------------------------------------------------------------------------------------- per-entry settings
@@ -1421,7 +1484,7 @@ def prune_stale_sources(doc, assets_src):
     dropped = []
     for key, rec in list((doc.get("assets") or {}).items()):
         src = rec.get("source")
-        if src and not os.path.isfile(os.path.join(assets_src, src)):
+        if src and not os.path.isfile(os.path.join(assets_src, src)) and not source_art_file(src):
             dropped.append(key)
             log("prune: {} (source {} is gone; asset {} not deleted)".format(key, src, rec.get("path")))
             del doc["assets"][key]
@@ -1640,7 +1703,7 @@ def fbx_options(e):
         set_prop(sm, "bake_pivot_in_vertex", False)
     if st["lod_group"]:
         set_prop(sm, "static_mesh_lod_group", st["lod_group"], e.name)
-    if e.rel.startswith(CANYON_ROOT + "/"):
+    if e.rel.startswith(CANYON_ROOT + "/") or e.override:
         # Canyon kit: authored split normals (hard ledge lips, foliage card normals) and vertex colour (rock R = varnish,
         # G = sand allowance; plants R = sway, G = phase, B = flutter) must arrive as exported.
         for prop, enum_name, member in (("normal_import_method", "FBXNormalImportMethod", "FBXNIM_IMPORT_NORMALS"),

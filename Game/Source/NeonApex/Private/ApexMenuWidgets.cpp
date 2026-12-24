@@ -2291,7 +2291,7 @@ public:
 		SLATE_ARGUMENT(SApexMenuRoot*, Root)
 	SLATE_END_ARGS()
 
-	enum ERow { RowVolume = 0, RowMusic = 1, RowQuality = 2, RowDetail = 3, RowBlur = 4, RowFullscreen = 5, RowBack = 6, NumRows = 7 };
+	enum ERow { RowVolume = 0, RowMusic = 1, RowQuality = 2, RowDetail = 3, RowBlur = 4, RowRate = 5, RowFullscreen = 6, RowBack = 7, NumRows = 8 };
 
 	void Construct(const FArguments& InArgs)
 	{
@@ -2330,6 +2330,16 @@ public:
 			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
 			[
 				MakeChip(LOCTEXT("Off", "OFF"), [this]() { return !bMotionBlur; }, [this]() { SetSelected(RowBlur, false); SetMotionBlur(false); })
+			];
+
+		TSharedRef<SHorizontalBox> RateChips = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(LOCTEXT("Rate60", "60 FPS"), [this]() { return bCapped; }, [this]() { SetSelected(RowRate, false); SetCapped(true); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(LOCTEXT("RateFree", "UNCAPPED"), [this]() { return !bCapped; }, [this]() { SetSelected(RowRate, false); SetCapped(false); })
 			];
 
 		TSharedRef<SHorizontalBox> FullscreenChips = SNew(SHorizontalBox)
@@ -2432,6 +2442,24 @@ public:
 							],
 							64.f, 700.f)
 					]
+					// Frame rate
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+					[
+						MakeRow(RowRate,
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text(LOCTEXT("FrameRate", "FRAME RATE"))
+								.Font(ApexUI::FontEx(EApexFont::Bold, 18, 120))
+								.ColorAndOpacity_Lambda([this]() { return RowText(RowRate); })
+							]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[
+								RateChips
+							],
+							64.f, 700.f)
+					]
 					// Fullscreen
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
 					[
@@ -2474,6 +2502,7 @@ public:
 		Quality = ApexVideo::GetQuality();
 		Detail = int32(ApexVideo::GetMode());
 		bMotionBlur = ApexVideo::MotionBlur() > 0.01f;
+		bCapped = ApexVideo::IsFrameRateCapped();
 		// The window's real mode: a -windowed launch (or a mode the saved settings did not get to apply) can differ
 		// from the saved setting, and the chips should show what is on screen.
 		bFullscreen = Settings ? Settings->GetFullscreenMode() != EWindowMode::Windowed : true;
@@ -2502,6 +2531,7 @@ public:
 			case RowQuality:    SetQuality(FMath::Clamp(Quality + Dir, 0, 3)); break;
 			case RowDetail:     SetDetail(FMath::Clamp(Detail + Dir, 0, 3)); break;
 			case RowBlur:       SetMotionBlur(!bMotionBlur); break;
+			case RowRate:       SetCapped(!bCapped); break;
 			case RowFullscreen: SetFullscreen(!bFullscreen); break;
 			default: break;
 			}
@@ -2524,6 +2554,10 @@ public:
 			else if (Selected == RowDetail)
 			{
 				SetDetail((Detail + 1) % 4);
+			}
+			else if (Selected == RowRate)
+			{
+				SetCapped(!bCapped);
 			}
 			else if (Selected == RowBlur)
 			{
@@ -2675,6 +2709,17 @@ private:
 		Root->PlayConfirmSound();
 	}
 
+	void SetCapped(bool bOn)
+	{
+		if (bOn == bCapped)
+		{
+			return;
+		}
+		bCapped = bOn;
+		ApexVideo::SetFrameRateCapped(bOn);
+		Root->PlayConfirmSound();
+	}
+
 	void SetFullscreen(bool bOn)
 	{
 		if (bOn == bFullscreen)
@@ -2719,6 +2764,7 @@ private:
 	int32 Quality = 2;
 	int32 Detail = 2;
 	bool bMotionBlur = false;
+	bool bCapped = true;
 	bool bFullscreen = true;
 	FText VolumeTexts[NumVolumes];
 	FText DetailText;

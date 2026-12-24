@@ -1,0 +1,10 @@
+Start (seconds)  Sound
+00.000  NitroIgnite_Normal
+01.934  NitroIgnite_Perfect
+03.889  NitroIgnite_Shockwave
+05.896  NitroLoop_Normal
+11.665  NitroLoop_Perfect
+17.436  NitroLoop_Shockwave
+23.206  ShockwaveBlast_01
+26.224  ShockwaveBlast_02
+29.176  NitroEnd

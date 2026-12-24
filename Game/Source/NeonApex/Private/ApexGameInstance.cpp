@@ -1,5 +1,6 @@
 #include "ApexGameInstance.h"
 #include "ApexSaveGame.h"
+#include "ApexAssetRegistry.h"
 #include "ApexCatalog.h"
 #include "ApexMenuWidgets.h"
 #include "Kismet/GameplayStatics.h"
@@ -276,6 +277,15 @@ void UApexGameInstance::StartRace()
 {
 	LastResult = FApexRaceResult();
 	LastRewards = FApexRaceRewards();
+	// Another track: the last one's city or canyon would stay in memory for the whole session (the map load collects it).
+	if (LastRacedTrack != NAME_None && LastRacedTrack != GetSelectedTrack())
+	{
+		if (UApexAssetRegistry* Registry = GetSubsystem<UApexAssetRegistry>())
+		{
+			Registry->ReleaseLoaded();
+		}
+	}
+	LastRacedTrack = GetSelectedTrack();
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/Race")));
 }
 

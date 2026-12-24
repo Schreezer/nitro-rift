@@ -812,16 +812,17 @@ struct FCity
         float hue = 0.5 + 0.5 * sin(az + dot(P, float2(0.00031, 0.00023)));
         float3 neon = lerp(float3(0.05, 0.75, 1.0), float3(1.0, 0.10, 0.62), smoothstep(0.35, 0.65, hue));
         float signs = smoothstep(0.35, 0.95, 0.5 + 0.5 * sin(az * 7.0 + dot(P, float2(0.0011, -0.0009)))) ;
-        float strip = exp(-pow((up - 0.11) / 0.045, 2.0)) + 0.55 * exp(-pow((up - 0.30) / 0.03, 2.0));
-        c += neon * strip * (0.18 + 1.5 * signs);
-        float win = step(0.55, H(floor(float2(az * 14.0 + P.x * 0.0006, up * 22.0)))) * smoothstep(0.62, 0.25, up) * smoothstep(0.02, 0.10, up);
-        c += float3(1.0, 0.72, 0.42) * win * 0.10;
+        // Broad bands: on a panel made of flat triangles a thin line (or a grid of windows) breaks at every edge and prints the
+        // mesh into the paint. A soft one bends over it.
+        float strip = 0.62 * exp(-pow((up - 0.13) / 0.095, 2.0)) + 0.26 * exp(-pow((up - 0.36) / 0.085, 2.0));
+        c += neon * strip * (0.18 + 1.4 * signs);
+        c += float3(1.0, 0.72, 0.42) * (0.035 * smoothstep(0.62, 0.25, up) * smoothstep(0.02, 0.10, up));
         if (up > 0.16)
         {
             float2 hp = (P + R.xy * (700.0 / up)) / 1700.0;
             float2 cell = floor(hp);
             float2 f = (frac(hp) - 0.5) - (float2(H(cell + 3.1), H(cell + 7.7)) - 0.5) * 0.5;
-            float lamp = pow(smoothstep(0.30, 0.0, length(f)), 2.0);
+            float lamp = 0.75 * pow(smoothstep(0.40, 0.0, length(f)), 2.0);
             c += lerp(float3(1.0, 0.80, 0.55), float3(0.65, 0.85, 1.0), H(cell)) * lamp * 1.9 * smoothstep(0.16, 0.35, up);
         }
         return c;
@@ -844,6 +845,7 @@ float2 cP = float2(fmod(WP.x, 1.0e6), fmod(WP.y, 1.0e6));
 def night_env(g, name, code, inputs, cam, vn, x, y, default=0.0):
     """Custom node with the city lookup in scope (City, nV, nN, nR, nvN, cP). Multiplies by the NightEnv parameter."""
     amount = g.scalar("NightEnv", default, x - 350, y, "Night")
+    g.night_amount = amount   # a second user in the same graph: one parameter node per name
     wp = g.expr(unreal.MaterialExpressionWorldPosition, x - 350, y + 100)
     return g.custom(name, "if (NightEnv <= 0.001) { return float3(0.0, 0.0, 0.0); }\n" + NIGHT_ENV_HLSL + code,
                     [("NightEnv", amount), ("WP", wp), ("CamV", cam), ("VN", vn)] + inputs, 3, x, y)
@@ -869,6 +871,21 @@ float hc = pow(saturate(dot(N, V)), breadth);
 float tilt = saturate((1.0 - dot(F, N)) * TiltGain);
 float s = (gk * (0.3 + 1.7 * hk) + CamWeight * gc * (0.3 + 1.7 * hc)) * (0.25 + 0.75 * tilt);
 return float2(saturate(s), saturate(max(hk, hc * CamWeight)));
+"""
+
+DARK_PAINT_HLSL = r"""
+float lift = 1.0 - smoothstep(0.015, 0.10, dot(PaintCol, float3(0.3, 0.5, 0.2)));
+if (lift * (DayEnv + NightEnv) <= 0.001) { return float3(0.0, 0.0, 0.0); }
+float3 V = normalize(CamV);
+float3 N = normalize(VN);
+float nv = saturate(dot(N, V));
+float3 R = reflect(-V, N);
+float f = 0.05 + 0.95 * pow(1.0 - nv, 4.0);
+float3 sky = lerp(SkyHorizon, SkyZenith, sqrt(saturate(R.z))) * smoothstep(-0.14, 0.12, R.z) + SkyHorizon * (0.16 * smoothstep(0.05, -0.30, R.z));
+float3 day = sky * ((0.045 + f) * DayEnv);
+float3 street = lerp(float3(0.30, 0.42, 0.75), float3(0.75, 0.40, 0.70), 0.5 + 0.5 * N.y) * (0.35 + 0.65 * smoothstep(-0.1, 0.7, R.z));
+float3 night = street * ((0.05 + 0.8 * f) * NightEnv);
+return (day + night) * (lift * Gain * ClearCoat * (1.0 - 0.8 * saturate(DirtMask)));
 """
 
 DIRT_MASK_HLSL = r"""
@@ -1017,9 +1034,19 @@ return (coatR + baseR) * NightEnv * (1.0 - 0.8 * saturate(DirtMask));
 """, [("ClearCoat", coat), ("Metallic", metallic), ("PaintCol", color), ("DirtMask", dirt_mask),
       ("CoatGain", g.scalar("NightCoatGain", 1.0, -1300, 2300, "Night")),
       ("SheenGain", g.scalar("NightSheenGain", 1.0, -1300, 2400, "Night"))], cam, vn, -700, 2300)
-    emis = g.custom("PaintEmissive", "return Base * Glow + FlakeColor * (Glint.x * GlintEmissive) + City;",
+    # Dark paint: a black car has nothing but its reflections, and the fast lighting path has none for what is behind the
+    # camera. Give near-black colours the sky (day) or the street glow (night) they would mirror, so the body has a lit
+    # shoulder, a rim and a dark floor. Fades to nothing by a paint luminance of 0.1.
+    dark = g.custom("DarkPaintGloss", DARK_PAINT_HLSL,
+                    [("PaintCol", color), ("ClearCoat", coat), ("DirtMask", dirt_mask), ("CamV", cam), ("VN", vn),
+                     ("DayEnv", g.scalar("DayEnv", 0.0, -1300, 2500, "Night")),
+                     ("NightEnv", g.night_amount),
+                     ("SkyHorizon", g.vector("DarkSkyHorizon", (1.0, 0.62, 0.40), -1300, 2600, "Night")),
+                     ("SkyZenith", g.vector("DarkSkyZenith", (0.34, 0.42, 0.72), -1300, 2750, "Night")),
+                     ("Gain", g.scalar("DarkPaintGain", 1.0, -1300, 2900, "Night"))], 3, -700, 2600)
+    emis = g.custom("PaintEmissive", "return Base * Glow + FlakeColor * (Glint.x * GlintEmissive) + City + Dark;",
                     [("Base", base), ("Glow", glow), ("FlakeColor", flake_color), ("Glint", glint),
-                     ("GlintEmissive", glint_emis), ("City", city)], 3, -300, 650)
+                     ("GlintEmissive", glint_emis), ("City", city), ("Dark", dark)], 3, -300, 650)
     g.out(emis, MP.MP_EMISSIVE_COLOR)
 
 
@@ -1360,7 +1387,7 @@ def exhaust_ramp_hlsl():
 EXHAUST_GLOW_HLSL = r"""
 // Inner pipe glow for nitro / hot lift-off pops, strongest deep in the pipe.
 float v = saturate(UV.y);
-return HeatGlowColor * (HeatGlow * HeatGlowIntensity * smoothstep(0.12, 0.85, v));
+return HeatGlowColor * (HeatGlow * HeatGlow * HeatGlowIntensity * smoothstep(0.30, 1.0, v));
 """
 
 
@@ -1382,8 +1409,8 @@ def build_exhaust(mat, g, refs):
     rough = g.custom("LipRoughness", "return lerp(LipRoughness, Roughness, smoothstep(0.0, 0.1, saturate(UV.y)));",
                      [("UV", uv), ("LipRoughness", lip_rough), ("Roughness", roughness)], 1, -900, -300)
     glow = g.scalar("HeatGlow", 0.0, -1300, 1700, "Glow")
-    glow_int = g.scalar("HeatGlowIntensity", 4.0, -1300, 1800, "Glow")
-    glow_color = g.vector("HeatGlowColor", (1.0, 0.16, 0.03), -1300, 1900, "Glow")
+    glow_int = g.scalar("HeatGlowIntensity", 0.75, -1300, 1800, "Glow")
+    glow_color = g.vector("HeatGlowColor", (1.0, 0.11, 0.015), -1300, 1900, "Glow")
     emis = g.custom("PipeGlow", EXHAUST_GLOW_HLSL,
                     [("UV", uv), ("HeatGlow", glow), ("HeatGlowIntensity", glow_int),
                      ("HeatGlowColor", glow_color)], 3, -900, 1700)

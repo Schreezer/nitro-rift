@@ -16,6 +16,8 @@ apex_bind_slots.py and UApexAssetRegistry pick them up without code changes):
   M_Apex_NitroJet     unlit additive nitro exhaust: one card per tip (U = 0 pipe -> 1 tip, V across) with a sheath, a hot
                       core, shock diamonds and a torn tip, or (Flare 1) the round glow on the pipe mouth. Driven by
                       UApexVehicleFXComponent::UpdateJets (tier colours, Diamonds, Ignite).
+  M_Apex_SmokeCard    unlit translucent tyre smoke / dust card, lit from the light sides baked into T_FX_SmokePuff
+                      (scripts/bake_smoke_puffs.py). Instance data: 0-2 tint, 3 opacity, 4 puff number + life, 5 roll.
   M_Apex_CarGround    deferred decal (DBuffer + emissive) under every car: soft body shadow, tyre contact patches, the
                       underglow as a rim around the dark core, the tail lamps' streak. Driven by ApexCarGround.cpp.
   M_Apex_LogoSurface  lit opaque (Nanite-safe) master for SM_UI_Logo3D: Color -> ColorTop gradient over the local Z
@@ -35,6 +37,7 @@ The VFX meshes are not Nanite (< 5k tris), so additive MIs draw on them. The log
 opaque and carries bUsedWithNanite.
 """
 
+import os
 import traceback
 
 import unreal
@@ -46,6 +49,9 @@ VFX_MASTER = "M_Apex_VFXMeshAdd"
 LOGO_MASTER = "M_Apex_LogoSurface"
 JET_MASTER = "M_Apex_NitroJet"
 GROUND_MASTER = "M_Apex_CarGround"
+SMOKE_MASTER = "M_Apex_SmokeCard"
+SMOKE_TEXTURE = "T_FX_SmokePuff"
+FX_DIR = "/Game/NeonApex/Materials/FX"
 
 AWM = None   # apex_world_materials (graph adapter, texture lookups, MI builder)
 ERRORS = []
@@ -85,57 +91,85 @@ else if (RadialFade < 0.0)
 return c * Heat * Strength * Fade * f * r;
 """
 
+JET_UV_HLSL = r"""
+// Flow coordinates: the packed noise (R clouds, G streaks along V, B filaments) runs down the jet, faster near the pipe.
+float x = saturate(UV.x);
+float y = UV.y * 2.0 - 1.0;
+return float2(y * Across + Seed * 7.31 + Shift, x * Along - frac(T * Speed));
+"""
+
 JET_HLSL = r"""
-struct FJet
-{
-    float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-    float Noise(float2 p)
-    {
-        float2 i = floor(p), f = frac(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), f.x), f.y);
-    }
-} J;
 float t = frac(T * 0.02) * 50.0;
 float ign = saturate(Ignite);
 if (Flare > 0.5)
 {
-    // Pipe mouth: a tight white-hot disc inside a soft coloured halo, breathing with the burn.
+    // Pipe mouth: a small white-hot disc in a ragged coloured halo, never a clean ball.
     float2 q = UV * 2.0 - 1.0;
     float r = length(q);
-    float br = 0.88 + 0.24 * J.Noise(float2(t * 21.0, 3.7));
-    float disc = exp(-r * r * 26.0);
-    float halo = exp(-r * r * 6.5) * smoothstep(1.0, 0.7, r);
-    return (CoreColor * (disc * 1.15) + EdgeColor * (halo * 0.34)) * (Intensity * br * ign);
+    float rag = 0.75 + 0.5 * lerp(NA.r, NB.b, 0.35);
+    float disc = exp(-r * r * 34.0);
+    float halo = exp(-r * r * 8.5 / rag) * smoothstep(1.0, 0.65, r);
+    return (CoreColor * (disc * 1.25) + EdgeColor * (halo * 0.30 * rag)) * (Intensity * ign);
 }
 float x = saturate(UV.x);
 float y = UV.y * 2.0 - 1.0;
-float s = Seed * 19.0;
-float n1 = J.Noise(float2(x * 4.5 - t * 8.0, y * 2.0 + s));
-float n2 = J.Noise(float2(x * 11.0 - t * 15.0, y * 4.0 + s * 3.0));
-float turb = n1 * 0.62 + n2 * 0.38;
-// Jet outline: leaves the lip at pipe width, swells a little, then necks down to a torn tip.
-float prof = lerp(0.26, 0.42, smoothstep(0.0, 0.16, x)) * pow(saturate(1.0 - x * 0.92), 0.6);
-prof *= 1.0 + (turb - 0.5) * 0.7 * smoothstep(0.08, 0.8, x);
+// The flow whips sideways more and more towards the tip.
+y += (NA.r - 0.5) * 0.55 * x * x + 0.05 * sin(t * 37.0 + Seed * 40.0 - x * 9.0) * x;
+float turb = NA.r * 0.45 + NB.g * 0.55;
+float prof = lerp(0.20, 0.46, smoothstep(0.0, 0.30, x)) * lerp(1.0, 0.34, smoothstep(0.35, 1.0, x));
 float r = abs(y) / max(prof, 0.02);
-float side = smoothstep(1.0, 0.72, abs(y));
-float sheath = exp(-r * r * 1.35) * side;
-float rim = exp(-pow((r - 0.95) * 2.6, 2.0)) * side * (1.0 - 0.6 * x);        // brighter shear layer: a hollow flame, not a stick
-float tear = smoothstep(x * 1.05 - 0.28, x * 1.05 + 0.22, turb * 0.75 + (1.0 - saturate(r)) * 0.32);
-float core = exp(-r * r * 9.0) * pow(saturate(1.0 - x * 1.9), 1.2);
-// Shock diamonds: rhombs that shrink and dim down the jet, buzzing a little along it.
+float side = smoothstep(1.0, 0.80, abs(UV.y * 2.0 - 1.0));
+// Body of the flame, eaten away by the streaks: solid at the pipe, torn tongues at the tip.
+float d = saturate(1.0 - r * r * 0.75);
+float bite = lerp(0.06, 0.94, pow(x, 0.80));
+float flame = smoothstep(bite - 0.10, bite + 0.30, d * (0.55 + 0.9 * turb)) * side;
+float shell = exp(-pow((r - 0.85) * 2.4, 2.0));            // brighter shear layer: a hollow jet, not a stick
+float licks = pow(saturate(NB.b), 1.4) * flame;             // bright filaments racing through it
+float core = exp(-r * r * lerp(13.0, 5.0, x)) * pow(saturate(1.0 - x * 2.1), 1.2) * (0.75 + 0.5 * NB.g);
 float n = max(Diamonds, 1.0);
-float ph = x * (n + 1.5) + 0.05 * sin(t * 61.0 + s);
+float ph = x * (n + 1.2) + 0.05 * sin(t * 61.0 + Seed * 19.0);
 float k = floor(ph);
-float rh = abs(frac(ph) - 0.5) * 2.1 + r * (1.0 + k * 0.28) * 1.25;
+float rh = abs(frac(ph) - 0.5) * 2.1 + r * (1.0 + k * 0.28) * 1.35;
 float dia = pow(saturate(1.0 - rh), 1.4) * exp(-k * 0.42) * step(k, n - 0.5);
-float3 body = lerp(EdgeColor, TipColor, smoothstep(0.25, 0.95, x));
-float along = smoothstep(0.0, 0.025, x) * pow(saturate(1.0 - x), 0.7);
-float3 c = body * ((sheath * 0.46 + rim * 0.40) * tear * along * (0.6 + 0.8 * turb));
-c += CoreColor * (core * 0.42 * along + dia * DiamondStrength * along);
+float along = smoothstep(0.0, 0.02, x) * pow(saturate(1.0 - x), 0.9);
+float3 body = lerp(lerp(EdgeColor, EdgeColor * EdgeColor, 0.6), TipColor, smoothstep(0.20, 0.85, x + (turb - 0.5) * 0.5));
+float3 c = body * (flame * (0.30 + 0.45 * shell + 0.9 * turb * turb) * along * BodyGain);
+c += lerp(body, CoreColor, 0.45) * (licks * along * 0.55 * (1.0 - 0.5 * x));
+c += CoreColor * (core * along * 0.95 + dia * DiamondStrength * along);
 // Seen end-on the card is a sliver: fade it and let the flare carry the flame.
 float facing = abs(dot(normalize(N), normalize(V)));
-return c * (Intensity * ign * smoothstep(0.02, 0.3, facing));
+return c * (Intensity * ign * smoothstep(0.02, 0.22, facing));
+"""
+
+SMOKE_UV_HLSL = r"""
+// Atlas cell for this puff: rows = which puff, columns = age. Data = puff number + life (0..1).
+float row = floor(Data + 0.0001);
+float age = saturate(frac(Data + 0.0001)) * 3.0;
+float col = min(floor(age) + Next, 3.0);
+return (UV + float2(col, fmod(row, 4.0))) * 0.25;
+"""
+
+SMOKE_HLSL = r"""
+// Returns the lit colour (rgb) and coverage. The card is lit from the three baked sides: turn the light into card space.
+float age = saturate(frac(Data + 0.0001)) * 3.0;
+float4 s = lerp(A, B, frac(age));
+float sr = sin(Roll), cr = cos(Roll);
+#define APEX_LIT(l) (s.r * saturate(l.x) + s.b * saturate(-l.x) + s.g * saturate(l.y) + (1.0 - s.g) * 0.45 * saturate(-l.y))
+float2 key = float2(cr * KeyView.x - sr * KeyView.y, sr * KeyView.x + cr * KeyView.y);
+float2 up = float2(-sr, cr);
+float thin = 1.0 - s.a;
+float front = saturate(KeyView.z) * (0.55 + 0.45 * s.g);
+float back = saturate(-KeyView.z) * (0.18 + 1.1 * thin * thin);     // against the light the torn edges glow, the core stays dull
+float3 lit = KeyColor * (APEX_LIT(key) + front + back);
+lit += AmbientColor * (0.45 + 0.75 * APEX_LIT(up));
+#undef APEX_LIT
+return float4(lit * float3(I0, I1, I2), s.a);
+"""
+
+SMOKE_ALPHA_HLSL = r"""
+// Nothing hangs in front of the lens: a puff that comes near fades out instead of showing its outline.
+float a = saturate(M.a * 1.15) * saturate(I3) * Opacity;
+return saturate(a * DF * smoothstep(NearFade * 0.35, NearFade, Depth));
 """
 
 GROUND_HLSL = r"""
@@ -187,7 +221,10 @@ float grain = lerp(lerp(APEX_GH(float2(0, 0)), APEX_GH(float2(1, 0)), gf.x), ler
 #undef APEX_GH
 float k = 0.72 + 0.56 * grain;
 float3 e = GlowColor * (M.y * GlowStrength * RimGain * k);
-e += TailColor * (TailStrength * k * (M.z * WashGain + M.w * StreakGain * lerp(0.35, 1.0, saturate(Wet * 1.4))));
+// The lamps' streak is broken up by the road: long torn dashes, not two painted bars.
+float2 tp = WP.xy * float2(0.021, 0.027);
+float torn = 0.45 + 0.55 * sin(tp.x * 1.7 + sin(tp.y * 2.3) * 1.6) * sin(tp.y * 1.9 - tp.x * 0.8);
+e += TailColor * (TailStrength * k * (M.z * WashGain + M.w * StreakGain * saturate(0.35 + torn) * lerp(0.35, 1.0, saturate(Wet * 1.4))));
 return e / max(Op, 0.05);     // the emissive decal pass multiplies by opacity again
 """
 
@@ -275,18 +312,87 @@ def build_jet_master(ctx, mat, w):
     AWM.configure_world(mat, blend="additive", shading="unlit", two_sided=True, nanite=False)
     S.set_prop(mat, "disable_depth_test", False, required=False)
     cam = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
+    seed = w.scalar("Seed", 0.0)
+
+    def flow(name, across, along, speed, shift):
+        uv = w.custom("Jet{}UV".format(name), JET_UV_HLSL,
+                      [("UV", w.uv(0)), ("T", w.time()), ("Seed", seed), ("Across", w.const(across)),
+                       ("Along", w.const(along)), ("Speed", w.const(speed)), ("Shift", w.const(shift))], 2, col=5)
+        return w.tex("Noise{}".format(name), ("T_VFX_Noise_Packed_M",), uv, (0.5, 0.5, 0.2, 1.0))
+    na = flow("A", 0.10, 0.30, 1.7, 0.0)
+    nb = flow("B", 0.21, 0.62, 3.3, 0.37)
     jet = w.custom("NitroJet", JET_HLSL,
-                   [("UV", w.uv(0)), ("T", w.time()), ("N", w.vnormal()), ("V", cam),
+                   [("UV", w.uv(0)), ("T", w.time()), ("N", w.vnormal()), ("V", cam), ("NA", na), ("NB", nb),
                     ("CoreColor", w.vector("CoreColor", (0.8, 0.92, 1.0))),
                     ("EdgeColor", w.vector("EdgeColor", (0.05, 0.4, 1.0))),
                     ("TipColor", w.vector("TipColor", (0.16, 0.10, 1.0))),
-                    ("Intensity", w.scalar("Intensity", 11.0)), ("Diamonds", w.scalar("Diamonds", 4.0)),
-                    ("DiamondStrength", w.scalar("DiamondStrength", 0.7)), ("Seed", w.scalar("Seed", 0.0)),
+                    ("Intensity", w.scalar("Intensity", 6.5)), ("Diamonds", w.scalar("Diamonds", 4.0)),
+                    ("DiamondStrength", w.scalar("DiamondStrength", 0.7)), ("Seed", seed),
+                    ("BodyGain", w.scalar("BodyGain", 1.0)),
                     ("Ignite", w.scalar("Ignite", 1.0)), ("Flare", w.scalar("Flare", 0.0))], 3, col=2)
     fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(3))
     S.set_prop(fade, "opacity_default", 1.0, required=False)
     S.set_prop(fade, "fade_distance_default", 12.0, required=False)   # soft where the jet meets the road or the bumper
     w.out(w.custom("JetFade", "return C * F;", [("C", jet), ("F", fade)], 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+def import_smoke_atlas():
+    """T_FX_SmokePuff from Game/SourceArt/Smoke (scripts/bake_smoke_puffs.py); re-imported when the PNG is newer."""
+    src = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "SourceArt", "Smoke",
+                       SMOKE_TEXTURE + ".png")
+    path = "{}/{}".format(FX_DIR, SMOKE_TEXTURE)
+    disk = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()),
+                        path[len("/Game/"):] + ".uasset")
+    if os.path.isfile(disk) and (not os.path.isfile(src) or os.path.getmtime(disk) >= os.path.getmtime(src)):
+        return unreal.EditorAssetLibrary.load_asset(path)
+    task = unreal.AssetImportTask()
+    for key, value in (("filename", src), ("destination_path", FX_DIR), ("destination_name", SMOKE_TEXTURE),
+                       ("automated", True), ("replace_existing", True), ("save", True)):
+        task.set_editor_property(key, value)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    tex = unreal.EditorAssetLibrary.load_asset(path)
+    if tex is None:
+        error("smoke atlas import failed: {}".format(src))
+        return None
+    S = AWM.S
+    S.set_prop(tex, "compression_settings", S.enum_value(unreal.TextureCompressionSettings, "TC_BC7"))
+    S.set_prop(tex, "srgb", False)
+    S.set_prop(tex, "never_stream", True, required=False)     # it appears within a frame, a low mip would show as a blob
+    unreal.EditorAssetLibrary.save_loaded_asset(tex, only_if_is_dirty=False)
+    return tex
+
+
+def build_smoke_card_master(ctx, mat, w):
+    S = AWM.S
+    AWM.configure_world(mat, blend="translucent", shading="unlit", two_sided=True, nanite=False)
+    atlas = import_smoke_atlas()
+    if atlas is None:
+        raise RuntimeError("no smoke atlas")
+    data, roll = w.cd(4, 0.35), w.cd(5, 0.0)
+
+    def cell(step):
+        uv = w.custom("SmokeCell{}".format(step), SMOKE_UV_HLSL,
+                      [("UV", w.uv(0)), ("Data", data), ("Next", w.const(float(step)))], 2, col=5)
+        node = w.g.expr(unreal.MaterialExpressionTextureSampleParameter2D, *w.pos(4))
+        node.set_editor_property("parameter_name", "PuffAtlas")
+        node.set_editor_property("texture", atlas)
+        S.set_prop(node, "sampler_type", S.enum_value(unreal.MaterialSamplerType, "SAMPLERTYPE_LINEAR_COLOR"))
+        w.link_any(uv, node, ("UVs", "Coordinates"))
+        return node, "RGBA"
+    m = w.custom("SmokeLit", SMOKE_HLSL,
+                 [("A", cell(0)), ("B", cell(1)), ("Data", data), ("Roll", roll),
+                  ("KeyView", w.vector("KeyView", (0.0, 1.0, 0.0))),            # light in view axes: right, up, towards the lens
+                  ("KeyColor", w.vector("KeyColor", (0.5, 0.5, 0.5))),
+                  ("AmbientColor", w.vector("AmbientColor", (0.2, 0.2, 0.22))),
+                  ("I0", w.cd(0, 1.0)), ("I1", w.cd(1, 1.0)), ("I2", w.cd(2, 1.0))], 4, col=2)
+    w.out(w.custom("SmokeRGB", "return M.rgb;", [("M", m)], 3, col=1), "MP_EMISSIVE_COLOR")
+    fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(3))
+    S.set_prop(fade, "opacity_default", 1.0, required=False)
+    S.set_prop(fade, "fade_distance_default", 45.0, required=False)
+    depth = w.g.expr(unreal.MaterialExpressionPixelDepth, *w.pos(3))
+    w.out(w.custom("SmokeAlpha", SMOKE_ALPHA_HLSL,
+                   [("M", m), ("I3", w.cd(3, 1.0)), ("Opacity", w.scalar("Opacity", 1.0)), ("DF", fade), ("Depth", depth),
+                    ("NearFade", w.scalar("NearFade", 420.0))], 1, col=1), "MP_OPACITY")
 
 
 def build_ground_master(ctx, mat, w):
@@ -311,8 +417,8 @@ def build_ground_master(ctx, mat, w):
                     [("M", m), ("Op", op), ("WP", w.wp()), ("Wet", w.mpc("Wetness")),
                      ("GlowColor", w.vector("GlowColor", (0.0, 0.9, 1.0))), ("GlowStrength", glow_s),
                      ("RimGain", w.scalar("RimGain", 0.6)), ("TailColor", w.vector("TailColor", (1.0, 0.03, 0.02))),
-                     ("TailStrength", tail_s), ("WashGain", w.scalar("WashGain", 0.10)),
-                     ("StreakGain", w.scalar("StreakGain", 0.42))], 3, col=1)
+                     ("TailStrength", tail_s), ("WashGain", w.scalar("WashGain", 0.07)),
+                     ("StreakGain", w.scalar("StreakGain", 0.34))], 3, col=1)
     base = w.custom("GroundBase", "return float3(0.003, 0.003, 0.004) + 0.0 * M.x;", [("M", m)], 3, col=1)
     w.out(base, "MP_BASE_COLOR")
     w.out(w.scalar("ShadowRoughness", 1.0), "MP_ROUGHNESS")   # no mirror under the car: the road's wet film ends at the shadow
@@ -454,7 +560,8 @@ def main():
     except Exception:  # noqa: BLE001
         ctx.mpc = None
     # Car FX masters need no imported group.
-    for name, builder in ((JET_MASTER, build_jet_master), (GROUND_MASTER, build_ground_master)):
+    for name, builder in ((JET_MASTER, build_jet_master), (GROUND_MASTER, build_ground_master),
+                          (SMOKE_MASTER, build_smoke_card_master)):
         if not awm.build_master(ctx, name, builder):
             error("{} did not build cleanly".format(name))
     groups = [g for g in (VFX_GROUP, UI_GROUP) if ctx.imported.has_group(g)]

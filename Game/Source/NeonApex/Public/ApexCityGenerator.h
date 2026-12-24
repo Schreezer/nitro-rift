@@ -316,6 +316,7 @@ private:
 	/** LED screens in the blank sign panels modelled into the city buildings and roof sign frames. */
 	void FillSignFrame(const FPick& P, const FTransform& X);
 	void PlaceRoofDressing(const FPick& P, const FTransform& X, const FVector2D& ToRoad, float RoadDist);
+	void BuildExpressway();
 	void BuildCables();
 	/** One imported pole-and-span crossing near a main-road sample (slides up to 10 m). True = a span was hung. */
 	bool BuildSpanAcross(int32 SampleIndex, int32& Count);
@@ -336,6 +337,8 @@ private:
 	void BuildBackdrop();
 
 	// ------------------------------------------------------------------ canyon profile (ApexCityProfiles.cpp)
+	/** The start straight as a desert town (outpost kit + the adobe pieces of SourceArt/CanyonTown). False when the kit is not imported. */
+	bool BuildDesertTown();
 	void BuildSolarSpire(const FVector& Site);
 	void BuildPylons();
 	void BuildPylon(const FVector& Base, const FVector2D& Along, float Height);
@@ -368,10 +371,12 @@ private:
 	UStaticMesh* CylShape = nullptr;
 	UStaticMesh* SphereShape = nullptr;
 	TArray<TStrongObjectPtr<UMaterialInterface>> HeldMats;
+	UMaterialInterface* CableMat = nullptr;   // held by HeldMats
 	UMaterialInterface* Mats[CM_Num] = {};
 
 	// resolved pieces
 	TArray<FPick> PkShopfront, PkSidewalk10, PkSidewalk5, PkCorner, PkPlaza, PkPlazaNeon, PkPalm;
+	TArray<TPair<int32, FVector2D>> ShopSpots;   // variant and place of every shopfront so far
 	TArray<FPick> PkStreetLight, PkTrafficLight, PkHolo, PkBlade, PkBox, PkIcon, PkScript, PkRoofSign, PkRoofProp;
 	TArray<FPick> PkPolice, PkWaterBarrier, PkBillboardSmall, PkBillboardGiant;
 	TArray<FPick> PkElevated25, PkJoint10, PkPillar;
@@ -404,6 +409,8 @@ private:
 	TArray<float> OverpassDistances;   // main-road distances of the overpass crossings
 	TArray<FVector2D> RunReserved;     // arc ranges of the current frontage run kept free of sidewalk props (clusters)
 	TArray<FVector2D> FacadeArcs;      // arc ranges of the current run fronted by facade buildings (they carry their own blades)
+	TArray<FSphere> Crowns;            // street tree crowns: a sign's light inside one is turned down (SoftenLightsInTrees)
+	void SoftenLightsInTrees();
 	TArray<FVector2D> LampSpots;       // frontage street lamps and sidewalk utility poles (2D), so other poles keep off them
 	// overhead stats for the build log
 	int32 StatTrackSpans = 0;

@@ -227,7 +227,7 @@ void AApexScenery::BuildForTrack(const AApexTrack* Track)
 		SphereMesh = ApexAssets::LoadMesh(ApexConst::SphereMesh);
 	}
 
-	Rng.Initialize((int32)(GetTypeHash(Layout->Id) & 0x7fffffff) ^ 0x2F6A);
+	Rng.Initialize((int32)(FCrc::StrCrc32(*Layout->Id.ToString().ToLower()) & 0x7fffffffu) ^ 0x2F6A);   // an FName's own hash changes per run
 	CreateMaterials(Layout->Theme);
 	GatherRoadPoints(Track);
 	if (RoadPoints.Num() == 0)

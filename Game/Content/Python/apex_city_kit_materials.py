@@ -170,9 +170,19 @@ return normalize(lerp(n, float3(0.0, 0.0, 1.0), saturate(K.x * 0.6)));
 KIT_EMIS_HLSL = "return E.rgb * EmissiveColor * EmissiveStrength * I3 * (1.0 + NeonResponse * NeonPulse);"
 KIT_MASK_HLSL = r"""
 float lum = dot(E.rgb, float3(0.3, 0.59, 0.11)) * MaskEGain;
-return lerp(BC.a, saturate(lum), MaskFromEmissive) * Opacity - AlphaClip + 0.5;
+float m = lerp(BC.a, saturate(lum), MaskFromEmissive) * Opacity - AlphaClip + 0.5;
+// Netting and chain-link: once a wire is thinner than a pixel the clip breaks it into crawling dashes. From there on the
+// filtered alpha is the share of the pixel the wires cover: dither that, the temporal upscaler resolves it to a veil.
+if (NetFade > 0.0 && UV.x > NetMin.x && UV.y > NetMin.y)
+{
+	float fp = max(length(ddx(UV)), length(ddy(UV))) * NetTexels;
+	float t = saturate((log2(max(fp, 1.0)) - 0.4) / 1.2) * NetFade;
+	float n = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+	m = lerp(m, BC.a * NetGain > n ? 1.0 : 0.0, t);
+}
+return m;
 """
-KIT_SSS_HLSL = "return lerp(float3(1.0, 1.0, 1.0), BC.rgb, BaseTexAmount) * SubsurfaceColor * SubsurfaceAmount;"
+KIT_SSS_HLSL = "return lerp(float3(1.0, 1.0, 1.0), BC.rgb, BaseTexAmount) * SubsurfaceColor * SubsurfaceAmount * (Net < 0.999 ? 0.0 : 1.0);"
 
 # %PALETTE% is replaced by neon_palette_hlsl(): linear RGB + strength relative to 30.
 KIT_NEON_HLSL = r"""
@@ -251,8 +261,19 @@ if (kind < 0.5)
 }
 else if (kind < 1.5)
 {
-	float n = clamp(floor(TallCount + 0.5), 1.0, 2.0);
+	// Two animated clips, then the poster atlas (4 x 2, SourceArt/HarborShops/build_posters.py): one poster per screen, changing
+	// every 20 s with a short cut to black.
+	float n = clamp(floor(TallCount + 0.5), 1.0, 10.0);
 	float pk = (Var > 0.5) ? fmod(floor(Var + 0.5) - 1.0, n) : ((Pick > -0.5) ? min(Pick, n - 1.0) : floor(h * n));
+	if (pk > 1.5)
+	{
+		float slot = tt / 20.0;
+		float idx = fmod(pk - 2.0 + floor(slot) * 3.0, 8.0);
+		c = Posters.SampleGrad(PostersSampler, (float2(fmod(idx, 4.0), floor(idx / 4.0)) + suv) / float2(4.0, 2.0), du / float2(4.0, 2.0), dv / float2(4.0, 2.0)).rgb
+			* saturate(abs(frac(slot) - 0.5) < 0.49 ? 1.0 : 0.1) * PosterGain;
+	}
+	else
+	{
 	float3 cfg = (pk < 0.5) ? CfgTA : CfgTB;
 	float2 dims = max(cfg.xy, float2(1.0, 1.0));
 	float fr = floor(fmod(tt * cfg.z, dims.x * dims.y));
@@ -261,6 +282,7 @@ else if (kind < 1.5)
 	float2 gy = dv / dims;
 	if (pk < 0.5) { c = TallA.SampleGrad(TallASampler, fuv, gx, gy).rgb; }
 	else { c = TallB.SampleGrad(TallBSampler, fuv, gx, gy).rgb; }
+	}
 }
 else if (kind < 2.5)
 {
@@ -310,6 +332,27 @@ def local_position(w):
         warn("MaterialExpressionLocalPosition missing; ground grime uses a constant height")
         return w.const4((0.0, 0.0, 1.0e6, 0.0), col=7)
     return w.g.expr(cls, *w.pos(7))  # default origin: instance (ISM instances get their own local space)
+
+
+def inst_rnd(w):
+    """0..1 per instance from where the instance stands. PerInstanceRandom changed from one run to the next, and with it the
+    lit windows, the words on the signs and the rooms behind the shop glass: the same street never looked the same twice."""
+    def make():
+        src = getattr(unreal, "MaterialPositionTransformSource", None)
+        cls = getattr(unreal, "MaterialExpressionTransformPosition", None)
+        if src is None or cls is None:
+            warn("no instance-space transform; falling back to PerInstanceRandom")
+            return w.rnd()
+        tp = w.g.expr(cls, *w.pos(7))
+        AWM.S.set_prop(tp, "transform_source_type", AWM.S.enum_value(src, "TRANSFORMPOSSOURCE_INSTANCE"))
+        AWM.S.set_prop(tp, "transform_type", AWM.S.enum_value(src, "TRANSFORMPOSSOURCE_WORLD"))
+        w.link_any(w.g.expr(unreal.MaterialExpressionConstant3Vector, *w.pos(8)), tp, ("", "Input"))
+        return w.custom("InstanceRandom", """
+float3 p = round(P / 4.0);
+p -= 512.0 * floor(p / 512.0);
+return frac(sin(dot(p, float3(12.9898, 78.233, 37.719))) * 4375.8545);
+""", [("P", tp)], 1, col=6)
+    return w._cached("inst_rnd", make)
 
 
 def object_position(w):
@@ -397,6 +440,13 @@ def kit_surface_graph(ctx, mat, w, masked):
                     [("E", e), ("EmissiveColor", w.vector("EmissiveColor", (1.0, 1.0, 1.0))),
                      ("EmissiveStrength", w.scalar("EmissiveStrength", 0.0)), ("I3", w.cd(3)),
                      ("NeonResponse", w.scalar("NeonResponse", 0.0)), ("NeonPulse", w.mpc("NeonPulse"))], 3, col=1)
+    net = None
+    if masked:
+        # The street card atlas keeps the scaffold net and chain-link in its right half, below the leaves. Net under a work
+        # light turned pale green: it gets its own albedo scale, and no light through it.
+        net = w.custom("KitNet", "return (UV.x > NetMin.x && UV.y > NetMin.y) ? NetScale : 1.0;",
+                       [("UV", w.uv(0)), ("NetMin", w.vector("NetMin", (2.0, 2.0, 0.0))), ("NetScale", w.scalar("NetScale", 1.0))], 1, col=2)
+        base = w.custom("KitBaseNet", "return B * M;", [("B", base), ("M", net)], 3, col=1)
     w.out(base, "MP_BASE_COLOR")
     w.out(rough, "MP_ROUGHNESS")
     w.out(metal, "MP_METALLIC")
@@ -405,11 +455,12 @@ def kit_surface_graph(ctx, mat, w, masked):
     w.out(emis, "MP_EMISSIVE_COLOR")
     if masked:
         w.out(w.custom("KitOpacityMask", KIT_MASK_HLSL,
-                       [("BC", bc), ("E", e), ("MaskFromEmissive", w.scalar("MaskFromEmissive", 0.0)),
+                       [("BC", bc), ("UV", uv), ("NetMin", w.vector("NetMin", (2.0, 2.0, 0.0))), ("NetFade", w.scalar("NetFade", 0.0)),
+                        ("NetTexels", w.scalar("NetTexels", 2048.0)), ("NetGain", w.scalar("NetGain", 0.85)), ("E", e), ("MaskFromEmissive", w.scalar("MaskFromEmissive", 0.0)),
                         ("MaskEGain", w.scalar("MaskEGain", 4.0)), ("Opacity", w.scalar("Opacity", 1.0)),
                         ("AlphaClip", w.scalar("AlphaClip", 0.5))], 1, col=1), "MP_OPACITY_MASK")
         w.out(w.custom("KitSubsurface", KIT_SSS_HLSL,
-                       [("BC", bc), ("BaseTexAmount", w.scalar("BaseTexAmount", 1.0)),
+                       [("BC", bc), ("Net", net), ("BaseTexAmount", w.scalar("BaseTexAmount", 1.0)),
                         ("SubsurfaceColor", w.vector("SubsurfaceColor", (0.18, 0.35, 0.08))),
                         ("SubsurfaceAmount", w.scalar("SubsurfaceAmount", 0.0))], 3, col=1), "MP_SUBSURFACE_COLOR")
     else:
@@ -432,7 +483,7 @@ def build_kit_neon(ctx, mat, w):
     inputs = [
         ("Color", w.vector("Color", "#FF2BD6")),
         ("Strength", w.scalar("EmissiveStrength", 30.0)),
-        ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE)), ("Rnd", w.rnd()),
+        ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE)), ("Rnd", inst_rnd(w)),
         ("AutoVary", w.scalar("AutoVary", 1.0)),
         ("PaletteOffset", w.scalar("PaletteOffset", 0.0)),
         ("Nws", w.vnormal()), ("V", cv),
@@ -456,7 +507,7 @@ def kit_screen_graph(ctx, mat, w, additive):
     else:
         AWM.configure_world(mat, shading="unlit")
     black = "/Engine/EngineResources/Black.Black"
-    inputs = [("UV", w.uv(0)), ("P", w.wp()), ("Cam", w.cam()), ("OP", object_position(w)), ("Rnd", w.rnd()),
+    inputs = [("UV", w.uv(0)), ("P", w.wp()), ("Cam", w.cam()), ("OP", object_position(w)), ("Rnd", inst_rnd(w)),
               ("Time", w.time()), ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE))]
     for i, param in enumerate(WIDE_PARAMS):
         name = WIDE_POOL[i]
@@ -468,6 +519,8 @@ def kit_screen_graph(ctx, mat, w, additive):
         inputs.append((param, tex_object(w, param, (name,) + TALL_POOL, black)))
         cols, rows, fps, _k = FLIPBOOKS[name]
         inputs.append(("CfgT" + param[-1], w.vector(param + "Cfg", (float(cols), float(rows), float(fps)))))
+    inputs.append(("Posters", tex_object(w, "Posters", ("T_City_Posters_E", TALL_POOL[0]), black)))
+    inputs.append(("PosterGain", w.scalar("PosterGain", 0.8)))
     inputs.append(("Ticker", tex_object(w, "Ticker", ("T_Screen_Ticker_E",), black)))
     mask_names = ("T_HoloPanel_M", "T_ScreenLED_M") if additive else ("T_ScreenLED_M", "T_HoloPanel_M")
     inputs.append(("Mask", tex_object(w, "Mask", mask_names, "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture")))
@@ -504,7 +557,29 @@ def build_kit_screen_add(ctx, mat, w):
     kit_screen_graph(ctx, mat, w, additive=True)
 
 
+# Overhead cables, wires and guy lines: 1-3 cm tubes that a pixel is wider than from 15 m on. The vertex shader pushes the tube
+# out along its normals until it covers MinPixels on screen (up to MaxWiden times), so the line stays one line in motion.
+CABLE_WPO_HLSL = r"""
+float dist = length(P - Cam);
+float px = dist * 2.0 * View.ViewSizeAndInvSize.z / max(View.ViewToClip[0][0], 0.1);
+float r = min(px * 0.5 * MinPixels, Radius * MaxWiden);
+return normalize(Nws) * max(r - Radius, 0.0);
+"""
+
+
+def build_cable(ctx, mat, w):
+    AWM.configure_world(mat, shading="lit", nanite=False)
+    w.out(w.vector("Color", (0.02, 0.02, 0.024)), "MP_BASE_COLOR")
+    w.out(w.scalar("Roughness", 0.75), "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.2), "MP_SPECULAR")
+    w.out(w.custom("CableWiden", CABLE_WPO_HLSL,
+                   [("P", w.wp()), ("Cam", w.cam()), ("Nws", w.vnormal()),
+                    ("MinPixels", w.scalar("MinPixels", 1.5)), ("Radius", w.scalar("Radius", 1.3)),
+                    ("MaxWiden", w.scalar("MaxWiden", 9.0))], 3, col=1), "MP_WORLD_POSITION_OFFSET")
+
+
 MASTERS = (
+    ("M_Apex_Cable", build_cable),
     ("M_Apex_KitSurface", build_kit_surface),
     ("M_Apex_KitSurfaceMasked", build_kit_surface_masked),
     ("M_Apex_KitNeon", build_kit_neon),
@@ -547,7 +622,7 @@ def register_world_master(ctx, name):
 def ksurf(name, group, bc=None, n=None, orm=None, e=None, color=(1.0, 1.0, 1.0), rough=1.0, metal=0.0,
           metal_scale=1.0, spec=0.5, emis=0.0, emis_color=(1.0, 1.0, 1.0), wet=1.0, streak=0.0, macro=0.0, grime=0.0,
           grime_h=300.0, normal=1.0, uv=1.0, npan=None, nscale=1.0, ao=1.0, neon_resp=0.0, masked=False,
-          clip=0.5, mask_from_e=0.0, sss=0.0, sss_color=(0.18, 0.35, 0.08), opacity=1.0):
+          clip=0.5, mask_from_e=0.0, sss=0.0, sss_color=(0.18, 0.35, 0.08), opacity=1.0, net=None):
     s = {
         "UVScale": uv, "BaseTexAmount": 1.0 if bc else 0.0, "ORMAmount": 1.0 if orm else 0.0,
         "Roughness": rough, "Metallic": metal, "MetallicScale": metal_scale, "AOAmount": ao, "Specular": spec,
@@ -566,6 +641,10 @@ def ksurf(name, group, bc=None, n=None, orm=None, e=None, color=(1.0, 1.0, 1.0),
     if masked:
         s.update({"AlphaClip": clip, "MaskFromEmissive": mask_from_e, "SubsurfaceAmount": sss, "Opacity": opacity})
         v["SubsurfaceColor"] = sss_color
+        if net:
+            v["NetMin"] = (net[0], net[1], 0.0)
+            s["NetScale"] = net[2]
+            s["NetFade"] = 1.0
     else:
         s["NormalStrength"] = normal if n else 0.0
         s["NormalUVScale"] = nscale
@@ -594,7 +673,7 @@ def wneon(name, group, color, strength, etex=None, blink=0.0, duty=0.5, low=0.05
 
 def kscreen(name, group, wide=None, tall=None, kind=-1.0, pick=-1.0, strength=8.0, additive=False, mask=None,
             mask_mode=None, mask_pan=0.0, color=(1.0, 1.0, 1.0), opacity=1.0, flicker=0.0, scan=0.08,
-            scan_speed=0.0, led_pitch=6.0, contrast=1.0, scan_count=None):
+            scan_speed=0.0, led_pitch=6.0, contrast=1.0, scan_count=None, posters=False):
     """wide / tall: lists of flipbook names (up to 4 / 2); configs come from FLIPBOOKS."""
     s = {"Kind": kind, "Pick": pick, "EmissiveStrength": strength, "Opacity": opacity, "FlickerAmount": flicker,
          "ScanAmount": scan, "ScanSpeed": scan_speed, "MaskPanU": mask_pan, "LEDPitch": led_pitch,
@@ -614,7 +693,7 @@ def kscreen(name, group, wide=None, tall=None, kind=-1.0, pick=-1.0, strength=8.
             t[TALL_PARAMS[i]] = tex
             c = FLIPBOOKS[tex]
             v[TALL_PARAMS[i] + "Cfg"] = (float(c[0]), float(c[1]), float(c[2]))
-        s["TallCount"] = float(min(len(tall), 2))
+        s["TallCount"] = 10.0 if posters else float(min(len(tall), 2))
     if mask:
         t["Mask"] = mask
     if mask_mode is not None:
@@ -651,7 +730,7 @@ def mi_specs():
               chase_speed=1.2, flicker=0.0),
         ksurf(n("M_SignLightbox", SIGN), SIGN, bc="T_SignLightbox_BC", e="T_SignLightbox_E", emis=6.0, rough=0.3,
               wet=0.0),
-        kscreen(n("M_Screen", SIGN), SIGN, wide=list(WIDE_POOL), tall=list(TALL_POOL), strength=8.0),
+        kscreen(n("M_Screen", SIGN), SIGN, wide=list(WIDE_POOL), tall=list(TALL_POOL), strength=8.0, posters=True),
         kscreen(n("M_HoloCard", SIGN), SIGN, wide=["T_Screen_Waves_E", "T_Screen_Bassline_E", "T_Screen_Waves_E",
                                                     "T_Screen_GlyphRain_E"],
                 # Additive over lit facades: at 3.0 x 55 % the card washed out. Brighter, with a contrast curve so the
@@ -686,6 +765,12 @@ def mi_specs():
               wet=0.3, masked=True, clip=0.33, sss=0.25, sss_color=(0.6, 0.6, 0.6)),
     ]
 
+    # ---- cables (set by the placement code on the span meshes; the poles keep their trim material)
+    T += [
+        AWM.mi("MI_W_Cable", "M_Apex_Cable", {"Radius": 1.0, "MinPixels": 1.4}, {"Color": (0.012, 0.012, 0.016)}, None, None, None),
+        AWM.mi("MI_W_Canyon_Cable", "M_Apex_Cable", {"Radius": 3.0, "MinPixels": 1.4, "MaxWiden": 5.0}, {"Color": (0.045, 0.04, 0.038)}, None, None, None),
+    ]
+
     # ---- environment/street (4 slots). Glass is opaque: the street clusters are Nanite.
     T += [
         ksurf(n("M_Street_Trim", STREET), STREET, bc="T_Street_Trim_BC", n="T_Street_Trim_N", orm="T_Street_Trim_ORM",
@@ -695,7 +780,8 @@ def mi_specs():
         # Foliage: the sign lights a few metres away turned the crowns white and lime; night trees are dark
         # shapes with a few lit leaves.
         ksurf(n("M_Street_Cards", STREET), STREET, bc="T_Street_Cards_BC", orm="T_Street_Cards_ORM", spec=0.08,
-              color=(0.2, 0.22, 0.22), wet=0.2, masked=True, clip=0.5, sss=0.09, sss_color=AWM.lin("#2E5A14")),
+              color=(0.2, 0.22, 0.22), wet=0.2, masked=True, clip=0.5, sss=0.09, sss_color=AWM.lin("#2E5A14"),
+              net=(0.75, 0.75, 0.3)),
         ksurf(n("M_Street_Glass", STREET), STREET, color=(0.05, 0.07, 0.09), rough=0.04, metal=0.1, spec=1.0, wet=0.0),
     ]
 
@@ -813,6 +899,9 @@ def main():
     for name in WORLD_MASTERS:
         if not register_world_master(ctx, name):
             warn("{} not found (apex_world_materials did not build it); its MIs are skipped".format(name))
+
+    import apex_harbor_look as look_textures
+    look_textures.import_shop_textures(ctx, awm)
 
     for name, builder in MASTERS:
         try:
