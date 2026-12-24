@@ -15,6 +15,13 @@ namespace
 		X = FMath::Clamp(X, 0.f, 1.f);
 		return X * X * (3.f - 2.f * X);
 	}
+
+	// Sparks: what an exposure of 1/90 s draws, held to a hair on the 1040-line picture so none turns into a surfboard at the lens.
+	constexpr float GExposure = 0.011f;
+	constexpr float GStreakMinLines = 2.5f;      // the card's soft profile shows about half of this: thinner breaks up into dots
+	constexpr float GStreakMaxLines = 3.8f;
+	constexpr float GStreakMaxLength = 62.f;
+	constexpr float GFlashMaxLines = 95.f;
 }
 
 bool UApexParticlePool::Init(AActor* Owner, UStaticMesh* Mesh, UMaterialInterface* Material, int32 Capacity, bool bMaterialReadsCustomData, FName DebugName, int32 NumCustomFloats)
@@ -173,6 +180,10 @@ int32 UApexParticlePool::Spawn(const FApexParticleSpawn& S)
 	P.GravityZ = S.GravityZ;
 	P.Drag = S.Drag;
 	P.GroundZ = S.GroundZ;
+	P.GroundSlope = S.GroundSlope;
+	P.Anchor = FVector2D(S.Location.X, S.Location.Y);
+	P.Angle = 0.f;
+	P.bResting = false;
 	P.Bounce = S.Bounce;
 	P.RollRad = S.RollRad;
 	P.Variant = S.Variant;
@@ -223,15 +234,39 @@ void UApexParticlePool::Tick(float DeltaTime, const FVector& ParkLocation)
 			P.Vel *= 1.f / (1.f + P.Drag * Dt);
 		}
 		P.Pos += P.Vel * Dt;
-		if (P.Pos.Z < P.GroundZ)
+		const bool bPanel = bModelledDebris && P.Align == EApexParticleAlign::Tumble;
+		const float Ground = P.GroundZ + (float)(P.GroundSlope.X * (P.Pos.X - P.Anchor.X) + P.GroundSlope.Y * (P.Pos.Y - P.Anchor.Y))
+			+ (bPanel ? P.Size0 * (P.bResting ? 0.04f : 0.14f) : 0.f);
+		P.Angle += P.SpinRad * Dt;
+		if (P.Pos.Z < Ground)
 		{
-			P.Pos.Z = P.GroundZ;
+			P.Pos.Z = Ground;
 			if (P.Vel.Z < 0.f)
 			{
-				P.Vel.Z = -P.Vel.Z * P.Bounce;
-				P.Vel.X *= 0.7f;
-				P.Vel.Y *= 0.7f;
+				if (bPanel && P.Vel.Z > -140.f)
+				{
+					P.bResting = true;      // too tired to bounce: it slides flat to a stop
+					P.Rot = P.Rot * FQuat(P.SpinAxis, P.Angle);
+					P.Angle = P.SpinRad = 0.f;
+				}
+				P.Vel.Z = P.bResting ? 0.f : -P.Vel.Z * P.Bounce;
+				if (!P.bResting)
+				{
+					const float Keep = P.Align == EApexParticleAlign::Streak ? 0.85f : 0.7f;
+					P.Vel.X *= Keep;
+					P.Vel.Y *= Keep;
+					P.SpinRad *= 0.7f;
+				}
 			}
+		}
+		if (P.bResting)
+		{
+			const float Slow = 1.f / (1.f + 2.6f * Dt);
+			P.Vel.X *= Slow;
+			P.Vel.Y *= Slow;
+			const FVector Up = P.Rot.GetAxisZ();
+			const FQuat Flat = FQuat::FindBetweenNormals(Up, Up.Z >= 0.f ? FVector::UpVector : -FVector::UpVector) * P.Rot;
+			P.Rot = FQuat::Slerp(P.Rot, Flat, FMath::Min(1.f, 14.f * Dt));
 		}
 
 		// --- size / fade over life ---
@@ -272,21 +307,52 @@ void UApexParticlePool::Tick(float DeltaTime, const FVector& ParkLocation)
 			const FVector ToEye = (ViewEye - P.Pos).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 			const float Roll = P.RollRad + P.SpinRad * P.Age;
 			Q = FRotationMatrix::MakeFromZY(ToEye, -ViewUp).ToQuat() * FQuat(FVector::UpVector, Roll);
-			if (CustomFloats >= 6)
+			if (CustomFloats < 6)
+			{
+				L = FMath::Min(L, GFlashMaxLines * (float)FVector::Dist(ViewEye, P.Pos) / ViewLines * 0.01f);
+				Transforms[i] = FTransform(Q, P.Pos, FVector(L, L, 1.f));
+				ISM->SetCustomDataValue(i, 3, P.Color.A * Fade, false);
+				continue;
+			}
 			{
 				ISM->SetCustomDataValue(i, 4, (float)P.Variant + FMath::Min(U, 0.999f), false);
 				ISM->SetCustomDataValue(i, 5, Roll, false);
 			}
 			break;
 		}
+		case EApexParticleAlign::Streak:
+		{
+			const FVector ToEye = ViewEye - P.Pos;
+			const float Dist = FMath::Max((float)ToEye.Size(), 1.f);
+			const FVector E = ToEye / Dist;
+			const FVector Rel = P.Vel - ViewVel;                       // the lens travels too: this is what smears
+			const float Speed = FMath::Max((float)Rel.Size(), 1.f);
+			const FVector Dir = Rel / Speed;
+			const float LineCm = Dist / ViewLines;                     // one picture line at that distance
+			const float Across = Speed * (float)(Dir - E * FVector::DotProduct(Dir, E)).Size();
+			float Length = Speed * GExposure;
+			const float Drawn = Across * GExposure / LineCm;
+			if (Drawn > GStreakMaxLength) { Length *= GStreakMaxLength / Drawn; }
+			const float Wide = FMath::Clamp(P.Size0, GStreakMinLines * LineCm, GStreakMaxLines * LineCm);
+			// Moving along with us, or away down the lens, it is still a thin streak on the picture and not a drop. (Water and glass: a short dash.)
+			const bool bFire = P.Color.B < 1.5f || P.Color.B > 1.6f;
+			Length = FMath::Max(Length, Wide * (bFire ? 9.f : 4.f) / FMath::Max(Across / Speed, 0.3f));
+			const FVector Side = FVector::CrossProduct(E, Dir).GetSafeNormal(UE_SMALL_NUMBER, ViewUp);
+			Q = FRotationMatrix::MakeFromXY(Dir, Side).ToQuat();
+			Transforms[i] = FTransform(Q, P.Pos - Dir * (Length * 0.44f), FVector(Length * 0.01f, Wide * 0.01f, 1.f));
+			ISM->SetCustomDataValue(i, 0, P.Color.R * (1.f - 0.8f * U), false);
+			// Far sparks are thinner than a line: dimmer instead. Right at the lens they go out.
+			ISM->SetCustomDataValue(i, 3, P.Color.A * Fade * FMath::Clamp(P.Size0 / Wide, 0.3f, 1.f) * FMath::Clamp((Dist - 70.f) / 160.f, 0.f, 1.f), false);
+			continue;
+		}
 		case EApexParticleAlign::Tumble:
 		default:
-			Q = P.SpinRad != 0.f ? P.Rot * FQuat(P.SpinAxis, P.SpinRad * P.Age) : P.Rot;
+			Q = P.Angle != 0.f ? P.Rot * FQuat(P.SpinAxis, P.Angle) : P.Rot;
 			break;
 		}
 
 		// Tumbling pieces are torn sheet metal, not dice: flat, and each a little different.
-		const bool bShard = P.Align == EApexParticleAlign::Tumble && P.Bounce > 0.f;
+		const bool bShard = !bModelledDebris && P.Align == EApexParticleAlign::Tumble && P.Bounce > 0.f;
 		Transforms[i] = FTransform(Q, P.Pos, bShard ? FVector(L, W * (0.45f + 0.35f * FMath::Frac(P.Aspect * 7.3f)), W * 0.1f) : FVector(L, W, W));
 
 		if (bOpacityFromCustomData)

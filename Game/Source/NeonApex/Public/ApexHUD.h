@@ -16,13 +16,15 @@ class AApexRaceGameMode;
 class AApexRaceGameState;
 class SApexPauseMenu;
 class SApexResultsScreen;
+class SApexMenuRoot;
+class SApexLoadingCover;
 class SWidget;
 struct FApexHudTextList;
 class UTexture2D;
 struct FApexResultRow;
 
-/** One event callout. Major ones are a kit banner (or the blank ribbon with Text) in the upper-centre stack with
- *  a score line (Sub) under it; minor ones (overtake, boost, slipstream, shortcut) are small chips on the right. */
+/** One event callout. Major ones (takedown, stunts, drift, nitro) are shown one at a time on one line under the progress
+ *  strip, over the sky, and wait their turn; minor ones (overtake, boost, slipstream, shortcut) are small chips on the right. */
 struct FApexHudPopup
 {
 	FText Text;
@@ -31,10 +33,10 @@ struct FApexHudPopup
 	float Scale = 1.f;
 	float Age = 0.f;
 	float Life = 1.9f;
-	float Y = 0.f;          // design units (1080-high space), eased toward its slot
+	float Y = 0.f;          // chips: design units (1080-high space), eased toward its slot
 	float Punch = 0.f;      // re-trigger punch (combo update), decays
-	int32 Banner = -1;      // kit texture id (EHudTex) or -1 for the ribbon + Text
-	bool bMinor = false;
+	int32 Priority = 0;     // when the queue is full the least important one waiting is dropped
+	double QueuedAt = 0.0;  // a callout that waited too long is not shown: it would no longer be about what you see
 	EApexScoreEvent Tag = EApexScoreEvent::None;
 };
 
@@ -66,6 +68,7 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void PostRender() override;
 	virtual void DrawHUD() override;
 
 	// --- Contract API ---
@@ -73,7 +76,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|HUD") void TogglePause();
 	/** Shows the results screen (idempotent). Called by the race game mode ~8 s after the player finishes. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|HUD") void ShowResults();
-	/** Pushes a popup onto the centre-right event stack. */
+	/** Queues a callout. */
 	UFUNCTION(BlueprintCallable, Category = "Apex|HUD") void PushPopup(const FText& Text, FLinearColor Color, float Scale = 1.f);
 
 	bool IsPauseMenuOpen() const { return bPauseOpen; }
@@ -107,8 +110,10 @@ private:
 	void UnbindAll();
 	void OnGameplayEvent(EApexScoreEvent Event, float Value, bool bFromRace);
 	void PushTaggedPopup(const FText& Text, const FLinearColor& Color, float Scale, EApexScoreEvent Tag);
-	/** Major callout: kit banner (Banner >= 0) or ribbon + Text, with a score line under it. */
-	void PushCallout(int32 Banner, const FText& Text, const FText& Sub, const FLinearColor& Color, float Scale, EApexScoreEvent Tag);
+	/** Major callout: a word and what it was worth. */
+	void PushCallout(const FText& Text, const FText& Sub, const FLinearColor& Color, int32 Priority, EApexScoreEvent Tag);
+	/** The one look of every callout and banner: a leaning night-glass plate with an accent edge. Open 0..1 = unrolled. */
+	void DrawPlate(const FText& Text, const FText& Sub, const FLinearColor& Color, float CenterY, float Open, float Alpha, float Flash, bool bBig);
 	void LoadKit();
 	void ShowBanner(const FText& Text, const FText& Sub, const FLinearColor& Color, float Life);
 
@@ -160,7 +165,6 @@ private:
 	{
 		TexPos1, TexPos2, TexPos3, TexPos4, TexPos5, TexPos6, TexPos7, TexPos8, TexPosBlank,
 		TexLapFrame,
-		TexPopNearMiss, TexPopTakedown, TexPopDrift, TexPopPerfect, TexPopAirtime, TexPopBarrel, TexPopRibbon,
 		TexCount3, TexCount2, TexCount1, TexCountGo,
 		TexNum
 	};
@@ -190,6 +194,16 @@ private:
 	void RefreshResults();
 	void OnRestartPressed();
 	void OnGaragePressed();
+	void OnNextRacePressed();
+	void OpenSettings();
+	void CloseSettings();
+
+	/** Leaving goes through a cover: the next map's loading time shows it instead of a frozen race. */
+	enum class ELeave : uint8 { None, Restart, Garage, NextRace };
+	void BeginLeave(ELeave Where);
+	void TickCover();
+	void ShowCover(bool bAnimateIn, bool bTrack, const FText& Kicker, const FText& Title);
+	FText GetPauseInfo() const;
 
 	// --- Bindings ---
 	TWeakObjectPtr<AApexVehicle> BoundVehicle;
@@ -222,6 +236,7 @@ private:
 
 	// --- Minimap ---
 	TArray<FVector2D> MapPoints;      // world XY along the main spline
+	float SavedBestLap = 0.f;         // best lap in the save, read with the map
 	TArray<FVector2D> MapScratch;     // per-frame transformed points (reused)
 	bool bMapBuilt = false;
 	double NextMapAttempt = 0.0;
@@ -247,11 +262,11 @@ private:
 	float BehindGap = 0.f;
 	int32 BehindPos = 0;
 
-	// --- Popups (fixed ring, newest first; no allocation when events fire) ---
+	// --- Popups (fixed arrays; no allocation when events fire) ---
 	static constexpr int32 MaxPopups = 4;
-	FApexHudPopup Popups[MaxPopups];
+	FApexHudPopup Popups[MaxPopups];   // [0] is on screen, the rest wait in order
 	int32 NumPopups = 0;
-	static constexpr int32 MaxMinor = 4;
+	static constexpr int32 MaxMinor = 2;
 	FApexHudPopup Minor[MaxMinor];
 	int32 NumMinor = 0;
 	EApexScoreEvent LastEvent = EApexScoreEvent::None;
@@ -326,6 +341,13 @@ private:
 	// --- Overlays ---
 	TSharedPtr<SApexPauseMenu> PauseMenu;
 	TSharedPtr<SApexResultsScreen> ResultsScreen;
+	TSharedPtr<SApexMenuRoot> SettingsScreen;   // over the pause menu
+	TSharedPtr<SApexLoadingCover> Cover;
+	bool bCovered = false;
+	int32 CoverFrames = 0;
+	double CoverSince = 0.0;                    // real seconds
+	ELeave Leaving = ELeave::None;
+	bool bWasActive = false;
 	bool bPauseOpen = false;
 	bool bResultsOpen = false;
 	bool bLeaving = false;

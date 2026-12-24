@@ -1,8 +1,8 @@
 // NEON APEX — Slate menus built in C++ (system 5: UI).
 //
 //  SApexMenuRoot      : the front-end stack, Title -> Main -> Garage -> TrackSelect -> Settings.
-//  SApexPauseMenu     : in-race pause overlay (Resume / Restart / Quit).
-//  SApexResultsScreen : post-race standings, stats and credits (Restart / Garage).
+//  SApexPauseMenu     : in-race pause overlay (Resume / Restart / Settings / Quit).
+//  SApexResultsScreen : post-race standings, stats and credits (Race again / Garage / Next race).
 //
 // Every screen works with keyboard (arrows/WASD, Enter, Esc), gamepad (D-pad / left stick, A, B, Start)
 // and mouse (hover selects, click activates). The root widget keeps keyboard focus and routes input to
@@ -21,6 +21,10 @@ class SWidgetSwitcher;
 class STextBlock;
 class SVerticalBox;
 class SApexMenuScreen;
+class SApexHintBar;
+class SApexLoadingCover;
+class SApexTrackPicture;
+class SBox;
 
 enum class EApexMenuScreen : uint8
 {
@@ -58,7 +62,14 @@ namespace ApexMenu
 	/** Test hook (-ApexFlowTest): sends a key press or release through Slate as if user 0 had pressed it, so it takes
 	 *  the same route as a real keyboard / gamepad (focused widget, or the game viewport and Enhanced Input). */
 	NEONAPEX_API void InjectKey(const FKey& Key, bool bDown);
+	/** Call when a screen comes up: the pointer selects nothing until it moves. False: the next hover counts whatever it did. */
+	void PointerRests(bool bRests = true);
+	bool PointerMoved();
+	/** What the player uses right now, for the key hints. */
+	void NotePad(bool bPad);
 	NEONAPEX_API const TCHAR* ScreenName(EApexMenuScreen Screen);
+	/** Front-end screen that is up now (Count outside the menu map), for test scripts. */
+	NEONAPEX_API EApexMenuScreen ActiveScreen();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -77,6 +88,9 @@ public:
 		SLATE_EVENT(FOnApexGaragePreview, OnGaragePreview)
 		SLATE_EVENT(FOnApexMenuScreenChanged, OnScreenChanged)
 		SLATE_EVENT(FSimpleDelegate, OnQuitGame)
+		/** Bound: the root shows only its initial screen over something else (settings over a paused race) and calls
+		 *  this when the player leaves it. */
+		SLATE_EVENT(FSimpleDelegate, OnClose)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -92,7 +106,9 @@ public:
 	// Navigation between screens
 	void GoTo(EApexMenuScreen Screen);
 	void GoBack();
-	/** Fades the menu out behind a loading card for the selected track, then saves the race setup and loads the race. */
+	/** Another track was picked on the track screen: its pictures fill the background. */
+	void ShowTrackPicture(FName TrackId);
+	/** Fades the menu out behind the loading cover of the selected track, then saves the race setup and loads the race. */
 	void BeginRaceLaunch();
 	bool IsLaunching() const { return LaunchT >= 0.f; }
 	EApexMenuScreen GetScreen() const { return Current; }
@@ -117,14 +133,25 @@ public:
 
 private:
 	bool RouteNav(EApexNav Nav);
-	FText GetHintText() const;
+	void RefreshHints();
+	/** Stops drawing the 3D view while a picture covers all of it. */
+	void SetWorldHidden(bool bHidden);
 
 	TWeakObjectPtr<UApexGameInstance> GameInstance;
 	TWeakObjectPtr<UObject> WorldContext;
 	FOnApexGaragePreview OnGaragePreview;
 	FOnApexMenuScreenChanged OnScreenChanged;
 	FSimpleDelegate OnQuitGame;
+	FSimpleDelegate OnClose;
+	bool bOverlay = false;
+	bool bWorldHidden = false;
 
+	TSharedPtr<SApexTrackPicture> TrackPicture;
+	float TrackPictureT = 0.f;
+	TSharedPtr<SApexHintBar> HintBar;
+	TSharedPtr<SBox> CoverSlot;
+	TSharedPtr<SApexLoadingCover> Cover;
+	int32 OpenFrames = 0;           // frames since the menu map opened, under its first cover
 	TSharedPtr<SWidgetSwitcher> Switcher;
 	TArray<TSharedPtr<SApexMenuScreen>> Screens;
 	EApexMenuScreen Current = EApexMenuScreen::Title;
@@ -136,11 +163,9 @@ private:
 	float TransitionDir = 1.f;
 	float FocusCheckTimer = 0.f;
 
-	/** Race launch curtain: -1 idle, else seconds since BeginRaceLaunch. */
+	/** Race launch: -1 idle, else seconds since BeginRaceLaunch. */
 	float LaunchT = -1.f;
 	bool bLaunchFired = false;
-	FText LaunchTrackText;
-	FLinearColor LaunchColor = FLinearColor::White;
 
 	// Credits chip: the number rolls to the new balance and flashes; a delta tag shows what changed.
 	int32 CachedCredits = -1;
@@ -162,12 +187,16 @@ public:
 		SLATE_ARGUMENT(TWeakObjectPtr<UObject>, WorldContext)
 		SLATE_EVENT(FSimpleDelegate, OnResume)
 		SLATE_EVENT(FSimpleDelegate, OnRestart)
+		SLATE_EVENT(FSimpleDelegate, OnSettings)
 		SLATE_EVENT(FSimpleDelegate, OnQuit)
 	SLATE_END_ARGS()
 
+	static constexpr int32 NumItems = 4;
+	static constexpr int32 ItemSettings = 2;
+
 	void Construct(const FArguments& InArgs);
-	/** Selection back to RESUME and entrance animation restarted (call each time it is shown). */
-	void ResetForShow();
+	/** Entrance animation restarted (call each time it is shown). InInfo: where the race stands ("NEON HARBOR  ·  LAP 2/3"). */
+	void ResetForShow(const FText& InInfo, int32 InSelected = 0);
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
@@ -185,11 +214,13 @@ private:
 	FSimpleDelegate OnResume;
 	FSimpleDelegate OnRestart;
 	FSimpleDelegate OnQuit;
+	FSimpleDelegate OnSettings;
+	FText Info;
 	int32 Selected = 0;
 	double Time = 0.0;
 	float Appear = 0.f;
 	float FocusCheckTimer = 0.f;
-	float ItemOffset[3] = { 0.f, 0.f, 0.f };
+	float ItemOffset[NumItems] = {};
 	TSharedPtr<SWidget> Panel;
 };
 
@@ -223,6 +254,7 @@ public:
 		SLATE_ARGUMENT(TArray<FApexResultRow>, Rows)
 		SLATE_EVENT(FSimpleDelegate, OnRestart)
 		SLATE_EVENT(FSimpleDelegate, OnGarage)
+		SLATE_EVENT(FSimpleDelegate, OnNextRace)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
@@ -249,6 +281,7 @@ private:
 	TWeakObjectPtr<UObject> WorldContext;
 	FSimpleDelegate OnRestart;
 	FSimpleDelegate OnGarage;
+	FSimpleDelegate OnNextRace;
 	FApexRaceResult Result;
 	int32 TotalCredits = 0;
 	FText TrackName;

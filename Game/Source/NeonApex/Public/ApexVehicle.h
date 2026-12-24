@@ -91,6 +91,13 @@ struct FApexRecentVictim
 	float Time = -100.f;
 };
 
+/** What went wrong and right since the last reset of the counters: test runs and tuning. */
+struct FApexDriveStats
+{
+	int32 Wrecks = 0, Resets = 0, Rightings = 0, WallHits = 0, HardWallHits = 0, Snags = 0, NearMisses = 0, Takedowns = 0, Drifts = 0;
+	float DriftTime = 0.f, NitroTime = 0.f, DownTime = 0.f, OffTime = 0.f, NitroGained = 0.f, DraftTime = 0.f, WallSpeedLost = 0.f;
+};
+
 UCLASS()
 class NEONAPEX_API AApexVehicle : public APawn
 {
@@ -125,6 +132,14 @@ public:
 	void ApplyBoostPad(float ExtraSpeedKmh, float Seconds);
 	void AddAirSpin(const FVector& AngularVelDeg);     // world-space deg/s added to the body
 	void SetInputEnabled(bool b);                      // false during countdown/finish (AI uses too)
+	bool IsInputEnabled() const { return bInputEnabled; }
+	/** Velocity this frame before the physics step: what a hit callback should judge by (GetVelocity is already the bounce). */
+	FVector GetVelocityBeforeHit() const { return PreHitVelocity; }
+	/** A rival swinging its door at somebody on purpose: only then can a side hit wreck the player. */
+	void SetSlamming(bool b) { bSlamming = b; }
+	/** On its roof or side, being turned back on to its wheels, or off the road. */
+	bool IsInTrouble() const { return bWrecked || bRighting || DownTime > 0.1f || OffTrackTimer > 0.f; }
+	FApexDriveStats Stats;
 	void SetGhosted(bool b);
 
 	/** Cycle chase near -> chase far -> hood. */
@@ -325,6 +340,12 @@ private:
 	void UpdateProximity(const FApexDriveFrame& F);
 	void RefreshProximityList(const FApexDriveFrame& F);
 	void UpdateAutoRespawn(const FApexDriveFrame& F);
+	/** Roof or side on the ground: a hop and a roll back on to the wheels, at whatever speed the car is sliding. */
+	void UpdateRighting(const FApexDriveFrame& F);
+	/** Back on the road now, rolling, facing forward. */
+	void Recover(const TCHAR* Why);
+	/** Seconds until the tyres reach the ground under the car on its current path. */
+	float TimeToGround(const FApexDriveFrame& F) const;
 	void UpdateWreck(const FApexDriveFrame& F);
 	void UpdateGhost(const FApexDriveFrame& F);
 	void UpdateVisuals(const FApexDriveFrame& F);
@@ -334,8 +355,10 @@ private:
 	void SettleOnGround();
 	void UpdateSteering(const FApexDriveFrame& F);
 	void UpdateCamera(const FApexDriveFrame& F);
-	/** Cars between the lens and the player's car: 0..1 = how far to look over them. Cars the lens is inside are hidden. */
+	/** Cars between the lens and the player's car: 0..1 = how far to look over them. */
 	float LookOverTraffic(const FApexDriveFrame& F, const FVector& Lens);
+	/** Leaves out of the picture every car that covers ours or that the lens is inside. */
+	void HideLensBlockers(const FVector& Lens);
 	void ShowHiddenCars();
 	void UpdateWreckCamera(const FApexDriveFrame& F);
 	void UpdateEngineRPM(const FApexDriveFrame& F);
@@ -534,7 +557,17 @@ private:
 	float GhostFlashTimer = 0.f;
 	bool bGhostFlashVisible = true;
 	float RespawnCooldown = 0.f;
-	float UpsideDownTimer = 0.f, StuckTimer = 0.f, OffTrackTimer = 0.f;
+	float StuckTimer = 0.f, OffTrackTimer = 0.f;
+	FVector StuckAnchor = FVector::ZeroVector;
+	float DownTime = 0.f;           // s on the roof or side, touching the ground
+	float TroubleTime = 0.f;        // s since the wheels were last on the ground properly, while down or righting
+	bool bRighting = false;
+	float RightingTime = 0.f;
+	bool bOffTrackNow = false;
+	bool bSlamming = false;
+	float AirGuideTimer = 0.f;      // flights that would miss the road are bent back towards it
+	FVector AirGuide = FVector::ZeroVector;
+	float LastGoodSpeed = 0.f;      // cm/s at the last good position
 	float OffTrackCheckTimer = 0.f;
 	float LastGoodTimer = 0.f;
 	bool bHasLastGood = false;
@@ -546,7 +579,9 @@ private:
 	// collisions
 	FVector PreHitVelocity = FVector::ZeroVector;     // cached in Tick before physics runs
 	FVector PreHitAngularVelocity = FVector::ZeroVector;
-	float LastWallDeflectTime = -100.f;
+	float LastWallTouchTime = -100.f;
+	float WallAssist = 0.f;                           // s left of turning the nose along the wall just touched
+	FVector WallN = FVector::RightVector;             // that wall's normal, towards the road
 	float LastTakedownTime = -100.f;
 	int32 TakedownCombo = 0;
 	FApexRecentVictim RecentVictims[8];
@@ -572,7 +607,8 @@ private:
 	float CameraArmFrac = 1.f;       // < 1 while a wall is behind the car: in fast, out slowly
 	float CameraRaise = 0.f;         // 0..1 looking over a car that is between the lens and ours
 	FVector WreckCamDir = FVector::ForwardVector;
-	TArray<TWeakObjectPtr<AActor>> CarsHiddenFromLens;
+	struct FLensHidden { TWeakObjectPtr<AActor> Actor; float ShowAt = 0.f; };
+	TArray<FLensHidden, TInlineAllocator<8>> CarsHiddenFromLens;
 	float DebugCamYaw = 0.f;        // -ApexCamYaw=<deg> / -ApexCamOrbit=<deg/s>: chase camera swung around the car (test shots)
 
 	// visuals

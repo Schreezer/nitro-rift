@@ -247,6 +247,24 @@ private:
 	/** PrevSample / NextSample: sample index of the frame just outside this chunk on the same continuous road
 	 *  (INDEX_NONE where the road really ends). Walls that continue across the chunk seam get no end cap. */
 	void BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId, int32 PrevSample, int32 NextSample);
+	/** What one 4 m cast of a barrier carries. Decided from its place on the lap alone, so the wall, its lamps and the light
+	 *  the wet road reflects always agree. */
+	struct FBarrierCast
+	{
+		int32 Variant = 0;      // one of four casts in T_Barrier_*
+		int32 Name = 0;         // cell of T_Barrier_Paint, 0 = bare
+		float Shade = 0.5f;     // 0..1
+		float Rubber = 0.f;     // 0..1 tyre marks
+		bool bLamp = false;     // wall washer under a hood
+		bool bTopTube = false;  // light tube along the coping
+		bool bLowTube = false;  // light tube at bumper height
+		bool bReflector = false;
+	};
+	FBarrierCast BarrierCastAt(int32 RoadIndex, int32 Cast, int32 Side) const;
+	/** Length of one cast on a road (two samples, about 4 m). */
+	float BarrierCastCm(int32 RoadIndex) const { return 2.f * Roads[RoadIndex].Spacing; }
+	void BuildBarrierLamps();
+	void BuildStartLine();
 	void BuildTunnels();
 	void BuildRamps();
 	void BuildRampMesh(const FApexTrackFeature& F);
@@ -305,7 +323,10 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ShortcutRoadMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> UndersideMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WallMID;
+	UPROPERTY() TObjectPtr<UMaterialInterface> BarrierMat;             // cast concrete with joints, wear, names (null: plain WallMID)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RampMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RampEdgeMID;      // night: light strip, day: orange paint
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ReflectorMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowPrimaryMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WallGlowMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowSecondaryMID;
@@ -318,6 +339,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StripLowMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ChevronMID;
 	UPROPERTY(Transient) TArray<TObjectPtr<UTexture2D>> StreetTextures;
+	TArray<FTransform> LampHoods, LampLenses;   // collected while the walls are built
 	TArray<TWeakObjectPtr<AActor>> RoadCars;
 	float NextCarScan = 0.f;
 	int32 LastCarSlots = 0;

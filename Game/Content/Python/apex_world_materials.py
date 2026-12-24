@@ -403,6 +403,32 @@ class Ctx(object):
         self.created_mis = set()
 
 
+def inst_rnd(w):
+    """0..1 per instance from where the instance stands. PerInstanceRandom changed from one run to the next, and with it the
+    lit windows, the words on the signs and the rooms behind the shop glass: the same street never looked the same twice."""
+    def make():
+        src = getattr(unreal, "MaterialPositionTransformSource", None)
+        cls = getattr(unreal, "MaterialExpressionTransformPosition", None)
+        if src is None or cls is None:
+            warn("no instance-space transform; falling back to PerInstanceRandom")
+            return w.rnd()
+        tp = w.g.expr(cls, *w.pos(7))
+        S.set_prop(tp, "transform_source_type", S.enum_value(src, "TRANSFORMPOSSOURCE_INSTANCE"))
+        S.set_prop(tp, "transform_type", S.enum_value(src, "TRANSFORMPOSSOURCE_WORLD"))
+        w.link_any(w.g.expr(unreal.MaterialExpressionConstant3Vector, *w.pos(8)), tp, ("", "Input"))
+        return w.custom("InstanceRandom", """
+float3 p = round(P / 4.0);
+p -= 512.0 * floor(p / 512.0);
+return frac(sin(dot(p, float3(12.9898, 78.233, 37.719))) * 4375.8545);
+""", [("P", tp)], 1, col=6)
+    return w._cached("inst_rnd", make)
+
+
+def local_position(w):
+    """Position in the instance's own space."""
+    return w._cached("local_position", lambda: w.g.expr(unreal.MaterialExpressionLocalPosition, *w.pos(7)))
+
+
 def configure_world(mat, blend="opaque", shading="lit", two_sided=False, nanite=False):
     """apex_setup.configure() plus the blend modes and usage flags the world needs."""
     base_blend = "translucent" if blend in ("translucent", "additive") else "opaque"
@@ -899,15 +925,32 @@ return e * blink * pulse * fl * (1.0 + NeonResponse * NeonPulse);
 # --- M_Apex_ScreenAnim ------------------------------------------------------------------------------------
 SCREEN_UV_HLSL = "return UV + float2(frac(Time * PanU), 0.0);"
 SCREEN_HLSL = r"""
+// Up to three ads, each held for Period seconds, then wiped off by the next one: the wall is never dark in between.
 float n = clamp(floor(NumTex + 0.5), 1.0, 3.0);
 float per = max(Period, 0.1);
-float cyc = Time / per + Phase * n;
+float cyc = Time / per + (Phase + Rnd) * n;
 float idx = fmod(floor(cyc), n);
+float nxt = fmod(idx + 1.0, n);
 float f = frac(cyc);
-float3 c = (idx < 0.5) ? A.rgb : ((idx < 1.5) ? B.rgb : C.rgb);
-float fade = (n < 1.5) ? 1.0 : smoothstep(0.0, 0.03, f) * smoothstep(1.0, 0.97, f);
+float3 now = (idx < 0.5) ? A.rgb : ((idx < 1.5) ? B.rgb : C.rgb);
+float3 then = (nxt < 0.5) ? A.rgb : ((nxt < 1.5) ? B.rgb : C.rgb);
+float edge = (f - 0.94) / 0.06 * 1.2 - 0.1;            // slanted, 8 % soft
+float wipe = (n < 1.5) ? 0.0 : smoothstep(0.0, 0.08, edge - frac(UV.x) * 0.9 - frac(UV.y) * 0.1);
+float3 c = lerp(now, then, wipe) * (1.0 + 0.8 * wipe * (1.0 - wipe));
 float scan = 1.0 - ScanAmount * (0.5 + 0.5 * sin(UV.y * ScanCount * 6.2831853));
-return c * fade * scan * Strength * float3(I0, I1, I2) * I3;
+return c * scan * Strength * float3(I0, I1, I2) * I3;
+"""
+# The wall behind the picture, as the sun and the sky see it: dark grey LED cabinets 96 cm square with open joints, each hung a
+# hair out of plane. Shared by M_Apex_ScreenAnim and M_Apex_KitScreen.
+SCREEN_CAB_HLSL = r"""
+float2 along = normalize(float2(-Nws.y, Nws.x) + 1e-5);
+float2 p = float2(dot(WP.xy, along), WP.z) / 96.0;
+float2 c = floor(p);
+float2 q = abs(frac(p) - 0.5);
+float fp = max(length(ddx(p)), length(ddy(p)));
+float seam = saturate((max(q.x, q.y) - (0.5 - 0.012 - fp * 0.5)) / max(fp, 0.004)) * saturate(1.0 - fp * 2.5);
+float h = frac(sin(dot(c, float2(12.9898, 78.233))) * 43758.5453);
+return float2(seam, h);
 """
 
 # --- M_Apex_Holo ------------------------------------------------------------------------------------------
@@ -951,7 +994,24 @@ return lerp(c, HazeColor * dot(c, float3(0.3, 0.59, 0.11)) + HazeColor * 0.02, s
 SKYLINE_MASK_HLSL = "return BC.a;"
 
 # --- M_Apex_SkyDome ---------------------------------------------------------------------------------------
-SKY_HLSL = "return T.rgb * Strength * Color;"
+SKY_HLSL = r"""
+// Night over a port. The painted dome (violet, magenta rim) is only the source of structure: its stars and its cloud banks. The
+// colour is laid down here: blue-black overhead, a cool grey-blue shoulder, and the city's own sodium light caught in the haze
+// close to the roofs, stronger over some districts than others.
+float3 d = normalize(-CamVec);
+float z = saturate(d.z);
+float az = atan2(d.y, d.x);
+float district = 0.55 + 0.25 * sin(az * 2.0 + 0.9) + 0.2 * sin(az * 5.0 - 1.3);
+float3 c = lerp(Shoulder, ZenithColor, smoothstep(0.02, 0.5, z));
+c += Sodium * (exp(-z * 11.0) + 0.22 * exp(-z * 3.2)) * district;
+// Cloud banks: where the painting is redder than its own gradient. Lit from below, so warm low down and grey higher up.
+float bank = saturate((T.r - T.b * 0.55 - 0.006) * 16.0) * smoothstep(0.03, 0.12, z);
+c += lerp(Sodium * 1.1, float3(0.010, 0.011, 0.014), smoothstep(0.05, 0.35, z)) * bank * 0.5;
+// The few stars that make it through city haze.
+float l = dot(T.rgb, float3(0.3, 0.59, 0.11));
+c += float3(0.8, 0.88, 1.0) * saturate(l - 0.09) * 0.55 * smoothstep(0.18, 0.6, z);
+return c * Strength * Color;
+"""
 SKY_FALLBACK_HLSL = r"""
 // No sky texture: dark violet zenith, magenta city glow at the horizon, dark sea below.
 float3 d = normalize(-CamVec);
@@ -1014,34 +1074,41 @@ float3 I = v / max(dist, 1.0);
 float3 Nw = normalize(float3(N.xy * 0.6, 1.0));
 float3 R = reflect(I, Nw);
 R.z = max(R.z, 0.004);
-// City on the horizon: a violet haze low down, falling off fast; a deep blue sky above it.
-float3 glow = Horizon * exp(-R.z * 9.0) + Zenith * exp(-R.z * 1.2);
-// Columns of light under the far shore. Each lit tower or quay lamp is one column: fixed in azimuth (the shore is far away),
-// as long as the water is rough, torn sideways by the waves and lit only on the faces that lean the right way. Far water
-// sees the lamp itself, near water only the broken top of the column.
 float2 flat = normalize(I.xy);
 float az = atan2(flat.y, flat.x) * 0.1591549;
-float side = dot(N.xy, float2(-flat.y, flat.x));
-float lean = -dot(N.xy, flat);
 float el = saturate(-I.z);
+// The two long wave trains, not faded with distance: they are what breaks a reflection up.
+float2 sw = (N1.xy * 0.6 + N2.xy) * saturate(1.3 - dist / 90000.0);
+float side = dot(sw, float2(-flat.y, flat.x));
+float lean = -dot(sw, flat);
+// Sky, down to the roofs; below them the mirrored blocks of the far shore, dark, with a warm foot where the streets are.
+float bu = az * 150.0 + side * (0.5 + 3.0 * el);
+float bc = floor(bu); bc -= 150.0 * floor(bc / 150.0);
+float bh = frac(sin(bc * 78.233) * 43758.5453);
+float roof = (0.035 + 0.16 * bh * bh) + lean * 0.10;
+float sky = smoothstep(-0.012, 0.012, R.z - roof);
+float3 glow = lerp(Blocks * (0.35 + 1.6 * exp(-R.z * 26.0)), Horizon * exp(-R.z * 5.0) + Zenith, sky);
+// Columns of light: each lit window bank, sign or quay lamp on the far shore is one column, fixed in azimuth. The waves cut it
+// into dashes (only the faces leaning toward us show it) and throw the dashes sideways, more the nearer the water is.
+// Seen from above (the jump) the same light is smeared over far more water: weaker per wave, but every wave has some.
+float cut = smoothstep(-0.10, 0.34, lean + 0.11) * (1.0 + 2.2 * saturate(el * 5.0 - 0.25));
 float3 col = 0.0;
-[loop] for (int k = 0; k < 2; ++k)
+[loop] for (int k = 0; k < 3; ++k)
 {
-    float cells = k == 0 ? 210.0 : 90.0;
-    float u = az * cells + side * (0.9 + 2.5 * el) + 0.31 * k;
+    float cells = k == 0 ? 760.0 : (k == 1 ? 330.0 : 96.0);
+    float u = az * cells + side * (k == 0 ? 2.2 : 1.6) * (0.6 + 3.0 * el) + 0.31 * k;
     float c = floor(u);
     float f = u - c - 0.5;
-    c = c - cells * floor(c / cells);
+    c -= cells * floor(c / cells);
     float h1 = frac(sin(c * 12.9898 + k * 7.1) * 43758.5453);
     float h2 = frac(h1 * 57.31 + 0.17);
     float h3 = frac(h1 * 191.7 + 0.43);
-    float on = smoothstep(0.52, 0.95, h1);
-    float x = (f - 0.3 * (h3 - 0.5)) / lerp(0.10, 0.24, h2);
-    float3 tint = h3 < 0.45 ? float3(1.0, 0.72, 0.42) : h3 < 0.68 ? float3(0.15, 0.85, 1.0) : h3 < 0.84 ? float3(1.0, 0.16, 0.65) : float3(0.75, 0.8, 1.0);
-    col += tint * (on * exp(-x * x) * exp(-el * lerp(5.0, 11.0, h2)) * (k == 0 ? 1.0 : 0.6));
+    float on = smoothstep(k == 2 ? 0.78 : 0.45, 1.0, h1);
+    float x = (f - 0.3 * (h3 - 0.5)) / lerp(0.12, 0.28, h2);
+    float3 tint = h3 < 0.76 ? float3(1.0, 0.63, 0.30) : (h3 < 0.90 ? float3(0.85, 0.88, 1.0) : (h3 < 0.95 ? float3(0.10, 0.70, 0.90) : float3(1.0, 0.16, 0.30)));
+    col += tint * (on * exp(-x * x) * exp(-el * lerp(2.2, 6.0, h2)) * (k == 0 ? 0.55 : (k == 1 ? 1.0 : 1.1)));
 }
-col *= saturate(0.35 + 5.0 * lean + 0.9 * saturate(1.0 - el * 6.0));
-glow += col * ColumnGain;
+glow += col * (cut * ColumnGain);
 float ndv = saturate(-dot(I, Nw));
 float f1 = 1.0 - ndv;
 float F = 0.03 + 0.97 * f1 * f1 * f1 * f1 * f1;
@@ -1078,26 +1145,25 @@ if (Debug > 0.5)
 {
     return 0.85;
 }
-// Both lookups use the packed noise's red channel (billows). Blue is a web of thin filaments: it drew hair instead of
-// steam and averaged so low that the plume was at 5-10 % opacity, which is why nobody ever saw it.
 float x = C.x;
 float y = C.y;
 float n1 = N1.r;
 float n2 = N2.r;
-float d = n1 * 0.6 + n2 * 0.4;
-// Narrow at the grate, widening and wandering as it rises.
-float widen = lerp(0.3, 1.0, pow(max(y, 0.001), 0.7));
-float xd = (x + (n1 - 0.5) * 1.1 * y + (n2 - 0.5) * 0.5 * y) / widen;
-// Thickness of a round column, broken into puffs as it rises, then Beer-Lambert: thin at the rim, never a flat slab
-// (a thresholded shape read as a stained panel on the wall behind it).
-float body = exp(-xd * xd * 4.5) * saturate((1.0 - abs(x)) * 4.0) * smoothstep(0.0, 0.05, y) * pow(saturate(1.0 - y), 1.2);
-float puff = smoothstep(0.2, 0.8, d);
-float a = 1.0 - exp(-2.6 * body * (1.0 + (puff * 1.7 - 1.0) * saturate(0.25 + y * 1.7)));
+// A column that leaves the grate narrow, widens, wanders and thins out. The noise only bends and thickens it: nothing here has a
+// threshold, so there is no edge and no hole anywhere in the plume.
+float widen = lerp(0.26, 1.0, pow(max(y, 0.001), 0.75));
+float xd = (x + ((n1 - 0.5) * 1.3 + (n2 - 0.5) * 0.5) * y) / widen;
+float body = exp(-xd * xd * 4.0) * saturate((1.0 - abs(x)) * 3.0) * smoothstep(0.0, 0.06, y);
+float fade = saturate(1.0 - y); fade = fade * fade * (3.0 - 2.0 * fade);
+float thick = lerp(1.0, 0.30 + 1.4 * (n1 * 0.6 + n2 * 0.4), saturate(0.3 + y * 1.5));
+// Vents breathe: each on its own slow cycle, some nearly idle.
+float breath = lerp(0.35, 1.0, smoothstep(-0.6, 0.7, sin(Time * (0.17 + 0.2 * Rnd) + Rnd * 40.0 + Phase)));
+float a = 1.0 - exp(-2.0 * body * fade * thick * breath);
 float near = saturate((Depth - 250.0) / 800.0) * saturate((22000.0 - Depth) / 5000.0);
 return a * saturate(Opacity * I3) * near;
 """
-# Unlit, lit by the street: the tint (custom data 0..2, the nearby neon from BuildSteam) is strongest at the base and
-# fades with height; a little cool ambient keeps the top from going black. Thin parts glow more (light from behind).
+# Premultiplied: light scattered by the droplets is ADDED to what is behind them, and only Veil of the plume's thickness hides it.
+# At night that is almost nothing, so steam can never be darker than the wall it drifts across.
 STEAM_EMIS_HLSL = r"""
 float y = C.y;
 if (Debug > 0.5)
@@ -1105,12 +1171,13 @@ if (Debug > 0.5)
     // Diagnostics (MI_W_Steam_Debug*): red = |x| across the plume, green = height, blue = 1 when x is out of range.
     return float3(saturate(abs(C.x)), saturate(C.y), abs(C.x) > 1.5 ? 1.0 : 0.0) * 2.0;
 }
-float lit = 0.45 + 1.1 * exp(-y * 1.8);
-float3 tint = float3(I0, I1, I2);
-// Water droplets scatter every colour: a third of the light stays near white, so amber steam is not yellow paint.
-tint = lerp(tint, max(tint.r, max(tint.g, tint.b)) * float3(0.85, 0.92, 1.0), 0.33);
-float d = N1.r * 0.5 + N2.r * 0.5;
-return tint * Glow * lit * (1.6 - 1.2 * d) + Ambient * Brightness * (0.6 + 0.8 * d);
+// Street light from below, dying away with height; the custom data tint is the light of the nearest signs. Droplets scatter every
+// colour, so most of it stays the warm white of the lamps.
+float3 t = float3(I0, I1, I2);
+float m = max(t.r, max(t.g, t.b));
+t = lerp(t, m * Lamp, LampMix);
+float lit = 0.34 + 0.8 * exp(-y * 1.8);
+return (t * Glow * lit + Ambient * Brightness) * A;
 """
 # Turns the quad to face the camera about Z (Billboard 1) and sways the upper part. Vertex shader: D has no offsets.
 STEAM_WPO_HLSL = r"""
@@ -1170,13 +1237,20 @@ float  k    = 1.0 / (1.0 + h.z);
 float2 i    = clamp(0.5 + (h.xy - 0.5) * k, 0.004, 0.996);
 return (cell + i) / 4.0;
 """
-FAC_INT_BASE_HLSL = "return BC.rgb * BaseDim;"
 FAC_INT_EMIS_HLSL = r"""
-// One random dimmer per 2 x 4 m pane in world space: CD6 (lit fraction) of the panes are lit.
-float3 c = floor(WP / float3(200.0, 200.0, 400.0));
+// One switch per 4 m bay and floor in world space. Down at the street most of them are on; above the third floor only a few, and
+// here and there a whole storey. Half of the lit flats have a curtain drawn: a plain warm cloth instead of the room.
+float3 c = floor(WP / float3(400.0, 400.0, 400.0));
 float h = frac(sin(dot(c, float3(12.9898, 78.233, 37.719))) * 43758.5453);
-float keep = step(h, saturate(LitFraction * 2.2));
-return E.rgb * M.r * Strength * I3 * keep * float3(I0, I1, I2);
+float h2 = frac(h * 57.31 + 0.17);
+float hf = frac(sin(dot(c.z + floor(WP.xy / 3200.0), float2(41.3, 289.1))) * 43758.5453);
+float up = saturate((LP.z - 500.0) / 1500.0);
+float p = lerp(saturate(0.35 + LitFraction * 1.6), LitFraction * 1.15, up);
+float keep = max(step(h, p), step(hf, LitFraction * 0.35 * up) * step(h2, 0.8));
+float level = lerp(1.0, lerp(0.35, 1.0, h2), up);
+float cloth = step(0.55, h2) * up;
+float3 e = lerp(E.rgb, float3(0.30, 0.23, 0.16) * (0.8 + 0.2 * sin(dot(WP.xy, float2(0.31, 0.27)))), cloth * step(0.02, dot(E.rgb, float3(1.0, 1.0, 1.0))));
+return e * M.r * Strength * I3 * keep * level * float3(I0, I1, I2);
 """
 FAC_NEON_UV_HLSL = r"""
 // Word cells live in the lower half (UE UV v > 0.5). Vertical words: 8 columns (v 0.5-0.75); horizontal words:
@@ -1529,8 +1603,19 @@ def build_neon(ctx, mat, w):
 
 # ----------------------------------------------------------------------------------------- M_Apex_ScreenAnim
 
+def screen_surface(w):
+    """Base colour and roughness of an LED wall (the picture itself is emissive)."""
+    cab = w.custom("ScreenCabinets", SCREEN_CAB_HLSL, [("WP", w.wp()), ("Nws", w.vnormal())], 2, col=3)
+    w.out(w.custom("ScreenBase", "return float3(0.0135, 0.0140, 0.0155) * (0.85 + 0.3 * C.y) * (1.0 - 0.7 * C.x);", [("C", cab)], 3),
+          "MP_BASE_COLOR")
+    w.out(w.custom("ScreenRough", "return 0.56 + 0.1 * C.y + 0.2 * C.x;", [("C", cab)], 1), "MP_ROUGHNESS")
+    w.out(w.scalar("Specular", 0.22), "MP_SPECULAR")   # louvred matt lenses: a low sun must not bleach the picture
+    w.out(w.const(0.0, col=1), "MP_METALLIC")
+
+
 def build_screen(ctx, mat, w):
-    configure_world(mat, shading="unlit", nanite=True)
+    configure_world(mat, shading="lit", nanite=True)
+    screen_surface(w)
     uv = w.uv(0)
     suv = w.custom("ScreenUV", SCREEN_UV_HLSL, [("UV", uv), ("Time", w.time()), ("PanU", w.scalar("PanU", 0.0))],
                    2, col=5)
@@ -1538,7 +1623,7 @@ def build_screen(ctx, mat, w):
     b = w.tex("TexB", AD_B, suv, (0.1, 0.5, 0.7, 1.0))
     c = w.tex("TexC", AD_C, suv, (0.7, 0.45, 0.05, 1.0))
     inputs = [
-        ("A", a), ("B", b), ("C", c), ("UV", uv), ("Time", w.time()), ("Phase", w.cd(5)),
+        ("A", a), ("B", b), ("C", c), ("UV", uv), ("Time", w.time()), ("Phase", w.cd(5)), ("Rnd", inst_rnd(w)),
         ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
         ("NumTex", w.scalar("NumTex", 3.0)),
         ("Period", w.scalar("Period", 8.0)),
@@ -1628,7 +1713,11 @@ def build_skydome(ctx, mat, w):
     name, tex = ctx.imported.first_texture(("T_Env_Sky_Neon_BC",))
     if tex is not None:
         t = w.tex("SkyTex", (name,), w.uv(0), (0.0, 0.0, 0.0, 1.0))
-        emis = w.custom("SkyEmissive", SKY_HLSL, [("T", t), ("Strength", strength), ("Color", color)], 3, col=1)
+        emis = w.custom("SkyEmissive", SKY_HLSL, [("T", t), ("CamVec", w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))),
+                                                     ("Strength", strength), ("Color", color),
+                                                     ("ZenithColor", w.vector("ZenithColor", (0.0032, 0.0070, 0.0200))),
+                                                     ("Shoulder", w.vector("ShoulderColor", (0.0100, 0.0185, 0.0400))),
+                                                     ("Sodium", w.vector("SodiumColor", (0.200, 0.108, 0.056)))], 3, col=1)
     else:
         missing(ctx, "M_Apex_SkyDome: T_Env_Sky_Neon_BC not imported; procedural gradient fallback")
         cv = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
@@ -1723,9 +1812,11 @@ def build_water(ctx, mat, w):
     w.out(normal, "MP_NORMAL")
     w.out(w.custom("WaterGlow", WATER_GLOW_HLSL,
                    [("WP", w.wp()), ("Cam", w.cam()), ("N", normal),
-                    ("Horizon", w.vector("HorizonGlow", (0.07, 0.035, 0.11))),
-                    ("Zenith", w.vector("ZenithGlow", (0.004, 0.006, 0.02))),
-                    ("ColumnGain", w.scalar("ColumnGain", 3.0)), ("Gain", w.scalar("GlowGain", 1.0))], 3),
+                    ("N1", waves[0]), ("N2", waves[1]),
+                    ("Horizon", w.vector("HorizonGlow", (0.085, 0.060, 0.050))),
+                    ("Zenith", w.vector("ZenithGlow", (0.0085, 0.0130, 0.0230))),
+                    ("Blocks", w.vector("BlocksGlow", (0.024, 0.021, 0.022))),
+                    ("ColumnGain", w.scalar("ColumnGain", 2.3)), ("Gain", w.scalar("GlowGain", 1.0))], 3),
           "MP_EMISSIVE_COLOR")
 
 
@@ -1733,6 +1824,7 @@ def build_water(ctx, mat, w):
 
 def build_steam(ctx, mat, w):
     configure_world(mat, blend="translucent", shading="unlit", two_sided=True)
+    S.set_prop(mat, "blend_mode", S.enum_value(unreal.BlendMode, "BLEND_ALPHA_COMPOSITE"))
     # The camera-facing turn moves vertices up to ~1.5 half widths (<= 2 m) off the plane, plus the sway: pad the
     # instance bounds with it so plumes at the screen edge are not culled.
     S.set_prop(mat, "max_world_position_offset_displacement", 500.0, required=False)
@@ -1744,38 +1836,43 @@ def build_steam(ctx, mat, w):
     d = w.custom("PlumeOffset", "return WP - O;", [("WP", wp), ("O", obj)], 3, col=6)
     cam = w.custom("CamOffset", "return Cam - O;", [("Cam", w.cam()), ("O", obj)], 3, col=6)
     phase = w.cd(CD_PHASE)
+    rnd = w.custom("PlumeRandom", "return frac(sin(dot(round(O.xy / 10.0), float2(12.9898, 78.233)) * 0.01) * 43758.5453);",
+                   [("O", obj)], 1, col=6)
     half_w = w.cd(CD_LIT, 120.0)
     height = w.cd(CD_EXTRA, 500.0)
     rise = w.scalar("Rise", 95.0)
     coords = w.custom("SteamCoords", STEAM_COORDS_HLSL,
                       [("D", d), ("HalfW", half_w), ("Height", height)], 4, col=5)
     uv1 = w.custom("SteamUV1", STEAM_UV1_HLSL,
-                   [("C", coords), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()), ("Rise", rise)], 2, col=4)
+                   [("C", coords), ("Time", w.time()), ("Phase", phase), ("Rnd", rnd), ("Rise", rise)], 2, col=4)
     uv2 = w.custom("SteamUV2", STEAM_UV2_HLSL,
-                   [("C", coords), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()), ("Rise", rise)], 2, col=4)
-    noise = ("T_VFX_Noise_Packed_M", "T_VFX_Noise_Perlin_M", "T_VFX_Noise_Turbulence_M")
+                   [("C", coords), ("Time", w.time()), ("Phase", phase), ("Rnd", rnd), ("Rise", rise)], 2, col=4)
+    noise = ("T_VFX_Noise_Perlin_M", "T_VFX_Noise_Packed_M", "T_VFX_Noise_Turbulence_M")
     n1 = w.tex("NoiseTex", noise, uv1, (0.6, 0.6, 0.6, 1.0), col=3)
     n2 = w.tex("NoiseTex2", noise, uv2, (0.6, 0.6, 0.6, 1.0), col=3)
     for node in (n1[0], n2[0]):   # soft billows: the noise's finest octaves are grit at this scale
         if isinstance(node, unreal.MaterialExpressionTextureSample):
             node.set_editor_property("mip_value_mode", unreal.TextureMipValueMode.TMVM_MIP_BIAS)
-            node.set_editor_property("const_mip_value", 2)
+            node.set_editor_property("const_mip_value", 3)
     depth = w.g.expr(unreal.MaterialExpressionPixelDepth, *w.pos(3))
     debug = w.scalar("Debug", 0.0)
     alpha = w.custom("SteamAlpha", STEAM_SHAPE_HLSL,
                      [("C", coords), ("N1", n1), ("N2", n2), ("Depth", depth),
-                      ("Opacity", w.scalar("Opacity", 0.65)), ("I3", w.cd(CD_INTENSITY)), ("Debug", debug)], 1, col=2)
+                      ("Opacity", w.scalar("Opacity", 0.65)), ("I3", w.cd(CD_INTENSITY)), ("Debug", debug),
+                      ("Time", w.time()), ("Rnd", rnd), ("Phase", phase)], 1, col=2)
     depth_fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(2))
     S.set_prop(depth_fade, "opacity_default", 1.0, required=False)
     S.set_prop(depth_fade, "fade_distance_default", 120.0, required=False)
-    w.out(w.g.mul(alpha, depth_fade, *w.pos(1)), "MP_OPACITY")
+    soft = w.g.mul(alpha, depth_fade, *w.pos(1))
+    w.out(w.custom("SteamVeil", "return A * Veil;", [("A", soft), ("Veil", w.scalar("Veil", 0.18))], 1, col=1), "MP_OPACITY")
     w.out(w.custom("SteamColor", STEAM_EMIS_HLSL,
-                   [("C", coords), ("N1", n1), ("N2", n2), ("Glow", w.scalar("Glow", 2.5)),
-                    ("Ambient", w.vector("Color", (0.10, 0.12, 0.21))),
+                   [("C", coords), ("A", soft), ("Glow", w.scalar("Glow", 1.1)),
+                    ("Lamp", w.vector("LampColor", (1.0, 0.80, 0.58))), ("LampMix", w.scalar("LampMix", 0.7)),
+                    ("Ambient", w.vector("Color", (0.018, 0.022, 0.030))),
                     ("Brightness", w.scalar("Brightness", 1.0)),
                     ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("Debug", debug)], 3, col=1), "MP_EMISSIVE_COLOR")
     wpo = w.custom("SteamDrift", STEAM_WPO_HLSL,
-                   [("D", d), ("Cam", cam), ("Height", height), ("Time", w.time()), ("Phase", phase), ("Rnd", w.rnd()),
+                   [("D", d), ("Cam", cam), ("Height", height), ("Time", w.time()), ("Phase", phase), ("Rnd", rnd),
                     ("Billboard", w.scalar("Billboard", 1.0)), ("Sway", w.scalar("Sway", 30.0))], 3, col=1)
     w.out(wpo, "MP_WORLD_POSITION_OFFSET")
 
@@ -1822,15 +1919,13 @@ def build_facade_interior(ctx, mat, w):
                    [("UV", uv), ("Vt", xf), ("Room", w.vector("Room", (1.0, 1.0, 1.0))),
                     ("FlipY", w.scalar("FlipY", 0.0))], 2, col=5)
     auv = w.switch("Parallax", True, par, uv, col=5)
-    bc = w.tex("InteriorBC", ("T_Env_Interior_BC",), auv, (0.05, 0.05, 0.06, 1.0))
     e = w.tex("InteriorE", ("T_Env_Interior_E",), auv, (0.0, 0.0, 0.0, 0.0))
     m = w.tex("InteriorM", ("T_Env_Interior_M",), auv, (0.0, 0.0, 0.0, 0.0))
-    w.out(w.custom("InteriorBase", FAC_INT_BASE_HLSL, [("BC", bc), ("BaseDim", w.scalar("BaseDim", 0.35))], 3),
-          "MP_BASE_COLOR")
+    w.out(w.vector("GlassColor", (0.014, 0.016, 0.020)), "MP_BASE_COLOR")
     w.out(w.scalar("Roughness", 0.08), "MP_ROUGHNESS")
     w.out(w.scalar("Specular", 0.5), "MP_SPECULAR")
     w.out(w.custom("InteriorEmissive", FAC_INT_EMIS_HLSL,
-                   [("E", e), ("M", m), ("WP", w.wp()), ("LitFraction", w.cd(CD_LIT)),
+                   [("E", e), ("M", m), ("WP", w.wp()), ("LP", local_position(w)), ("LitFraction", w.cd(CD_LIT)),
                     ("Strength", w.scalar("EmissiveStrength", 3.0)),
                     ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3))], 3, col=1),
           "MP_EMISSIVE_COLOR")
@@ -2013,7 +2108,7 @@ def mi_table():
         skyline("MI_W_MountainCard_Sunset", "T_Env_Mountains_BC", None, 0.9, 0.0, color=(1.0, 0.55, 0.35),
                 haze=0.25, haze_color=(0.9, 0.4, 0.2)),
         mi("MI_W_Steam", "M_Apex_Steam"),
-        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Glow": 1.0, "Rise": 160.0, "Sway": 60.0},
+        mi("MI_W_Steam_Dust", "M_Apex_Steam", {"Opacity": 0.35, "Glow": 1.0, "Veil": 1.0, "LampMix": 0.0, "Rise": 160.0, "Sway": 60.0},
            {"Color": (0.3, 0.2, 0.12)}),
         # apex.World.SteamDebug: solid quads that show the plume coordinates, with and without the camera-facing turn.
         mi("MI_W_Steam_Debug", "M_Apex_Steam", {"Debug": 1.0}),
@@ -2029,7 +2124,7 @@ def mi_table():
         neon(n("M_Prop_FlashLamp"), AMBER, 30.0, blink=1.5, duty=0.5, low=0.5 / 30.0),
         glass(n("M_Prop_Glass"), lin("#9EC4FF"), 0.35, 0.05),
         surf(n("M_Prop_Hazard"), (1.0, 1.0, 1.0), 0.5, bc="T_Prop_Hazard_BC"),
-        holo(n("M_Prop_HoloAd"), (1.0, 1.0, 1.0), 3.0, tex="T_Prop_HoloAd_E", pan=0.05, flicker=0.5, scan=0.3),
+        holo(n("M_Prop_HoloAd"), (0.80, 1.0, 1.0), 1.1, tex="T_Prop_HoloAd_E", pan=0.05, flicker=0.5, scan=0.3),
         neon(n("M_Prop_Lamp"), "#FFE3B0", 20.0),
         surf(n("M_Prop_MetalDark"), "#2B303B", 0.42, 0.75),
         neon(n("M_Prop_NeonCyan"), CYAN, 15.0, flicker=0.03),
@@ -2154,7 +2249,7 @@ def mi_table():
         surf(n("M_FacadeTrim"), (1.0, 1.0, 1.0), 1.0, bc="T_Env_FacadeTrim_BC", n="T_Env_FacadeTrim_N",
              orm="T_Env_FacadeTrim_ORM", wet=True, req=fac),
         mi(n("M_FacadeInterior"), "M_Apex_FacadeInterior", {"EmissiveStrength": 3.0}, None,
-           {"InteriorBC": "T_Env_Interior_BC", "InteriorE": "T_Env_Interior_E", "InteriorM": "T_Env_Interior_M"},
+           {"InteriorE": "T_Env_Interior_E", "InteriorM": "T_Env_Interior_M"},
            req=fac),
         surf(n("M_FacadeGlass"), "#0B1220", 0.04, 0.2, req=fac),
         mi(n("M_FacadeNeon"), "M_Apex_FacadeNeon", {"EmissiveStrength": 12.0}, None,

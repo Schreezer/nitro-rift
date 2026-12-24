@@ -1,5 +1,5 @@
-"""Adobe town pieces for the Solar Canyon start straight, built with the outpost kit's part library (assets-src, read only) and
-its material slots: SM_Canyon_Town_{AdobeHouse, AdobeStore, Motel, Garage, YardWall_6m}. Fronts face -Y (UE +Y), pivot = base centre.
+"""Two town pieces for the Solar Canyon start straight, built with the outpost kit's part library (assets-src, read only) and
+its material slots: SM_Canyon_Town_{Motel, Garage}. The adobe houses, store and yard walls come from build_adobe.py. Fronts face -Y (UE +Y), pivot = base centre.
 Run: Blender -b --factory-startup --python-exit-code 1 --python build_town.py
 """
 import math
@@ -84,96 +84,6 @@ def shutters(mb, o, y0, mat, lod):
         mb.box((x, y0 - 0.06, o["z0"] - 0.03), (x + w, y0 - 0.01, o["z1"] + 0.03), mat)
 
 
-def pots(mb, xs, y, lod, seed=3):
-    r = random.Random(seed)
-    if lod > 1:
-        return
-    for x in xs:
-        h = r.uniform(0.35, 0.6)
-        mb.lathe([(h * 0.28, 0), (h * 0.42, h * 0.45), (h * 0.3, h * 0.85), (h * 0.38, h)], B.SEG(12, lod), RU, T((x, y, 0.0)))
-
-
-def ramada(mb, x0, x1, y0, y1, z, lod, posts=3):
-    """Pole porch: posts with corbels, beam, latillas."""
-    for i in range(posts):
-        x = x0 + 0.2 + (x1 - x0 - 0.4) * i / max(1, posts - 1)
-        mb.cyl((x, y0 + 0.15, 0), (x, y0 + 0.15, z - 0.2), 0.1, B.SEG(9, lod), WD)
-        if lod < 3:
-            mb.box((x - 0.4, y0 + 0.05, z - 0.2), (x + 0.4, y0 + 0.25, z - 0.06), WD, grain='x')
-    mb.box((x0 - 0.15, y0 + 0.03, z - 0.06), (x1 + 0.15, y0 + 0.27, z + 0.16), WD, grain='x')
-    n = int((x1 - x0) / (0.55 if lod < 2 else 1.4))
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        mb.box((x - 0.05, y0 - 0.2, z + 0.16), (x + 0.05, y1, z + 0.27), WD)
-    if lod < 1:
-        m = int((y1 - y0) / 0.14)
-        for i in range(m):
-            y = y0 - 0.15 + i * 0.14
-            mb.box((x0 - 0.2, y, z + 0.27), (x1 + 0.2, y + 0.075, z + 0.32), WD, grain='x')
-    else:
-        mb.box((x0 - 0.2, y0 - 0.15, z + 0.27), (x1 + 0.2, y1, z + 0.32), WD, grain='x')
-
-
-def adobe_house(lod):
-    mb = MB()
-    f1 = [w_(-3.6, 1.0, 1.05, 2.1), op(-1.7, 0.95, 0.35, 2.4), w_(0.2, 1.1, 1.05, 2.1, "win_trailer")]
-    volume(mb, -5.0, 1.8, -3.0, 4.0, 3.4, f1, [w_(-0.5, 0.9, 1.2, 2.1)], [], lod)
-    door(mb, -1.7, -3.0, 0.35, PT, lod)
-    lintels(mb, f1, -3.0, lod)
-    shutters(mb, f1[0], -3.0, PT, lod)
-    f2 = [w_(3.7, 1.3, 1.0, 2.2)]
-    volume(mb, 1.5, 6.0, -1.6, 4.4, 4.4, f2, [], [w_(1.4, 0.9, 1.4, 2.3)], lod, seed=2, par=0.6)
-    lintels(mb, f2, -1.6, lod)
-    ramada(mb, -4.8, 1.4, -5.4, -3.0, 2.75, lod)
-    mb.box((-5.0, -5.5, 0), (1.6, -3.0, 0.14), CO)
-    pots(mb, (-4.4, -2.6, 0.9, 4.9), -3.45, lod)
-    if lod < 2:
-        B.ac_unit(mb, (3.8, 2.0, 4.4), lod=lod)
-        mb.cyl((-3.6, 2.6, 3.3), (-3.6, 2.6, 4.9), 0.12, B.SEG(10, lod), RU)
-        mb.box((-0.75, -4.0, 0.14), (0.9, -3.55, 0.58), WD, grain='x')
-        # firewood under the porch
-        r = random.Random(5)
-        for i in range(12):
-            x, z = -4.7 + (i % 6) * 0.17 + 0.05 * (i // 6), 0.22 + (i // 6) * 0.15
-            mb.cyl((x, -3.9 + r.uniform(-0.05, 0.05), z), (x, -3.35, z), 0.075, 6, WD)
-    return mb
-
-
-def adobe_store(lod):
-    """Two storeys: shop below, balcony room above."""
-    mb = MB()
-    f = [w_(-3.4, 2.0, 0.85, 2.45, "win_diner", mullions=[-3.4]), op(-1.2, 1.0, 0.35, 2.5), w_(1.1, 2.0, 0.85, 2.45, "win_diner", mullions=[1.1])]
-    volume(mb, -5.0, 3.0, -3.2, 4.2, 3.7, f, [w_(-0.5, 1.1, 1.2, 2.3)], [], lod, frame=PT, vigas=False, step=False, par=0.25)
-    door(mb, -1.2, -3.2, 0.35, PR, lod, w=1.0)
-    g = [w_(-3.0, 0.95, 4.7, 5.9), op(-1.0, 0.9, 4.0, 6.0), w_(1.0, 0.95, 4.7, 5.9, "win_trailer")]
-    volume(mb, -4.4, 2.4, -1.6, 4.0, 6.7, g, [], [], lod, z0=3.7, frame=WD)
-    door(mb, -1.0, -1.6, 4.0, PT, lod, w=0.9, h=2.0)
-    lintels(mb, g, -1.6, lod)
-    # balcony rail on the shop roof
-    for x in [-4.9 + 7.8 * i / 6 for i in range(7)]:
-        mb.box((x - 0.06, -3.15, 3.9), (x + 0.06, -3.03, 4.95), WD)
-    mb.box((-5.0, -3.16, 4.85), (3.0, -3.02, 4.97), WD, grain='x')
-    if lod < 2:
-        for i in range(39):
-            x = -4.85 + i * 0.2
-            mb.box((x - 0.018, -3.11, 4.0), (x + 0.018, -3.07, 4.85), WD)
-    # lean-to at the side, awning over the shop window, painted board
-    volume(mb, 2.8, 6.2, -2.0, 3.6, 2.9, [op(4.5, 2.2, 0.0, 2.35)], [], [], lod, vigas=False, step=False, par=0.3)
-    corrugated(mb, 3.45, 5.55, -1.93, -1.88, 0.05, 2.3, RU, lod=max(lod, 1))
-    corrugated(mb, -4.9, 2.9, -4.7, -3.2, 2.72, 3.1, RU, lod=lod)
-    for x in (-4.75, 2.75):
-        mb.beam((x, -4.6, 2.68), (x, -3.2, 1.9), 0.07, 0.07, WD)
-    mb.box((-3.6, -3.28, 3.15), (1.6, -3.2, 3.75), WD, grain='x')
-    mb.quad((-3.5, -3.285, 3.2), (5.0, 0, 0), (0, 0, 0.5), SG, cell_uvs("shop_sign"))
-    if lod < 2:
-        mb.box((-2.55, -3.95, 0.35), (-1.95, -3.35, 0.9), WD)
-        mb.quad((0.5, -3.09, 1.85), (1.1, 0, 0), (0, 0, 0.45), SG, cell_uvs("open_sign"))
-        B.ac_unit(mb, (-3.0, 2.5, 6.7), lod=lod)
-    pots(mb, (-4.6, 2.5, 6.0), -3.75, lod, 9)
-    mb.box((-5.2, -4.4, 0), (3.2, -3.2, 0.18), CO)
-    return mb
-
-
 def motel(lod):
     """Six rooms under one porch roof, 26 m."""
     mb = MB()
@@ -252,36 +162,10 @@ def garage(lod):
     return mb
 
 
-def yard_wall(lod):
-    """6 m of low adobe wall with a worn, wavy top."""
-    mb = MB()
-    r = random.Random(8)
-    n = 12 if lod < 2 else 4
-    zs = [1.25 + 0.12 * math.sin(i * 1.7) + r.uniform(-0.05, 0.05) for i in range(n + 1)]
-    zs[0] = zs[-1] = 1.28
-    for i in range(n):
-        a, b = -3 + 6 * i / n, -3 + 6 * (i + 1) / n
-        za, zb = zs[i], zs[i + 1]
-        pr = [(-0.2, 0.0), (-0.16, 0.9), (-0.09, 1.0), (0.09, 1.0), (0.16, 0.9), (0.2, 0.0)]
-        A_ = [Vector((a, y, z * za)) for y, z in pr]
-        B_ = [Vector((b, y, z * zb)) for y, z in pr]
-        for k in range(5):
-            mb.face([A_[k], B_[k], B_[k + 1], A_[k + 1]], ST)
-    for x, zt in ((-3, zs[0]), (3, zs[-1])):
-        mb.box((x - 0.22, -0.26, 0), (x + 0.22, 0.26, zt + 0.2), ST)
-        mb.box((x - 0.26, -0.3, zt + 0.2), (x + 0.26, 0.3, zt + 0.28), CO)
-    return mb
-
-
 SPECS = [
-    dict(name="SM_Canyon_Town_AdobeHouse", build=adobe_house, lods=True,
-         ucx=[box_pts((-5, -3, 0), (1.8, 4, 3.9)), box_pts((1.5, -1.6, 0), (6, 4.4, 5.0)), box_pts((-4.9, -5.4, 2.6), (1.5, -3, 3.1))]),
-    dict(name="SM_Canyon_Town_AdobeStore", build=adobe_store, lods=True,
-         ucx=[box_pts((-5, -3.2, 0), (3, 4.2, 4.0)), box_pts((-4.4, -1.6, 4), (2.4, 4, 7.2)), box_pts((2.8, -2, 0), (6.2, 3.6, 3.2))]),
     dict(name="SM_Canyon_Town_Motel", build=motel, lods=True,
          ucx=[box_pts((-13, -2, 0), (13, 4, 3.75)), box_pts((-13.2, -4.4, 2.7), (13.2, -2, 3.2))]),
     dict(name="SM_Canyon_Town_Garage", build=garage, lods=True, ucx=[box_pts((-6.5, -3.5, 0), (6.5, 5.5, 5.9))]),
-    dict(name="SM_Canyon_Town_YardWall_6m", build=yard_wall, lods=False, ucx=[box_pts((-3.2, -0.25, 0), (3.2, 0.25, 1.5))]),
 ]
 
 L.C.reset_scene()

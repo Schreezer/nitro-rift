@@ -90,7 +90,7 @@ namespace ApexVeh
 	constexpr float DriftSlipGain = 5.f;          // (deg/s)/deg
 	constexpr float DriftYawResponse = 11.f;
 	constexpr float DriftDragPerSec = 0.035f;     // fraction of speed per second at max angle
-	constexpr float DriftNitroPerSec = 0.06f;
+	constexpr float DriftNitroPerSec = 0.07f;     // at a shallow angle; up to 0.12 at full slide
 	constexpr float DriftScorePerSec = 260.f;
 	constexpr float DriftChainWindow = 1.25f;
 	constexpr float DriftMinPayout = 120.f;
@@ -107,12 +107,12 @@ namespace ApexVeh
 	constexpr float ShockwaveWreckRadius = 700.f;
 
 	// rewards
-	constexpr float NitroNearMiss = 0.08f;
+	constexpr float NitroNearMiss = 0.10f;
 	constexpr float NitroAirPerSec = 0.05f;
 	constexpr float NitroBarrelRoll = 0.20f;
 	constexpr float NitroFlatSpin = 0.15f;
 	constexpr float NitroTakedown = 0.25f;
-	constexpr float NitroSlipPerSec = 0.04f;
+	constexpr float NitroSlipPerSec = 0.05f;
 
 	// air
 	constexpr float AirborneDelay = 0.15f;
@@ -124,6 +124,9 @@ namespace ApexVeh
 	constexpr float AirRollLevelRate = 3.f;       // (deg/s)/deg: no-input roll back to level while roughly upright
 	constexpr float AirRollLevelMaxRate = 150.f;  // faster spins (tricks, ramp rolls) carry instead
 
+	constexpr float RollRampMinDeg = 4.f;         // a ramp spin needs a ramp under the wheels at takeoff
+	constexpr float RollGuideMaxRate = 560.f;     // deg/s a roll may be hurried to in order to land it upright
+
 	// takeoff: the launch follows the surface the car leaves
 	constexpr float BumpStopRebound = 0.25f;      // bump stop force kept while the wheel extends (dissipative stop)
 	constexpr float TakeoffWindow = 0.2f;         // s after the last wheel leaves during which lip bounce is trimmed
@@ -133,7 +136,10 @@ namespace ApexVeh
 	// collisions
 	constexpr float TakedownMinSpeed = 80.f * ApexConst::KmhToCms;
 	constexpr float TakedownMinClosing = 400.f;
-	constexpr float WallWreckSpeed = 2400.f;      // ~86 km/h straight into a wall
+	constexpr float WallWreckSpeed = 3300.f;      // ~120 km/h straight into a wall
+	constexpr float WallTouchLoss = 0.28f;        // share of the speed into the wall that the first touch takes off the speed along it
+	constexpr float WallScrapeDecel = 420.f;      // cm/s^2 while leaning on it: a scrape costs time, it never stops the car
+	constexpr float WallAssistTime = 0.4f;
 	constexpr float WallWreckCos = 0.8f;
 	constexpr float AssumedTrafficMass = 1300.f;
 
@@ -143,21 +149,28 @@ namespace ApexVeh
 	constexpr float NearMissRelSpeed = 40.f * ApexConst::KmhToCms;
 	constexpr float NearMissMinSpeed = 60.f * ApexConst::KmhToCms;
 	constexpr float NearMissCooldown = 1.5f;
-	constexpr float SlipMaxDist = 2500.f;
+	constexpr float SlipMaxDist = 3800.f;         // half a second behind at 270 km/h
 	constexpr float SlipMaxLateral = 400.f;
 	constexpr float SlipMinSpeed = 100.f * ApexConst::KmhToCms;
 	constexpr float ProximityRadius = 8000.f;
 	constexpr float ProximityRefresh = 0.5f;
 
 	// wreck / respawn
-	constexpr float WreckDuration = 2.0f;
+	constexpr float WreckDuration = 1.8f;
 	constexpr float GhostDuration = 1.5f;
-	constexpr float AutoRespawnUpsideDown = 2.5f;
-	constexpr float AutoRespawnStuck = 2.5f;
-	constexpr float AutoRespawnOffTrack = 3.0f;
+	// Trouble never lasts: whatever state the car is in, at whatever speed, it is driving again within 2-3 s.
+	constexpr float RightAfter = 0.3f;            // s on the roof or side before it is flipped back on to its wheels
+	constexpr float RightingMax = 1.15f;          // s the flip may take
+	constexpr float ResetAfterDown = 1.9f;        // s down (flips included) before it is put back on the road
+	constexpr float ResetAfterStuck = 2.0f;       // s on the pedals without moving 4 m
+	constexpr float ResetAfterOffTrack = 1.4f;    // s off the road, wheels on the ground or not
+	constexpr float RightingHop = 470.f;          // cm/s up: 1.3 m of room for the roll
 
 	TAutoConsoleVariable<int32> CVarCheapStance(TEXT("apex.Car.CheapStance"), 1,
 		TEXT("1: AI cars beyond 60 m stand on the planes their suspension traced. 0: every car traces again after physics."));
+
+	TAutoConsoleVariable<int32> CVarLensGuard(TEXT("apex.Car.LensGuard"), 1,
+		TEXT("1: a car between the lens and the player's car is left out of the picture. 0: it is drawn (test shots)."));
 
 	TAutoConsoleVariable<int32> CVarShove(TEXT("apex.Car.Shove"), 1,
 		TEXT("1: a slow bump into a civilian car is a shove. 0: the solver's answer against the kinematic body (test runs)."));
@@ -486,7 +499,9 @@ void AApexVehicle::ResetDynamicState()
 	SlipAngleDeg = 0.f;
 	DriftSegmentScore = 0.f;
 	DriftRecoverTimer = 0.f;
-	UpsideDownTimer = StuckTimer = OffTrackTimer = 0.f;
+	StuckTimer = OffTrackTimer = DownTime = TroubleTime = RightingTime = 0.f;
+	StuckAnchor = GetActorLocation();
+	bRighting = bOffTrackNow = false;
 	PrevVelocity = FVector::ZeroVector;
 	SmoothedLocalAccel = FVector::ZeroVector;
 	bCameraRotationInit = false;
@@ -1486,6 +1501,7 @@ void AApexVehicle::AddNitro(float Amount01)
 	{
 		return;
 	}
+	Stats.NitroGained += Amount01;
 	NitroAmount = FMath::Clamp(NitroAmount + Amount01, 0.f, 1.f);
 }
 
@@ -1513,8 +1529,11 @@ void AApexVehicle::AddAirSpin(const FVector& AngularVelDeg)
 	{
 		return;
 	}
-	AirSpinAssistTimer = 1.6f; // suspend air auto-levelling / damping so the spin carries through
-	if (NumWheelsOnGround > 0 && !bOldLaunch)
+	if (AirTime > 0.f && !bOldLaunch && AirLog.RampDeg < ApexVeh::RollRampMinDeg)
+	{
+		return; // hopping past the ramp, not off it
+	}
+	if ((NumWheelsOnGround > 0 || AirTime <= 0.f) && !bOldLaunch)
 	{
 		// The barrel-roll trigger sits over the lip, so it usually fires while the rear wheels are still on the
 		// ramp: the springs and the ground damping then ate most of the spin (rolls stalled near 90 deg and the cars
@@ -1523,6 +1542,7 @@ void AApexVehicle::AddAirSpin(const FVector& AngularVelDeg)
 		PendingAirSpinTimer = 0.5f;
 		return;
 	}
+	AirSpinAssistTimer = 1.6f; // suspend air auto-levelling / damping so the spin carries through
 	Body->SetPhysicsAngularVelocityInDegrees(AngularVelDeg, true);
 	bAirRollAssisted = NumWheelsOnGround == 0;
 	if (bAirRollAssisted)
@@ -1690,6 +1710,9 @@ void AApexVehicle::Wreck(AActor* InstigatorActor)
 		}
 	}
 	bWrecked = true;
+	++Stats.Wrecks;
+	bRighting = false;
+	DownTime = TroubleTime = 0.f;
 	WreckTimer = ApexVeh::WreckDuration;
 	PreWreckSpeedKmh = GetSpeedKmh();
 	NitroTier = EApexNitroTier::Off;
@@ -1707,6 +1730,18 @@ void AApexVehicle::Wreck(AActor* InstigatorActor)
 	if (InstigatorActor)
 	{
 		const FVector Away = (GetActorLocation() - InstigatorActor->GetActorLocation()).GetSafeNormal2D();
+		if (const AApexVehicle* Racer = Cast<AApexVehicle>(InstigatorActor))
+		{
+			// Carried along by the car that hit it, and thrown to one side: the takedown happens in front of the winner, not under it.
+			const FVector Hit = Racer->GetVelocityBeforeHit();
+			const float Off = (float)FVector::DotProduct(Away, GetActorRightVector());
+			const float Keep = (float)V.Z;
+			V = FMath::Lerp(V, Hit * 0.96f, 0.85f) + GetActorRightVector() * ((FMath::Abs(Off) > 0.1f ? FMath::Sign(Off) : (FMath::RandBool() ? 1.f : -1.f)) * 420.f);
+			V.Z = Keep;
+			// Nobody is stopped by it, and nobody shoves it about, until it is back on the road.
+			Body->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+			Body->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore);
+		}
 		V += Away * 650.f;
 	}
 	Body->SetPhysicsLinearVelocity(V);
@@ -1759,13 +1794,16 @@ void AApexVehicle::RequestRespawn()
 	{
 		return;
 	}
-	RespawnNow(60.f);
+	++Stats.Resets;
+	RespawnNow(FMath::Clamp(LastGoodSpeed * ApexConst::CmsToKmh * 0.6f, 100.f, 200.f));
 }
 
 bool AApexVehicle::ComputeRespawnTransform(FTransform& OutT)
 {
 	AApexTrack* Track = GetTrack();
-	const FVector From = bHasLastGood ? LastGoodLocation : GetActorLocation();
+	// Where the car is, while it is still over the road (a wreck that slid on down the road keeps that ground); otherwise where it
+	// last drove properly.
+	const FVector From = bHasLastGood && (!Track || bOffTrackNow || Track->IsOffTrack(GetActorLocation())) ? LastGoodLocation : GetActorLocation();
 	if (Track)
 	{
 		float Dist = Track->GetDistanceAlongTrack(From);
@@ -1777,6 +1815,26 @@ bool AApexVehicle::ComputeRespawnTransform(FTransform& OutT)
 			Dist = FMath::Fmod(Dist + 3000.f, FMath::Max(LapLen, 1.f));
 		}
 		OutT = Track->GetRespawnTransform(Dist);
+		// In a gap between whoever is there: the centre, or 3.5 m to either side of it.
+		const FVector Centre = OutT.GetLocation(), Right = OutT.GetRotation().GetRightVector();
+		float BestRoom = -1.f;
+		for (const float Side : { 0.f, 350.f, -350.f })
+		{
+			const FVector At = Centre + Right * Side;
+			float Room = 1500.f;
+			for (const FApexProximityEntry& E : Proximity)
+			{
+				if (const AActor* Other = E.Actor.Get())
+				{
+					Room = FMath::Min(Room, (float)FVector::Dist2D(Other->GetActorLocation(), At));
+				}
+			}
+			if (Room > BestRoom + 50.f)
+			{
+				BestRoom = Room;
+				OutT.SetLocation(At);
+			}
+		}
 	}
 	else if (bHasLastGood)
 	{
@@ -1827,7 +1885,11 @@ void AApexVehicle::RespawnNow(float SpeedKmh)
 	TeleportTo(T, false);
 	if (Body && Body->IsSimulatingPhysics())
 	{
-		const float Cms = FMath::Min(SpeedKmh * ApexConst::KmhToCms, TopSpeedCms * 0.6f);
+		float Cms = FMath::Min(SpeedKmh * ApexConst::KmhToCms, TopSpeedCms * 0.6f);
+		if (const AApexTrack* Track = GetTrack())
+		{
+			Cms = FMath::Min(Cms, FMath::Max(Track->GetRecommendedSpeedKmh(Track->GetDistanceAlongTrack(T.GetLocation())) * 0.9f, 70.f) * ApexConst::KmhToCms);
+		}
 		Body->SetPhysicsLinearVelocity(T.GetRotation().GetForwardVector() * Cms);
 	}
 
@@ -1974,6 +2036,10 @@ void AApexVehicle::Tick(float DeltaSeconds)
 
 	UpdateAirState(F);
 	UpdateNitro(F);
+
+	Stats.DriftTime += bDrifting ? Dt : 0.f;
+	Stats.NitroTime += NitroTier != EApexNitroTier::Off ? Dt : 0.f;
+	Stats.DraftTime += bSlipstreaming ? Dt : 0.f;
 
 	// timers
 	if (BoostPadTimer > 0.f)
@@ -2126,6 +2192,15 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
 
+	if (NumWheelsOnGround == 0 && (bRighting || DownTime > 0.1f))
+	{
+		// On its roof, or being flipped off it: no flight, no stunt and no air clock.
+		AirRollAccum = AirYawAccum = 0.f;
+		bIsAirborne = false;
+		AirTime = 0.05f;
+		TakeoffClampTimer = 0.f;
+		return;
+	}
 	if (NumWheelsOnGround == 0)
 	{
 		if (AirTime <= 0.f)
@@ -2136,12 +2211,18 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 			TakeoffN = LastGroundN;
 			AirRollTotal = 0.f;
 			bAirRollAssisted = false;
+			const float RampDeg = SurfacePitchDeg(TakeoffN, FVector(F.Vel.X, F.Vel.Y, 0.f).GetSafeNormal());
 			if (PendingAirSpinTimer > 0.f)
 			{
-				Body->SetPhysicsAngularVelocityInDegrees(PendingAirSpin, true);
-				AirSpinAssistTimer = 1.6f;
+				// The roll trigger is wider and lower than the ramp. A car driving past beside it got the spin too, held it for
+				// half a second and took it off the next bump: a full roll out of a 20 cm hop, landing on the roof at 300 km/h.
+				if (RampDeg >= RollRampMinDeg || bOldLaunch)
+				{
+					Body->SetPhysicsAngularVelocityInDegrees(PendingAirSpin, true);
+					AirSpinAssistTimer = 1.6f;
+					bAirRollAssisted = true;
+				}
 				PendingAirSpinTimer = 0.f;
-				bAirRollAssisted = true;
 			}
 			// Not trimmed: ramp rolls (the roll assist is sized to the ramp's own hang time, and trimming the lip
 			// contact while the box spins starved or over-spun the roll) and external kicks (a rival's shockwave hop).
@@ -2150,7 +2231,7 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 			bAirSteerArmed = bOldLaunch || !bInputEnabled || FMath::Abs(SteerInput) < 0.1f;
 			AirLog = FAirLog();
 			AirLog.SpeedKmh = F.Speed * ApexConst::CmsToKmh;
-			AirLog.RampDeg = SurfacePitchDeg(TakeoffN, FVector(F.Vel.X, F.Vel.Y, 0.f).GetSafeNormal());
+			AirLog.RampDeg = RampDeg;
 			AirLog.RawDeg = VelPitchDeg(F.Vel);
 			AirLog.Loc = F.Loc;
 		}
@@ -2524,6 +2605,7 @@ void AApexVehicle::ApplyGroundForces(FApexDriveFrame& F)
 	}
 
 	UpdateDriftState(F);
+	WallAssist = FMath::Max(0.f, WallAssist - Dt);
 
 	const float Throttle = ThrottleInput;
 	const float Brake = BrakeInput;
@@ -2622,7 +2704,8 @@ void AApexVehicle::ApplyGroundForces(FApexDriveFrame& F)
 		const float vLat = F.LatSpeed;
 		float Grip = GripRate;
 		if (DriftRecoverTimer > 0.f) { Grip *= 0.45f; }
-		if (bHandbrakeInput) { Grip *= 0.4f; }
+		if (bHandbrakeInput && WallAssist <= 0.f) { Grip *= 0.4f; }
+		if (WallAssist > 0.f && FMath::Abs(SlipAngleDeg) > 35.f) { Grip *= 0.25f; }   // knocked broadside: it slides on while the nose comes round
 		const float vLatNew = vLat * FMath::Exp(-Grip * Dt);
 		float ALat = FMath::Clamp((vLatNew - vLat) / Dt, -ALatLimit * 1.2f, ALatLimit * 1.2f);
 		float AFwd = 0.f;
@@ -2659,8 +2742,20 @@ void AApexVehicle::ApplyGroundForces(FApexDriveFrame& F)
 			YawMaxDeg *= 1.35f; // handbrake turns below drift speed
 		}
 		const float Dir = vF < -50.f ? -1.f : 1.f;
-		const float Target = SteerSmoothed * YawMaxDeg * Dir;
+		float Target = SteerSmoothed * YawMaxDeg * Dir;
 		const float Current = FVector::DotProduct(F.AngVelDeg, F.GroundN);
+		if (WallAssist > 0.f && vF > -400.f)
+		{
+			// Just off a wall: the nose comes round along it, a few degrees off, and steering into it does nothing.
+			FVector AlongWall = FVector::CrossProduct(FVector::UpVector, WallN);
+			if (FVector::DotProduct(AlongWall, F.Vel) < 0.f) { AlongWall = -AlongWall; }
+			const FVector Aim = (AlongWall + WallN * 0.05f).GetSafeNormal2D();
+			const float Off = FMath::FindDeltaAngleDegrees(FVector(F.FwdG.X, F.FwdG.Y, 0.f).Rotation().Yaw, Aim.Rotation().Yaw);
+			const bool bNoseIn = FVector::DotProduct(F.FwdG, WallN) < 0.05f;
+			const float AwaySign = FVector::DotProduct(F.RightG, WallN) >= 0.f ? 1.f : -1.f;
+			if (Target * AwaySign < 0.f) { Target = 0.f; }
+			if (bNoseIn && FMath::Abs(Off) < 100.f) { Target += FMath::Clamp(Off * 7.f, -230.f, 230.f); }
+		}
 		float Resp = YawResponse;
 		if (SteerFeel != EApexSteerFeel::Ai)
 		{
@@ -2710,6 +2805,7 @@ void AApexVehicle::UpdateDriftState(const FApexDriveFrame& F)
 		if (bWantsDrift && DriftCooldown <= 0.f && F.FwdSpeed > DriftMinSpeed && NumWheelsOnGround >= 3)
 		{
 			bDrifting = true;
+			++Stats.Drifts;
 			DriftDir = FMath::Sign(SteerInput);
 			DriftTime = 0.f;
 			DriftCounterSteerTime = 0.f;
@@ -2749,7 +2845,7 @@ void AApexVehicle::UpdateDriftState(const FApexDriveFrame& F)
 	{
 		const float Rate = DriftScorePerSec * FMath::Clamp(AbsSlip / 30.f, 0.f, 1.4f) * FMath::Clamp(Sp / (150.f * ApexConst::KmhToCms), 0.3f, 2.f);
 		DriftSegmentScore += Rate * F.Dt;
-		AddNitro(DriftNitroPerSec * F.Dt);
+		AddNitro((DriftNitroPerSec + 0.05f * FMath::Clamp(AbsSlip / FMath::Max(MaxDriftAngle, 1.f), 0.f, 1.f)) * F.Dt);
 	}
 }
 
@@ -2825,6 +2921,11 @@ void AApexVehicle::FlushDriftChain(bool bPayout)
 void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
+	if (bRighting || DownTime > 0.1f)
+	{
+		for (FApexWheelState& Wh : Wheels) { Wh.bSkidding = false; }
+		return; // UpdateRighting has the car
+	}
 
 	// ~0.85 g while airborne: jumps hang a little
 	Body->AddForce(FVector(0.f, 0.f, Gravity * (1.f - AirGravityScale)), NAME_None, true);
@@ -2835,8 +2936,81 @@ void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 		EndDrift(true);
 	}
 
+	// A flight that is going to come down beside the road is bent back towards it, gently and early. Nearly every reset of a run
+	// started at a ramp: a few degrees off at the lip are 15 m sideways after 300 m of air, and nothing the driver can do about it.
+	AirGuideTimer -= F.Dt;
+	if (AirGuideTimer <= 0.f)
+	{
+		AirGuideTimer = 0.1f;
+		AirGuide = FVector::ZeroVector;
+		AApexTrack* Track = GetTrack();
+		if (Track && bInputEnabled && AirTime > 0.08f && F.Speed > 1500.f && !bOldLaunch)
+		{
+			const float T = FMath::Clamp(TimeToGround(F), 0.35f, 5.f);
+			const FVector Land = F.Loc + FVector(F.Vel.X, F.Vel.Y, 0.f) * T;
+			// The road it is flying over: the main one, or the shortcut it left the ground on.
+			auto MainFrame = [Track](const FVector& P, FVector& Centre, FVector& Out, float& Half)
+			{
+				const float D = Track->GetDistanceAlongTrack(P);
+				const FTransform X = Track->GetTransformAtDistance(D);
+				Centre = X.GetLocation();
+				Out = X.GetRotation().GetRightVector().GetSafeNormal2D();
+				Half = Track->GetWidthAtDistance(D) * 0.5f;
+			};
+			FVector Centre, Out;
+			float Half = 0.f;
+			MainFrame(F.Loc, Centre, Out, Half);
+			const FApexTrackRoad* Cut = nullptr;
+			float Beside = FMath::Abs((float)FVector::DotProduct(F.Loc - Centre, Out)) - Half;
+			auto Nearest = [](const FApexTrackRoad& Road, const FVector& P)
+			{
+				int32 Best = 0;
+				double BestSq = TNumericLimits<double>::Max();
+				for (int32 i = 0; i < Road.Samples.Num(); i += 4)
+				{
+					const double Sq = FVector::DistSquared2D(Road.Samples[i].Location, P);
+					if (Sq < BestSq) { BestSq = Sq; Best = i; }
+				}
+				return Best;
+			};
+			for (int32 r = 1; r < Track->GetNumRoads() && Beside > 0.f; ++r)
+			{
+				const FApexTrackRoad& Road = Track->GetRoad(r);
+				if (Road.Samples.Num() > 8 && Road.Bounds.IsInside(FVector2D(F.Loc)))
+				{
+					const FApexTrackSample& S = Road.Samples[Nearest(Road, F.Loc)];
+					const float Off = FMath::Abs((float)FVector::DotProduct(F.Loc - S.Location, S.Right.GetSafeNormal2D())) - S.HalfWidth;
+					if (Off < Beside) { Beside = Off; Cut = &Road; }
+				}
+			}
+			MainFrame(Land, Centre, Out, Half);
+			if (Cut)
+			{
+				const int32 i = Nearest(*Cut, Land);
+				if (i < Cut->Samples.Num() - 8)     // (past its end the main road takes over again)
+				{
+					Centre = Cut->Samples[i].Location;
+					Out = Cut->Samples[i].Right.GetSafeNormal2D();
+					Half = Cut->Samples[i].HalfWidth;
+				}
+			}
+			const float Lat = (float)FVector::DotProduct(Land - Centre, Out);
+			const float Side = Lat >= 0.f ? 1.f : -1.f;
+			float Over = FMath::Abs(Lat) + 180.f - Half;     // beyond the edge, and most of a car's width inside it
+			if (Over > 0.f && !Track->IsOffTrack(FVector(Land.X, Land.Y, Centre.Z + 100.f) + Out * (Side * 430.f)))
+			{
+				Over = 0.f;     // there is another road there
+			}
+			if (Over > 0.f)
+			{
+				// (Sliding off a crest flat out takes more than 2 g: 420 km/h thirteen degrees off line is 40 m sideways in 1.6 s.)
+				AirGuide = Out * (-Side * FMath::Min(2.f * Over / (T * T), 2200.f));
+			}
+		}
+	}
+	Body->AddForce(AirGuide, NAME_None, true);
+
 	const FVector W = F.AngVelDeg;
-	const bool bAssist = AirSpinAssistTimer > 0.f;
 	const bool bOld = bOldLaunch;
 	// Steering held over the lip is the ground line, not a trick: it only spins the car once it has been
 	// released and pressed again (the AI eases its steer to zero in the air, so its flights stay straight).
@@ -2855,14 +3029,46 @@ void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 	{
 		Torque += F.Up * ((Steer * AirYawRate - YawRate) * AirControlGain * 0.75f);
 	}
-	else if (!bAssist)
+	else if (AirSpinAssistTimer <= 0.f)
 	{
 		Torque += F.Up * (-YawRate * (bOld ? 0.8f : AirYawHold));
 	}
 
 	// roll: positive input rolls right (right side down). Angular velocity about -Fwd rolls right.
 	const float RollRate = -FVector::DotProduct(W, F.Fwd);
-	if (FMath::Abs(Roll) > 0.1f)
+	// Hands off the roll: a turn that is under way is hurried, or eased, so that it comes round just before the wheels touch. If
+	// there is no time to finish it, it goes back the short way. Holding the roll into the ground is still a wreck.
+	bool bGuided = false;
+	if (!bOld && FMath::Abs(Roll) <= 0.1f && (bAirRollAssisted || AirTime > 0.3f))
+	{
+		const float Tilt = FMath::RadiansToDegrees(FMath::Atan2((float)F.Right.Z, (float)F.Up.Z));   // + = right side up; rolling right lowers it
+		const float Dir = FMath::Abs(RollRate) > 30.f ? FMath::Sign(RollRate) : (Tilt >= 0.f ? 1.f : -1.f);
+		float Ahead = FMath::Fmod(Dir * Tilt + 720.f, 360.f);         // degrees of roll left to upright, going on
+		if (bAirRollAssisted && FMath::Abs(AirRollTotal) > 270.f && (Ahead < 12.f || Ahead > 300.f))
+		{
+			AirSpinAssistTimer = 0.f;   // round: catch it (below)
+		}
+		const bool bTurning = bAirRollAssisted && AirSpinAssistTimer > 0.f;
+		if (bTurning || (F.Up.Z < 0.5f && FMath::Abs(Tilt) > 60.f))
+		{
+			if (bTurning) { AirSpinAssistTimer = FMath::Max(AirSpinAssistTimer, 0.2f); }   // long flights: until it is round
+			if (bTurning && Ahead < 90.f && FMath::Abs(AirRollTotal) < 150.f) { Ahead += 360.f; }   // it left the lip already twisted
+			const float Time = FMath::Max(TimeToGround(F) - 0.18f, 0.08f);
+			const float Back = 360.f - FMath::Fmod(Ahead, 360.f);
+			float Rate = Dir * FMath::Min(FMath::Clamp(Ahead / Time, 170.f, RollGuideMaxRate), FMath::Max(Ahead * 7.f, 60.f));
+			if (Ahead / Time > RollGuideMaxRate && Back < Ahead)
+			{
+				Rate = -Dir * FMath::Clamp(Back / Time, 120.f, RollGuideMaxRate);
+			}
+			Torque += -F.Fwd * ((Rate - RollRate) * 9.f);
+			bGuided = true;
+		}
+	}
+	const bool bAssist = AirSpinAssistTimer > 0.f;
+	if (bGuided)
+	{
+	}
+	else if (FMath::Abs(Roll) > 0.1f)
 	{
 		Torque += -F.Fwd * ((Roll * AirRollRate - RollRate) * AirControlGain);
 	}
@@ -2870,14 +3076,14 @@ void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 	{
 		// A ramp roll that has already gone round once is finished: catch it at the next upright pass instead of
 		// letting it spin on for the rest of a long flight, and keep it turning until then.
-		const bool bRampRollDone = !bOld && bAirRollAssisted && FMath::Abs(AirRollTotal) >= 330.f;
+		const bool bRampRollDone = !bOld && bAirRollAssisted && FMath::Abs(AirRollTotal) >= 270.f && AirSpinAssistTimer <= 0.f;
 		if (!bOld && F.Up.Z > 0.5f && (FMath::Abs(RollRate) < AirRollLevelMaxRate || bRampRollDone))
 		{
 			// No trick input and roughly upright: settle back to level (a lip that is not quite square, a nudge from
 			// a rival). Faster spins carry, so a released barrel roll still finishes on its own momentum.
 			const float RollDeg = FMath::RadiansToDegrees(FMath::Atan2((float)F.Right.Z, (float)F.Up.Z)); // + = right side up
 			const float Desired = FMath::Clamp(RollDeg * AirRollLevelRate, -120.f, 120.f);
-			Torque += -F.Fwd * ((Desired - RollRate) * 2.5f);
+			Torque += -F.Fwd * ((Desired - RollRate) * (bRampRollDone ? 9.f : 2.5f));
 		}
 		else if (bRampRollDone)
 		{
@@ -3051,6 +3257,7 @@ void AApexVehicle::UpdateProximity(const FApexDriveFrame& F)
 			{
 				E.NearMissCooldownUntil = F.Now + NearMissCooldown;
 				FireScore(EApexScoreEvent::NearMiss, 1.f);
+				++Stats.NearMisses;
 				AddNitro(NitroNearMiss);
 			}
 		}
@@ -3087,7 +3294,7 @@ void AApexVehicle::UpdateProximity(const FApexDriveFrame& F)
 		}
 	}
 	// small drag reduction while drafting (eased)
-	SlipstreamBonus = FMath::FInterpTo(SlipstreamBonus, bSlipstreaming ? 0.04f : 0.f, F.Dt, 2.f);
+	SlipstreamBonus = FMath::FInterpTo(SlipstreamBonus, bSlipstreaming ? 0.06f : 0.f, F.Dt, 2.f);
 }
 
 // -----------------------------------------------------------------------------------------------------
@@ -3100,58 +3307,174 @@ void AApexVehicle::UpdateAutoRespawn(const FApexDriveFrame& F)
 
 	// fell off the world
 	const float KillZ = Track ? Track->GetMinZ() - 2000.f : -100000.f;
-	if (F.Loc.Z < KillZ)
+	if (F.Loc.Z < KillZ || F.Loc.ContainsNaN())
 	{
-		RespawnNow(80.f);
+		Recover(TEXT("below the world"));
 		return;
 	}
 
 	OffTrackCheckTimer -= F.Dt;
-	bool bOffTrackChecked = false;
-	bool bOffTrackNow = false;
 	if (OffTrackCheckTimer <= 0.f)
 	{
-		OffTrackCheckTimer = 0.25f;
-		bOffTrackChecked = true;
-		bOffTrackNow = Track ? Track->IsOffTrack(F.Loc) : false;
-		if (!bIsAirborne && bOffTrackNow && bInputEnabled)
+		OffTrackCheckTimer = 0.2f;
+		bOffTrackNow = false;
+		if (Track)
 		{
-			OffTrackTimer += 0.25f;
+			// Behind the barrier counts as off the road, so the test point sits 1.5 m further out than the car. Flying over the road
+			// is fine at any height; flying beside it is not, and neither is dropping past the deck.
+			const FTransform Road = Track->GetTransformAtDistance(Track->GetDistanceAlongTrack(F.Loc));
+			const FVector Out = Road.GetRotation().GetRightVector();
+			const float Side = FVector::DotProduct(F.Loc - Road.GetLocation(), Out) >= 0.f ? 1.f : -1.f;
+			bOffTrackNow = Track->IsOffTrack(F.Loc) || Track->IsOffTrack(F.Loc + Out * (Side * 150.f));
+			if (bOffTrackNow && bInputEnabled && F.Loc.Z < Road.GetLocation().Z - 1500.f && F.Vel.Z < -500.f && Track->IsOffTrack(F.Loc))
+			{
+				OffTrackTimer += 0.4f; // falling past the road: there is nothing to land on
+			}
+			else if (bOffTrackNow && bInputEnabled && NumWheelsOnGround >= 2 && Track->IsOffTrack(F.Loc))
+			{
+				OffTrackTimer += 0.2f; // standing outside the wall: no way back from here
+			}
 		}
-		else if (!bOffTrackNow)
-		{
-			OffTrackTimer = 0.f;
-		}
+		OffTrackTimer = bOffTrackNow && bInputEnabled ? OffTrackTimer + 0.2f : 0.f;
+		Stats.OffTime += OffTrackTimer > 0.f ? 0.2f : 0.f;
 	}
 
 	// remember where we were last driving properly
 	LastGoodTimer -= F.Dt;
-	if (LastGoodTimer <= 0.f && NumWheelsOnGround >= 3 && F.Up.Z > 0.7f && !bGhosted)
+	if (LastGoodTimer <= 0.f && NumWheelsOnGround >= 3 && F.Up.Z > 0.7f && !bGhosted && !bOffTrackNow)
 	{
-		const bool bOnTrack = !Track || (bOffTrackChecked ? !bOffTrackNow : OffTrackTimer <= 0.f);
-		if (bOnTrack)
-		{
-			LastGoodTimer = 0.5f;
-			LastGoodLocation = F.Loc;
-			LastGoodTransform = F.TM;
-			bHasLastGood = true;
-		}
+		LastGoodTimer = 0.5f;
+		LastGoodLocation = F.Loc;
+		LastGoodTransform = F.TM;
+		LastGoodSpeed = F.Speed;
+		bHasLastGood = true;
 	}
 
 	if (!bInputEnabled)
 	{
-		UpsideDownTimer = StuckTimer = 0.f;
+		DownTime = TroubleTime = StuckTimer = 0.f;
+		bRighting = false;
 		return;
 	}
 
-	UpsideDownTimer = (F.Up.Z < 0.2f && F.Speed < 700.f) ? UpsideDownTimer + F.Dt : 0.f;
-	StuckTimer = (F.Speed < 280.f && (ThrottleInput > 0.3f || BrakeInput > 0.3f)) ? StuckTimer + F.Dt : 0.f;
+	UpdateRighting(F);
 
-	if (UpsideDownTimer > AutoRespawnUpsideDown || StuckTimer > AutoRespawnStuck || OffTrackTimer > AutoRespawnOffTrack)
+	// On the pedals and going nowhere: nosed into a wall, hung up on something, spinning on the spot.
+	const bool bTrying = ThrottleInput > 0.3f || BrakeInput > 0.3f || NitroTier != EApexNitroTier::Off;
+	if (!bTrying || FVector::DistSquared2D(F.Loc, StuckAnchor) > FMath::Square(400.f))
 	{
-		const float Speed = OffTrackTimer > AutoRespawnOffTrack ? 80.f : 50.f;
-		RespawnNow(Speed);
+		StuckAnchor = F.Loc;
+		StuckTimer = 0.f;
 	}
+	else
+	{
+		StuckTimer += F.Dt;
+	}
+
+	if (TroubleTime > ResetAfterDown) { Recover(TEXT("on its roof")); }
+	else if (OffTrackTimer > ResetAfterOffTrack) { Recover(TEXT("off the road")); }
+	else if (StuckTimer > ResetAfterStuck) { Recover(TEXT("stuck")); }
+	else if (AirTime > 8.f) { Recover(TEXT("in the air")); }
+}
+
+void AApexVehicle::UpdateRighting(const FApexDriveFrame& F)
+{
+	using namespace ApexVeh;
+	// Down: hardly a wheel on the ground, tipped over or going nowhere, and something right under the body. The old test waited for
+	// the car to slow to 25 km/h, and with next to no friction on the shell that took half a minute from 300.
+	bool bDown = false;
+	if (NumWheelsOnGround < 2 && (F.Up.Z < 0.45f || F.Speed < 400.f) && FMath::Abs(F.Vel.Z) < 700.f)
+	{
+		FHitResult Hit;
+		const float Reach = F.Up.Z < 0.45f ? 135.f : -GroundZ + 60.f;
+		bDown = GetWorld()->LineTraceSingleByChannel(Hit, F.Loc, F.Loc - FVector(0.f, 0.f, Reach), ECC_Visibility, TraceParams);
+	}
+	if (NumWheelsOnGround >= 3 && F.Up.Z > 0.7f)
+	{
+		DownTime = TroubleTime = 0.f;
+		bRighting = false;
+		return;
+	}
+	DownTime = bDown ? DownTime + F.Dt : FMath::Max(DownTime - 2.f * F.Dt, 0.f);
+	if (bDown || bRighting)
+	{
+		TroubleTime += F.Dt;
+		Stats.DownTime += F.Dt;
+	}
+
+	if (!bRighting)
+	{
+		if (DownTime <= RightAfter)
+		{
+			return;
+		}
+		bRighting = true;
+		RightingTime = 0.f;
+		++Stats.Rightings;
+		FVector V = F.Vel * 0.94f;
+		V.Z = FMath::Max((float)V.Z, RightingHop);
+		Body->SetPhysicsLinearVelocity(V);
+		if (AirLogOn())
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexRecover: '%s'%s flips back on to its wheels at %.0f km/h (up.z %.2f, down %.2f s)"), *RacerName.ToString(),
+				bIsPlayer ? TEXT(" (player)") : TEXT(""), F.Speed * ApexConst::CmsToKmh, F.Up.Z, TroubleTime);
+		}
+	}
+
+	RightingTime += F.Dt;
+	if (RightingTime > RightingMax)
+	{
+		bRighting = false; // it lies as it lies: TroubleTime resets it in a moment, or it has landed
+		DownTime = 0.f;
+		return;
+	}
+	// Roll about the long axis as far as possible (a car rolls, it does not somersault), then tidy up the pitch, and bring the nose
+	// round to where the car is going.
+	const float Tilt = FMath::RadiansToDegrees(FMath::Atan2((float)F.Right.Z, (float)F.Up.Z));
+	const float CurRoll = -FVector::DotProduct(F.AngVelDeg, F.Fwd);
+	float Need = Tilt;                                   // rolling right (+) lowers the right side
+	if (FMath::Abs(Need) > 150.f && FMath::Abs(CurRoll) > 40.f && FMath::Sign(CurRoll) != FMath::Sign(Need))
+	{
+		Need -= FMath::Sign(Need) * 360.f;               // nearly upside down: go on the way it is already turning
+	}
+	const float RollRate = FMath::Sign(Need) * FMath::Clamp(FMath::Abs(Need) * 6.f, 0.f, 380.f);
+	const float NoseUp = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp((float)F.Fwd.Z, -1.f, 1.f)));
+	FVector W = -F.Fwd * RollRate + F.Right * FMath::Clamp(NoseUp * 5.f, -160.f, 160.f) * (F.Up.Z >= 0.f ? 1.f : -1.f);
+	if (F.Vel.SizeSquared2D() > FMath::Square(400.f) && FMath::Abs(F.Fwd.Z) < 0.8f)
+	{
+		const float Off = FMath::FindDeltaAngleDegrees(FVector(F.Fwd.X, F.Fwd.Y, 0.f).Rotation().Yaw, FVector(F.Vel.X, F.Vel.Y, 0.f).Rotation().Yaw);
+		W.Z += FMath::Clamp(Off * 3.f, -150.f, 150.f);
+	}
+	Body->SetPhysicsAngularVelocityInDegrees(W);
+}
+
+void AApexVehicle::Recover(const TCHAR* Why)
+{
+	++Stats.Resets;
+	if (ApexVeh::AirLogOn())
+	{
+		AApexTrack* Track = GetTrack();
+		const FVector L = GetActorLocation();
+		UE_LOG(LogApex, Warning, TEXT("ApexRecover: '%s'%s RESET, %s: at %.0f m (lat %.1f m), %.0f km/h, up.z %.2f, down %.1f s, off %.1f s, stuck %.1f s, air %.1f s"), *RacerName.ToString(),
+			bIsPlayer ? TEXT(" (player)") : TEXT(""), Why, Track ? Track->GetDistanceAlongTrack(L) / 100.f : 0.f, Track ? Track->GetLateralOffset(L) / 100.f : 0.f,
+			GetSpeedKmh(), GetActorUpVector().Z, TroubleTime, OffTrackTimer, StuckTimer, AirTime);
+	}
+	RespawnNow(FMath::Clamp(LastGoodSpeed * ApexConst::CmsToKmh * 0.7f, 110.f, 220.f));
+}
+
+float AApexVehicle::TimeToGround(const FApexDriveFrame& F) const
+{
+	constexpr float G = ApexVeh::Gravity * ApexVeh::AirGravityScale;
+	FHitResult Hit;
+	float H = 3000.f;
+	// Under where the car will be in half a second: the deck beyond a gap, not the water in it.
+	const FVector At = F.Loc + FVector(F.Vel.X, F.Vel.Y, 0.f) * 0.35f;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, At, At - FVector(0.f, 0.f, 3000.f), ECC_Visibility, TraceParams))
+	{
+		H = FMath::Max((float)Hit.Distance + GroundZ, 0.f);
+	}
+	const float Vz = (float)F.Vel.Z;
+	return (Vz + FMath::Sqrt(FMath::Max(Vz * Vz + 2.f * G * H, 0.f))) / G;
 }
 
 void AApexVehicle::UpdateWreck(const FApexDriveFrame& F)
@@ -3594,9 +3917,9 @@ void AApexVehicle::ShowHiddenCars()
 	}
 	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 	{
-		for (const TWeakObjectPtr<AActor>& A : CarsHiddenFromLens)
+		for (const FLensHidden& H : CarsHiddenFromLens)
 		{
-			PC->HiddenActors.Remove(A.Get());
+			PC->HiddenActors.Remove(H.Actor.Get());
 		}
 		PC->HiddenActors.RemoveAll([](const TObjectPtr<AActor>& A) { return !IsValid(A); });
 	}
@@ -3610,10 +3933,9 @@ float AApexVehicle::LookOverTraffic(const FApexDriveFrame& F, const FVector& Len
 	const float Reach = (float)ToUs.Size2D();
 	const FVector Side(-Dir.Y, Dir.X, 0.f);
 	float Over = 0.f;
-	APlayerController* PC = Cast<APlayerController>(GetController());
 	for (const FApexProximityEntry& E : Proximity)
 	{
-		AActor* Other = E.Actor.Get();
+		const AActor* Other = E.Actor.Get();
 		if (!Other || Other->IsHidden())
 		{
 			continue;
@@ -3631,26 +3953,89 @@ float AApexVehicle::LookOverTraffic(const FApexDriveFrame& F, const FVector& Len
 		{
 			Over = FMath::Max(Over, 1.f - FMath::SmoothStep((float)Half.Y + 40.f, (float)Half.Y + 190.f, Off));
 		}
-		// Nose to tail with the lens in between: it would look at the inside of that car. Leave it out of this view.
-		const FVector L = Other->GetActorTransform().InverseTransformPosition(Lens);
-		const bool bWas = CarsHiddenFromLens.Contains(Other);
-		const float Room = bWas ? 70.f : 40.f;
-		const bool bInside = FMath::Abs(L.X) < Half.X + Room && FMath::Abs(L.Y) < Half.Y + Room && FMath::Abs(L.Z) < 130.f + Room;
-		if (PC && bInside != bWas)
-		{
-			if (bInside)
-			{
-				PC->HiddenActors.AddUnique(Other);
-				CarsHiddenFromLens.Add(Other);
-			}
-			else
-			{
-				PC->HiddenActors.Remove(Other);
-				CarsHiddenFromLens.Remove(Other);
-			}
-		}
 	}
 	return Over;
+}
+
+void AApexVehicle::HideLensBlockers(const FVector& Lens)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+	// The outline of our car as the lens sees it. A car in front of any of these points covers us; one the lens is inside shows its
+	// inside. Both are left out of the picture, wherever they came from: cruising, racing, or flying past as wreckage.
+	const FTransform X = GetActorTransform();
+	const float HX = BodyLength * 0.46f, HY = BodyWidth * 0.52f, Top = GroundZ + BodyHeight, Low = GroundZ + 25.f;
+	const FVector Marks[] = {
+		X.TransformPositionNoScale(FVector(0.f, 0.f, Top)), X.TransformPositionNoScale(FVector(-HX, -HY, Low)), X.TransformPositionNoScale(FVector(-HX, HY, Low)),
+		X.TransformPositionNoScale(FVector(-HX, -HY, Top * 0.6f)), X.TransformPositionNoScale(FVector(-HX, HY, Top * 0.6f)), X.TransformPositionNoScale(FVector(HX, -HY, 0.f)),
+		X.TransformPositionNoScale(FVector(HX, HY, 0.f)), X.GetLocation(),
+		// and the strip of road behind it: a bonnet coming up into the bottom of the picture
+		X.TransformPositionNoScale(FVector(-HX - 90.f, 0.f, GroundZ)), X.TransformPositionNoScale(FVector(-HX - 90.f, -HY, GroundZ)), X.TransformPositionNoScale(FVector(-HX - 90.f, HY, GroundZ)) };
+	const float Now = GetWorld()->GetTimeSeconds();
+	const FVector Ahead = (X.GetLocation() - Lens).GetSafeNormal();
+
+	auto Hide = [&](AActor* Other)
+	{
+		for (FLensHidden& H : CarsHiddenFromLens)
+		{
+			if (H.Actor.Get() == Other)
+			{
+				H.ShowAt = Now + 0.25f;
+				return;
+			}
+		}
+		FLensHidden H;
+		H.Actor = Other;
+		H.ShowAt = Now + 0.25f;
+		CarsHiddenFromLens.Add(H);
+		PC->HiddenActors.AddUnique(Other);
+	};
+	for (const FApexProximityEntry& E : Proximity)
+	{
+		AActor* Other = E.Actor.Get();
+		if (!Other || Other->IsHidden() || FVector::DistSquared(Other->GetActorLocation(), Lens) > FMath::Square(1500.f) || ApexVeh::CVarLensGuard.GetValueOnGameThread() == 0)
+		{
+			continue;
+		}
+		const FTransform O = Other->GetActorTransform();
+		FVector Half(240.f, 102.f, 75.f), Mid(0.f, 0.f, 0.f);
+		if (const AApexVehicle* Car = Cast<AApexVehicle>(Other))
+		{
+			// The collision box of a racer is a slab at sill height: take the shell.
+			Half = FVector(Car->BodyLength * 0.5f, Car->BodyWidth * 0.52f, Car->BodyHeight * 0.5f);
+			Mid.Z = Car->GroundZ + Car->BodyHeight * 0.5f;
+		}
+		else if (const UBoxComponent* Box = Cast<UBoxComponent>(Other->GetRootComponent()))
+		{
+			Half = Box->GetScaledBoxExtent();
+		}
+		const FVector L = O.InverseTransformPositionNoScale(Lens) - Mid;
+		const bool bInside = FMath::Abs(L.X) < Half.X + 45.f && FMath::Abs(L.Y) < Half.Y + 45.f && FMath::Abs(L.Z) < Half.Z + 45.f;
+		bool bCovers = false;
+		const FBox Shell(-Half - FVector(12.f), Half + FVector(12.f));
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Marks) && !bInside && !bCovers; ++i)
+		{
+			const FVector M = O.InverseTransformPositionNoScale(Marks[i]) - Mid;
+			// (Up to a little short of the mark: a car beside us touches the line right at our own door.)
+			const FVector End = L + (M - L) * 0.93;
+			bCovers = FMath::LineBoxIntersection(Shell, L, End, End - L);
+		}
+		if (bInside || (bCovers && FVector::DotProduct(Other->GetActorLocation() - Lens, Ahead) < FVector::Dist(X.GetLocation(), Lens) - 60.f))
+		{
+			Hide(Other);
+		}
+	}
+	for (int32 i = CarsHiddenFromLens.Num() - 1; i >= 0; --i)
+	{
+		if (!CarsHiddenFromLens[i].Actor.IsValid() || Now > CarsHiddenFromLens[i].ShowAt)
+		{
+			PC->HiddenActors.Remove(CarsHiddenFromLens[i].Actor.Get());
+			CarsHiddenFromLens.RemoveAtSwap(i);
+		}
+	}
 }
 
 void AApexVehicle::UpdateWreckCamera(const FApexDriveFrame& F)
@@ -3676,6 +4061,13 @@ void AApexVehicle::UpdateWreckCamera(const FApexDriveFrame& F)
 	CameraRotation = FMath::RInterpTo(CameraRotation, Look.Rotation(), F.Dt, 5.f);
 	CameraRotation.Roll = 0.f;
 	SpringArm->SetWorldRotation(CameraRotation);
+	ProximityRefreshTimer -= F.Dt;
+	if (ProximityRefreshTimer <= 0.f)
+	{
+		ProximityRefreshTimer = ApexVeh::ProximityRefresh;
+		RefreshProximityList(F);
+	}
+	HideLensBlockers(HeldCameraLocation);
 }
 
 // -----------------------------------------------------------------------------------------------------
@@ -3730,6 +4122,7 @@ void AApexVehicle::UpdateCamera(const FApexDriveFrame& F)
 		const FVector Lens = Camera ? Camera->GetComponentLocation() : F.Loc;
 		const float Over = bCameraRotationInit ? LookOverTraffic(F, Lens) : 0.f;
 		CameraRaise = FMath::FInterpTo(CameraRaise, Over, F.Dt, Over > CameraRaise ? 5.f : 1.5f);
+		HideLensBlockers(Lens);
 		// A wall behind the car: come in quickly, go back out slowly. (The arm's own test stays on as the hard stop; alone it
 		// snapped in and out at every post.)
 		const FVector Pivot = SpringArm->GetComponentLocation() + BaseTargetOffset;
@@ -3827,6 +4220,7 @@ void AApexVehicle::RegisterTakedown(AActor* Victim, bool bRival)
 	const float Now = GetWorld()->GetTimeSeconds();
 	FireScore(EApexScoreEvent::Takedown, 1.f);
 	AddNitro(ApexVeh::NitroTakedown);
+	++Stats.Takedowns;
 
 	TakedownCombo = (Now - LastTakedownTime < 4.f) ? TakedownCombo + 1 : 1;
 	LastTakedownTime = Now;
@@ -3876,6 +4270,19 @@ void AApexVehicle::HandleVehicleHit(AApexVehicle* Other, const FHitResult& Hit)
 		return;
 	}
 	const float Now = GetWorld()->GetTimeSeconds();
+	// Paint swapping: the push stays, the spin and the hop the solver adds to it do not. (A takedown below overrides this.)
+	{
+		const FVector Kick = Body->GetPhysicsAngularVelocityInDegrees() - PreHitAngularVelocity;
+		const FVector Up = GetActorUpVector();
+		const float Yaw = (float)FVector::DotProduct(Kick, Up);
+		Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity + Up * FMath::Clamp(Yaw * 0.5f, -45.f, 45.f) + (Kick - Up * Yaw) * 0.15f);
+		FVector V = Body->GetPhysicsLinearVelocity();
+		if (!bIsAirborne && V.Z > PreHitVelocity.Z + 90.f)
+		{
+			V.Z = PreHitVelocity.Z + 90.f;
+			Body->SetPhysicsLinearVelocity(V);
+		}
+	}
 	if (WasRecentVictim(Other, Now, 1.0f))
 	{
 		return;
@@ -3893,7 +4300,10 @@ void AApexVehicle::HandleVehicleHit(AApexVehicle* Other, const FHitResult& Hit)
 	const FVector TheirV = Other->PreHitVelocity;
 	const float OurClosing = FVector::DotProduct(MyV, D);
 	const float TheirClosing = FVector::DotProduct(TheirV, -D);
-	if (OurClosing + TheirClosing < TakedownMinClosing)
+	// The player takes rivals out with a good shove. Rivals need a real hit, on each other as well, and the player goes down to a
+	// slam that was meant or to a proper ram, never to somebody leaning on the door in a corner.
+	const float NeedClosing = bIsPlayer ? TakedownMinClosing : (Other->bIsPlayer ? (bSlamming ? 650.f : 1300.f) : 850.f);
+	if (OurClosing + TheirClosing < NeedClosing)
 	{
 		return;
 	}
@@ -3971,7 +4381,7 @@ void AApexVehicle::HandleTrafficHit(AActor* Traffic, const FHitResult& Hit)
 	// The traffic car may already have smashed itself from its own hit callback this frame; Wreck is idempotent
 	// on its side and we still credit the takedown here.
 	TrafficCar->Wreck(this);
-	Body->SetPhysicsLinearVelocity(MyV * 0.9f);
+	Body->SetPhysicsLinearVelocity(MyV * (TrafficCar->GetVariant() == EApexTrafficVariant::Truck ? 0.82f : 0.91f));
 	Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.5f);
 	RegisterTakedown(Traffic, false);
 }
@@ -4011,6 +4421,10 @@ void AApexVehicle::HandleWorldHit(const FVector& NormalImpulse, const FHitResult
 
 	// Roof landing: a big impact while upside down wrecks us.
 	const float ImpactDv = NormalImpulse.Size() / FMath::Max(Mass, 1.f);
+	if (bRighting && N.Z > 0.3f)
+	{
+		return;
+	}
 	if (FVector::DotProduct(Up, N) < -0.2f && N.Z > 0.5f && (ImpactDv > 350.f || -FVector::DotProduct(Vp, N) > 600.f))
 	{
 		Wreck(nullptr);
@@ -4023,12 +4437,67 @@ void AApexVehicle::HandleWorldHit(const FVector& NormalImpulse, const FHitResult
 	}
 
 	const float Into = -FVector::DotProduct(Vp, N);
-	if (Into < 150.f)
+	if (Into < 60.f)
 	{
 		return;
 	}
 	const float Speed = Vp.Size();
 	const float CosA = SafeDiv(Into, Speed);
+	Stats.WallHits += Now - LastWallTouchTime > 0.5f ? 1 : 0;
+	Stats.HardWallHits += CosA > 0.5f ? 1 : 0;
+	if (CosA > 0.4f && Speed > 1500.f && AirLogOn())
+	{
+		AApexTrack* Track = GetTrack();
+		const FVector At = Hit.ImpactPoint;
+		const float D = Track ? Track->GetDistanceAlongTrack(GetActorLocation()) : 0.f;
+		const FVector TF = Track ? Track->GetTransformAtDistance(D).GetRotation().GetForwardVector() : Vp.GetSafeNormal();
+		UE_LOG(LogApex, Log, TEXT("ApexHit: '%s'%s %.0f km/h into %s.%s cos %.2f at %.0f m lat %.1f m, normal . road %.2f z %.2f, going . road %.2f, hit %.0f cm above the tyres%s"), *RacerName.ToString(),
+			bIsPlayer ? TEXT(" (player)") : TEXT(""), Speed * ApexConst::CmsToKmh, Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("?"), *GetNameSafe(Cast<UStaticMeshComponent>(Hit.GetComponent()) ? Cast<UStaticMeshComponent>(Hit.GetComponent())->GetStaticMesh().Get() : (const UObject*)Hit.GetComponent()),
+			CosA, D / 100.f, Track ? Track->GetLateralOffset(GetActorLocation()) / 100.f : 0.f, FVector::DotProduct(N, TF), N.Z, FVector::DotProduct(Vp.GetSafeNormal(), TF),
+			GetActorTransform().InverseTransformPosition(At).Z - GroundZ, bIsAirborne ? TEXT(" AIR") : TEXT(""));
+	}
+
+	// End-on against something at the edge of the road while driving along it: a kerb, a deck joint, the bare end of a wall at a fork.
+	// Low ones are ridden over, tall ones stepped round towards the road. Only driving into a wall is a crash.
+	if (AApexTrack* Track = GetTrack(); Track && Speed > 800.f && CosA > 0.5f)
+	{
+		const FVector At = GetActorLocation();
+		const FTransform Road = Track->GetTransformAtDistance(Track->GetDistanceAlongTrack(At));
+		// (On a shortcut the main road's direction says nothing: take our own.)
+		const FVector ToRoad = Road.InverseTransformPositionNoScale(At);
+		const bool bMain = FMath::Abs(ToRoad.Y) < Track->GetWidthAtDistance(Track->GetDistanceAlongTrack(At)) * 0.5f + 300.f;
+		const FVector RoadFwd = bMain ? Road.GetRotation().GetForwardVector() : Vp.GetSafeNormal();
+		if (FVector::DotProduct(Vp, RoadFwd) > 0.8f * Speed && FVector::DotProduct(N, RoadFwd) < -0.55f && !Track->IsOffTrack(At))
+		{
+			const FVector Out = FVector::CrossProduct(FVector::UpVector, RoadFwd).GetSafeNormal();
+			const float Slant = (float)FVector::DotProduct(N, Out);
+			const float Inward = bMain ? (ToRoad.Y >= 0.f ? -1.f : 1.f) : (Slant >= 0.f ? 1.f : -1.f);
+			const bool bLow = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).Z - GroundZ < 32.f;
+			// Over it if it is low, else round it: the near side first, then the other, never further than a body's width or so.
+			const FVector Steps[] = { FVector(0.f, 0.f, 26.f), Out * (Inward * 130.f), Out * (Inward * 215.f), Out * (Inward * -130.f), Out * (Inward * -215.f) };
+			const FVector Slim = Body->GetScaledBoxExtent() - FVector(6.f, 6.f, 6.f);
+			for (int32 i = bLow ? 0 : 1; i < UE_ARRAY_COUNT(Steps); ++i)
+			{
+				const FVector To = At + Steps[i] + FVector(0.f, 0.f, 6.f);
+				// (Its own sweeps, then a plain move: a swept move reports its hits back to here.) There, and clear for a length ahead.
+				FHitResult Block;
+				if (GetWorld()->SweepSingleByChannel(Block, At - RoadFwd * 40.f, To, GetActorQuat(), ECC_PhysicsBody, FCollisionShape::MakeBox(Slim), TraceParams)
+					|| GetWorld()->SweepSingleByChannel(Block, To, To + RoadFwd * 350.f, GetActorQuat(), ECC_PhysicsBody, FCollisionShape::MakeBox(Slim), TraceParams)
+					|| (i > 0 && Track->IsOffTrack(To)))
+				{
+					continue;
+				}
+				SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);
+				++Stats.Snags;
+				FVector V = Vp * (i == 0 ? 0.97f : 0.86f);
+				V.Z = FMath::Max((float)V.Z, 0.f) + (i == 0 ? 90.f : 0.f);
+				V += Steps[i].GetSafeNormal2D() * 250.f;
+				Body->SetPhysicsLinearVelocity(V);
+				Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.5f);
+				return;
+			}
+		}
+	}
 
 	if (Into > WallWreckSpeed && CosA > WallWreckCos && !bGhosted)
 	{
@@ -4036,18 +4505,39 @@ void AApexVehicle::HandleWorldHit(const FVector& NormalImpulse, const FHitResult
 		return;
 	}
 
-	// Glancing hit: slide along the wall keeping most of our speed (arcade walls are forgiving).
-	if (Now - LastWallDeflectTime > 0.12f)
+	// Slide along the wall. The first touch costs a share of the speed that went into it, leaning on it costs a steady scrape. (It
+	// used to take 3-22 % of the speed at every contact, eight times a second: a drift that ran wide went from 215 km/h to a stop
+	// in 1.3 s, pinned sideways against a smooth wall.)
+	FVector Tangent = Vp + N * Into;
+	if (CosA > 0.75f && Speed > 800.f)
 	{
-		LastWallDeflectTime = Now;
-		const FVector Tangent = Vp + N * Into;
-		const float Keep = FMath::Lerp(0.97f, 0.78f, FMath::Clamp(CosA, 0.f, 1.f));
-		const FVector NewV = Tangent * Keep + N * FMath::Min(Into * 0.15f, 250.f);
-		Body->SetPhysicsLinearVelocity(NewV);
-		Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.4f);
-		if (bDrifting && CosA > 0.4f)
+		// Nearly square on, but no wreck: it glances off down the road with a third of its speed instead of dying against the wall.
+		FVector Down = GetActorForwardVector();
+		if (AApexTrack* Track = GetTrack())
 		{
-			EndDrift(true);
+			Down = Track->GetTransformAtDistance(Track->GetDistanceAlongTrack(GetActorLocation())).GetRotation().GetForwardVector();
 		}
+		Down = FVector::VectorPlaneProject(Down, N).GetSafeNormal2D();
+		Tangent = Down * FMath::Max((float)FVector::DotProduct(Tangent, Down), Speed * 0.45f);
+	}
+	const float Along = (float)Tangent.Size();
+	const bool bFirst = Now - LastWallTouchTime > 0.5f;
+	const float Since = FMath::Clamp(Now - LastWallTouchTime, 0.f, 0.1f);
+	LastWallTouchTime = Now;
+	const float Loss = bFirst ? Into * WallTouchLoss : WallScrapeDecel * Since + FMath::Max(Into - 900.f, 0.f) * 0.1f;
+	if (Along > 1.f)
+	{
+		const FVector Dir = Tangent / Along;
+		const float Keep = FMath::Max(Along - Loss, Along * 0.5f);
+		Stats.WallSpeedLost += Along - Keep;
+		Body->SetPhysicsLinearVelocity(Dir * Keep + N * FMath::Clamp(Into * 0.18f, 60.f, 320.f));
+		Body->SetPhysicsAngularVelocityInDegrees(PreHitAngularVelocity * 0.4f);
+	}
+	WallAssist = WallAssistTime;
+	WallN = N.GetSafeNormal2D();
+	if (bDrifting && (CosA > 0.35f || FMath::Abs(SlipAngleDeg) > MaxDriftAngle + 8.f || !bFirst))
+	{
+		EndDrift(true);
+		DriftCooldown = 0.45f;
 	}
 }

@@ -121,6 +121,21 @@ void AApexBoostPad::Configure(float InWidth, float InLength, const FLinearColor&
 		return C;
 	};
 
+	PlateMID = nullptr;
+	static const TCHAR* const PadMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_BoostPad.M_Apex_BoostPad");
+	if (ApexAssets::HasAuthoredMaterial(PadMaterial))
+	{
+		// One plate: rubber deck in a steel frame, the arrows are LEDs drawn and animated by the material. The dark gloss paint this
+		// replaces mirrored the whole sky.
+		PlateMID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(PadMaterial), this);
+		PlateMID->SetScalarParameterValue(TEXT("LengthCm"), HalfL * 2.f);
+		PlateMID->SetScalarParameterValue(TEXT("WidthCm"), HalfW * 2.f);
+		PlateMID->SetVectorParameterValue(ApexConst::ParamColor, GlowColor);
+		PlateMID->SetScalarParameterValue(ApexConst::ParamEmissive, GlowStrength);
+		BasePlate = MakePart(FVector(0.f, 0.f, 1.5f), FRotator::ZeroRotator, FVector(HalfL * 2.f, HalfW * 2.f, 3.f), PlateMID);
+		return;
+	}
+
 	// Dark glossy base plate, a hair above the road so it never z-fights.
 	BasePlate = MakePart(FVector(0.f, 0.f, 2.f), FRotator::ZeroRotator, FVector(HalfL * 2.f, HalfW * 2.f, 2.f),
 		ApexAssets::MakePaint(this, InBaseColor, 0.2f, 0.08f));
@@ -145,6 +160,16 @@ void AApexBoostPad::Configure(float InWidth, float InLength, const FLinearColor&
 void AApexBoostPad::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (PlateMID)
+	{
+		// The arrows run in the material; only the flash of a car crossing is sent.
+		if (FlashTimer > 0.f)
+		{
+			FlashTimer = FMath::Max(0.f, FlashTimer - DeltaSeconds);
+			PlateMID->SetScalarParameterValue(TEXT("FlashAmount"), FlashTimer / 0.35f);
+		}
+		return;
+	}
 	if (ChevronMIDs.Num() == 0 || !WasRecentlyRendered(0.25f))
 	{
 		return;

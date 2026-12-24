@@ -54,7 +54,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Apex|Boost") TObjectPtr<USceneComponent> VisualRoot;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChevronParts;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> BasePlate;
-	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ChevronMIDs;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ChevronMIDs;   // plain boxes only, when the authored plate is missing
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PlateMID;              // M_Apex_BoostPad: deck, frame and running arrows in one plate
 	UPROPERTY() TObjectPtr<UStaticMesh> CubeMesh;
 
 private:

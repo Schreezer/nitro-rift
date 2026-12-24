@@ -13,9 +13,14 @@ apex_bind_slots.py and UApexAssetRegistry pick them up without code changes):
                         col  = lerp(Tint, Ramp(heat, RampRow) * Tint, UseRamp), white-hot above HotCore
                         Emissive = col * heat * Strength * Fade * fresnel(FresnelExp) * radial(RadialFade)
                       Fade (default 1) is the runtime knob (NitroAmount / BoostAmount / shockwave life) for MIDs.
-  M_Apex_NitroJet     unlit additive nitro exhaust: one card per tip (U = 0 pipe -> 1 tip, V across) with a sheath, a hot
-                      core, shock diamonds and a torn tip, or (Flare 1) the round glow on the pipe mouth. Driven by
-                      UApexVehicleFXComponent::UpdateJets (tier colours, Diamonds, Ignite).
+  M_Apex_NitroJet     nitro exhaust: a ray-marched volume on an engine cube (sheath, white core, shock diamonds, torn tip), so it
+                      looks right from every angle and stops at the road and the bodywork. Driven by
+                      UApexVehicleFXComponent::UpdateJets (tier colours, size in cm, Ignite).
+  M_Apex_FXGlow       unlit additive card: the glow on a pipe mouth, or (Road 1) the jet's light on the asphalt.
+  M_Apex_Spark        unlit additive spark cards. Instance data: 0 heat, 1 kind (0 streak, 1 flash), 2 gain, 3 opacity.
+  M_Apex_ShockWall    the shock front: bends what is behind it, with a thin lit lip (SM_FX_ShockWall).
+  M_Apex_CarDamage    overlay for wrecked bodies: bare metal in scrapes, primer in chips, soot where it is crushed (body space).
+  M_Apex_CarSweep     overlay for a car put back on the road: a band of light from nose to tail, then a fading rim (Ghost).
   M_Apex_SmokeCard    unlit translucent tyre smoke / dust card, lit from the light sides baked into T_FX_SmokePuff
                       (scripts/bake_smoke_puffs.py). Instance data: 0-2 tint, 3 opacity, 4 puff number + life, 5 roll.
   M_Apex_CarGround    deferred decal (DBuffer + emissive) under every car: soft body shadow, tyre contact patches, the
@@ -51,6 +56,11 @@ JET_MASTER = "M_Apex_NitroJet"
 GROUND_MASTER = "M_Apex_CarGround"
 SMOKE_MASTER = "M_Apex_SmokeCard"
 SMOKE_TEXTURE = "T_FX_SmokePuff"
+GLOW_MASTER = "M_Apex_FXGlow"
+SPARK_MASTER = "M_Apex_Spark"
+SHOCK_MASTER = "M_Apex_ShockWall"
+DAMAGE_MASTER = "M_Apex_CarDamage"
+SWEEP_MASTER = "M_Apex_CarSweep"
 FX_DIR = "/Game/NeonApex/Materials/FX"
 
 AWM = None   # apex_world_materials (graph adapter, texture lookups, MI builder)
@@ -91,54 +101,173 @@ else if (RadialFade < 0.0)
 return c * Heat * Strength * Fade * f * r;
 """
 
-JET_UV_HLSL = r"""
-// Flow coordinates: the packed noise (R clouds, G streaks along V, B filaments) runs down the jet, faster near the pipe.
-float x = saturate(UV.x);
-float y = UV.y * 2.0 - 1.0;
-return float2(y * Across + Seed * 7.31 + Shift, x * Along - frac(T * Speed));
+JET_HLSL = r"""
+#define NOISE(uv) Texture2DSampleLevel(NoiseTex, NoiseTexSampler, uv, 0.0)
+// The jet as a volume inside its box (engine cube): cm, x runs from the pipe mouth, yz across. Ray from the lens through this pixel.
+float3 S = float3(max(Len, 1.0), max(Wide, 1.0), max(Wide, 1.0));
+float3 a = CamL * 0.01 * S + float3(S.x * 0.5, 0.0, 0.0);
+float3 d = PixL * 0.01 * S + float3(S.x * 0.5, 0.0, 0.0) - a;
+float dist = length(d);
+float2 lim = float2(max(0.0, min(-a.x / d.x, (S.x - a.x) / d.x)), min(SceneT, max(-a.x / d.x, (S.x - a.x) / d.x)));
+// Only the slice of the ray inside a cone that just holds the flame (2.2 pipe radii at the mouth, 0.9 at the tip) is marched.
+float cn = -1.3 * Pipe / S.x, cm = 2.2 * Pipe + cn * a.x;
+float qa = dot(d.yz, d.yz) - cn * cn * d.x * d.x;
+if (qa < 1e-3 * dist * dist) { cn = 0.0; cm = 2.1 * Pipe; qa = max(dot(d.yz, d.yz), 1e-4); }   // straight down the barrel: a cylinder
+float qb = (dot(a.yz, d.yz) - cn * cm * d.x) / qa;
+float qc = (dot(a.yz, a.yz) - cm * cm) / qa;
+float disc = qb * qb - qc;
+if (disc <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
+disc = sqrt(disc);
+lim = float2(max(lim.x, -qb - disc), min(lim.y, -qb + disc));
+if (lim.y <= lim.x) { return float4(0.0, 0.0, 0.0, 0.0); }
+float ign = saturate(Ignite);
+float t = frac(T * 0.02) * 50.0;
+int steps = (int)clamp(Steps, 3.0, 14.0);
+float dt = (lim.y - lim.x) / float(steps);
+float k = lim.x + dt * (0.1 + 0.8 * Dither);
+// The fine tear of the flame once per ray, where it passes closest to the axis; only the long streaks are read at every step.
+float3 pm = a + d * clamp(-qb, lim.x, lim.y);
+float fine = NOISE(float2((pm.z - pm.y * 0.7) / 44.0 + Seed * 1.7, pm.x / 640.0 - frac(t * 1.7))).b * 0.75;
+float cell = Pipe * 5.6;                 // one shock cell, cm
+float body = 0.0, hot = 0.0, tip = 0.0;
+for (int i = 0; i < steps; ++i, k += dt)
+{
+    float3 p = a + d * k;
+    float x = saturate(p.x / S.x);
+    p.yz += float2(sin(t * 23.0 + Seed * 40.0 - x * 7.0), cos(t * 19.0 + Seed * 23.0 - x * 6.0)) * (Pipe * 0.6 * x * x);
+    float r = length(p.yz);
+    // Streaks drawn out along the flow (the packed noise runs along V), torn finer towards the tip.
+    float2 nuv = float2((p.y + p.z * 0.6) / 58.0 + Seed, p.x / 380.0 - frac(t * 2.3));
+    float turb = saturate(NOISE(nuv).g * 0.75 + fine);
+    float ph = p.x / cell;
+    float near = saturate(k * dist / 150.0 - 0.4);      // melts away in front of the lens
+    float live = saturate((Diamonds - ph) * 0.7) * saturate(1.2 - x);
+    // Swells out of the pipe, then a long taper to nothing. The outline stays straight: pinched at every cell it read as beads.
+    float R = Pipe * lerp(0.95, 1.55, smoothstep(0.0, 0.10, x)) * lerp(1.0, 0.95 + 0.07 * abs(sin(ph * 3.14159)), live) * lerp(1.0, 0.10, smoothstep(0.04, 0.9, x));
+    float q = r / R;
+    float den = saturate(exp(-q * q * 1.9) * (0.15 + 0.35 * turb + 1.5 * turb * turb) - x * 0.42 - 0.06) * saturate(p.x / (Pipe * 0.8));
+    float shell = exp(-(q - 0.80) * (q - 0.80) * 18.0);
+    den *= (0.55 + 0.45 * shell) * (1.0 - 0.6 * x);
+    float jet = exp(-q * q * 13.0) * pow(saturate(1.0 - x * 1.1), 1.3) * (0.7 + 0.9 * turb);
+    // Shock diamonds: spindles in the core, each weaker than the one before.
+    float f = abs(frac(ph) - 0.5) * 2.0;
+    float dia = saturate(1.0 - f * 1.1 - q * 2.1) * live * pow(0.80, floor(ph));
+    den *= near;
+    body += den;
+    tip += den * x;
+    hot += (jet * 1.35 + dia * DiamondStrength * 3.0) * near;
+}
+float path = dt * dist / Pipe;           // optical depth in pipe radii: the same jet from the side, from behind, from above
+float B = 1.0 - exp(-body * path * 0.80);
+float H = hot * path * 0.34;
+float3 col = lerp(EdgeColor, TipColor, saturate(tip / max(body, 1e-3) * 1.3));
+float3 c = col * (B * BodyGain * 0.62) + lerp(col, CoreColor, saturate(H * 1.6)) * (H * CoreGain);
+return float4(c * (Intensity * ign), saturate(B * 0.8 + H) * Cover * ign);
+#undef NOISE
 """
 
-JET_HLSL = r"""
-float t = frac(T * 0.02) * 50.0;
-float ign = saturate(Ignite);
-if (Flare > 0.5)
+GLOW_HLSL = r"""
+float2 q = UV * 2.0 - 1.0;
+if (Road > 0.5)
 {
-    // Pipe mouth: a small white-hot disc in a ragged coloured halo, never a clean ball.
+    // Light of the jet on the asphalt: long along the flow, broken by the grain; U runs from the pipe to the tip.
+    float2 gi = floor(WP.xy * 0.4), gf = frac(WP.xy * 0.4);
+    gf = gf * gf * (3.0 - 2.0 * gf);
+    #define GH(o) frac(sin(dot(fmod(gi + (o), 289.0), float2(12.9898, 78.233))) * 43758.5453)
+    float grain = lerp(lerp(GH(float2(0, 0)), GH(float2(1, 0)), gf.x), lerp(GH(float2(0, 1)), GH(float2(1, 1)), gf.x), gf.y);
+    #undef GH
+    float along = smoothstep(0.0, 0.22, UV.x) * pow(saturate(1.0 - UV.x), 1.5) * 1.6;
+    float wash = exp(-q.y * q.y * 7.0) * smoothstep(1.0, 0.7, abs(q.y));
+    float streak = exp(-q.y * q.y * 90.0) * Wet;                 // a wet road mirrors the core
+    return EdgeColor * (Intensity * Ignite * along * (wash * (0.70 + 0.5 * grain) + streak * (0.6 + 0.7 * grain)));
+}
+// Pipe mouth: a small white-hot disc in a ragged coloured halo.
+float r = length(q);
+float rag = 0.8 + 0.4 * NoiseA;
+float disc = exp(-r * r * 38.0);
+float halo = exp(-r * r * 9.0 / rag) * smoothstep(1.0, 0.65, r);
+return (CoreColor * (disc * 1.25) + EdgeColor * (halo * 0.32 * rag)) * (Intensity * Ignite);
+"""
+
+SPARK_HLSL = r"""
+// One card per spark. U runs from the cold tail to the head. Heat 1 = just struck (white), 0 = dull red.
+float y = abs(UV.y * 2.0 - 1.0);
+if (Kind > 0.5)
+{
+    // Flash where metal strikes: a hot point with thin uneven rays.
     float2 q = UV * 2.0 - 1.0;
     float r = length(q);
-    float rag = 0.75 + 0.5 * lerp(NA.r, NB.b, 0.35);
-    float disc = exp(-r * r * 34.0);
-    float halo = exp(-r * r * 8.5 / rag) * smoothstep(1.0, 0.65, r);
-    return (CoreColor * (disc * 1.25) + EdgeColor * (halo * 0.30 * rag)) * (Intensity * ign);
+    float a = atan2(q.y, q.x);
+    float rays = pow(abs(sin(a * 3.0 + Heat * 40.0)), 24.0) * 0.7 + pow(abs(sin(a * 5.0 - Heat * 17.0)), 40.0);
+    float g = exp(-r * r * 60.0) * 3.0 + exp(-r * 9.0) * 0.5 + rays * exp(-r * 5.5) * 0.6;
+    return float3(1.0, 0.78, 0.50) * (g * smoothstep(1.0, 0.6, r) * Alpha * Gain * Strength);
 }
-float x = saturate(UV.x);
-float y = UV.y * 2.0 - 1.0;
-// The flow whips sideways more and more towards the tip.
-y += (NA.r - 0.5) * 0.55 * x * x + 0.05 * sin(t * 37.0 + Seed * 40.0 - x * 9.0) * x;
-float turb = NA.r * 0.45 + NB.g * 0.55;
-float prof = lerp(0.20, 0.46, smoothstep(0.0, 0.30, x)) * lerp(1.0, 0.34, smoothstep(0.35, 1.0, x));
-float r = abs(y) / max(prof, 0.02);
-float side = smoothstep(1.0, 0.80, abs(UV.y * 2.0 - 1.0));
-// Body of the flame, eaten away by the streaks: solid at the pipe, torn tongues at the tip.
-float d = saturate(1.0 - r * r * 0.75);
-float bite = lerp(0.06, 0.94, pow(x, 0.80));
-float flame = smoothstep(bite - 0.10, bite + 0.30, d * (0.55 + 0.9 * turb)) * side;
-float shell = exp(-pow((r - 0.85) * 2.4, 2.0));            // brighter shear layer: a hollow jet, not a stick
-float licks = pow(saturate(NB.b), 1.4) * flame;             // bright filaments racing through it
-float core = exp(-r * r * lerp(13.0, 5.0, x)) * pow(saturate(1.0 - x * 2.1), 1.2) * (0.75 + 0.5 * NB.g);
-float n = max(Diamonds, 1.0);
-float ph = x * (n + 1.2) + 0.05 * sin(t * 61.0 + Seed * 19.0);
-float k = floor(ph);
-float rh = abs(frac(ph) - 0.5) * 2.1 + r * (1.0 + k * 0.28) * 1.35;
-float dia = pow(saturate(1.0 - rh), 1.4) * exp(-k * 0.42) * step(k, n - 0.5);
-float along = smoothstep(0.0, 0.02, x) * pow(saturate(1.0 - x), 0.9);
-float3 body = lerp(lerp(EdgeColor, EdgeColor * EdgeColor, 0.6), TipColor, smoothstep(0.20, 0.85, x + (turb - 0.5) * 0.5));
-float3 c = body * (flame * (0.30 + 0.45 * shell + 0.9 * turb * turb) * along * BodyGain);
-c += lerp(body, CoreColor, 0.45) * (licks * along * 0.55 * (1.0 - 0.5 * x));
-c += CoreColor * (core * along * 0.95 + dia * DiamondStrength * along);
-// Seen end-on the card is a sliver: fade it and let the flare carry the flame.
-float facing = abs(dot(normalize(N), normalize(V)));
-return c * (Intensity * ign * smoothstep(0.02, 0.22, facing));
+float u = saturate(UV.x);
+float w = lerp(0.30, 1.0, u * u) * sqrt(saturate((1.0 - u) * 5.0));   // a needle: thin towards the tail, the head drawn to a point
+float across = saturate(1.0 - (y / max(w, 0.02)) * (y / max(w, 0.02)));
+float along = pow(u, 1.7) * smoothstep(1.0, 0.94, u);
+if (Gain > 1.5 && Gain < 1.6)
+{
+    // Not fire: a water drop, a chip of glass, a fleck torn off the jet. A short soft dash, no head and no tail.
+    float dash = saturate(1.0 - y * y - pow(abs(UV.x * 2.0 - 1.0), 3.0));
+    return float3(0.62, 0.82, 1.0) * (dash * (0.05 + 0.5 * Heat) * Alpha * Strength);
+}
+float t = saturate(Heat * lerp(0.62, 1.12, u));
+float3 c = float3(1.0, 0.10 + 0.82 * t * t, 0.01 + 0.80 * pow(t, 4.0)) * (0.10 + 1.6 * t * t);
+return c * (across * along * Alpha * Gain * Strength);
+"""
+
+SHOCK_HLSL = r"""
+// Returns (offset.x, offset.y, veil, lip). V: 0 on the road, 1 at the lip of the wave.
+float v = saturate(UV.y);
+float n = NoiseA * 0.65 + NoiseB * 0.35;
+float band = smoothstep(0.0, 0.25, v) * smoothstep(1.0, 0.62, v);
+float2 dir = normalize(mul((float3x3)ResolvedView.TranslatedWorldToView, N).xy + 1e-4);
+float2 off = float2(dir.x, -dir.y) * (band * (0.55 + 0.9 * n));
+float lip = exp(-pow((v - 0.80) * 9.0, 2.0)) * (0.35 + 1.1 * n * n);
+float veil = smoothstep(1.0, 0.1, v) * smoothstep(0.35, 0.75, n);
+return float4(off * Amount, veil * Amount, lip * Amount);
+"""
+
+DAMAGE_HLSL = r"""
+#define NT(uv) Texture2DSampleBias(NoiseTex, NoiseTexSampler, uv, 0.0)
+// Paint that has been dragged over a road. Returns bare metal / primer / soot shares. LP = body space, cm. Where the wreck is crushed
+// (nose, tail, left door) and what sticks out far enough to scrape (roof, flanks) follows build_wrecks.py.
+float u = saturate((LP.x - Nose + 82.0) / 82.0);
+float v = saturate((Tail + 62.0 - LP.x) / 62.0);
+float door = exp(-pow((LP.x - 5.0) / 60.0, 2.0) - pow((LP.z - 0.45 * Top) / 30.0, 2.0)) * smoothstep(0.45, 0.8, -LP.y / HalfW);
+float roof = smoothstep(0.80, 0.97, LP.z / Top);
+float crushed = saturate(max(u * u * 1.2 + v * v * 1.1 + door + roof * 0.35, Whole));
+float worn = saturate(roof + smoothstep(0.86, 0.98, abs(LP.y) / HalfW) * 0.7 + smoothstep(0.55, 1.0, u) * 0.6 + smoothstep(0.6, 1.0, v) * 0.3 + Whole * 0.5);
+float3 p = LP * 0.01;
+float flat = smoothstep(0.55, 0.80, LP.z / Top);         // deck and roof: lines side by side across the car; flanks and tail: stacked up
+float drag = NT(float2(p.z * 2.4 * (1.0 - 0.6 * flat) + p.y * lerp(0.10, 1.9, flat), p.x * 0.16 + p.y * 0.13 + 0.31)).b;
+float drag2 = NT(float2(p.z * 5.6 * (1.0 - 0.6 * flat) + p.y * lerp(0.2, 4.3, flat), p.x * 0.31 + p.y * 0.27)).b;
+float patch = NT((p.xz + p.yy * 0.7) * 0.8 + 0.4).r;
+float chip = NT((p.xy + p.zz * 0.6) * 2.3).r * 0.55 + NT((p.xz + p.yy) * 5.1).r * 0.45;
+// Scratches run along the car, in bands where it touched; chips sit on the folds.
+float lines = saturate(drag * 0.75 + drag2 * 0.55);
+float metal = smoothstep(0.92, 1.10, lines + worn * 0.62 * smoothstep(0.30, 0.62, patch) + crushed * 0.07);
+float chipped = smoothstep(0.80, 0.86, chip + crushed * 0.26);
+metal = max(metal, smoothstep(0.92, 0.97, chip + crushed * 0.26));
+float primer = saturate(chipped - metal);
+float dirt = saturate(crushed * (0.25 + 0.75 * smoothstep(0.35, 0.7, 1.0 - patch)) * 0.85);
+return float3(metal, primer, dirt) * Amount;
+#undef NT
+"""
+
+SWEEP_HLSL = r"""
+// A band of light runs from nose to tail over the car; what it has not reached yet is only a thin shell of light.
+// Leaning back: down the tail it runs from top to bottom; upright it lit the whole flat rear panel at once.
+float x = dot(WP - CarPos, CarFwd) + (WP.z - CarPos.z);
+float edge = lerp(Reach + 80.0, -Reach - 60.0, Progress);
+float ahead = edge - x;                                   // > 0: still to be drawn, behind the band
+float rim = pow(1.0 - saturate(abs(dot(normalize(N), normalize(V)))), 5.0);
+float band = exp(-ahead * ahead / 90.0);
+float trail = exp(min(ahead, 0.0) / 26.0) * step(ahead, 0.0);
+float live = step(0.001, Progress) * step(Progress, 0.999);
+float3 c = lerp(Tint, float3(1.0, 1.0, 1.0), 0.75) * (band * 1.3) + Tint * (trail * 0.30 + step(0.0, ahead) * (rim * 0.8 + 0.012));
+return (c * live + Tint * (rim * Ghost)) * Strength;
 """
 
 SMOKE_UV_HLSL = r"""
@@ -307,33 +436,148 @@ def build_vfx_master(ctx, mat, w):
     w.out(w.custom("VFXSoft", "return C * F;", [("C", emis), ("F", fade)], 3, col=1), "MP_EMISSIVE_COLOR")
 
 
+def local_point(w, src):
+    """World position -> the component's own space (engine cube: -50..50 along every side, whatever its scale)."""
+    node = w.g.expr(unreal.MaterialExpressionTransformPosition, *w.pos(5))
+    AWM.S.set_prop(node, "transform_source_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    AWM.S.set_prop(node, "transform_type", unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+    w.link_any(src, node, ("", "Input"))
+    return node
+
+
+def noise_object(w):
+    _, tex = w.ctx.imported.first_texture(("T_VFX_Noise_Packed_M",))
+    if tex is None:
+        raise RuntimeError("T_VFX_Noise_Packed_M is not imported")
+    node = w.g.expr(unreal.MaterialExpressionTextureObjectParameter, *w.pos(6))
+    node.set_editor_property("parameter_name", "NoiseTex")
+    node.set_editor_property("texture", tex)
+    st = AWM.sampler_for(tex)
+    if st is not None:
+        AWM.S.set_prop(node, "sampler_type", st, required=False)
+    return node
+
+
+def swizzle(w, name, src, code, n):
+    return w.custom(name, code, [("C", src)], n, col=1)
+
+
 def build_jet_master(ctx, mat, w):
+    """Ray-marched volume on an engine cube: right from every angle, and it stops at whatever it meets."""
+    S = AWM.S
+    AWM.configure_world(mat, blend="translucent", shading="unlit", two_sided=False, nanite=False)
+    S.set_prop(mat, "blend_mode", S.enum_value(unreal.BlendMode, "BLEND_ALPHA_COMPOSITE"))
+    scene_t = w.custom("JetSceneT", "return D / max(P, 1.0);",
+                       [("D", w.g.expr(unreal.MaterialExpressionSceneDepth, *w.pos(5))),
+                        ("P", w.g.expr(unreal.MaterialExpressionPixelDepth, *w.pos(5)))], 1, col=3)
+    dither = w.custom("JetDither", "float2 q = Parameters.SvPosition.xy + 5.588238 * float(View.StateFrameIndexMod8);\n"
+                      "return frac(52.9829189 * frac(dot(q, float2(0.06711056, 0.00583715))));", [], 1, col=3)
+    jet = w.custom("NitroJet", JET_HLSL,
+                   [("CamL", local_point(w, w.cam())), ("PixL", local_point(w, w.wp())), ("SceneT", scene_t), ("Dither", dither),
+                    ("NoiseTex", noise_object(w)), ("T", w.time()),
+                    ("Len", w.scalar("Len", 200.0)), ("Wide", w.scalar("Wide", 24.0)), ("Pipe", w.scalar("Pipe", 5.0)),
+                    ("CoreColor", w.vector("CoreColor", (0.8, 0.92, 1.0))), ("EdgeColor", w.vector("EdgeColor", (0.03, 0.3, 1.0))),
+                    ("TipColor", w.vector("TipColor", (0.10, 0.08, 1.0))),
+                    ("Intensity", w.scalar("Intensity", 6.5)), ("Diamonds", w.scalar("Diamonds", 4.0)),
+                    ("DiamondStrength", w.scalar("DiamondStrength", 0.6)), ("Seed", w.scalar("Seed", 0.0)),
+                    ("BodyGain", w.scalar("BodyGain", 1.0)), ("CoreGain", w.scalar("CoreGain", 1.4)),
+                    ("Cover", w.scalar("Cover", 0.35)), ("Ignite", w.scalar("Ignite", 1.0)), ("Steps", w.scalar("Steps", 8.0))], 4, col=2)
+    w.out(swizzle(w, "JetRGB", jet, "return C.rgb;", 3), "MP_EMISSIVE_COLOR")
+    w.out(swizzle(w, "JetA", jet, "return C.a;", 1), "MP_OPACITY")
+
+
+def build_glow_master(ctx, mat, w):
     S = AWM.S
     AWM.configure_world(mat, blend="additive", shading="unlit", two_sided=True, nanite=False)
-    S.set_prop(mat, "disable_depth_test", False, required=False)
-    cam = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
-    seed = w.scalar("Seed", 0.0)
-
-    def flow(name, across, along, speed, shift):
-        uv = w.custom("Jet{}UV".format(name), JET_UV_HLSL,
-                      [("UV", w.uv(0)), ("T", w.time()), ("Seed", seed), ("Across", w.const(across)),
-                       ("Along", w.const(along)), ("Speed", w.const(speed)), ("Shift", w.const(shift))], 2, col=5)
-        return w.tex("Noise{}".format(name), ("T_VFX_Noise_Packed_M",), uv, (0.5, 0.5, 0.2, 1.0))
-    na = flow("A", 0.10, 0.30, 1.7, 0.0)
-    nb = flow("B", 0.21, 0.62, 3.3, 0.37)
-    jet = w.custom("NitroJet", JET_HLSL,
-                   [("UV", w.uv(0)), ("T", w.time()), ("N", w.vnormal()), ("V", cam), ("NA", na), ("NB", nb),
-                    ("CoreColor", w.vector("CoreColor", (0.8, 0.92, 1.0))),
-                    ("EdgeColor", w.vector("EdgeColor", (0.05, 0.4, 1.0))),
-                    ("TipColor", w.vector("TipColor", (0.16, 0.10, 1.0))),
-                    ("Intensity", w.scalar("Intensity", 6.5)), ("Diamonds", w.scalar("Diamonds", 4.0)),
-                    ("DiamondStrength", w.scalar("DiamondStrength", 0.7)), ("Seed", seed),
-                    ("BodyGain", w.scalar("BodyGain", 1.0)),
-                    ("Ignite", w.scalar("Ignite", 1.0)), ("Flare", w.scalar("Flare", 0.0))], 3, col=2)
+    uv = w.custom("GlowUV", "return UV * 0.23 + float2(0.0, -frac(T * 1.7));", [("UV", w.uv(0)), ("T", w.time())], 2, col=4)
+    glow = w.custom("FXGlow", GLOW_HLSL,
+                    [("UV", w.uv(0)), ("WP", w.wp()), ("NoiseA", swizzle(w, "GlowN", w.tex("Noise", ("T_VFX_Noise_Packed_M",), uv, (0.5, 0.5, 0.2, 1.0)), "return C.r;", 1)),
+                     ("Wet", w.mpc("Wetness")), ("CoreColor", w.vector("CoreColor", (0.8, 0.92, 1.0))),
+                     ("EdgeColor", w.vector("EdgeColor", (0.03, 0.3, 1.0))), ("Intensity", w.scalar("Intensity", 6.5)),
+                     ("Ignite", w.scalar("Ignite", 1.0)), ("Road", w.scalar("Road", 0.0))], 3, col=2)
     fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(3))
     S.set_prop(fade, "opacity_default", 1.0, required=False)
-    S.set_prop(fade, "fade_distance_default", 12.0, required=False)   # soft where the jet meets the road or the bumper
-    w.out(w.custom("JetFade", "return C * F;", [("C", jet), ("F", fade)], 3, col=1), "MP_EMISSIVE_COLOR")
+    S.set_prop(fade, "fade_distance_default", 6.0, required=False)
+    w.out(w.custom("GlowFade", "return C * lerp(F, 1.0, Road);", [("C", glow), ("F", fade), ("Road", w.scalar("Road", 0.0))], 3, col=1),
+          "MP_EMISSIVE_COLOR")
+
+
+def build_spark_master(ctx, mat, w):
+    AWM.configure_world(mat, blend="additive", shading="unlit", two_sided=True, nanite=False)
+    w.out(w.custom("Spark", SPARK_HLSL,
+                   [("UV", w.uv(0)), ("Heat", w.cd(0, 1.0)), ("Kind", w.cd(1, 0.0)), ("Gain", w.cd(2, 1.0)), ("Alpha", w.cd(3, 1.0)),
+                    ("Strength", w.scalar("EmissiveStrength", 30.0))], 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+def build_shock_master(ctx, mat, w):
+    S = AWM.S
+    AWM.configure_world(mat, blend="translucent", shading="unlit", two_sided=True, nanite=False)
+    S.set_prop(mat, "blend_mode", S.enum_value(unreal.BlendMode, "BLEND_ALPHA_COMPOSITE"))
+    S.set_prop(mat, "refraction_method", S.enum_value(unreal.RefractionMode, "RM_2D_OFFSET", "RM_2DOFFSET", "RM_2_D_OFFSET"), required=False)
+    t = w.time()
+
+    def noise(tag, around, up, speed):
+        uv = w.custom("ShockUV" + tag, "return float2(UV.x * A + frac(T * S * 0.13), UV.y * U - frac(T * S));",
+                      [("UV", w.uv(0)), ("T", t), ("A", w.const(around)), ("U", w.const(up)), ("S", w.const(speed))], 2, col=5)
+        return swizzle(w, "ShockN" + tag, w.tex("Noise" + tag, ("T_VFX_Noise_Packed_M",), uv, (0.5, 0.5, 0.2, 1.0)), "return C.r;", 1)
+    m = w.custom("ShockWave", SHOCK_HLSL,
+                 [("UV", w.uv(0)), ("N", w.vnormal()), ("NoiseA", noise("A", 9.0, 0.35, 1.1)), ("NoiseB", noise("B", 23.0, 0.9, 1.9)),
+                  ("Amount", w.scalar("Amount", 1.0))], 4, col=3)
+    fade = w.g.expr(unreal.MaterialExpressionDepthFade, *w.pos(3))
+    S.set_prop(fade, "opacity_default", 1.0, required=False)
+    S.set_prop(fade, "fade_distance_default", 30.0, required=False)
+    w.out(w.custom("ShockGlow", "return Tint * (M.w * Glow * F) + Dust * (M.z * Veil * F);",
+                   [("M", m), ("F", fade), ("Tint", w.vector("Tint", (0.6, 0.75, 1.0))), ("Glow", w.scalar("Glow", 1.0)),
+                    ("Dust", w.vector("Dust", (0.1, 0.1, 0.1))), ("Veil", w.scalar("Veil", 0.2))], 3, col=2), "MP_EMISSIVE_COLOR")
+    w.out(w.custom("ShockVeil", "return saturate(M.z * Veil * F);", [("M", m), ("F", fade), ("Veil", w.scalar("Veil", 0.2))], 1, col=2), "MP_OPACITY")
+    w.out(w.custom("ShockBend", "return M.xy * (Bend * F);", [("M", m), ("F", fade), ("Bend", w.scalar("Bend", 0.022))], 2, col=2), "MP_REFRACTION")
+
+
+def build_damage_master(ctx, mat, w):
+    """Overlay on a wrecked body: bare metal, primer and soot over the car's own materials."""
+    S = AWM.S
+    AWM.configure_world(mat, blend="translucent", shading="lit", two_sided=False, nanite=False)
+    S.set_prop(mat, "translucency_lighting_mode", S.enum_value(unreal.TranslucencyLightingMode, "TLM_SURFACE_PER_PIXEL_LIGHTING", "TLM_SURFACE"), required=False)
+    m = w.custom("CarDamage", DAMAGE_HLSL, [("LP", local_point(w, w.wp())), ("NoiseTex", noise_object(w)), ("Nose", w.scalar("Nose", 235.0)),
+                                            ("Tail", w.scalar("Tail", -230.0)), ("Top", w.scalar("Top", 110.0)), ("HalfW", w.scalar("HalfW", 100.0)),
+                                            ("Whole", w.scalar("Whole", 0.0)), ("Amount", w.scalar("Amount", 1.0))], 3, col=3)
+    w.out(w.custom("DamageBase", "float a = max(M.x + M.y + M.z, 1e-3);\nreturn (float3(0.42, 0.42, 0.44) * M.x + float3(0.10, 0.10, 0.105) * M.y + float3(0.03, 0.027, 0.024) * M.z) / a;",
+                   [("M", m)], 3, col=2), "MP_BASE_COLOR")
+    w.out(w.custom("DamageMetal", "return saturate(M.x * 1.2 - M.z * 0.3);", [("M", m)], 1, col=2), "MP_METALLIC")
+    w.out(w.custom("DamageRough", "return lerp(0.85, 0.38, saturate(M.x));", [("M", m)], 1, col=2), "MP_ROUGHNESS")
+    w.out(w.custom("DamageAlpha", "return saturate(M.x * 0.95 + M.y * 0.9 + M.z * 0.55);", [("M", m)], 1, col=2), "MP_OPACITY")
+
+
+def build_sweep_master(ctx, mat, w):
+    """Overlay on a car that has just been put back on the road."""
+    AWM.configure_world(mat, blend="additive", shading="unlit", two_sided=False, nanite=False)
+    cam = w.g.expr(unreal.MaterialExpressionCameraVectorWS, *w.pos(7))
+    w.out(w.custom("RespawnSweep", SWEEP_HLSL,
+                   [("WP", w.wp()), ("N", w.vnormal()), ("V", cam), ("CarPos", w.vector("CarPos", (0.0, 0.0, 0.0))),
+                    ("CarFwd", w.vector("CarFwd", (1.0, 0.0, 0.0))), ("Reach", w.scalar("Reach", 270.0)),
+                    ("Progress", w.scalar("Progress", 0.0)), ("Ghost", w.scalar("Ghost", 0.0)),
+                    ("Tint", w.vector("Tint", (0.1, 0.8, 1.0))), ("Strength", w.scalar("Strength", 4.0))], 3, col=2), "MP_EMISSIVE_COLOR")
+
+
+def import_fx_meshes():
+    """Game/SourceArt/Effects/meshes (build_wrecks.py) -> /Game/NeonApex/Effects."""
+    import apex_import_assets as imp
+    import apex_wheel_materials as wheels
+    src = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "SourceArt", "Effects", "meshes")
+    names = sorted(f[:-4] for f in os.listdir(src) if f.endswith(".fbx")) if os.path.isdir(src) else []
+    if not names:
+        error("no effect meshes in {}: run SourceArt/Effects/build_wrecks.py with Blender".format(src))
+        return
+    prev_dir, wheels.DIR = wheels.DIR, "/Game/NeonApex/Effects"
+    prev = imp.force_legacy_fbx()
+    try:
+        for name in names:
+            lods = [(1.0, 1.0), (0.35, 0.28), (0.1, 0.08)] if name.startswith("SM_Wreck") else [(1.0, 1.0), (0.4, 0.02)]
+            if wheels.import_mesh(os.path.join(src, name + ".fbx"), name, lods) is None:
+                error("import of {} failed".format(name))
+    finally:
+        imp.restore_fbx(prev)
+        wheels.DIR = prev_dir
 
 
 def import_smoke_atlas():
@@ -560,10 +804,18 @@ def main():
     except Exception:  # noqa: BLE001
         ctx.mpc = None
     # Car FX masters need no imported group.
-    for name, builder in ((JET_MASTER, build_jet_master), (GROUND_MASTER, build_ground_master),
-                          (SMOKE_MASTER, build_smoke_card_master)):
+    only = os.environ.get("APEX_VFX_ONLY", "").split(",") if os.environ.get("APEX_VFX_ONLY") else None    # quick rebuild of some masters
+    if not only or "meshes" in only:
+        import_fx_meshes()
+    for name, builder in ((JET_MASTER, build_jet_master), (GLOW_MASTER, build_glow_master), (SPARK_MASTER, build_spark_master),
+                          (SHOCK_MASTER, build_shock_master), (DAMAGE_MASTER, build_damage_master), (SWEEP_MASTER, build_sweep_master),
+                          (GROUND_MASTER, build_ground_master), (SMOKE_MASTER, build_smoke_card_master)):
+        if only and name not in only:
+            continue
         if not awm.build_master(ctx, name, builder):
             error("{} did not build cleanly".format(name))
+    if only:
+        return len(ERRORS)
     groups = [g for g in (VFX_GROUP, UI_GROUP) if ctx.imported.has_group(g)]
     if not groups:
         log("vfx / ui not imported; nothing else to do")

@@ -292,6 +292,181 @@ namespace ApexSetPiecesCanyon
 
 	// ============================================================================================ pieces
 
+	/** One mesh of the race camp kit on the ground, sunk Sink cm. Local +Y is every piece's front. */
+	bool CampPiece(FB& B, const TCHAR* Name, const FVector2D& P, const FVector2D& Front, float Cull, float Sink = 2.f, bool bShadow = true)
+	{
+		FApexSetPieceOpts O;
+		O.CullDistance = Cull;
+		O.bShadow = bShadow;
+		O.bLumen = false;
+		return B.Named(FName(Name), FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(Front), 0.f), To3(P, B.Ground(P) - Sink)), O);
+	}
+
+	inline FVector2D Turned(const FVector2D& V, float Deg)
+	{
+		const float R = FMath::DegreesToRadians(Deg);
+		return FVector2D(V.X * FMath::Cos(R) - V.Y * FMath::Sin(R), V.X * FMath::Sin(R) + V.Y * FMath::Cos(R));
+	}
+
+	/**
+	 * SPECTATOR CAMP: camps of one or two campers with their awnings toward the road, pop-up canopies pitched side by side
+	 * in front of them, chairs and coolers in the shade and dome tents behind; feather flags along the fence, two light
+	 * towers, a race control tower and three balloons moored beyond the camp. Camps are unevenly spaced on purpose.
+	 * False when the kit is not imported.
+	 */
+	bool RaceCamp(FB& B, float Camp, float Edge)
+	{
+		static const TCHAR* Tents[2] = { TEXT("SM_Canyon_Camp_Tent_Popup_Orange"), TEXT("SM_Canyon_Camp_Tent_Popup_Teal") };
+		static const TCHAR* Vans[2] = { TEXT("SM_Canyon_Camp_RV_A"), TEXT("SM_Canyon_Camp_RV_B") };
+		static const TCHAR* Flags[3] = { TEXT("SM_Canyon_Camp_Flag_A"), TEXT("SM_Canyon_Camp_Flag_B"), TEXT("SM_Canyon_Camp_Flag_C") };
+		static const TCHAR* Balloons[3] = { TEXT("SM_Canyon_Camp_Balloon_A"), TEXT("SM_Canyon_Camp_Balloon_B"), TEXT("SM_Canyon_Camp_Balloon_C") };
+		const TCHAR* Chair = TEXT("SM_Canyon_Camp_Chair");
+		const TCHAR* Cooler = TEXT("SM_Canyon_Camp_Cooler");
+		if (!B.HasNamed(Tents[0]) || !B.HasNamed(Tents[1]) || !B.HasNamed(Vans[0]) || !B.HasNamed(Vans[1]) || !B.HasNamed(Chair))
+		{
+			return false;
+		}
+		FRandomStream R(7741);
+		int32 NumCamps = 0, NumPieces = 0;
+		// Flags along the fence, where the road straightens: pairs of one team, a gap, the next team.
+		for (int32 k = 0; k < B.Scaled(12, 4); ++k)
+		{
+			const FFrame F = B.MainFrame(3000.f + (k / 2) * 2900.f + (k % 2) * 620.f);
+			const FVector2D P = F.At2D(Camp * (Edge + 820.f));
+			if (B.Query->RoadClearance(P, 1500.f) > 300.f)
+			{
+				NumPieces += CampPiece(B, Flags[(k / 2) % 3], P, Turned(-F.Right2D * Camp, 90.f + R.FRandRange(-12.f, 12.f)), 30000.f);
+			}
+		}
+		const int32 Camps = B.Scaled(7, 3);
+		float D = 3600.f;
+		for (int32 k = 0; k < Camps; ++k)
+		{
+			D += R.FRandRange(1900.f, 3300.f);
+			const FFrame F = B.MainFrame(D);
+			const FVector2D ToRoad = -F.Right2D * Camp;
+			const float Deep = Edge + R.FRandRange(1550.f, 2050.f);           // the canopies' row
+			if (!B.Clear(F.At2D(Camp * (Deep + 350.f)), F.Fwd2D, 800.f, 700.f, 300.f))
+			{
+				continue;
+			}
+			++NumCamps;
+			const int32 Van = R.RandRange(0, 1);
+			const float Skew = R.FRandRange(-16.f, 16.f);
+			NumPieces += CampPiece(B, Vans[Van], F.At2D(Camp * (Deep + 800.f), R.FRandRange(-150.f, 150.f)), Turned(ToRoad, Skew), 60000.f, 4.f);
+			const int32 NumTents = R.RandRange(1, 3);
+			for (int32 t = 0; t < NumTents; ++t)
+			{
+				const FVector2D C = F.At2D(Camp * (Deep + R.FRandRange(-60.f, 60.f)), (t - 0.5f * (NumTents - 1)) * 395.f);
+				NumPieces += CampPiece(B, Tents[(k + (t == 1)) % 2], C, Turned(ToRoad, Skew * 0.3f + R.FRandRange(-3.f, 3.f)), 45000.f);
+				const int32 Seats = R.RandRange(2, 3);
+				for (int32 c = 0; c < Seats; ++c)
+				{
+					const FVector2D Q = C + ToRoad * R.FRandRange(60.f, 210.f) + F.Fwd2D * ((c - 0.5f * (Seats - 1)) * 95.f + R.FRandRange(-12.f, 12.f));
+					NumPieces += CampPiece(B, Chair, Q, Turned(ToRoad, R.FRandRange(-28.f, 28.f)), 9000.f, 1.f);
+				}
+				NumPieces += CampPiece(B, Cooler, C + ToRoad * R.FRandRange(-60.f, 30.f) + F.Fwd2D * R.FRandRange(-90.f, 90.f), Turned(ToRoad, R.FRandRange(-40.f, 40.f)), 9000.f, 1.f);
+			}
+			for (int32 t = 0; t < 2; ++t)
+			{
+				const FVector2D C = F.At2D(Camp * (Deep + R.FRandRange(200.f, 420.f)), (t ? 1.f : -1.f) * R.FRandRange(760.f, 940.f));
+				if (R.FRand() < 0.75f && B.Clear(C, F.Fwd2D, 150.f, 150.f, 150.f))
+				{
+					NumPieces += CampPiece(B, TEXT("SM_Canyon_Camp_Tent_Dome"), C, Turned(ToRoad, R.FRandRange(-70.f, 70.f)), 25000.f);
+				}
+			}
+			if (NumCamps == 1 || NumCamps == 4)
+			{
+				NumPieces += CampPiece(B, TEXT("SM_Canyon_Camp_LightTower"), F.At2D(Camp * (Deep - 420.f), 900.f), ToRoad, 60000.f);
+				B.Light(To3(F.At2D(Camp * Deep, 0.f), B.Ground(F.At2D(Camp * Deep)) + 480.f), FLinearColor(1.f, 0.65f, 0.3f), 2500.f, 2000.f);
+			}
+			B.Claim(F.At2D(Camp * (Deep + 350.f)), 1100.f);
+			D += NumTents * 200.f;
+		}
+		{
+			const FFrame F = B.MainFrame(1300.f);
+			const FVector2D P = F.At2D(Camp * (Edge + 1500.f));
+			if (B.Clear(P, F.Fwd2D, 420.f, 320.f, 300.f))
+			{
+				NumPieces += CampPiece(B, TEXT("SM_Canyon_Camp_ControlTower"), P, -F.Right2D * Camp, 0.f, 6.f);
+				NumPieces += CampPiece(B, TEXT("SM_Canyon_Camp_WindSock"), F.At2D(Camp * (Edge + 1250.f), 900.f), F.Fwd2D, 40000.f);
+				B.Claim(P, 600.f);
+			}
+		}
+		// Balloons moored behind the camp: along the straight (cm), out from the road, height of the basket.
+		static const FVector Moor[3] = { FVector(56000.f, 11500.f, 7600.f), FVector(90000.f, 34000.f, 12500.f), FVector(70000.f, 36000.f, 5600.f) };
+		for (int32 k = 0; k < 3; ++k)
+		{
+			const FFrame F = B.MainFrame(1500.f);
+			const FVector2D P = F.At2D(Camp * Moor[k].Y, Moor[k].X);
+			if (B.Query->RoadClearance(P, 12000.f) < 4000.f)
+			{
+				continue;
+			}
+			const float G = B.Ground(P);
+			FApexSetPieceOpts O;
+			O.bLumen = false;
+			O.bShadow = false;
+			if (B.Named(FName(Balloons[k]), FTransform(FRotator(1.5f * (k - 1), 47.f * k, 1.2f), To3(P, G + Moor[k].Z)), O))
+			{
+				B.Beam(SPM::Dark, To3(P + F.Fwd2D * 900.f, G), To3(P, G + Moor[k].Z + 20.f), 5.f);
+				++NumPieces;
+			}
+		}
+		UE_LOG(LogApex, Log, TEXT("ApexSetPieces: spectator camp of %d camps, %d pieces"), NumCamps, NumPieces);
+		return NumCamps > 0;
+	}
+
+	/** The camp without its kit: peaked tents with string lights, vans behind them. */
+	void BoxCamp(FB& B, float Camp, float Edge)
+	{
+		const FVector Up = UpV();
+		const int32 GlowCycle[3] = { SPM::GlowPrimary, SPM::GlowSecondary, SPM::GlowAccent };
+		const float RowLat[2] = { Edge + 1600.f, Edge + 2800.f };
+		const int32 RowCount[2] = { B.Scaled(8, 3), B.Scaled(5, 2) };
+		for (int32 r = 0; r < 2; ++r)
+		{
+			FVector Prev = FVector::ZeroVector;
+			bool bPrev = false;
+			for (int32 k = 0; k < RowCount[r]; ++k)
+			{
+				const FFrame F = B.MainFrame(4000.f + k * 1900.f + r * 900.f);
+				const FVector2D P = F.At2D(Camp * RowLat[r]);
+				if (!B.Clear(P, F.Fwd2D, 300.f, 300.f, 400.f))
+				{
+					bPrev = false;
+					continue;
+				}
+				B.Stall(P, -F.Right2D * Camp, 460.f, GlowCycle[(k + r) % 3], true);
+				const FVector Ridge = To3(P, B.Ground(P) + 345.f);
+				if (r == 0 && bPrev)
+				{
+					B.LanternString(Prev, Ridge, 5, SPM::GlowAccent);
+				}
+				if (r == 0 && (k % 2) == 0)
+				{
+					B.Light(Ridge + Up * 150.f, FLinearColor(1.f, 0.65f, 0.3f), 2500.f, 2000.f);
+				}
+				Prev = Ridge;
+				bPrev = true;
+			}
+		}
+		const FLinearColor Paints[5] = { FLinearColor(0.8f, 0.78f, 0.7f), FLinearColor(0.12f, 0.4f, 0.5f), FLinearColor(0.75f, 0.35f, 0.12f),
+			FLinearColor(0.55f, 0.6f, 0.62f), FLinearColor(0.6f, 0.15f, 0.12f) };
+		const int32 NumCampers = B.Scaled(9, 3);
+		for (int32 k = 0; k < NumCampers; ++k)
+		{
+			const FFrame F = B.MainFrame(3000.f + k * 2100.f);
+			const FVector2D P = F.At2D(Camp * (Edge + 4300.f + (k % 2) * 300.f));
+			if (!B.Clear(P, F.Fwd2D, 400.f, 200.f, 500.f))
+			{
+				continue;
+			}
+			Camper(B, P, YawX(F.Fwd2D) + 60.f * Camp + B.Rng.FRandRange(-8.f, 8.f), (k % 3) == 1, Paints[B.Rng.RandRange(0, 4)]);
+		}
+
+	}
+
 	bool SundownStart(FB& B)
 	{
 		const FApexTrackLayout& L = *B.Layout;
@@ -333,55 +508,16 @@ namespace ApexSetPiecesCanyon
 			B.FenceRun(0, -12000.f, 3000.f, (float)S);
 		}
 
-		// Festival camp on the other side: tents with string lights, campers parked behind them.
+		// Spectator camp on the other side: the race camp kit when it is imported, else tents built from kit boxes.
 		const float Camp = -Mesa;
-		const int32 GlowCycle[3] = { SPM::GlowPrimary, SPM::GlowSecondary, SPM::GlowAccent };
-		const float RowLat[2] = { Edge + 1600.f, Edge + 2800.f };
-		const int32 RowCount[2] = { B.Scaled(8, 3), B.Scaled(5, 2) };
-		for (int32 r = 0; r < 2; ++r)
+		if (!RaceCamp(B, Camp, Edge))
 		{
-			FVector Prev = FVector::ZeroVector;
-			bool bPrev = false;
-			for (int32 k = 0; k < RowCount[r]; ++k)
-			{
-				const FFrame F = B.MainFrame(4000.f + k * 1900.f + r * 900.f);
-				const FVector2D P = F.At2D(Camp * RowLat[r]);
-				if (!B.Clear(P, F.Fwd2D, 300.f, 300.f, 400.f))
-				{
-					bPrev = false;
-					continue;
-				}
-				B.Stall(P, -F.Right2D * Camp, 460.f, GlowCycle[(k + r) % 3], true);
-				const FVector Ridge = To3(P, B.Ground(P) + 345.f);
-				if (r == 0 && bPrev)
-				{
-					B.LanternString(Prev, Ridge, 5, SPM::GlowAccent);
-				}
-				if (r == 0 && (k % 2) == 0)
-				{
-					B.Light(Ridge + Up * 150.f, FLinearColor(1.f, 0.65f, 0.3f), 2500.f, 2000.f);
-				}
-				Prev = Ridge;
-				bPrev = true;
-			}
+			BoxCamp(B, Camp, Edge);
 		}
 		{
 			const FFrame FC = B.MainFrame(12000.f);
 			const FVector2D Front = FC.At2D(Camp * (Edge + 400.f));
 			B.Crowd(To3(Front, B.Ground(Front)), -FC.Right2D * Camp, 15000.f, 600.f, 50, 8000.f);
-		}
-		const FLinearColor Paints[5] = { FLinearColor(0.8f, 0.78f, 0.7f), FLinearColor(0.12f, 0.4f, 0.5f), FLinearColor(0.75f, 0.35f, 0.12f),
-			FLinearColor(0.55f, 0.6f, 0.62f), FLinearColor(0.6f, 0.15f, 0.12f) };
-		const int32 NumCampers = B.Scaled(9, 3);
-		for (int32 k = 0; k < NumCampers; ++k)
-		{
-			const FFrame F = B.MainFrame(3000.f + k * 2100.f);
-			const FVector2D P = F.At2D(Camp * (Edge + 4300.f + (k % 2) * 300.f));
-			if (!B.Clear(P, F.Fwd2D, 400.f, 200.f, 500.f))
-			{
-				continue;
-			}
-			Camper(B, P, YawX(F.Fwd2D) + 60.f * Camp + B.Rng.FRandRange(-8.f, 8.f), (k % 3) == 1, Paints[B.Rng.RandRange(0, 4)]);
 		}
 
 		// Giant screen at the foot of the downhill, facing the cars coming down.

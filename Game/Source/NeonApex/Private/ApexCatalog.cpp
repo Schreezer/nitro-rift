@@ -573,6 +573,73 @@ const TArray<FLinearColor>& ApexCatalog::GetPaintSwatches()
 	return Swatches;
 }
 
+const TArray<ApexCatalog::FPaintChoice>& ApexCatalog::GetCarPaints(int32 CarIndex)
+{
+	static const TArray<TArray<FPaintChoice>> All = []
+	{
+		const FText SharedNames[] = {
+			LOCTEXT("PaintRed", "SIGNAL RED"), LOCTEXT("PaintOrange", "EMBER ORANGE"), LOCTEXT("PaintYellow", "TAXI YELLOW"),
+			LOCTEXT("PaintGreen", "GO GREEN"), LOCTEXT("PaintCyan", "BAY CYAN"), LOCTEXT("PaintBlue", "DEEP BLUE"),
+			LOCTEXT("PaintViolet", "ULTRAVIOLET"), LOCTEXT("PaintPink", "HOT PINK"), LOCTEXT("PaintWhite", "PURE WHITE"),
+			LOCTEXT("PaintSilver", "STEEL SILVER"), LOCTEXT("PaintBlack", "GLOSS BLACK") };
+		TArray<TArray<FPaintChoice>> Out;
+		for (const FApexCarSpec& Car : GetCars())
+		{
+			TArray<FPaintChoice>& List = Out.AddDefaulted_GetRef();
+			if (const FApexCarImport* Imp = FindCarImport(Car.ImportId))
+			{
+				for (const FApexCarPaintVariant& V : Imp->Paints)
+				{
+					List.Add({ FText::FromString(V.Name.ToUpper()), V.Base });
+				}
+			}
+			const TArray<FLinearColor>& Shared = GetPaintSwatches();
+			for (int32 i = 0; i < Shared.Num(); ++i)
+			{
+				// Two swatches the eye cannot tell apart are one choice too many (compared in display space).
+				const FColor A = Shared[i].ToFColor(true);
+				const bool bClose = List.ContainsByPredicate([A](const FPaintChoice& C)
+				{
+					const FColor B = C.Base.ToFColor(true);
+					return FMath::Abs(int32(A.R) - B.R) + FMath::Abs(int32(A.G) - B.G) + FMath::Abs(int32(A.B) - B.B) < 90;
+				});
+				if (!bClose)
+				{
+					List.Add({ i < UE_ARRAY_COUNT(SharedNames) ? SharedNames[i] : FText::GetEmpty(), Shared[i] });
+				}
+			}
+			if (!List.ContainsByPredicate([&Car](const FPaintChoice& C) { return C.Base.Equals(Car.DefaultPaint, 0.01f); }))
+			{
+				List.Insert({ LOCTEXT("PaintFactory", "FACTORY"), Car.DefaultPaint }, 0);
+			}
+		}
+		return Out;
+	}();
+	return All[FMath::Clamp(CarIndex, 0, All.Num() - 1)];
+}
+
+const ApexCatalog::FTrackCard& ApexCatalog::GetTrackCard(FName Id)
+{
+	static const TMap<FName, FTrackCard> Cards = []
+	{
+		TMap<FName, FTrackCard> M;
+		FTrackCard& Harbor = M.Add("neon_harbor");
+		Harbor.Setting = LOCTEXT("HarborSetting", "NIGHT  ·  WET ROAD");
+		Harbor.Difficulty = 4;   // a 62 m hairpin, a 15 m wide rooftop, walls everywhere
+		Harbor.DifficultyText = LOCTEXT("DiffHard", "HARD");
+		Harbor.Pictures = { TEXT("T_Track_NeonHarbor_1"), TEXT("T_Track_NeonHarbor_2"), TEXT("T_Track_NeonHarbor_3") };
+		FTrackCard& Canyon = M.Add("solar_canyon");
+		Canyon.Setting = LOCTEXT("CanyonSetting", "GOLDEN HOUR  ·  DRY ROAD");
+		Canyon.Difficulty = 3;   // 24 m wide, no corner under 150 m off the shortcut, but two blind mesa jumps
+		Canyon.DifficultyText = LOCTEXT("DiffMedium", "MEDIUM");
+		Canyon.Pictures = { TEXT("T_Track_SolarCanyon_1"), TEXT("T_Track_SolarCanyon_2"), TEXT("T_Track_SolarCanyon_3") };
+		return M;
+	}();
+	static const FTrackCard Empty;
+	const FTrackCard* Found = Cards.Find(Id);
+	return Found ? *Found : Empty;
+}
+
 // ---------------------------------------------------------------------------------------------
 
 UMaterialInterface* ApexAssets::LoadMaterial(const TCHAR* Path)

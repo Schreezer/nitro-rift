@@ -8,6 +8,8 @@
 #include "ApexAssetRegistry.generated.h"
 
 class UStaticMesh;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 class UTexture;
 class UMaterialInterface;
 class UMeshComponent;
@@ -111,7 +113,14 @@ public:
 	TSharedPtr<FJsonObject> GetDataFile(const FString& FileName);          // staged copy, editor falls back to assets-src
 	bool GetTrafficInfo(FName Vehicle, FApexTrafficVehicleInfo& Out);       // from traffic.json
 
+	/** Colour, lamps and day / night versions of the meshes that carry their own materials (/Game/NeonApex/Traffic, /Crowd). */
+	void ApplyRemadeMaterials(UStaticMeshComponent* Comp, const UStaticMesh* Mesh);
+	/** The imported mesh a remade one stands for, or the other way round; null when there is none. For cost comparisons. */
+	UStaticMesh* SwapRemade(const UStaticMesh* Mesh, bool bRemade) const;
+
 private:
+	TMap<TWeakObjectPtr<UStaticMeshComponent>, TWeakObjectPtr<UMaterialInstanceDynamic>> CarPaint;   // the component holds the material
+
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UObject>> Loaded;
 	TMap<FName, FApexAssetEntry> Entries;
 	TSet<FName> Groups;

@@ -34,24 +34,52 @@ namespace
 		TEXT("1: hand MetalFX's command buffer to the queue without blocking the render thread. 0: flush the RHI thread first (one wait per frame)."), ECVF_RenderThreadSafe);
 	TAutoConsoleVariable<int32> CVarForceFail(TEXT("apex.Video.MetalFX.ForceFail"), 0, TEXT("Diagnostic: 1 treats the next MetalFX command buffer as failed (tests the way back to TSR)."), ECVF_RenderThreadSafe);
 
+	TAutoConsoleVariable<int32> CVarDilate(TEXT("apex.Video.MetalFX.Dilate"), 1,
+		TEXT("1: pixels next to a nearer surface take that surface's depth and motion, so the outline of a car over fast road gathers samples. 0: raw."), ECVF_RenderThreadSafe);
+	TAutoConsoleVariable<int32> CVarEdgeAA(TEXT("apex.Video.MetalFX.EdgeAA"), 1,
+		TEXT("1: outlines between surfaces that move differently (no history to gather there) are smoothed within the frame before the upscale. 0: off."), ECVF_RenderThreadSafe);
+	TAutoConsoleVariable<int32> CVarDebugView(TEXT("apex.Video.MetalFX.Debug"), 0,
+		TEXT("Diagnostic: 1 shows the motion vectors (grey = still, 8 px full scale), 2 what is left of the frame after subtracting the last one moved along them (black = right)."), ECVF_RenderThreadSafe);
+
 	std::atomic<float> GGpuMs{ 0.f };
 	std::atomic<bool> GFailed{ false };
 
 	const TCHAR* GUpscalerName = TEXT("ApexMetalFX");
 
-	/** Motion in input pixels, from this pixel to where it was: object velocity where the engine wrote it, else camera
-	 *  motion from depth. Mirrors DecodeVelocityFromTexture (gamma-encoded) in the engine's Common.ush. */
+	/**
+	 * apex_motion: motion in input pixels, from this pixel to where it was: object velocity where the engine wrote it, else
+	 * camera motion from depth. Mirrors DecodeVelocityFromTexture (gamma-encoded) in the engine's Common.ush. Depth and motion
+	 * come from the nearest surface in the 3x3 around the pixel. MetalFX keeps no history where depth says "just uncovered",
+	 * and with the jitter an outline pixel is uncovered every other frame: the hero car was drawn in raw 1.8-pixel steps.
+	 *
+	 * apex_edges: those same outlines still have only one frame's worth of samples on the side where road appears from behind
+	 * the car, and MetalFX gathers little inside a car that shakes by half a pixel a frame. An edge search along the outline (the FXAA idea, on the colour difference across this very edge, so teal on grey
+	 * works as well as black on white) turns its steps into coverage. Everything else is copied untouched.
+	 */
 	NSString* const GMotionSource = @R"MSL(
 #include <metal_stdlib>
 using namespace metal;
-struct Params { float4 row0, row1, row2, row3; float2 size; float2 sign; };
+struct Params { float4 row0, row1, row2, row3; float2 size; float2 sign; float4 opt; };
 kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], depth2d<float, access::read> depth [[texture(1)]],
-	texture2d<float, access::write> motion [[texture(2)]], constant Params& P [[buffer(0)]], uint2 id [[thread_position_in_grid]])
+	texture2d<float, access::write> motion [[texture(2)]], texture2d<float, access::write> outDepth [[texture(3)]],
+	constant Params& P [[buffer(0)]], uint2 id [[thread_position_in_grid]])
 {
-	float2 ndc = (float2(id) + 0.5) / P.size * float2(2.0, -2.0) + float2(-1.0, 1.0);
+	uint2 at = id;
+	float z = depth.read(id);
+	if (P.opt.x > 0.0)
+	{
+		const int2 last = int2(P.size) - 1;
+		for (int i = 0; i < 9; ++i)
+		{
+			const uint2 q = uint2(clamp(int2(id) + int2(i % 3, i / 3) - 1, int2(0), last));
+			const float zq = depth.read(q);
+			if (zq > z) { z = zq; at = q; }   // reversed depth: larger is nearer
+		}
+	}
+	float2 ndc = (float2(at) + 0.5) / P.size * float2(2.0, -2.0) + float2(-1.0, 1.0);
 	float2 v;   // clip-space xy travelled since the last frame
 	// Before anything has moved the engine hands over a 1x1 stand-in instead of a velocity buffer.
-	float4 enc = all(id < uint2(velocity.get_width(), velocity.get_height())) ? velocity.read(id) : float4(0.0);
+	float4 enc = all(at < uint2(velocity.get_width(), velocity.get_height())) ? velocity.read(at) : float4(0.0);
 	if (enc.x > 0.0)
 	{
 		const float inv = 1.0 / (0.499 * 0.5);
@@ -60,11 +88,81 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 	}
 	else
 	{
-		float z = depth.read(id);
 		float4 prev = ndc.x * P.row0 + ndc.y * P.row1 + z * P.row2 + P.row3;
 		v = ndc - prev.xy / max(prev.w, 1e-6);
 	}
 	motion.write(float4(v * float2(-0.5, 0.5) * P.size * P.sign, 0.0, 0.0), id);
+	outDepth.write(float4(z, 0.0, 0.0, 0.0), id);
+}
+
+static float3 shown(float3 c) { c = max(c, 0.0); return sqrt(c / (1.0 + max(c.r, max(c.g, c.b)))); }   // about as bright as it will look
+kernel void apex_edges(texture2d<float, access::sample> t [[texture(0)]], texture2d<float, access::read> motion [[texture(1)]],
+	texture2d<float, access::write> o [[texture(2)]], constant Params& P [[buffer(0)]], uint2 id [[thread_position_in_grid]])
+{
+	constexpr sampler ls(filter::linear, address::clamp_to_edge);
+	const float3 M = t.read(id).rgb;
+	const uint2 last = uint2(P.size) - 1;
+	float2 a = motion.read(id).xy, b = a;
+	for (int i = 0; i < 4; ++i)
+	{
+		const uint2 q = uint2(clamp(int2(id) + int2(i == 0 ? -2 : i == 1 ? 2 : 0, i == 2 ? -2 : i == 3 ? 2 : 0), int2(0), int2(last)));
+		const float2 m = motion.read(q).xy;
+		a = min(a, m); b = max(b, m);
+	}
+	const bool outline = P.opt.x > 1.5 || max(b.x - a.x, b.y - a.y) >= 1.5;   // 2: first frame after a cut, no history anywhere
+	const float moves = outline ? 1.0 : smoothstep(0.04, 0.25, length(motion.read(id).xy));
+	if (moves <= 0.0) { o.write(float4(M, 1.0), id); return; }   // stands still on the screen: enough samples gather by themselves
+
+	const float2 px = 1.0 / float2(t.get_width(), t.get_height());
+	const float2 uv = (float2(id) + 0.5) * px;
+	auto T = [&](float2 d) { return shown(t.sample(ls, uv + d * px, level(0)).rgb); };
+	const float3 cM = shown(M), cN = T(float2(0, -1)), cS = T(float2(0, 1)), cW = T(float2(-1, 0)), cE = T(float2(1, 0));
+	float3 best = cN - cM, d = cS - cM;
+	if (dot(d, d) > dot(best, best)) { best = d; }
+	d = cW - cM; if (dot(d, d) > dot(best, best)) { best = d; }
+	d = cE - cM; if (dot(d, d) > dot(best, best)) { best = d; }
+	const float range = length(best);
+	if (range < (outline ? 0.035 : 0.10)) { o.write(float4(M, 1.0), id); return; }
+	const float3 ax = best / range;
+	auto L = [&](float2 e) { return dot(T(e), ax); };
+	const float lM = dot(cM, ax), lN = dot(cN, ax), lS = dot(cS, ax), lW = dot(cW, ax), lE = dot(cE, ax);
+	const float lNW = L(float2(-1, -1)), lNE = L(float2(1, -1)), lSW = L(float2(-1, 1)), lSE = L(float2(1, 1));
+	const float eH = abs(lNW + lSW - 2 * lW) + 2 * abs(lN + lS - 2 * lM) + abs(lNE + lSE - 2 * lE);
+	const float eV = abs(lNW + lNE - 2 * lN) + 2 * abs(lW + lE - 2 * lM) + abs(lSW + lSE - 2 * lS);
+	const bool h = eH >= eV;
+	const float l1 = h ? lN : lW, l2 = h ? lS : lE;
+	const bool first = abs(l1 - lM) >= abs(l2 - lM);
+	const float grad = 0.25 * max(abs(l1 - lM), abs(l2 - lM));
+	float2 across = h ? float2(0, 1) : float2(1, 0);
+	if (first) { across = -across; }
+	const float mid = 0.5 * ((first ? l1 : l2) + lM);
+	const float2 along = h ? float2(1, 0) : float2(0, 1), base = across * 0.5;
+	const float steps[8] = { 1.0, 1.0, 1.5, 2.0, 2.0, 3.0, 4.0, 8.0 };
+	float p1 = 0.0, p2 = 0.0, e1 = 0.0, e2 = 0.0;
+	bool r1 = false, r2 = false;
+	for (int i = 0; i < 8 && !(r1 && r2); ++i)
+	{
+		if (!r1) { p1 += steps[i]; e1 = L(base - along * p1) - mid; r1 = abs(e1) >= grad; }
+		if (!r2) { p2 += steps[i]; e2 = L(base + along * p2) - mid; r2 = abs(e2) >= grad; }
+	}
+	const bool near1 = p1 < p2;
+	const bool good = ((near1 ? e1 : e2) < 0.0) != (lM - mid < 0.0);
+	// Away from outlines only long clean edges (lamps, panel edges, neon, painted lines): asphalt grain stays as it is.
+	const float off = good && (outline || p1 + p2 > 5.0) ? moves * (0.5 - min(p1, p2) / (p1 + p2)) : 0.0;
+	o.write(float4(t.sample(ls, uv + across * off * px, level(0)).rgb, 1.0), id);
+}
+
+kernel void apex_debug(texture2d<float, access::sample> cur [[texture(0)]], texture2d<float, access::sample> prev [[texture(1)]],
+	texture2d<float, access::read> motion [[texture(2)]], texture2d<float, access::write> o [[texture(3)]],
+	constant Params& P [[buffer(0)]], uint2 id [[thread_position_in_grid]])
+{
+	constexpr sampler ls(filter::linear, address::clamp_to_edge);
+	const float2 at = (float2(id) + 0.5) / float2(o.get_width(), o.get_height()) * P.size;
+	const float2 m = motion.read(uint2(at)).xy;
+	if (P.opt.y < 1.5) { o.write(float4(0.5 + m.x / 16.0, 0.5 + m.y / 16.0, 0.25, 1.0), id); return; }
+	const float2 whole = float2(cur.get_width(), cur.get_height());
+	const float3 a = shown(cur.sample(ls, at / whole, level(0)).rgb), b = shown(prev.sample(ls, (at + m + P.opt.zw) / whole, level(0)).rgb);
+	o.write(float4(abs(a - b) * 2.0, 1.0), id);
 }
 )MSL";
 
@@ -73,6 +171,7 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		float Rows[4][4];
 		float Size[2];
 		float Sign[2];
+		float Opt[4] = { 0.f, 0.f, 0.f, 0.f };   // dilate, debug view, jitter now - jitter last frame
 	};
 
 	/**
@@ -87,6 +186,9 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		{
 			[Scaler release];
 			[Motion release];
+			[NearDepth release];
+			[Edges release];
+			[LastColor release];
 		}
 
 		bool Matches(id<MTLTexture> Color, id<MTLTexture> Depth, id<MTLTexture> Out) const
@@ -98,6 +200,9 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		const void* User = nullptr;   // the view history it accumulated last; submission side only
 		id<MTLFXTemporalScaler> Scaler = nil;
 		id<MTLTexture> Motion = nil;
+		id<MTLTexture> NearDepth = nil;    // dilated, R32F
+		id<MTLTexture> Edges = nil;    // the colour with smoothed outlines
+		id<MTLTexture> LastColor = nil;     // debug view only: the last frame's colour
 		FIntPoint InExtent = FIntPoint(0, 0);
 		FIntPoint OutSize = FIntPoint(0, 0);
 		MTLPixelFormat ColorFormat = MTLPixelFormatInvalid;
@@ -121,28 +226,40 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		// Last frame's camera, for pixels the engine writes no velocity for. Render thread.
 		FMatrix PrevTranslatedViewProj = FMatrix::Identity;
 		FVector PrevPreViewTranslation = FVector::ZeroVector;
+		FVector2f PrevJitter = FVector2f::ZeroVector;
 		bool bHasCamera = false;
 	};
 
-	id<MTLComputePipelineState> MotionPipeline(id<MTLDevice> Device)
+	struct FKernels
 	{
-		static id<MTLComputePipelineState> Pipeline = nil;
+		id<MTLComputePipelineState> Motion = nil, Edges = nil, Debug = nil;
+	};
+	const FKernels& Kernels(id<MTLDevice> Device)
+	{
+		static FKernels K;
 		static bool bTried = false;
 		if (!bTried)
 		{
 			bTried = true;
 			NSError* Error = nil;
 			id<MTLLibrary> Library = [Device newLibraryWithSource:GMotionSource options:nil error:&Error];
-			id<MTLFunction> Function = Library ? [Library newFunctionWithName:@"apex_motion"] : nil;
-			Pipeline = Function ? [Device newComputePipelineStateWithFunction:Function error:&Error] : nil;
-			if (!Pipeline)
+			auto Make = [&](NSString* Name) -> id<MTLComputePipelineState>
 			{
-				UE_LOG(LogApex, Warning, TEXT("ApexUpscaler: motion kernel failed: %s"), Error ? *FString([Error localizedDescription]) : TEXT("?"));
-			}
-			[Function release];
+				id<MTLFunction> Function = Library ? [Library newFunctionWithName:Name] : nil;
+				id<MTLComputePipelineState> Pipeline = Function ? [Device newComputePipelineStateWithFunction:Function error:&Error] : nil;
+				if (!Pipeline)
+				{
+					UE_LOG(LogApex, Warning, TEXT("ApexUpscaler: kernel %s failed: %s"), *FString(Name), Error ? *FString([Error localizedDescription]) : TEXT("?"));
+				}
+				[Function release];
+				return Pipeline;
+			};
+			K.Motion = Make(@"apex_motion");
+			K.Edges = Make(@"apex_edges");
+			K.Debug = Make(@"apex_debug");
 			[Library release];
 		}
-		return Pipeline;
+		return K;
 	}
 
 	/** A scaler for these textures, or null. Submission side, inside RHIRunOnQueue. */
@@ -156,14 +273,16 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		{
 			MTLFXTemporalScalerDescriptor* Desc = [[MTLFXTemporalScalerDescriptor alloc] init];
 			Desc.colorTextureFormat = Color.pixelFormat;
-			Desc.depthTextureFormat = Depth.pixelFormat;
+			Desc.depthTextureFormat = MTLPixelFormatR32Float;   // our dilated copy
 			Desc.motionTextureFormat = MTLPixelFormatRG16Float;
 			Desc.outputTextureFormat = Out.pixelFormat;
 			Desc.inputWidth = In.X;
 			Desc.inputHeight = In.Y;
 			Desc.outputWidth = OutSize.X;
 			Desc.outputHeight = OutSize.Y;
-			Desc.autoExposureEnabled = NO;
+			// Scene colour is scaled by the engine's exposure, which MetalFX knows nothing about: left at 1 it weighed lamps and dark
+			// panel gaps wrongly (thin bright lines shrank, thin dark ones swelled) and dropped history it could have kept.
+			Desc.autoExposureEnabled = YES;
 			Desc.inputContentPropertiesEnabled = YES;
 			Desc.inputContentMinScale = FMath::Max(1.f, [MTLFXTemporalScalerDescriptor supportedInputContentMinScaleForDevice:Device]);
 			Desc.inputContentMaxScale = [MTLFXTemporalScalerDescriptor supportedInputContentMaxScaleForDevice:Device];
@@ -171,7 +290,6 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 			[Desc release];
 			// The textures belong to the engine: MetalFX is only allowed to touch them the way they were created for.
 			bUsage = Set->Scaler && (Color.usage & Set->Scaler.colorTextureUsage) == Set->Scaler.colorTextureUsage
-				&& (Depth.usage & Set->Scaler.depthTextureUsage) == Set->Scaler.depthTextureUsage
 				&& (Out.usage & Set->Scaler.outputTextureUsage) == Set->Scaler.outputTextureUsage && Out.storageMode == MTLStorageModePrivate;
 		}
 		MTLTextureDescriptor* MotionDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRG16Float width:In.X height:In.Y mipmapped:NO];
@@ -179,6 +297,14 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		MotionDesc.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | (Set->Scaler ? Set->Scaler.motionTextureUsage : 0);
 		Set->Motion = [Device newTextureWithDescriptor:MotionDesc];
 		Set->Motion.label = @"ApexMetalFX.Motion";
+		MotionDesc.pixelFormat = MTLPixelFormatR32Float;
+		MotionDesc.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | (Set->Scaler ? Set->Scaler.depthTextureUsage : 0);
+		Set->NearDepth = [Device newTextureWithDescriptor:MotionDesc];
+		Set->NearDepth.label = @"ApexMetalFX.Depth";
+		MotionDesc.pixelFormat = Color.pixelFormat;
+		MotionDesc.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite | (Set->Scaler ? Set->Scaler.colorTextureUsage : 0);
+		Set->Edges = [Device newTextureWithDescriptor:MotionDesc];
+		Set->Edges.label = @"ApexMetalFX.Edges";
 		Set->InExtent = In;
 		Set->OutSize = OutSize;
 		Set->ColorFormat = Color.pixelFormat;
@@ -188,7 +314,7 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 			Set->Scaler ? (bUsage ? TEXT("ready") : TEXT("REFUSED (texture usage)")) : TEXT("FAILED"), In.X, In.Y, OutSize.X, OutSize.Y, int32(Color.pixelFormat), int32(Depth.pixelFormat), int32(Out.pixelFormat),
 			int32(Color.hazardTrackingMode), int32(Depth.hazardTrackingMode), int32(Out.hazardTrackingMode), uint32(Color.usage), uint32(Depth.usage), uint32(Out.usage),
 			Set->Scaler ? uint32(Set->Scaler.colorTextureUsage) : 0u, Set->Scaler ? uint32(Set->Scaler.depthTextureUsage) : 0u, Set->Scaler ? uint32(Set->Scaler.outputTextureUsage) : 0u);
-		return bUsage && Set->Motion ? Set : nullptr;
+		return bUsage && Set->Motion && Set->NearDepth && Set->Edges ? Set : nullptr;
 	}
 
 	/** Everything one frame's command buffer needs, by value; the four engine textures are retained by the caller. */
@@ -203,6 +329,7 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		FVector2f Jitter = FVector2f::ZeroVector;
 		FIntPoint InSize = FIntPoint(0, 0);
 		bool bReset = false;
+		bool bEdges = false;
 		bool bForceFail = false;
 	};
 
@@ -217,7 +344,8 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 	/** Encodes and commits MetalFX's own command buffer. Runs inside RHIRunOnQueue, after everything submitted before it. */
 	void EncodeFrame(id<MTLCommandQueue> Q, const FMetalFXFrame& F)
 	{
-		id<MTLComputePipelineState> Kernel = MotionPipeline(Q.device);
+		const FKernels& K = Kernels(Q.device);
+		id<MTLComputePipelineState> Kernel = K.Motion;
 		FMetalFXHistory& H = *F.History;
 		if (!H.Set.IsValid() || !H.Set->Matches(F.Color, F.Depth, F.Out))
 		{
@@ -262,13 +390,29 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		[Enc setTexture:F.Velocity atIndex:0];
 		[Enc setTexture:F.Depth atIndex:1];
 		[Enc setTexture:Set->Motion atIndex:2];
+		[Enc setTexture:Set->NearDepth atIndex:3];
 		[Enc setBytes:&F.Motion length:sizeof(F.Motion) atIndex:0];
 		[Enc dispatchThreads:MTLSizeMake(F.InSize.X, F.InSize.Y, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+		const bool bEdges = F.bEdges && K.Edges;
+		if (bEdges)
+		{
+			if (F.bReset)
+			{
+				FMotionParams Cut = F.Motion;
+				Cut.Opt[0] = 2.f;
+				[Enc setBytes:&Cut length:sizeof(Cut) atIndex:0];
+			}
+			[Enc setComputePipelineState:K.Edges];   // same encoder: Metal orders the two dispatches by the motion texture
+			[Enc setTexture:F.Color atIndex:0];
+			[Enc setTexture:Set->Motion atIndex:1];
+			[Enc setTexture:Set->Edges atIndex:2];
+			[Enc dispatchThreads:MTLSizeMake(F.InSize.X, F.InSize.Y, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+		}
 		[Enc endEncoding];
 
 		id<MTLFXTemporalScaler> S = Set->Scaler;
-		S.colorTexture = F.Color;
-		S.depthTexture = F.Depth;
+		S.colorTexture = bEdges ? Set->Edges : F.Color;
+		S.depthTexture = Set->NearDepth;
 		S.motionTexture = Set->Motion;
 		S.outputTexture = F.Out;
 		S.inputContentWidth = F.InSize.X;
@@ -286,6 +430,35 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 		S.depthTexture = nil;
 		S.motionTexture = nil;
 		S.outputTexture = nil;
+
+		if (F.Motion.Opt[1] > 0.f && K.Debug)
+		{
+			if (!Set->LastColor)
+			{
+				MTLTextureDescriptor* LastDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:F.Color.pixelFormat width:F.Color.width height:F.Color.height mipmapped:NO];
+				LastDesc.storageMode = MTLStorageModePrivate;
+				LastDesc.usage = MTLTextureUsageShaderRead;
+				Set->LastColor = [Q.device newTextureWithDescriptor:LastDesc];
+			}
+			id<MTLComputeCommandEncoder> Dbg = [Cmd computeCommandEncoder];
+			[Dbg setComputePipelineState:K.Debug];
+			[Dbg setTexture:F.Color atIndex:0];
+			[Dbg setTexture:Set->LastColor atIndex:1];
+			[Dbg setTexture:Set->Motion atIndex:2];
+			[Dbg setTexture:F.Out atIndex:3];
+			[Dbg setBytes:&F.Motion length:sizeof(F.Motion) atIndex:0];
+			[Dbg dispatchThreads:MTLSizeMake(Set->OutSize.X, Set->OutSize.Y, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
+			[Dbg endEncoding];
+			id<MTLBlitCommandEncoder> Blit = [Cmd blitCommandEncoder];
+			[Blit copyFromTexture:F.Color toTexture:Set->LastColor];
+			[Blit endEncoding];
+			static int32 Frames = 0, Resets = 0;
+			Resets += S.reset ? 1 : 0;
+			if (++Frames % 60 == 0)
+			{
+				UE_LOG(LogApex, Display, TEXT("ApexUpscaler: %d debug frames, %d of them started a new history"), Frames, Resets);
+			}
+		}
 
 		const bool bForceFail = F.bForceFail;
 		[Cmd addCompletedHandler:^(id<MTLCommandBuffer> Done)
@@ -346,6 +519,8 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 			}
 			History->PrevTranslatedViewProj = ViewProj;
 			History->PrevPreViewTranslation = Translation;
+			const FVector2f JitterStep = bReset ? FVector2f::ZeroVector : FVector2f(Inputs.TemporalJitterPixels) - History->PrevJitter;
+			History->PrevJitter = FVector2f(Inputs.TemporalJitterPixels);
 			History->bHasCamera = true;
 
 			const FIntPoint InSize = Inputs.SceneColor.ViewRect.Size();
@@ -362,6 +537,10 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 			Motion.Size[1] = float(InSize.Y);
 			Motion.Sign[0] = MotionSign;
 			Motion.Sign[1] = MotionSign;
+			Motion.Opt[0] = CVarDilate.GetValueOnRenderThread() != 0 ? 1.f : 0.f;
+			Motion.Opt[1] = float(CVarDebugView.GetValueOnRenderThread());
+			Motion.Opt[2] = -JitterStep.X;
+			Motion.Opt[3] = -JitterStep.Y;
 			const FVector2f Jitter = Inputs.TemporalJitterPixels * CVarJitterSign.GetValueOnRenderThread();
 
 			FApexMetalFXPass* Pass = GraphBuilder.AllocParameters<FApexMetalFXPass>();
@@ -388,6 +567,7 @@ kernel void apex_motion(texture2d<float, access::read> velocity [[texture(0)]], 
 				Frame.Jitter = Jitter;
 				Frame.InSize = InSize;
 				Frame.bReset = bReset;
+				Frame.bEdges = CVarEdgeAA.GetValueOnRenderThread() != 0;
 				Frame.bForceFail = CVarForceFail.GetValueOnRenderThread() != 0;
 				[Frame.Color retain]; [Frame.Depth retain]; [Frame.Velocity retain]; [Frame.Out retain];
 

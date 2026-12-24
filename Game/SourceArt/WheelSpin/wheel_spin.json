@@ -289,99 +289,100 @@
   "Traffic_BoxTruck_Wheel": {
    "base_slots": [
     "M_Tire",
-    "M_Trim",
-    "M_Rim"
+    "M_Rim",
+    "M_Trim"
    ],
-   "base_tris": 316,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.512,
-   "r_max": 27.836,
+   "mean_coverage": 0.6,
+   "r_max": 28.825,
    "right_is_mirror": null,
-   "rim_tris": 2496,
-   "spokes": 6
+   "rim_tris": 2048,
+   "spokes": 8
   },
   "Traffic_Bus_Wheel": {
    "base_slots": [
     "M_Tire",
+    "M_Rim",
     "M_Trim"
    ],
-   "base_tris": 188,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.573,
-   "r_max": 33.99,
+   "mean_coverage": 0.597,
+   "r_max": 30.078,
    "right_is_mirror": null,
-   "rim_tris": 3008,
-   "spokes": 6
+   "rim_tris": 2176,
+   "spokes": 8
   },
   "Traffic_Hatchback_Wheel": {
    "base_slots": [
     "M_Tire",
-    "M_Trim",
-    "M_Rim"
+    "M_Rim",
+    "M_Trim"
    ],
-   "base_tris": 316,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.542,
-   "r_max": 18.043,
+   "mean_coverage": 0.42,
+   "r_max": 19.63,
    "right_is_mirror": null,
-   "rim_tris": 1600,
-   "spokes": 5
+   "rim_tris": 1536,
+   "spokes": 6
   },
   "Traffic_Police_Wheel": {
    "base_slots": [
     "M_Tire",
-    "M_Trim",
-    "M_Rim"
+    "M_Rim",
+    "M_Trim"
    ],
-   "base_tris": 316,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.542,
-   "r_max": 19.79,
+   "mean_coverage": 0.499,
+   "r_max": 20.923,
    "right_is_mirror": null,
-   "rim_tris": 1728,
-   "spokes": 5
+   "rim_tris": 1664,
+   "spokes": 8
   },
   "Traffic_Sedan_Wheel": {
    "base_slots": [
     "M_Tire",
-    "M_Trim",
-    "M_Rim"
+    "M_Rim",
+    "M_Trim"
    ],
-   "base_tris": 316,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.542,
-   "r_max": 19.208,
+   "mean_coverage": 0.303,
+   "r_max": 20.677,
    "right_is_mirror": null,
-   "rim_tris": 1728,
-   "spokes": 5
+   "rim_tris": 1664,
+   "spokes": 15
   },
   "Traffic_Taxi_Wheel": {
    "base_slots": [
     "M_Tire",
-    "M_Trim",
-    "M_Rim"
+    "M_Rim",
+    "M_Trim"
    ],
-   "base_tris": 316,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.542,
-   "r_max": 19.208,
+   "mean_coverage": 0.339,
+   "r_max": 20.686,
    "right_is_mirror": null,
-   "rim_tris": 1728,
-   "spokes": 5
+   "rim_tris": 1664,
+   "spokes": 10
   },
   "Traffic_Van_Wheel": {
    "base_slots": [
     "M_Tire",
-    "M_Trim",
-    "M_Rim"
+    "M_Rim",
+    "M_Trim"
    ],
-   "base_tris": 316,
+   "base_tris": 3072,
    "knobs": 0,
-   "mean_coverage": 0.512,
-   "r_max": 20.877,
+   "mean_coverage": 0.586,
+   "r_max": 22.061,
    "right_is_mirror": null,
-   "rim_tris": 1856,
-   "spokes": 6
+   "rim_tris": 1792,
+   "spokes": 7
   },
   "Vanta_Wheel": {
    "base_slots": [

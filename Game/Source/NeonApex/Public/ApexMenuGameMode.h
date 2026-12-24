@@ -1,5 +1,5 @@
 // NEON APEX — front-end game mode for /Game/Maps/MainMenu (system 5: UI).
-// Builds a showroom from code (turntable, neon rings, softbox + rim lights, camera), parks the selected car on the
+// Builds a showroom from code (turntable, slat wall, soft boxes captured by a sky light, camera), parks the selected car on the
 // turntable, and shows the Slate menu stack (SApexMenuRoot). The garage drives the turntable through
 // FOnApexGaragePreview. The camera is fitted to each car's turntable footprint (MeasureCar), so every car stays
 // fully in frame, clear of the menu panel, at any turntable angle.
@@ -19,6 +19,8 @@ class UStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class SApexMenuRoot;
+class USkyLightComponent;
+class USpotLightComponent;
 
 UCLASS()
 class NEONAPEX_API AApexMenuGameMode : public AGameModeBase
@@ -56,19 +58,22 @@ private:
 	void QuitGame();
 
 	UStaticMeshComponent* AddMesh(UStaticMesh* Mesh, const FVector& Location, const FRotator& Rotation, const FVector& Scale, UMaterialInterface* Material, bool bCollide);
-	void AddSpotLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float OuterConeDeg, bool bShadows);
-	void AddPointLight(const FVector& Location, const FLinearColor& Color, float IntensityCd, float Radius);
-	/** Shadowless soft box (rect light) aimed at Target. */
-	void AddRectLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float Width, float Height, float BarnDoorDeg);
+	USpotLightComponent* AddSpotLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float OuterConeDeg, bool bShadows);
+	/** Turns a profile (radius, height; from the outside bottom to the centre top) round the vertical axis. */
+	void AddLathe(const TArray<FVector2D>& Profile, UMaterialInterface* Material, bool bCollide);
 	float GetViewAspect() const;
 
 	UPROPERTY(Transient) TObjectPtr<AActor> Showroom;
 	UPROPERTY(Transient) TObjectPtr<ACameraActor> ShowroomCamera;
 	UPROPERTY(Transient) TObjectPtr<AApexVehicle> PreviewVehicle;
 	UPROPERTY(Transient) TObjectPtr<APlayerController> PendingPlayer;
-	/** Neon ring / light-bar materials, pulsed in Tick. Base strength in GlowBaseStrength (same index). */
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> GlowMaterials;
-	TArray<float> GlowBaseStrength;
+	/** The light line under the turntable: takes the shown car's accent colour. */
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RingMaterial;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> SoftBoxes;
+	/** Captures the soft boxes once: they are what the paint reflects. */
+	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
+	bool bRecaptureSky = false;
+	int32 ShowroomFrames = 0;
 
 	TSharedPtr<SApexMenuRoot> MenuWidget;
 

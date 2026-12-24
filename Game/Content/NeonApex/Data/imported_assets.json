@@ -1586,6 +1586,399 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m.SM_Canyon_CableSpan_80m",
       "source": "environment/canyon/solar/meshes/SM_Canyon_CableSpan_80m.fbx"
     },
+    "SM_Canyon_Camp_Balloon_A": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_A_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_A_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_BalloonA",
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Burner"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_A.SM_Canyon_Camp_Balloon_A",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_A.fbx"
+    },
+    "SM_Canyon_Camp_Balloon_B": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_B_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_B_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_BalloonB",
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Burner"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_B.SM_Canyon_Camp_Balloon_B",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_B.fbx"
+    },
+    "SM_Canyon_Camp_Balloon_C": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_C_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_C_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_BalloonC",
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Burner"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_C.SM_Canyon_Camp_Balloon_C",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Balloon_C.fbx"
+    },
+    "SM_Canyon_Camp_Chair": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Chair.SM_Canyon_Camp_Chair",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Chair.fbx"
+    },
+    "SM_Canyon_Camp_ControlTower": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp",
+          "M_Steel",
+          "M_Glass"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_ControlTower.SM_Canyon_Camp_ControlTower",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_ControlTower.fbx"
+    },
+    "SM_Canyon_Camp_Cooler": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Cooler.SM_Canyon_Camp_Cooler",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Cooler.fbx"
+    },
+    "SM_Canyon_Camp_Flag_A": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Flag_A.SM_Canyon_Camp_Flag_A",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Flag_A.fbx"
+    },
+    "SM_Canyon_Camp_Flag_B": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Flag_B.SM_Canyon_Camp_Flag_B",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Flag_B.fbx"
+    },
+    "SM_Canyon_Camp_Flag_C": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Flag_C.SM_Canyon_Camp_Flag_C",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Flag_C.fbx"
+    },
+    "SM_Canyon_Camp_LightTower": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp",
+          "M_Canyon_Rubber"
+        ],
+        "nanite": false,
+        "sockets": [
+          "Lamps"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_LightTower.SM_Canyon_Camp_LightTower",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_LightTower.fbx"
+    },
+    "SM_Canyon_Camp_RV_A": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp",
+          "M_Glass",
+          "M_Canyon_Rubber"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_RV_A.SM_Canyon_Camp_RV_A",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_RV_A.fbx"
+    },
+    "SM_Canyon_Camp_RV_B": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp",
+          "M_Glass",
+          "M_Canyon_Rubber"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_RV_B.SM_Canyon_Camp_RV_B",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_RV_B.fbx"
+    },
+    "SM_Canyon_Camp_Tent_Dome": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Tent_Dome.SM_Canyon_Camp_Tent_Dome",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Tent_Dome.fbx"
+    },
+    "SM_Canyon_Camp_Tent_Popup_Orange": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Tent_Popup_Orange.SM_Canyon_Camp_Tent_Popup_Orange",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Tent_Popup_Orange.fbx"
+    },
+    "SM_Canyon_Camp_Tent_Popup_Teal": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_Tent_Popup_Teal.SM_Canyon_Camp_Tent_Popup_Teal",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_Tent_Popup_Teal.fbx"
+    },
+    "SM_Canyon_Camp_WindSock": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Racecamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Camp_WindSock.SM_Canyon_Camp_WindSock",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Camp_WindSock.fbx"
+    },
     "SM_Canyon_CatchFence_10m": {
       "group": "environment_canyon_roadside",
       "import": {
@@ -2655,6 +3048,108 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_B.SM_Canyon_Dune_RippleMound_B",
       "source": "environment/canyon/ground/meshes/SM_Canyon_Dune_RippleMound_B.fbx"
+    },
+    "SM_Canyon_Grass_A": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_A_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_A_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_GrassBlades"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Grass_A.SM_Canyon_Grass_A",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_A.fbx"
+    },
+    "SM_Canyon_Grass_B": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_B_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_B_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_GrassBlades"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Grass_B.SM_Canyon_Grass_B",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_B.fbx"
+    },
+    "SM_Canyon_Grass_C": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_C_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_C_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_GrassBlades"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Grass_C.SM_Canyon_Grass_C",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Grass_C.fbx"
     },
     "SM_Canyon_Heliostat": {
       "group": "environment_canyon_solar",
@@ -6476,6 +6971,87 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse.SM_Canyon_Town_AdobeHouse",
       "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse.fbx"
     },
+    "SM_Canyon_Town_AdobeHouse_B": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_B_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_B_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_WoodWeathered",
+          "M_Canyon_PaintRed",
+          "M_Concrete",
+          "M_Canyon_RustMetal",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_PaintCream",
+          "M_SteelGalv"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_B.SM_Canyon_Town_AdobeHouse_B",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_B.fbx"
+    },
+    "SM_Canyon_Town_AdobeHouse_C": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_C_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_C_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_PaintTeal",
+          "M_Canyon_WoodWeathered",
+          "M_Concrete",
+          "M_Canyon_RustMetal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_C.SM_Canyon_Town_AdobeHouse_C",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_AdobeHouse_C.fbx"
+    },
     "SM_Canyon_Town_AdobeStore": {
       "group": "environment_canyon_outpost",
       "import": {
@@ -6599,6 +7175,29 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_Motel.SM_Canyon_Town_Motel",
       "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Motel.fbx"
+    },
+    "SM_Canyon_Town_Oven": {
+      "group": "environment_canyon_outpost",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_Stucco",
+          "M_Canyon_Signs",
+          "M_Canyon_WoodWeathered"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/outpost/meshes/SM_Canyon_Town_Oven.SM_Canyon_Town_Oven",
+      "source": "environment/canyon/outpost/meshes/SM_Canyon_Town_Oven.fbx"
     },
     "SM_Canyon_Town_YardWall_6m": {
       "group": "environment_canyon_outpost",
@@ -6808,6 +7407,90 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.SM_Canyon_Wash_GravelBar",
       "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.fbx"
     },
+    "SM_City_Barge": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Barge_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Barge_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Bld_Frame",
+          "M_Bld_Paint",
+          "M_Neon_White",
+          "M_Neon_Amber",
+          "M_Bld_Metal",
+          "M_Neon_Red"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Barge.SM_City_Barge",
+      "source": "environment/city/ground/SM_City_Barge.fbx"
+    },
+    "SM_City_Bead": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Neon_White"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Bead.SM_City_Bead",
+      "source": "environment/city/ground/SM_City_Bead.fbx"
+    },
+    "SM_City_BladeSign": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_BladeSign_LOD1.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Bld_Frame",
+          "M_BladeWords",
+          "M_Bld_Metal"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_BladeSign.SM_City_BladeSign",
+      "source": "environment/city/ground/SM_City_BladeSign.fbx"
+    },
     "SM_City_FloodMast": {
       "group": "environment_city",
       "import": {
@@ -6840,6 +7523,42 @@
       },
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_FloodMast.SM_City_FloodMast",
       "source": "environment/city/ground/SM_City_FloodMast.fbx"
+    },
+    "SM_City_Jetty_36": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Jetty_36_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Jetty_36_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Curb",
+          "M_Bld_Frame",
+          "M_Bld_Metal",
+          "M_Neon_White",
+          "M_Neon_Red",
+          "M_Bld_Paint",
+          "M_Jetty_Lit"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Jetty_36.SM_City_Jetty_36",
+      "source": "environment/city/ground/SM_City_Jetty_36.fbx"
     },
     "SM_City_Portal_Lights": {
       "group": "environment_city",
@@ -6911,6 +7630,76 @@
       },
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Portal_Signs.SM_City_Portal_Signs",
       "source": "environment/city/ground/SM_City_Portal_Signs.fbx"
+    },
+    "SM_City_QuayRun_40": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_QuayRun_40_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_QuayRun_40_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Curb",
+          "M_Bld_Metal",
+          "M_Bld_Frame",
+          "M_Neon_White",
+          "M_Bld_Paint",
+          "M_Neon_Amber"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_QuayRun_40.SM_City_QuayRun_40",
+      "source": "environment/city/ground/SM_City_QuayRun_40.fbx"
+    },
+    "SM_City_Tug": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Tug_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Tug_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Bld_Frame",
+          "M_Bld_Paint",
+          "M_Neon_White",
+          "M_Neon_Amber",
+          "M_Bld_Metal",
+          "M_Neon_Red"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Tug.SM_City_Tug",
+      "source": "environment/city/ground/SM_City_Tug.fbx"
     },
     "SM_City_TunnelCeiling": {
       "group": "environment_city",
@@ -24991,6 +25780,30 @@
       },
       "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_SP_Rooftop_Takeoff.SM_SP_Rooftop_Takeoff",
       "source": "environment/setpieces/rooftop/SM_SP_Rooftop_Takeoff.fbx"
+    },
+    "SM_SP_Rooftop_Tower": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Trim",
+          "M_SP_Neon",
+          "M_SP_Concrete",
+          "M_SP_Lamp"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_SP_Rooftop_Tower.SM_SP_Rooftop_Tower",
+      "source": "environment/setpieces/rooftop/SM_SP_Rooftop_Tower.fbx"
     },
     "SM_SP_Scaffold_Bay": {
       "group": "environment_setpieces",
@@ -76945,7 +77758,7 @@
       "staged": "NeonApex/Data/src/cars_vanta/vanta/car.json"
     }
   },
-  "generated": "2026-12-24T08:58:35",
+  "generated": "2026-12-24T17:32:29",
   "groups": {
     "cars_aurora": {
       "folder": "cars/aurora/",

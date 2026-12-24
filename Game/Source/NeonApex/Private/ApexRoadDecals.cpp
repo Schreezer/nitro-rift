@@ -175,6 +175,7 @@ namespace ApexRoadDecalsLocal
 		float EdgeMargin = 60.f;    // cm the footprint stays inside the road edge
 		float Cull = 12000.f;       // cm
 		bool bIgnoreExclusions = false;
+		float ExtraLift = 0.f;      // cm; for pieces over a set piece's deck, which lies 1-2 cm above the ribbon
 	};
 
 	struct FFootprint
@@ -386,7 +387,7 @@ namespace ApexRoadDecalsLocal
 			{
 				return false;
 			}
-			Out = FTransform(Q, C + N * (Lift + 0.15f), FVector(P.ScaleAlong, P.ScaleAcross, 1.f));
+			Out = FTransform(Q, C + N * (Lift + 0.15f + P.ExtraLift), FVector(P.ScaleAlong, P.ScaleAcross, 1.f));
 			OutPrint = Print;
 			return true;
 		}
@@ -778,7 +779,7 @@ namespace ApexRoadDecalsLocal
 		}
 
 		// --------------------------------------------------------------- skid marks in braking zones
-		void SkidChain(int32 Road, float DStart, float Length, float Lat0, float Lat1, bool bWetTracks)
+		void SkidChain(int32 Road, float DStart, float Length, float Lat0, float Lat1, bool bWetTracks, bool bLanding = false)
 		{
 			TArray<TPair<const TCHAR*, float>> Pieces;   // item, length (cm)
 			if (bWetTracks)
@@ -820,6 +821,8 @@ namespace ApexRoadDecalsLocal
 				P.Blocks = Bit(LFurniture);
 				P.Cull = 15000.f;
 				P.EdgeMargin = 140.f;
+				P.bIgnoreExclusions = bLanding;
+				P.ExtraLift = bLanding ? 1.6f : 0.f;
 				Chain.Add(P);
 				Cursor += Pc.Value;
 			}
@@ -897,6 +900,23 @@ namespace ApexRoadDecalsLocal
 						P.Cull = 15000.f;
 						Placer.Place(P);
 					}
+				}
+			}
+			// Every lap somebody comes down hard behind the big jump: short black pairs where the wheels touch, thickest in the
+			// middle of the landing zone (slow cars fly ~2.4 gaps past the lip, the fastest ~6.7).
+			for (const FApexTrackFeature& F : Track.GetFeatures())
+			{
+				if (F.Type != EApexTrackFeatureType::BigJump || !Placer.Exclusions.IsValidIndex(F.Road))
+				{
+					continue;
+				}
+				FRandomStream R = Rng(0x1A9D ^ uint32(F.Distance), F.Road);
+				for (int32 k = 0; k < 28; ++k)
+				{
+					const float Mid = 0.5f * (R.FRand() + R.FRand());
+					const float Touch = F.Distance + F.Gap * FMath::Lerp(2.4f, 6.7f, Mid);
+					const float Lat = R.FRandRange(-0.45f, 0.45f) * Placer.HalfWidthAt(F.Road, Touch);
+					SkidChain(F.Road, Touch, R.FRandRange(650.f, 1550.f), Lat, Lat + R.FRandRange(-40.f, 40.f), false, true);
 				}
 			}
 			// No burnout splats on the grid: behind a standing car they look like its shadow in the wrong place. The cars lay

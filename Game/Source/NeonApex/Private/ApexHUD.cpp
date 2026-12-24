@@ -8,6 +8,7 @@
 #include "ApexUIStyle.h"
 #include "ApexMenuWidgets.h"
 #include "ApexHudText.h"
+#include "ApexTrackShow.h"
 
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
@@ -28,6 +29,9 @@
 #include "Math/RandomStream.h"
 #include "Misc/CString.h"
 #include "HAL/IConsoleManager.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
 
 #define LOCTEXT_NAMESPACE "ApexHUD"
 
@@ -37,6 +41,10 @@ namespace
 		TEXT("apex.HUD.Demo"), 0,
 		TEXT("HUD self-test: 1 = cycle fake callouts, chips, banners, place changes, a linked drift chain and a wrong-way warning ")
 		TEXT("during the race (display only: no score, no gameplay effect)."));
+
+	TAutoConsoleVariable<int32> CVarHudCover(
+		TEXT("apex.HUD.Cover"), 1,
+		TEXT("1: a race opens under the loading cover until the race game mode's curtain goes up. 0: without it."));
 
 	FORCEINLINE FLinearColor WithA(const FLinearColor& C, float Alpha)
 	{
@@ -54,42 +62,6 @@ namespace
 	constexpr float Margin = 28.f;
 
 	FORCEINLINE float Saturate(float X) { return FMath::Clamp(X, 0.f, 1.f); }
-
-	/** Clip segment AB (relative to circle centre) to a circle of radius R. False if fully outside. */
-	bool ClipToCircle(FVector2D& PA, FVector2D& PB, double R)
-	{
-		const double R2 = R * R;
-		const bool bAIn = PA.SizeSquared() <= R2;
-		const bool bBIn = PB.SizeSquared() <= R2;
-		if (bAIn && bBIn)
-		{
-			return true;
-		}
-		const FVector2D D = PB - PA;
-		const double Qa = D.SizeSquared();
-		if (Qa < 1e-6)
-		{
-			return false;
-		}
-		const double Qb = 2.0 * FVector2D::DotProduct(PA, D);
-		const double Qc = PA.SizeSquared() - R2;
-		const double Disc = Qb * Qb - 4.0 * Qa * Qc;
-		if (Disc <= 0.0)
-		{
-			return false;
-		}
-		const double Sq = FMath::Sqrt(Disc);
-		const double T0 = FMath::Max((-Qb - Sq) / (2.0 * Qa), 0.0);
-		const double T1 = FMath::Min((-Qb + Sq) / (2.0 * Qa), 1.0);
-		if (T0 >= T1)
-		{
-			return false;
-		}
-		const FVector2D NewA = PA + D * T0;
-		PB = PA + D * T1;
-		PA = NewA;
-		return true;
-	}
 
 	/** "12,345" into a caller buffer without allocating. */
 	void FormatGroupedInt(TCHAR* Buf, int32 Len, int32 Value)
@@ -148,6 +120,12 @@ void AApexHUD::BeginPlay()
 
 	PhaseStartTime = 0.0;
 	bFirstFrame = true;
+
+	if (CVarHudCover.GetValueOnGameThread() != 0 && FApp::CanEverRender())
+	{
+		ShowCover(false, true, LOCTEXT("CoverKicker", "LOADING"), FText::GetEmpty());
+		bCovered = Cover.IsValid();
+	}
 }
 
 void AApexHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -156,6 +134,10 @@ void AApexHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	RemoveOverlay(PauseMenu);
 	RemoveOverlay(ResultsScreen);
 	RemoveOverlay(TextLayer);
+	RemoveOverlay(SettingsScreen);
+	RemoveOverlay(Cover);
+	SettingsScreen.Reset();
+	Cover.Reset();
 	PauseMenu.Reset();
 	ResultsScreen.Reset();
 	TextLayer.Reset();
@@ -176,8 +158,6 @@ void AApexHUD::LoadKit()
 		TEXT("position/T_UI_HUD_Position_5"), TEXT("position/T_UI_HUD_Position_6"), TEXT("position/T_UI_HUD_Position_7"), TEXT("position/T_UI_HUD_Position_8"),
 		TEXT("position/T_UI_HUD_Position_Blank"),
 		TEXT("lap/T_UI_HUD_LapFrame"),
-		TEXT("popups/T_UI_Popup_NearMiss"), TEXT("popups/T_UI_Popup_Takedown"), TEXT("popups/T_UI_Popup_Drift"), TEXT("popups/T_UI_Popup_PerfectNitro"),
-		TEXT("popups/T_UI_Popup_Airtime"), TEXT("popups/T_UI_Popup_BarrelRoll"), TEXT("popups/T_UI_Popup_Ribbon_Blank"),
 		TEXT("countdown/T_UI_Countdown_3"), TEXT("countdown/T_UI_Countdown_2"), TEXT("countdown/T_UI_Countdown_1"), TEXT("countdown/T_UI_Countdown_Go"),
 	};
 	int32 Missing = 0;
@@ -404,6 +384,8 @@ void AApexHUD::TryBuildMinimap()
 	}
 	MapScratch.SetNumUninitialized(N);
 	MapColor = ApexCatalog::GetTrack(Track->GetTrackId()).ThemeColor;
+	const UApexGameInstance* GI = UApexGameInstance::Get(this);
+	SavedBestLap = GI ? GI->GetBestLap(Track->GetTrackId()) : 0.f;
 	bMapBuilt = true;
 }
 
@@ -423,7 +405,7 @@ void AApexHUD::HandleRaceEvent(EApexScoreEvent Event, float Value)
 
 void AApexHUD::PushPopup(const FText& Text, FLinearColor Color, float Scale)
 {
-	PushCallout(-1, Text, FText::GetEmpty(), Color, Scale, EApexScoreEvent::None);
+	PushCallout(Text, FText::GetEmpty(), Color, 2, EApexScoreEvent::None);
 }
 
 void AApexHUD::PushTaggedPopup(const FText& Text, const FLinearColor& Color, float Scale, EApexScoreEvent Tag)
@@ -441,45 +423,55 @@ void AApexHUD::PushTaggedPopup(const FText& Text, const FLinearColor& Color, flo
 	NumMinor = Keep + 1;
 
 	FApexHudPopup& P = Minor[0];
+	P = FApexHudPopup();
 	P.Text = Text;
-	P.Sub = FText::GetEmpty();
 	P.Color = Color;
 	P.Scale = FMath::Clamp(Scale, 0.6f, 1.4f);
-	P.Age = 0.f;
 	P.Life = 1.7f;
 	P.Y = 142.f;
-	P.Punch = 0.f;
-	P.Banner = -1;
-	P.bMinor = true;
 	P.Tag = Tag;
 }
 
-void AApexHUD::PushCallout(int32 Banner, const FText& Text, const FText& Sub, const FLinearColor& Color, float Scale, EApexScoreEvent Tag)
+void AApexHUD::PushCallout(const FText& Text, const FText& Sub, const FLinearColor& Color, int32 Priority, EApexScoreEvent Tag)
 {
-	if (Text.IsEmpty() && !HasTex(Banner))
+	if (Text.IsEmpty())
 	{
 		return;
 	}
-	const float BaseYD = 156.f;
-	// Shift everything down one slot; the oldest falls off the end.
-	const int32 Keep = FMath::Min(NumPopups, MaxPopups - 1);
-	for (int32 i = Keep; i > 0; --i)
+	int32 Slot = NumPopups;
+	if (NumPopups >= MaxPopups)
 	{
-		Popups[i] = Popups[i - 1];
+		// Full: the least important one that waits makes room, the older of two equals.
+		Slot = 1;
+		for (int32 i = 2; i < NumPopups; ++i)
+		{
+			if (Popups[i].Priority < Popups[Slot].Priority)
+			{
+				Slot = i;
+			}
+		}
+		if (Popups[Slot].Priority > Priority)
+		{
+			return;
+		}
+		for (int32 i = Slot; i + 1 < NumPopups; ++i)
+		{
+			Popups[i] = Popups[i + 1];
+		}
+		Slot = NumPopups - 1;
 	}
-	NumPopups = Keep + 1;
-
-	FApexHudPopup& P = Popups[0];
+	else
+	{
+		++NumPopups;
+	}
+	FApexHudPopup& P = Popups[Slot];
+	P = FApexHudPopup();
 	P.Text = Text;
 	P.Sub = Sub;
 	P.Color = Color;
-	P.Scale = FMath::Clamp(Scale, 0.7f, 1.5f);
-	P.Age = 0.f;
-	P.Life = 1.75f + 0.4f * FMath::Max(0.f, P.Scale - 1.f);
-	P.Y = BaseYD;
-	P.Punch = 0.f;
-	P.Banner = HasTex(Banner) ? Banner : -1;
-	P.bMinor = false;
+	P.Life = 1.5f;
+	P.Priority = Priority;
+	P.QueuedAt = Now;
 	P.Tag = Tag;
 }
 
@@ -517,7 +509,7 @@ void AApexHUD::OnGameplayEvent(EApexScoreEvent Event, float Value, bool bFromRac
 		const FText Sub = NearMissChain > 1
 			? FText::Format(LOCTEXT("NearMissChainSub", "x{0} CHAIN   +150"), FText::AsNumber(NearMissChain))
 			: LOCTEXT("NearMissSub", "+150");
-		// Chain into the live near-miss callout instead of stacking a new one.
+		// Chain into the near-miss callout that is up or waiting instead of queueing another.
 		for (int32 i = 0; i < NumPopups; ++i)
 		{
 			FApexHudPopup& P = Popups[i];
@@ -525,16 +517,16 @@ void AApexHUD::OnGameplayEvent(EApexScoreEvent Event, float Value, bool bFromRac
 			{
 				P.Sub = Sub;
 				P.Age = FMath::Min(P.Age, 0.25f);
-				P.Punch = 1.f;
-				P.Scale = FMath::Min(0.9f + 0.06f * float(NearMissChain), 1.25f);
+				P.Punch = i == 0 ? 1.f : 0.f;
+				P.QueuedAt = Now;
 				return;
 			}
 		}
-		PushCallout(TexPopNearMiss, LOCTEXT("NearMiss", "NEAR MISS"), Sub, ApexUI::HudCyan, 0.9f, EApexScoreEvent::NearMiss);
+		PushCallout(LOCTEXT("NearMiss", "NEAR MISS"), Sub, ApexUI::HudCyan, 0, EApexScoreEvent::NearMiss);
 		break;
 	}
 	case EApexScoreEvent::Takedown:
-		PushCallout(TexPopTakedown, LOCTEXT("Takedown", "TAKEDOWN!"), LOCTEXT("TakedownSub", "+500"), ApexUI::HudMagenta, 1.2f, Event);
+		PushCallout(LOCTEXT("Takedown", "TAKEDOWN"), LOCTEXT("TakedownSub", "+500"), ApexUI::HudMagenta, 3, Event);
 		TakedownFlashTime = Now;
 		break;
 	case EApexScoreEvent::KnockdownCombo:
@@ -542,8 +534,8 @@ void AApexHUD::OnGameplayEvent(EApexScoreEvent Event, float Value, bool bFromRac
 		const int32 Combo = FMath::RoundToInt(Value);
 		if (Combo >= 2)
 		{
-			PushCallout(-1, FText::Format(LOCTEXT("Knockdown", "KNOCKDOWN x{0}"), FText::AsNumber(Combo)),
-				FText::Format(LOCTEXT("KnockdownSub", "+{0}"), FText::AsNumber(250 * (Combo - 1))), ApexUI::Gold, 1.3f, Event);
+			PushCallout(FText::Format(LOCTEXT("Knockdown", "KNOCKDOWN x{0}"), FText::AsNumber(Combo)),
+				FText::Format(LOCTEXT("KnockdownSub", "+{0}"), FText::AsNumber(250 * (Combo - 1))), ApexUI::Gold, 3, Event);
 			TakedownFlashTime = Now;
 		}
 		break;
@@ -551,27 +543,27 @@ void AApexHUD::OnGameplayEvent(EApexScoreEvent Event, float Value, bool bFromRac
 	case EApexScoreEvent::Drift:
 		if (Value >= 1.f)
 		{
-			PushCallout(TexPopDrift, LOCTEXT("DriftPopup", "DRIFT"), FText::Format(LOCTEXT("DriftSub", "+{0}"), FText::AsNumber(FMath::RoundToInt(Value))),
-				ApexUI::HudViolet, FMath::Clamp(0.9f + Value / 10000.f, 0.9f, 1.3f), Event);
+			PushCallout(LOCTEXT("DriftPopup", "DRIFT"), FText::Format(LOCTEXT("DriftSub", "+{0}"), FText::AsNumber(FMath::RoundToInt(Value))),
+				ApexUI::HudViolet, Value >= 1500.f ? 2 : 1, Event);
 		}
 		break;
 	case EApexScoreEvent::BarrelRoll:
-		PushCallout(TexPopBarrel, LOCTEXT("BarrelRoll", "BARREL ROLL!"), LOCTEXT("BarrelRollSub", "+400"), ApexUI::HudMagenta, 1.2f, Event);
+		PushCallout(LOCTEXT("BarrelRoll", "BARREL ROLL"), LOCTEXT("BarrelRollSub", "+400"), ApexUI::HudMagenta, 3, Event);
 		break;
 	case EApexScoreEvent::FlatSpin:
-		PushCallout(-1, LOCTEXT("FlatSpin", "FLAT SPIN!"), LOCTEXT("FlatSpinSub", "+300"), ApexUI::Gold, 1.1f, Event);
+		PushCallout(LOCTEXT("FlatSpin", "FLAT SPIN"), LOCTEXT("FlatSpinSub", "+300"), ApexUI::Gold, 2, Event);
 		break;
 	case EApexScoreEvent::BigAir:
-		PushCallout(TexPopAirtime, LOCTEXT("BigAir", "BIG AIR"),
-			FText::Format(LOCTEXT("BigAirSub", "{0}s   +{1}"), FText::AsNumber(Value, &OneDecimal), FText::AsNumber(FMath::RoundToInt(Value * 100.f))),
-			ApexUI::HudAmber, 1.05f, Event);
+		PushCallout(LOCTEXT("BigAir", "BIG AIR"),
+			FText::Format(LOCTEXT("BigAirSub", "{0} s   +{1}"), FText::AsNumber(Value, &OneDecimal), FText::AsNumber(FMath::RoundToInt(Value * 100.f))),
+			ApexUI::HudAmber, 1, Event);
 		break;
 	case EApexScoreEvent::PerfectNitro:
-		PushCallout(TexPopPerfect, LOCTEXT("PerfectNitro", "PERFECT NITRO"), LOCTEXT("PerfectNitroSub", "+100"), ApexUI::HudNitro, 1.05f, Event);
+		PushCallout(LOCTEXT("PerfectNitro", "PERFECT NITRO"), LOCTEXT("PerfectNitroSub", "+100"), ApexUI::HudNitro, 1, Event);
 		PerfectFlashTime = Now;
 		break;
 	case EApexScoreEvent::Shockwave:
-		PushCallout(-1, LOCTEXT("Shockwave", "SHOCKWAVE!"), LOCTEXT("ShockwaveSub", "+250"), ApexUI::HudMagenta, 1.3f, Event);
+		PushCallout(LOCTEXT("Shockwave", "SHOCKWAVE"), LOCTEXT("ShockwaveSub", "+250"), ApexUI::HudMagenta, 2, Event);
 		if (Now - ShockTime > 0.5)
 		{
 			ShockTime = Now;
@@ -764,11 +756,21 @@ void AApexHUD::TickDemo(EApexRacePhase Phase)
 // Main draw
 // =================================================================================================
 
+void AApexHUD::PostRender()
+{
+	TickCover();   // also while the HUD itself is hidden
+	Super::PostRender();
+}
+
 void AApexHUD::DrawHUD()
 {
 	Super::DrawHUD();
 	UWorld* World = GetWorld();
-	if (!Canvas || !World || bLeaving)
+	if (!Canvas || !World)
+	{
+		return;
+	}
+	if (bLeaving)
 	{
 		return;
 	}
@@ -818,6 +820,15 @@ void AApexHUD::DrawHUD()
 	const int32 NumRacers = GS ? FMath::Max(1, GS->Standings.Num()) : 1;
 	const float RaceTime = GS ? GS->RaceTime : (GM ? GM->GetRaceTime() : 0.f);
 	AApexVehicle* V = BoundVehicle.Get();
+
+	// Another app came to the front: hold the race. Scripted runs (any -Apex flag) work in the background and go on.
+	static const bool bScripted = FCString::Stristr(FCommandLine::Get(), TEXT("-Apex")) != nullptr;
+	const bool bActive = FSlateApplication::IsInitialized() && FSlateApplication::Get().IsActive();
+	if (!bScripted && bWasActive && !bActive && !bPauseOpen && !bResultsOpen && Phase != EApexRacePhase::Finished)
+	{
+		OpenPause();
+	}
+	bWasActive = bActive;
 
 	UpdateRaceState(Me, Phase, TotalLaps);
 	UpdateWrongWay(V, Me, Phase);
@@ -1214,27 +1225,14 @@ void AApexHUD::DrawScreenFlashes(AApexVehicle* V)
 	const float PT = float(Now - PerfectFlashTime);
 	if (PT >= 0.f && PT < 0.4f)
 	{
-		AddEdgeGlow(Sy(220), WithA(ApexUI::NitroBlue, 0.35f * (1.f - PT / 0.4f)));
+		AddEdgeGlow(Sy(140), WithA(ApexUI::NitroBlue, 0.22f * (1.f - PT / 0.4f)));
 	}
 
-	// Shockwave: white-out punch, expanding ring, magenta blaze.
+	// Shockwave: a short magenta edge. The pulse itself happens in the world, not on the glass.
 	const float ST = float(Now - ShockTime);
-	if (ST >= 0.f && ST < 0.9f)
+	if (ST >= 0.f && ST < 0.45f)
 	{
-		// A two-frame pop, not a white-out: the road ahead has to stay readable through it.
-		if (ST < 0.12f)
-		{
-			const float K = 1.f - ST / 0.12f;
-			AddRect(0.f, 0.f, W, H, WithA(FLinearColor::LerpUsingHSV(FLinearColor::White, ApexUI::Magenta, ST / 0.12f), 0.22f * K));
-		}
-		AddEdgeGlow(Sy(160), WithA(ApexUI::Magenta, 0.35f * (1.f - ST / 0.9f)));
-		FlushTris();
-		const float E = ApexUI::EaseOutCubic(ST / 0.9f);
-		const float R = E * W * 0.8f;
-		const float Thick = Sy(70) * (1.f - E) + Sy(4);
-		const float Fade = 1.f - ST / 0.9f;
-		AddArc(FVector2D(W * 0.5f, H * 0.5f), FMath::Max(0.f, R - Thick), R, 0.f, 360.f, 72, Premul(ApexUI::Magenta, 0.8f * Fade), Premul(ApexUI::Cyan, 0.8f * Fade));
-		FlushTris(SE_BLEND_Additive);
+		AddEdgeGlow(Sy(110), WithA(ApexUI::Magenta, 0.12f * FMath::Square(1.f - ST / 0.45f)));
 	}
 	FlushTris();
 }
@@ -1263,13 +1261,13 @@ void AApexHUD::DrawPreRace(EApexRacePhase Phase)
 		const int32 Laps = GS ? GS->TotalLaps : (GI ? GI->GetLapCount() : Info.DefaultLaps);
 		const int32 Racers = GS ? GS->Standings.Num() : (GI ? GI->NumOpponents + 1 : 8);
 		PreRaceTitle = Info.DisplayName;
-		PreRaceSub = FText::Format(LOCTEXT("PreRaceSub", "{0} LAPS  ·  {1} RACERS  ·  GET READY"), FText::AsNumber(Laps), FText::AsNumber(Racers));
+		PreRaceSub = FText::Format(LOCTEXT("PreRaceSub", "{0}  ·  {1} RACERS  ·  GET READY"), ApexUI::Laps(Laps), FText::AsNumber(Racers));
 		MapColor = Info.ThemeColor;
 	}
 
 	const float Bar = Sy(118) * Amt;
-	AddRect(0.f, 0.f, W, Bar, FLinearColor(0.f, 0.f, 0.01f, 0.92f));
-	AddRect(0.f, H - Bar, W, Bar, FLinearColor(0.f, 0.f, 0.01f, 0.92f));
+	AddRect(0.f, 0.f, W, Bar, FLinearColor(0.001f, 0.001f, 0.006f, 1.f));
+	AddRect(0.f, H - Bar, W, Bar, FLinearColor(0.001f, 0.001f, 0.006f, 1.f));
 	AddRect(0.f, Bar - Sy(2), W * Amt, Sy(2), WithA(ApexUI::Magenta, 0.9f));
 	AddRect(W * (1.f - Amt), H - Bar, W * Amt, Sy(2), WithA(MapColor, 0.9f));
 	FlushTris();
@@ -1336,7 +1334,7 @@ void AApexHUD::DrawPositionBlock(const FApexRacerStanding* Me, int32 NumRacers, 
 		const float NumW = DrawAscii(Buf, FontPopup, ValueX, ValueY, LapCol, 0.f, 0.5f);
 		FCString::Snprintf(Buf, UE_ARRAY_COUNT(Buf), TEXT("/%d"), Laps);
 		DrawAscii(Buf, FontTag, ValueX + NumW + Sx(3), ValueY + Sy(4), ApexUI::TextDim, 0.f, 0.5f);
-		if (bFinalLap)
+		if (bFinalLap && !Me->bFinished)
 		{
 			DrawTextAt(Str.FinalLap, FontSmall, Sx(236), Sy(150), WithA(ApexUI::HudMagenta, ApexUI::Pulse(Now, 1.5f, 0.6f, 1.f)), 0.f, 0.5f);
 		}
@@ -1399,7 +1397,7 @@ void AApexHUD::DrawTimeBlock(const FApexRacerStanding* Me, float RaceTime)
 
 	TCHAR Buf[32];
 	const float ValueX = RX - Sx(20);
-	ApexUI::FormatRaceTimeBuf(Buf, UE_ARRAY_COUNT(Buf), RaceTime);
+	ApexUI::FormatRaceTimeBuf(Buf, UE_ARRAY_COUNT(Buf), FMath::Max(RaceTime, 0.0001f));   // zeros on the grid, not dashes
 	const float TimeW = DrawAscii(Buf, FontTime, ValueX, Y0 + Sy(31), FLinearColor::White, 1.f, 0.5f, 0.86f);
 	DrawTextAt(Str.Time, FontTiny, ValueX - TimeW - Sx(12), Y0 + Sy(35), ApexUI::HudCyan, 1.f, 0.5f, 1.f, false);
 
@@ -1410,13 +1408,24 @@ void AApexHUD::DrawTimeBlock(const FApexRacerStanding* Me, float RaceTime)
 		LapTime = Me->bFinished ? 0.f : FMath::Max(0.f, RaceTime - Me->CurrentLapStart);
 		Best = Me->BestLap;
 	}
+	// Second row: this lap, and the lap to beat (this race's best, before that the saved one). With neither, only the lap.
+	const bool bRaceBest = Best > 0.f;
+	Best = bRaceBest ? Best : SavedBestLap;
 	const float RowY = Y0 + Sy(68);
-	DrawTextAt(Str.LapTime, FontTiny, LX + Sx(18), RowY, ApexUI::TextDim, 0.f, 0.5f, 1.f, false);
-	ApexUI::FormatRaceTimeBuf(Buf, UE_ARRAY_COUNT(Buf), LapTime);
-	DrawAscii(Buf, FontSmall, LX + Sx(48), RowY, FLinearColor::White, 0.f, 0.5f);
-	DrawTextAt(Str.Best, FontTiny, LX + Sx(150), RowY, ApexUI::TextDim, 0.f, 0.5f, 1.f, false);
-	ApexUI::FormatRaceTimeBuf(Buf, UE_ARRAY_COUNT(Buf), Best);
-	DrawAscii(Buf, FontSmall, ValueX, RowY, Best > 0.f ? ApexUI::HudAmber : ApexUI::TextFaint, 1.f, 0.5f);
+	ApexUI::FormatRaceTimeBuf(Buf, UE_ARRAY_COUNT(Buf), FMath::Max(LapTime, 0.0001f));
+	if (Best > 0.f)
+	{
+		DrawTextAt(Str.LapTime, FontTiny, LX + Sx(12), RowY, ApexUI::TextDim, 0.f, 0.5f, 1.f, false);
+		DrawAscii(Buf, FontSmall, LX + Sx(50), RowY, FLinearColor::White, 0.f, 0.5f);
+		DrawTextAt(Str.Best, FontTiny, LX + Sx(150), RowY, ApexUI::TextDim, 0.f, 0.5f, 1.f, false);
+		ApexUI::FormatRaceTimeBuf(Buf, UE_ARRAY_COUNT(Buf), Best);
+		DrawAscii(Buf, FontSmall, ValueX, RowY, bRaceBest ? ApexUI::HudAmber : ApexUI::TextDim, 1.f, 0.5f);
+	}
+	else
+	{
+		const float LapW = DrawAscii(Buf, FontSmall, ValueX, RowY, FLinearColor::White, 1.f, 0.5f);
+		DrawTextAt(Str.LapTime, FontTiny, ValueX - LapW - Sx(12), RowY, ApexUI::TextDim, 1.f, 0.5f, 1.f, false);
+	}
 }
 
 void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
@@ -1503,31 +1512,15 @@ void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
 
 void AApexHUD::DrawMinimap(AApexVehicle* V)
 {
-	// The road around the car, heading up, under the lap counter: a line on a soft shadow, no dial. It fades out towards its rim,
-	// and the car sits below the middle, so most of it shows what is coming.
+	// The road around the car, heading up, under the lap counter: a line with a dark edge, nothing behind it. It fades out
+	// towards its rim, and the car sits below the middle, so most of it shows what is coming.
 	if (!bMapBuilt || MapPoints.Num() < 3)
 	{
 		return;
 	}
-	const FVector2D C(Sx(Margin + 92.f), Sy(292));
-	const float R = Sx(92);
+	const FVector2D C(Sx(Margin + 100.f), Sy(304));
+	const float R = Sx(104);
 	const FVector2D Me(C.X, C.Y + R * 0.38f);
-	// Shade: dark in the middle, nothing at the rim.
-	{
-		const FLinearColor In = WithA(ApexUI::HudNight, 0.42f);
-		const FLinearColor Out = WithA(ApexUI::HudNight, 0.f);
-		constexpr int32 Seg = 28;
-		FVector2D D0(1.0, 0.0);
-		for (int32 i = 1; i <= Seg; ++i)
-		{
-			const float A = 2.f * PI * float(i) / float(Seg);
-			const FVector2D D1(FMath::Cos(A), FMath::Sin(A));
-			AddTri(C, C + D0 * R * 0.55f, C + D1 * R * 0.55f, In, In, In);
-			AddQuadGradient(C + D0 * R * 0.55f, C + D0 * R * 1.12f, C + D1 * R * 1.12f, C + D1 * R * 0.55f, In, Out, Out, In);
-			D0 = D1;
-		}
-	}
-
 	// Zoom out with speed so you can see what is coming.
 	const float SpeedFrac = Saturate(V->GetSpeedKmh() / FMath::Max(V->GetTopSpeedKmh(), 100.f));
 	MapZoom = FMath::FInterpTo(MapZoom, FMath::Lerp(34000.f, 62000.f, SpeedFrac), Dt, 1.5f);
@@ -1552,19 +1545,44 @@ void AApexHUD::DrawMinimap(AApexVehicle* V)
 	}
 	auto Fade = [R](const FVector2D& P) { return 1.f - FMath::SmoothStep(0.62f, 1.f, float(P.Size()) / R); };
 
-	const FLinearColor Road = FLinearColor::LerpUsingHSV(MapColor, FLinearColor::White, 0.45f);
+	// One ribbon with shared corners: separate line pieces overlap at every point, which shows as rungs where the line is
+	// see-through. Four rails across it: a one-pixel soft edge, the body, a one-pixel soft edge.
+	const FLinearColor Road = FLinearColor::LerpUsingHSV(MapColor, FLinearColor::White, 0.72f);
+	auto Mitre = [this, N](int32 i)
+	{
+		const FVector2D In = (MapScratch[i] - MapScratch[(i + N - 1) % N]).GetSafeNormal();
+		const FVector2D Out = (MapScratch[(i + 1) % N] - MapScratch[i]).GetSafeNormal();
+		const FVector2D T = (In + Out).GetSafeNormal();
+		const double Stretch = 1.0 / FMath::Max(0.6, FVector2D::DotProduct(T, Out));
+		return FVector2D(-T.Y, T.X) * Stretch;
+	};
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
-		const float Thick = Pass == 0 ? Sx(7.5f) : Sx(3.5f);
+		const float Half = Pass == 0 ? Sx(4.6f) : Sx(2.6f);
+		const FLinearColor Col = Pass == 0 ? FLinearColor(0.f, 0.f, 0.01f, 0.8f) : Road;
 		for (int32 i = 0; i < N; ++i)
 		{
-			FVector2D PA = MapScratch[i];
-			FVector2D PB = MapScratch[(i + 1) % N];
-			if (ClipToCircle(PA, PB, R))
+			const int32 j = (i + 1) % N;
+			const FVector2D PA = MapScratch[i];
+			const FVector2D PB = MapScratch[j];
+			const float FA = Fade(PA);
+			const float FB = Fade(PB);
+			if (FA <= 0.f && FB <= 0.f)
 			{
-				const float A = Fade((PA + PB) * 0.5);
-				AddLine(C + PA, C + PB, Thick, Pass == 0 ? FLinearColor(0.f, 0.f, 0.01f, 0.75f * A) : WithA(Road, 0.95f * A));
+				continue;
 			}
+			const FVector2D NA = Mitre(i);
+			const FVector2D NB = Mitre(j);
+			const FLinearColor CA = WithA(Col, Col.A * FA);
+			const FLinearColor CB = WithA(Col, Col.A * FB);
+			const FLinearColor ZA = WithA(Col, 0.f);
+			const FVector2D A = C + PA;
+			const FVector2D B = C + PB;
+			const float O = Half + 0.5f;
+			const float I = Half - 0.5f;
+			AddQuadGradient(A + NA * O, B + NB * O, B + NB * I, A + NA * I, ZA, ZA, CB, CA);
+			AddQuadGradient(A + NA * I, B + NB * I, B - NB * I, A - NA * I, CA, CB, CB, CA);
+			AddQuadGradient(A - NA * I, B - NB * I, B - NB * O, A - NA * O, CA, CB, ZA, ZA);
 		}
 	}
 	// Start / finish marker.
@@ -1668,11 +1686,12 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 
 	// Soft shade behind the block only, gone towards the road.
 	{
-		const float SY0 = TickY - Sy(92);
+		const float SY0 = TickY - Sy(170);
+		const FVector2D Mid(LX + PW * 0.45f, 0.f);
 		const FLinearColor Deep = WithA(ApexUI::HudNight, 0.62f);
 		const FLinearColor Clear = WithA(ApexUI::HudNight, 0.f);
-		AddQuadGradient(FVector2D(LX - Sx(60), SY0), FVector2D(LX + PW * 0.45f, SY0), FVector2D(LX + PW * 0.45f, H), FVector2D(LX - Sx(60), H), Clear, WithA(ApexUI::HudNight, 0.12f), Deep, Clear);
-		AddQuadGradient(FVector2D(LX + PW * 0.45f, SY0), FVector2D(W, SY0), FVector2D(W, H), FVector2D(LX + PW * 0.45f, H), WithA(ApexUI::HudNight, 0.12f), WithA(ApexUI::HudNight, 0.30f), Deep, Deep);
+		AddQuadGradient(FVector2D(LX - Sx(60), SY0), FVector2D(Mid.X, SY0), FVector2D(Mid.X, H), FVector2D(LX - Sx(60), H), Clear, Clear, Deep, Clear);
+		AddQuadGradient(FVector2D(Mid.X, SY0), FVector2D(W, SY0), FVector2D(W, H), FVector2D(Mid.X, H), Clear, Clear, Deep, Deep);
 	}
 
 	// Speed strip: thin leaning ticks, lit up to the current speed, the last fifth in magenta.
@@ -2036,136 +2055,79 @@ void AApexHUD::DrawDriftAndAir(AApexVehicle* V)
 	}
 }
 
-void AApexHUD::DrawPopups()
+void AApexHUD::DrawPlate(const FText& Text, const FText& Sub, const FLinearColor& Color, float CenterY, float Open, float Alpha, float Flash, bool bBig)
 {
-	// Age out (newest first; expired ones are always at the tail, but compact defensively).
-	int32 Write = 0;
-	for (int32 i = 0; i < NumPopups; ++i)
-	{
-		Popups[i].Age += Dt;
-		if (Popups[i].Age < Popups[i].Life)
-		{
-			if (Write != i)
-			{
-				Popups[Write] = Popups[i];
-			}
-			++Write;
-		}
-	}
-	NumPopups = Write;
-	if (NumPopups == 0)
+	if (Alpha <= 0.01f || Open <= 0.01f)
 	{
 		return;
 	}
+	const int32 Font = bBig ? FontBanner : FontPopup;
+	const float TW = float(MeasureText(Text, Font).X);
+	const float SW = Sub.IsEmpty() ? 0.f : float(MeasureText(Sub, FontMedium).X);
+	const float Gap = Sub.IsEmpty() ? 0.f : Sx(18);
+	const float Pad = Sx(28);
+	const float PH = Sy(bBig ? 62.f : 46.f);
+	const float Lean = PH * 0.28f;
+	const float Full = TW + Gap + SW + 2.f * Pad;
+	const float PW = Full * Open;
+	const float X = W * 0.5f - PW * 0.5f - Lean * 0.5f;
+	const float Y = CenterY - PH * 0.5f;
+	AddSkewRect(X, Y, PW, PH, Lean, WithA(ApexUI::HudNight, 0.78f * Alpha));
+	AddSkewRect(X, Y, Sx(5), PH, Lean, WithA(Color, Alpha));
+	AddSkewRect(X + PW - Sx(5), Y, Sx(5), PH, Lean, WithA(Color, Alpha));
+	FlushTris();
+	if (Flash > 0.02f)
+	{
+		AddSkewRect(X, Y, PW, PH, Lean, Premul(FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.5f), 0.55f * FMath::Min(Flash, 1.f) * Alpha));
+		FlushTris(SE_BLEND_Additive);
+	}
+	const float TA = Alpha * Saturate((Open - 0.7f) / 0.3f);
+	const float TX = W * 0.5f - 0.5f * (TW + Gap + SW);
+	DrawTextAt(Text, Font, TX, CenterY, WithA(FLinearColor::LerpUsingHSV(Color, FLinearColor::White, 0.72f), TA), 0.f, 0.5f);
+	if (!Sub.IsEmpty())
+	{
+		DrawTextAt(Sub, FontMedium, TX + TW + Gap, CenterY + Sy(bBig ? 5.f : 1.f), WithA(FLinearColor::LerpUsingHSV(ApexUI::HudAmber, FLinearColor::White, 0.3f), TA), 0.f, 0.5f);
+	}
+}
 
-	// High up, under the progress strip: the horizon, the rivals and the road stay clear.
-	// Upper-centre stack: the newest callout is big at the top, older ones shrink and slide down under it.
-	// Slot targets top-down; drawn bottom-up so the newest lands on top. A live lap banner pushes the stack down;
-	// the WRONG WAY panel (centred at 0.34 H, 104 high) pushes it below that panel.
+void AApexHUD::DrawPopups()
+{
+	// One callout at a time, on one line close under the progress strip: that part of the picture is sky, and the road,
+	// the rivals and the horizon stay clear. The rest wait; a lap banner has the place first.
+	auto Pop = [this]()
+	{
+		for (int32 i = 0; i + 1 < NumPopups; ++i)
+		{
+			Popups[i] = Popups[i + 1];
+		}
+		--NumPopups;
+	};
 	const bool bBannerLive = !BannerText.IsEmpty() && Now - BannerTime >= 0.0 && Now - BannerTime < BannerLife;
-	float SlotY = bWrongWay ? 472.f : (bBannerLive ? 252.f : 156.f);
-	float TargetY[MaxPopups];
-	for (int32 i = 0; i < NumPopups; ++i)
+	while (NumPopups > 0 && Popups[0].Age <= 0.f && Now - Popups[0].QueuedAt > 2.6)
 	{
-		TargetY[i] = SlotY;
-		SlotY += (i == 0) ? 92.f : 56.f;
+		Pop();   // waited too long to still be news
 	}
-
-	for (int32 i = NumPopups - 1; i >= 0; --i)
+	if (NumPopups == 0 || (bBannerLive && Popups[0].Age <= 0.f))
 	{
-		FApexHudPopup& P = Popups[i];
-		P.Y = FMath::FInterpTo(P.Y, TargetY[i], Dt, 14.f);
-		P.Punch = FMath::Max(0.f, P.Punch - Dt * 4.f);
-
-		// Slam in: 1.6 -> 1.0 with an overshoot over 0.18 s, white-hot flash, then a 0.25 s fade + slide at the end.
-		const float InT = Saturate(P.Age / 0.18f);
-		const float Slam = FMath::Lerp(1.6f, 1.f, ApexUI::EaseOutBack(InT, 2.2f));
-		const float SlotScale = (i == 0) ? 0.72f : 0.48f;
-		const float Scale = FMath::Max(0.05f, FMath::Min(P.Scale, 1.25f) * Slam * SlotScale * (1.f + 0.22f * P.Punch));
-		const float FadeIn = Saturate(P.Age / 0.05f);
-		const float FadeOut = Saturate((P.Life - P.Age) / 0.25f);
-		const float Alpha = FadeIn * FadeOut * (i == 0 ? 1.f : 0.8f);
-		const float Slide = (1.f - FadeOut) * Sy(40);
-		const float Flash = FMath::Exp(-P.Age * 11.f) + 0.8f * P.Punch * P.Punch;
-		const FVector2D C(W * 0.5f, Sy(P.Y) + Slide);
-
-		// Speed streaks bursting sideways on arrival.
-		if (P.Age < 0.45f && i == 0)
-		{
-			const float E = ApexUI::EaseOutCubic(P.Age / 0.45f);
-			const float K = 1.f - P.Age / 0.45f;
-			for (int32 Side = -1; Side <= 1; Side += 2)
-			{
-				for (int32 Ln = 0; Ln < 3; ++Ln)
-				{
-					const float LY = float(C.Y) + Sy(-22.f + 22.f * float(Ln));
-					const float In = Sx(200) + E * Sx(260) + Sx(30) * float(Ln);
-					const float Out = In + Sx(140) * K + Sx(20);
-					const FVector2D A(float(C.X) + float(Side) * In, LY);
-					const FVector2D B(float(C.X) + float(Side) * Out, LY);
-					const FLinearColor Hot = Premul(FLinearColor::LerpUsingHSV(P.Color, FLinearColor::White, 0.4f), 0.85f * K * Alpha);
-					const FLinearColor Cold = Premul(P.Color, 0.f);
-					const float HT = Sy(3.5f - float(Ln));
-					AddQuadGradient(A + FVector2D(0, -HT), B + FVector2D(0, -HT * 0.3f), B + FVector2D(0, HT * 0.3f), A + FVector2D(0, HT), Hot, Cold, Cold, Hot);
-				}
-			}
-			FlushTris(SE_BLEND_Additive);
-		}
-
-		const float BannerScale = 0.86f * Scale;
-		const bool bKitBanner = P.Banner >= 0 && HasTex(P.Banner);
-		const bool bRibbon = !bKitBanner && HasTex(TexPopRibbon);
-		float BannerHalfH = Sy(34) * Scale;
-		const float TextScale = Scale * 0.95f;
-		if (bKitBanner || bRibbon)
-		{
-			const int32 Tex = bKitBanner ? P.Banner : TexPopRibbon;
-			const FVector2D Full = TexSize(Tex, BannerScale);
-			BannerHalfH = float(Full.Y) * (151.f / 256.f) * 0.5f;
-			// The blank ribbon stretches sideways so its dark core (about 62% of the art) always holds the word.
-			float RW = float(Full.X);
-			if (bRibbon)
-			{
-				RW = FMath::Max(RW, float(MeasureText(P.Text, FontBanner).X) * TextScale / 0.6f);
-			}
-			const float RX0 = float(C.X) - RW * 0.5f;
-			const float RY0 = float(C.Y - Full.Y * 0.5);
-			DrawTexRect(Tex, RX0, RY0, RW, float(Full.Y), FVector2D(0.f, 0.f), FVector2D(1.f, 1.f), WithA(FLinearColor::White, Alpha));
-			if (Flash > 0.02f)
-			{
-				// Over-bright second pass: the Canvas clamps it to a white-hot flash that cools to the art.
-				const float FK = FMath::Min(Flash, 1.f);
-				DrawTexRect(Tex, RX0, RY0, RW, float(Full.Y), FVector2D(0.f, 0.f), FVector2D(1.f, 1.f),
-					FLinearColor(1.f + 2.f * FK, 1.f + 2.f * FK, 1.f + 2.f * FK, 0.55f * FK * Alpha));
-			}
-		}
-		else
-		{
-			const FVector2D TS = MeasureText(P.Text, FontBanner) * Scale;
-			AddSkewRect(float(C.X - TS.X * 0.5) - Sx(30), float(C.Y) - BannerHalfH, float(TS.X) + Sx(60), BannerHalfH * 2.f, Sx(14), WithA(ApexUI::HudNight, 0.8f * Alpha));
-			AddSkewRect(float(C.X - TS.X * 0.5) - Sx(30), float(C.Y) + BannerHalfH - Sy(3), float(TS.X) + Sx(60), Sy(3), Sx(1), WithA(P.Color, Alpha));
-			FlushTris();
-		}
-		if (!bKitBanner)
-		{
-			// Ribbon / fallback: the word itself, with a coloured underline accent.
-			const FLinearColor TextCol = WithA(FLinearColor::LerpUsingHSV(P.Color, FLinearColor::White, 0.45f), Alpha);
-			DrawTextAt(P.Text, FontBanner, float(C.X), float(C.Y) - Sy(2) * Scale, TextCol, 0.5f, 0.5f, TextScale);
-			if (bRibbon)
-			{
-				const FVector2D TS = MeasureText(P.Text, FontBanner) * TextScale;
-				AddSkewRect(float(C.X - TS.X * 0.5), float(C.Y) + BannerHalfH * 0.62f, float(TS.X), Sy(3) * Scale, Sx(2), WithA(P.Color, Alpha));
-				FlushTris();
-			}
-		}
-		if (!P.Sub.IsEmpty())
-		{
-			const float SubT = Saturate((P.Age - 0.08f) / 0.16f);
-			const float SubScale = Scale * (i == 0 ? 1.2f : 0.95f) * FMath::Lerp(1.5f, 1.f, ApexUI::EaseOutBack(SubT, 2.f));
-			const FLinearColor SubCol = WithA(FLinearColor::LerpUsingHSV(ApexUI::HudAmber, FLinearColor::White, 0.55f), Alpha * SubT);
-			DrawTextAt(P.Sub, FontPopup, float(C.X), float(C.Y) + BannerHalfH + Sy(20) * Scale, SubCol, 0.5f, 0.5f, SubScale);
-		}
+		return;
 	}
+	FApexHudPopup& P = Popups[0];
+	P.Age += FMath::Max(Dt, 0.0001f);
+	P.Punch = FMath::Max(0.f, P.Punch - Dt * 5.f);
+	constexpr float Out = 0.16f;
+	if (NumPopups > 1 || bBannerLive)
+	{
+		P.Life = FMath::Min(P.Life, FMath::Max(P.Age + Out, 0.85f));   // somebody is waiting
+	}
+	if (P.Age >= P.Life)
+	{
+		Pop();
+		return;
+	}
+	const float Open = ApexUI::EaseOutCubic(P.Age / 0.16f);
+	const float Alpha = Saturate((P.Life - P.Age) / Out);
+	const float Flash = FMath::Exp(-P.Age * 9.f) + 0.8f * P.Punch * P.Punch;
+	DrawPlate(P.Text, P.Sub, P.Color, Sy(102) - (1.f - Alpha) * Sy(8), Open, Alpha, Flash, false);
 }
 
 void AApexHUD::DrawMinorPopups()
@@ -2217,45 +2179,7 @@ void AApexHUD::DrawBanner()
 	{
 		return;
 	}
-	const float In = ApexUI::EaseOutCubic(T / 0.25f);
-	const float Out = Saturate((BannerLife - T) / 0.35f);
-	const float Y = Sy(150);
-
-	if (HasTex(TexPopRibbon))
-	{
-		// Kit ribbon unrolling from the centre, the word slamming in on it.
-		const FVector2D Full = TexSize(TexPopRibbon, 0.9f);
-		const float RW = float(Full.X) * (0.25f + 0.75f * In);
-		DrawTexRect(TexPopRibbon, W * 0.5f - RW * 0.5f, Y - float(Full.Y) * 0.5f, RW, float(Full.Y), FVector2D(0.f, 0.f), FVector2D(1.f, 1.f), WithA(FLinearColor::White, Out));
-		const float Flash = FMath::Exp(-T * 8.f);
-		if (Flash > 0.02f)
-		{
-			DrawTexRect(TexPopRibbon, W * 0.5f - RW * 0.5f, Y - float(Full.Y) * 0.5f, RW, float(Full.Y), FVector2D(0.f, 0.f), FVector2D(1.f, 1.f),
-				FLinearColor(3.f, 3.f, 3.f, 0.5f * Flash * Out));
-		}
-		const float Scale = 0.8f * FMath::Lerp(1.5f, 1.f, ApexUI::EaseOutBack(Saturate(T / 0.2f), 2.f));
-		DrawTextAt(BannerText, FontBanner, W * 0.5f, Y - Sy(2), WithA(FLinearColor::LerpUsingHSV(BannerColor, FLinearColor::White, 0.6f), Out), 0.5f, 0.5f, Scale);
-		if (!BannerSub.IsEmpty())
-		{
-			DrawTextAt(BannerSub, FontSmall, W * 0.5f, Y + float(Full.Y) * 0.3f + Sy(14), WithA(BannerColor, Out * Saturate((T - 0.15f) / 0.2f)), 0.5f, 0.5f);
-		}
-		return;
-	}
-
-	const float BandH = Sy(96) * (0.4f + 0.6f * In);
-	AddRect(0.f, Y - BandH * 0.5f, W, BandH, FLinearColor(0.004f, 0.008f, 0.03f, 0.72f * Out));
-	AddRect(0.f, Y - BandH * 0.5f, W * In, Sy(3), WithA(BannerColor, Out));
-	AddRect(W * (1.f - In), Y + BandH * 0.5f - Sy(3), W * In, Sy(3), WithA(BannerColor, Out));
-	FlushTris();
-
-	const float X = W * 0.5f - (1.f - In) * Sx(220) + (1.f - Out) * Sx(140);
-	const float Scale = 1.f + 0.18f * (1.f - In);
-	const float SubOffset = BannerSub.IsEmpty() ? 0.f : Sy(10);
-	DrawTextAt(BannerText, FontBanner, X, Y - SubOffset, WithA(FLinearColor::White, Out), 0.5f, 0.5f, Scale);
-	if (!BannerSub.IsEmpty())
-	{
-		DrawTextAt(BannerSub, FontSmall, X, Y + Sy(30), WithA(BannerColor, Out), 0.5f, 0.5f);
-	}
+	DrawPlate(BannerText, BannerSub, BannerColor, Sy(110), ApexUI::EaseOutCubic(T / 0.2f), Saturate((BannerLife - T) / 0.25f), FMath::Exp(-T * 7.f), true);
 }
 
 void AApexHUD::DrawWrongWay()
@@ -2522,6 +2446,10 @@ void AApexHUD::SetGameInput()
 
 void AApexHUD::TogglePause()
 {
+	if (PlayerOwner)
+	{
+		ApexMenu::NotePad(PlayerOwner->IsInputKeyDown(EKeys::Gamepad_Special_Right));   // the menu names the buttons in use
+	}
 	if (bResultsOpen || bLeaving)
 	{
 		return;
@@ -2542,15 +2470,20 @@ void AApexHUD::OpenPause()
 	{
 		return;
 	}
+	if (bLeaving)
+	{
+		return;
+	}
 	if (!PauseMenu.IsValid())
 	{
 		SAssignNew(PauseMenu, SApexPauseMenu)
 			.WorldContext(this)
 			.OnResume(FSimpleDelegate::CreateUObject(this, &AApexHUD::ClosePause))
 			.OnRestart(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnRestartPressed))
+			.OnSettings(FSimpleDelegate::CreateUObject(this, &AApexHUD::OpenSettings))
 			.OnQuit(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
 	}
-	PauseMenu->ResetForShow();
+	PauseMenu->ResetForShow(GetPauseInfo());
 	AddOverlay(PauseMenu.ToSharedRef(), 30);
 	UGameplayStatics::SetGamePaused(this, true);
 	SetUIInput(PauseMenu);
@@ -2559,14 +2492,153 @@ void AApexHUD::OpenPause()
 
 void AApexHUD::ClosePause()
 {
-	if (!bPauseOpen)
+	if (!bPauseOpen || bLeaving)
 	{
 		return;
 	}
+	RemoveOverlay(SettingsScreen);
+	SettingsScreen.Reset();
 	RemoveOverlay(PauseMenu);
 	UGameplayStatics::SetGamePaused(this, false);
 	SetGameInput();
 	bPauseOpen = false;
+}
+
+FText AApexHUD::GetPauseInfo() const
+{
+	const UApexGameInstance* GI = UApexGameInstance::Get(this);
+	const AApexRaceGameState* GS = GetRaceState();
+	const FApexRacerStanding* Me = GS ? GS->GetPlayerStanding() : nullptr;
+	const FText Track = ApexCatalog::GetTrack(GI ? GI->GetSelectedTrack() : NAME_None).DisplayName;
+	if (!Me)
+	{
+		return Track;
+	}
+	const int32 Laps = FMath::Max(1, GS->TotalLaps);
+	return FText::Format(LOCTEXT("PauseInfo", "{0}  ·  LAP {1}/{2}  ·  {3} OF {4}"), Track, FText::AsNumber(FMath::Clamp(Me->Lap + 1, 1, Laps)), FText::AsNumber(Laps),
+		ApexUI::Ordinal(FMath::Max(1, Me->Position)), FText::AsNumber(GS->Standings.Num()));
+}
+
+void AApexHUD::OpenSettings()
+{
+	if (!bPauseOpen || bLeaving || SettingsScreen.IsValid())
+	{
+		return;
+	}
+	RemoveOverlay(PauseMenu);
+	SAssignNew(SettingsScreen, SApexMenuRoot)
+		.GameInstance(UApexGameInstance::Get(this))
+		.WorldContext(this)
+		.InitialScreen(EApexMenuScreen::Settings)
+		.OnClose(FSimpleDelegate::CreateUObject(this, &AApexHUD::CloseSettings));
+	AddOverlay(SettingsScreen.ToSharedRef(), 30);
+	SetUIInput(SettingsScreen);
+}
+
+void AApexHUD::CloseSettings()
+{
+	if (!SettingsScreen.IsValid() || !bPauseOpen)
+	{
+		return;
+	}
+	RemoveOverlay(SettingsScreen);
+	SettingsScreen.Reset();
+	PauseMenu->ResetForShow(GetPauseInfo(), SApexPauseMenu::ItemSettings);
+	AddOverlay(PauseMenu.ToSharedRef(), 30);
+	SetUIInput(PauseMenu);
+}
+
+// =================================================================================================
+// Covers
+// =================================================================================================
+
+void AApexHUD::ShowCover(bool bAnimateIn, bool bTrack, const FText& Kicker, const FText& Title)
+{
+	const UApexGameInstance* GI = UApexGameInstance::Get(this);
+	const FApexTrackInfo& Info = ApexCatalog::GetTrack(GI ? GI->GetSelectedTrack() : NAME_None);
+	RemoveOverlay(Cover);
+	SAssignNew(Cover, SApexLoadingCover)
+		.Track(bTrack ? Info.Id : NAME_None)
+		.Kicker(Kicker)
+		.Title(Title.IsEmpty() ? Info.DisplayName : Title)
+		.TipIndex(GI ? GI->GetLoadingTip() : 0)
+		.bAnimateIn(bAnimateIn);
+	AddOverlay(Cover.ToSharedRef(), 100);
+	CoverSince = FPlatformTime::Seconds();
+}
+
+void AApexHUD::TickCover()
+{
+	if (Leaving != ELeave::None)
+	{
+		// The cover has to be on screen, not only on its way: from here on the last frame stands still.
+		if (!Cover.IsValid() || Cover->IsOpaque() || FPlatformTime::Seconds() - CoverSince > 1.0)
+		{
+			const ELeave Where = Leaving;
+			Leaving = ELeave::None;
+			UGameplayStatics::SetGamePaused(this, false);
+			SetGameInput();
+			AApexRaceGameMode* GM = GetRaceMode();
+			UApexGameInstance* GI = UApexGameInstance::Get(this);
+			if (Where == ELeave::Restart)
+			{
+				if (GM) { GM->RestartRace(); }
+				else if (GI) { GI->StartRace(); }
+			}
+			else if (GM) { GM->QuitToMenu(); }
+			else if (GI) { GI->ReturnToMenu(); }
+		}
+		return;
+	}
+	if (!Cover.IsValid() || bLeaving)
+	{
+		return;
+	}
+	if (bCovered)
+	{
+		// The race game mode holds the flyby behind a black camera fade until its textures are in (apex.Race.Curtain).
+		// The cover is what the player sees meanwhile; both go up together.
+		const APlayerController* PC = GetOwningPlayerController();
+		const APlayerCameraManager* Cam = PC ? PC->PlayerCameraManager : nullptr;
+		const bool bBlack = Cam && Cam->bEnableFading && Cam->FadeAmount > 0.995f;
+		if (++CoverFrames >= 6 && (!bBlack || FPlatformTime::Seconds() - CoverSince > 20.0))
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexHUD: cover off after %d frames, %.2f s"), CoverFrames, FPlatformTime::Seconds() - CoverSince);
+			bCovered = false;
+			Cover->Leave();
+		}
+	}
+	else if (Cover->IsGone())
+	{
+		RemoveOverlay(Cover);
+		Cover.Reset();
+	}
+}
+
+void AApexHUD::BeginLeave(ELeave Where)
+{
+	if (bLeaving)
+	{
+		return;
+	}
+	bLeaving = true;
+	Leaving = Where;
+	switch (Where)
+	{
+	case ELeave::Restart:
+		ShowCover(true, true, LOCTEXT("CoverRestart", "RESTART"), FText::GetEmpty());
+		break;
+	case ELeave::NextRace:
+		if (UApexGameInstance* GI = UApexGameInstance::Get(this))
+		{
+			GI->PrepareNextRace();   // the cover already shows the next track
+		}
+		ShowCover(true, true, LOCTEXT("CoverNext", "NEXT RACE"), FText::GetEmpty());
+		break;
+	default:
+		ShowCover(true, false, LOCTEXT("CoverKicker", "LOADING"), LOCTEXT("CoverGarage", "GARAGE"));
+		break;
+	}
 }
 
 void AApexHUD::BuildResultRows(TArray<FApexResultRow>& OutRows, uint32& OutHash) const
@@ -2656,7 +2728,8 @@ void AApexHUD::ShowResults()
 		.TotalCredits(GI ? GI->GetCredits() : 0)
 		.Rows(Rows)
 		.OnRestart(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnRestartPressed))
-		.OnGarage(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
+		.OnGarage(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed))
+		.OnNextRace(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnNextRacePressed));
 	AddOverlay(ResultsScreen.ToSharedRef(), 20);
 	SetUIInput(ResultsScreen);
 	bResultsOpen = true;
@@ -2690,48 +2763,17 @@ void AApexHUD::RefreshResults()
 
 void AApexHUD::OnRestartPressed()
 {
-	if (bLeaving)
-	{
-		return;
-	}
-	bLeaving = true;
-	RemoveOverlay(PauseMenu);
-	RemoveOverlay(ResultsScreen);
-	bPauseOpen = false;
-	bResultsOpen = false;
-	UGameplayStatics::SetGamePaused(this, false);
-	SetGameInput();
-	if (AApexRaceGameMode* GM = GetRaceMode())
-	{
-		GM->RestartRace();
-	}
-	else if (UApexGameInstance* GI = UApexGameInstance::Get(this))
-	{
-		GI->StartRace();
-	}
+	BeginLeave(ELeave::Restart);
 }
 
 void AApexHUD::OnGaragePressed()
 {
-	if (bLeaving)
-	{
-		return;
-	}
-	bLeaving = true;
-	RemoveOverlay(PauseMenu);
-	RemoveOverlay(ResultsScreen);
-	bPauseOpen = false;
-	bResultsOpen = false;
-	UGameplayStatics::SetGamePaused(this, false);
-	SetGameInput();
-	if (AApexRaceGameMode* GM = GetRaceMode())
-	{
-		GM->QuitToMenu();
-	}
-	else if (UApexGameInstance* GI = UApexGameInstance::Get(this))
-	{
-		GI->ReturnToMenu();
-	}
+	BeginLeave(ELeave::Garage);
+}
+
+void AApexHUD::OnNextRacePressed()
+{
+	BeginLeave(ELeave::NextRace);
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -24,6 +24,7 @@ Master materials (graphs are rebuilt from scratch on every run; existing assets 
   M_Apex_Exhaust      titanium heat-tint ramp along UV0.v (TintColor0..7 / TintPos0..7), HeatGlow for nitro
   M_Apex_ExhaustFlame unlit additive nitro cone/plume: Color, OuterColor, Intensity, noise flicker
   M_Apex_HeatShimmer  refraction-only quad: Amount, Strength, Speed, Scale
+  M_Apex_HeadlightPool  road decal: the player's dipped beams on the asphalt at night (Beam, Reach, Gain)
 
 Material instances
 ------------------
@@ -55,6 +56,7 @@ checking a new car.json:  python3 Game/Content/Python/apex_car_materials.py
 """
 
 import json
+import math
 import os
 import re
 import traceback
@@ -112,6 +114,32 @@ SLOT_MASTERS = {
 COLOR_PARAM = {"M_Apex_CarPaint": "BaseColor", "M_Apex_CarLight": "LensColor"}
 
 MAX_TINT_STOPS = 8
+
+# Rear lamp bars, measured from the body meshes: slot -> up to 4 of (|y|, z, half width, half height) in cm and the angle in
+# degrees, car space, right half (the left mirrors it). The light material draws a bulb line and lens depth inside each one;
+# without an entry a lamp is an even strip.
+MAX_LAMP_BARS = 4
+LAMP_BARS = {
+    ("aurora", "M_Taillight"): ((39.7, 64.8, 19.9, 2.25, -6), (0.0, 41.2, 2.25, 4.0, 0)),
+    ("aurora", "M_Brakelight"): ((10.0, 66.8, 7.0, 1.2, 0),),
+    ("bulldog", "M_Taillight"): ((30.0, 74.5, 6.9, 6.9, 0), (57.5, 74.5, 6.9, 6.9, 0)),
+    ("bulldog", "M_Brakelight"): ((30.0, 74.5, 4.3, 4.3, 0), (57.5, 74.5, 4.3, 4.3, 0)),
+    ("hexrunner", "M_Taillight"): ((70.0, 77.5, 4.4, 5.0, 0), (26.0, 77.5, 24.0, 0.7, 0)),
+    ("hexrunner", "M_Brakelight"): ((57.0, 77.5, 4.4, 5.0, 0),),
+    ("ironclad", "M_Taillight"): ((66.0, 80.0, 18.0, 1.5, 0),),
+    ("ironclad", "M_Brakelight"): ((23.0, 80.0, 17.0, 1.5, 0),),
+    ("kestrel", "M_Taillight"): ((62.0, 71.5, 16.0, 0.7, 0), (63.5, 68.5, 15.5, 0.5, 0), (65.0, 65.7, 15.0, 0.4, 0)),
+    ("kestrel", "M_Brakelight"): ((24.0, 70.0, 14.0, 1.1, 0), (0.0, 36.8, 7.0, 1.1, 0)),
+    ("novazero", "M_Taillight"): ((95.6, 96.5, 0.74, 10.4, 0), (61.5, 66.1, 20.5, 1.56, 1), (85.2, 59.0, 1.08, 9.1, 0)),
+    ("novazero", "M_Brakelight"): ((34.5, 65.9, 3.5, 1.5, 0), (0.0, 46.5, 5.0, 1.5, 0)),
+    ("phantomx", "M_Taillight"): ((40.3, 63.0, 18.3, 1.13, -1),),
+    ("phantomx", "M_Brakelight"): ((0.0, 63.8, 20.0, 1.1, 0),),
+    ("sparrow", "M_Taillight"): ((72.5, 74.0, 2.0, 13.5, 0), (0.0, 59.0, 5.0, 1.2, 0)),
+    ("sparrow", "M_Brakelight"): ((0.0, 120.1, 25.9, 0.54, 0), (63.5, 74.0, 1.5, 12.0, 0)),
+    ("spectre", "M_Brakelight"): ((0.0, 64.0, 20.0, 1.3, 0),),
+    ("vanta", "M_Taillight"): ((57.0, 70.0, 17.0, 1.7, 0), (78.4, 60.5, 1.41, 8.6, 0)),
+    ("vanta", "M_Brakelight"): ((20.0, 70.0, 16.0, 1.7, 0),),
+}
 
 # A generic polished-titanium ramp used as the master default; instances get each car's exhaust_heat_tint.
 DEFAULT_TINT_RAMP = (
@@ -530,6 +558,10 @@ def slot_params(car, slot, master):
         strength = num(mat.get("strength"), 10.0)
         ps.s("Intensity", strength)
         ps.s("BrakeIntensity", num(mat.get("brake_strength"), strength))
+        for i, (y, z, half_w, half_h, deg) in enumerate(LAMP_BARS.get((car.id, slot), ())):
+            ps.v("LampBar{}".format(i), (y, z, half_w))
+            a = math.radians(deg)
+            ps.v("LampShape{}".format(i), (half_h, math.cos(a), math.sin(a)))
     elif master == "M_Apex_Exhaust":
         stops = tint_ramp(car, slot)
         if stops:
@@ -842,9 +874,9 @@ float2 cP = float2(fmod(WP.x, 1.0e6), fmod(WP.y, 1.0e6));
 """
 
 
-def night_env(g, name, code, inputs, cam, vn, x, y, default=0.0):
+def night_env(g, name, code, inputs, cam, vn, x, y, default=0.0, amount=None):
     """Custom node with the city lookup in scope (City, nV, nN, nR, nvN, cP). Multiplies by the NightEnv parameter."""
-    amount = g.scalar("NightEnv", default, x - 350, y, "Night")
+    amount = amount or g.scalar("NightEnv", default, x - 350, y, "Night")
     g.night_amount = amount   # a second user in the same graph: one parameter node per name
     wp = g.expr(unreal.MaterialExpressionWorldPosition, x - 350, y + 100)
     return g.custom(name, "if (NightEnv <= 0.001) { return float3(0.0, 0.0, 0.0); }\n" + NIGHT_ENV_HLSL + code,
@@ -873,19 +905,48 @@ float s = (gk * (0.3 + 1.7 * hk) + CamWeight * gc * (0.3 + 1.7 * hc)) * (0.25 + 
 return float2(saturate(s), saturate(max(hk, hc * CamWeight)));
 """
 
-DARK_PAINT_HLSL = r"""
-float lift = 1.0 - smoothstep(0.015, 0.10, dot(PaintCol, float3(0.3, 0.5, 0.2)));
-if (lift * (DayEnv + NightEnv) <= 0.001) { return float3(0.0, 0.0, 0.0); }
-float3 V = normalize(CamV);
+# The panels are modelled nearly flat, so from the chase camera the whole tail was one even colour, like sheet plastic. Real
+# bodywork is crowned: this bends the shading normal gently outwards from the middle of the car, and every reflection, light
+# and shadow on the panel follows.
+CROWN_HLSL = r"""
 float3 N = normalize(VN);
+float3 D = Off - N * dot(Off, N);        // from the middle of the body, along the panel, cm
+return normalize(N + D * (Crown / (45.0 + length(D))));
+"""
+# How much sky a panel sees: low on the body the road and the car's own overhangs take it away. Smooth and still, unlike the
+# screen-space occlusion, which draws blocks on glossy paint.
+PANEL_AO_HLSL = r"""
+float low = lerp(LowAO, 1.0, smoothstep(18.0, 80.0, P.z));      // P: cm in the body mesh, the road is at 0
+return lerp(low, 1.0, smoothstep(0.35, 0.85, BN.z)) * lerp(0.35, 1.0, smoothstep(-0.9, -0.1, BN.z));
+"""
+CROWN_TANGENT_HLSL = r"""
+float3 t = mul(Parameters.TangentToWorld, BN);
+// The flakes are millimetres: from the chase camera their tile showed as a grid of dots on the deck.
+float2 px = fwidth(FlakeUV);
+float seen = 1.0 - smoothstep(0.012, 0.05, max(px.x, px.y));
+return normalize(float3(t.xy / max(t.z, 0.2) + FlakeN.xy * (saturate(Amount) * seen), 1.0));
+"""
+
+DARK_PAINT_HLSL = r"""
+if (DayEnv + NightEnv <= 0.001) { return float3(0.0, 0.0, 0.0); }
+float lum = dot(PaintCol, float3(0.3, 0.5, 0.2));
+float lift = 1.0 - smoothstep(0.015, 0.10, lum);
+float3 V = normalize(CamV);
+float3 N = normalize(BN);
 float nv = saturate(dot(N, V));
 float3 R = reflect(-V, N);
 float f = 0.05 + 0.95 * pow(1.0 - nv, 4.0);
-float3 sky = lerp(SkyHorizon, SkyZenith, sqrt(saturate(R.z))) * smoothstep(-0.14, 0.12, R.z) + SkyHorizon * (0.16 * smoothstep(0.05, -0.30, R.z));
-float3 day = sky * ((0.045 + f) * DayEnv);
+// The coat over any colour: sky over a crisp horizon, the road below it.
+float3 sky = lerp(SkyHorizon, SkyZenith, sqrt(saturate(R.z))) * smoothstep(-0.07, 0.05, R.z) + SkyHorizon * (0.16 * smoothstep(0.05, -0.30, R.z));
+float3 day = sky * ((0.045 + f) * DayEnv * max(lift, CoatDay));
 float3 street = lerp(float3(0.30, 0.42, 0.75), float3(0.75, 0.40, 0.70), 0.5 + 0.5 * N.y) * (0.35 + 0.65 * smoothstep(-0.1, 0.7, R.z));
-float3 night = street * ((0.05 + 0.8 * f) * NightEnv);
-return (day + night) * (lift * Gain * ClearCoat * (1.0 - 0.8 * saturate(DirtMask)));
+float3 night = street * ((0.05 + 0.8 * f) * NightEnv * lift);
+// Night: neon used to be the only light on the car, and a saturated paint under coloured light has no colour of its own (blue
+// went mint, lime went orange). Neutral street light from above and a pale rim keep it one colour; the neon stays an accent.
+float up = 0.5 + 0.5 * N.z;
+float3 own = PaintCol * (NightFill * (0.70 + 0.30 * up)) + float3(0.80, 0.88, 1.0) * (NightRim * pow(1.0 - nv, 3.5) * (0.3 + 0.7 * up));
+own = own * NightEnv + PaintCol * (DayFill * (0.35 + 0.65 * up) * DayEnv);
+return ((day + night) * (Gain * ClearCoat) + own) * (AO * (1.0 - 0.8 * saturate(DirtMask)));
 """
 
 DIRT_MASK_HLSL = r"""
@@ -917,6 +978,8 @@ col = lerp(col, Accent, pearl * 0.35 * sin(nv * 3.14159));
 // Metallic flake glitter.
 col += FlakeColor * (Glint.x * FlakeIntensity * SparkleGain);
 col = saturate(col);
+// The paint answers coloured light less and has its own neutral fill instead (DARK_PAINT_HLSL).
+col *= lerp(lerp(1.0, DayAlbedo, saturate(DayEnv)), NightAlbedo, saturate(NightEnv));
 return lerp(col, DirtColor, saturate(DirtMask));
 """
 
@@ -987,11 +1050,28 @@ def build_car_paint(mat, g, refs):
                          [("UV", uv), ("DZ", dz), ("Dirt", dirt), ("DirtHeight", dirt_height),
                           ("DirtScale", dirt_scale)], 1, -700, 1850)
 
+    night_amount = g.scalar("NightEnv", 0.0, -1050, 2300, "Night")
+    g.night_amount = night_amount
+    day_amount = g.scalar("DayEnv", 0.0, -1050, 2500, "Night")
+    local = g.expr(unreal.MaterialExpressionLocalPosition, -1500, 2050)
+    middle = g.custom("FromMiddle", "return P - float3(0.0, 0.0, 55.0);", [("P", local)], 3, -1300, 2050)
+    offset = g.expr(unreal.MaterialExpressionTransform, -1100, 2050,
+                    transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                    transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+    g.link_any(middle, "", offset, ("Input", ""))
+    crown = g.custom("PanelCrown", CROWN_HLSL,
+                     [("VN", vn), ("Off", offset), ("Crown", g.scalar("PanelCrown", 0.32, -1300, 3100, "Shape"))], 3, -900, 2000)
+    panel_ao = g.custom("PanelAO", PANEL_AO_HLSL,
+                        [("BN", crown), ("P", local), ("LowAO", g.scalar("LowPanelAO", 0.35, -1300, 3200, "Shape"))], 1, -700, 2050)
+    g.out(panel_ao, MP.MP_AMBIENT_OCCLUSION)
+
     color = g.custom("PaintColor", PAINT_COLOR_HLSL,
                      [("Base", base), ("Accent", accent), ("FlakeColor", flake_color), ("CamV", cam), ("VN", vn),
                       ("Glint", glint), ("DirtMask", dirt_mask), ("DirtColor", dirt_color),
                       ("RimPower", rim_power), ("RimTint", rim_tint), ("Pearl", pearl), ("CandyDepth", candy),
-                      ("FlakeIntensity", flake_int), ("SparkleGain", gain)], 3, -300, -600)
+                      ("FlakeIntensity", flake_int), ("SparkleGain", gain), ("NightEnv", night_amount),
+                      ("DayEnv", day_amount), ("DayAlbedo", g.scalar("DayAlbedo", 0.8, -1300, 3050, "Night")),
+                      ("NightAlbedo", g.scalar("NightAlbedo", 0.34, -1300, 3000, "Night"))], 3, -300, -600)
     g.out(color, MP.MP_BASE_COLOR)
 
     metal_out = g.custom("PaintMetallic",
@@ -1014,35 +1094,44 @@ def build_car_paint(mat, g, refs):
 
     # Normal pin = the clear coat (glass-flat, a hint of flake when r.ClearCoatNormal is off);
     # ClearCoatBottomNormal = the flake layer under the coat.
-    coat_n = g.custom("ClearCoatNormal", "return normalize(lerp(float3(0.0, 0.0, 1.0), FlakeN, saturate(Bleed)));",
-                      [("FlakeN", flake_ts), ("Bleed", coat_bleed)], 3, -300, 350)
+    coat_n = g.custom("ClearCoatNormal", CROWN_TANGENT_HLSL,
+                      [("BN", crown), ("FlakeN", flake_ts), ("FlakeUV", flake_uv), ("Amount", coat_bleed)], 3, -300, 350)
     g.out(coat_n, MP.MP_NORMAL)
     bottom_n = g.custom("FlakeBottomNormal",
-                        "return normalize(lerp(float3(0.0, 0.0, 1.0), FlakeN, saturate(FlakeIntensity * Strength)));",
-                        [("FlakeN", flake_ts), ("FlakeIntensity", flake_int), ("Strength", flake_normal_strength)],
+                        CROWN_TANGENT_HLSL,
+                        [("BN", crown), ("FlakeN", flake_ts), ("FlakeUV", flake_uv), ("Amount", g.mul(flake_int, flake_normal_strength, -500, 550))],
                         3, -300, 500)
     g.clear_coat_bottom_normal(bottom_n, 0, 500)
 
     city = night_env(g, "PaintCityReflection", r"""
 float coatF = 0.085 + 0.915 * pow(1.0 - nvN, 4.0);   // a touch over a real coat: the panels have to read at speed
 float3 coatR = City.Sharp(nR, cP) * (coatF * ClearCoat * CoatGain);
+// A panel that leans to the road mirrors the wet street behind the car: the same lights again, dimmer and drawn out downwards.
+if (nR.z < 0.06)
+{
+    coatR += City.Soft(float3(nR.xy, abs(nR.z) * 0.6), cP) * ((coatF + 0.10) * 1.5 * ClearCoat * CoatGain * smoothstep(0.06, -0.12, nR.z));
+}
 // Base layer: the metallic flakes pick the same city up as a broad, paint-coloured sheen.
 // Falls off away from the lit side, so panels shade instead of glowing evenly.
 float3 pc = lerp(PaintCol, float3(1.0, 1.0, 1.0) * dot(PaintCol, float3(0.3, 0.5, 0.2)), 0.12);
 float3 baseR = City.Soft(nR, cP) * lerp(float3(0.04, 0.04, 0.04), pc, 0.35 + 0.65 * Metallic) * (SheenGain * lerp(0.35, 1.0, pow(1.0 - nvN, 1.5)));
-return (coatR + baseR) * NightEnv * (1.0 - 0.8 * saturate(DirtMask));
-""", [("ClearCoat", coat), ("Metallic", metallic), ("PaintCol", color), ("DirtMask", dirt_mask),
-      ("CoatGain", g.scalar("NightCoatGain", 1.0, -1300, 2300, "Night")),
-      ("SheenGain", g.scalar("NightSheenGain", 1.0, -1300, 2400, "Night"))], cam, vn, -700, 2300)
-    # Dark paint: a black car has nothing but its reflections, and the fast lighting path has none for what is behind the
-    # camera. Give near-black colours the sky (day) or the street glow (night) they would mirror, so the body has a lit
-    # shoulder, a rim and a dark floor. Fades to nothing by a paint luminance of 0.1.
-    dark = g.custom("DarkPaintGloss", DARK_PAINT_HLSL,
-                    [("PaintCol", color), ("ClearCoat", coat), ("DirtMask", dirt_mask), ("CamV", cam), ("VN", vn),
-                     ("DayEnv", g.scalar("DayEnv", 0.0, -1300, 2500, "Night")),
-                     ("NightEnv", g.night_amount),
+return (coatR + baseR) * (NightEnv * AO * (1.0 - 0.8 * saturate(DirtMask)));
+""", [("ClearCoat", coat), ("Metallic", metallic), ("PaintCol", color), ("DirtMask", dirt_mask), ("AO", panel_ao),
+      ("CoatGain", g.scalar("NightCoatGain", 1.5, -1300, 2300, "Night")),
+      ("SheenGain", g.scalar("NightSheenGain", 1.0, -1300, 2400, "Night"))], cam, crown, -700, 2300, amount=night_amount)
+    # What the fast lighting path cannot give the paint: the sky or street it mirrors from behind the camera. Strongest on near
+    # black (which has nothing but reflections; gone by a luminance of 0.1), a clear-coat share on every colour, and the car's own
+    # neutral light at night.
+    dark = g.custom("PaintOwnLight", DARK_PAINT_HLSL,
+                    [("PaintCol", color), ("ClearCoat", coat), ("DirtMask", dirt_mask), ("CamV", cam), ("BN", crown),
+                     ("AO", panel_ao),
+                     ("DayEnv", day_amount), ("DayFill", g.scalar("DayFill", 0.35, -1300, 3350, "Night")),
+                     ("NightEnv", night_amount),
                      ("SkyHorizon", g.vector("DarkSkyHorizon", (1.0, 0.62, 0.40), -1300, 2600, "Night")),
                      ("SkyZenith", g.vector("DarkSkyZenith", (0.34, 0.42, 0.72), -1300, 2750, "Night")),
+                     ("CoatDay", g.scalar("CoatDay", 0.45, -1300, 2950, "Night")),
+                     ("NightFill", g.scalar("NightFill", 0.52, -1300, 3300, "Night")),
+                     ("NightRim", g.scalar("NightRim", 0.10, -1300, 3400, "Night")),
                      ("Gain", g.scalar("DarkPaintGain", 1.0, -1300, 2900, "Night"))], 3, -700, 2600)
     emis = g.custom("PaintEmissive", "return Base * Glow + FlakeColor * (Glint.x * GlintEmissive) + City + Dark;",
                     [("Base", base), ("Glow", glow), ("FlakeColor", flake_color), ("Glint", glint),
@@ -1339,11 +1428,48 @@ float i = lerp(Intensity, BrakeIntensity, saturate(Braking)) * EmissiveScale;
 float seg = 0.5 + 0.5 * cos(UV.x * SegmentDensity * 6.28318);
 float led = lerp(1.0, smoothstep(0.15, 0.85, seg) * 1.5 + 0.25, saturate(SegmentAmount));
 // LEDs read a touch brighter head-on.
-float nv = saturate(abs(dot(normalize(VN), normalize(CamV))));
+float3 V = normalize(CamV);
+float nv = saturate(abs(dot(normalize(VN), V)));
 // car.json strengths of 1-4 drew flat red tape: lift the dim lamps and let the emitter burn a little whiter than its rim.
 i = i * 2.4 / (1.0 + i / 22.0);
 float hot = pow(nv, 3.0);
-return (Color + float3(0.05, 0.045, 0.05) * hot) * (i * led * lerp(0.55, 1.15, hot));
+float3 plain = (Color + float3(0.05, 0.045, 0.05) * hot) * (i * led * lerp(0.55, 1.15, hot));
+if (S0.x <= 0.0) { return plain; }
+
+// Rear lamps: find the bar this pixel belongs to and draw what is behind its lens.
+float3 B[4] = { B0, B1, B2, B3 };
+float3 S[4] = { S0, S1, S2, S3 };
+float best = 1.0e6;
+float2 at = 0.0, size = 1.0;
+for (int k = 0; k < 4; ++k)
+{
+    if (S[k].x <= 0.0) { continue; }
+    float2 d = float2(abs(P.y), P.z) - B[k].xy;
+    // A bar across the middle of the car is its own mirror image.
+    d = float2(d.x * S[k].y + d.y * S[k].z, d.y * S[k].y - d.x * S[k].z);
+    float2 h = float2(B[k].z, S[k].x);
+    float far = max(abs(d.x) - h.x, abs(d.y) - h.y);
+    if (far < best) { best = far; at = d; size = h; }
+}
+if (best > 1.5) { return plain * 0.5; }
+bool upright = size.y > size.x;
+float2 q = upright ? at.yx : at, h = upright ? size.yx : size;      // q.x along the bar, q.y across it
+float disky = smoothstep(0.55, 0.8, h.y / h.x);                      // a disc, not a bar
+// The bulbs sit deeper than the lens: they slide against its frame as the view moves.
+q.y -= clamp((upright ? 0.0 : V.z), -0.6, 0.6) * min(h.y, 1.6) * 0.9;
+float t = q.y / h.y;
+float cells = 2.6;                                                   // cm between bulbs
+float seen = saturate(1.6 - fwidth(q.x) * 1.5);                      // too small to tell apart: an even line
+float bulb = lerp(0.72, 0.42 + 0.58 * pow(0.5 + 0.5 * cos(q.x * 6.28318 / cells), 2.0), seen);
+float line_ = exp(-t * t * 5.5) * bulb;
+float disc = length(q / h);
+float ring = exp(-pow((disc - 0.70) * 7.0, 2.0)) + 0.9 * exp(-disc * disc * 14.0);
+float core = lerp(line_, ring, disky);
+float edge = lerp(max(saturate((abs(q.x) - h.x + 1.2) / 1.2), abs(t)), disc, disky);
+float frame = 1.0 - smoothstep(0.62, 1.0, edge);                     // the lens darkens into its housing
+float body = lerp(0.10, 0.42, frame) * (0.82 + 0.18 * cos(q.x * 6.28318 / 0.65) * seen);
+float3 glow = Color * body + (Color + float3(0.10, 0.16, 0.10)) * (core * 2.6);
+return glow * (i * lerp(0.75, 1.1, hot));
 """
 
 
@@ -1362,10 +1488,16 @@ def build_car_light(mat, g, refs):
     uv = g.texcoord(0, -900, 700)
     cam = g.camera_vector(-900, 800)
     vn = g.vertex_normal(-900, 900)
+    local = g.expr(unreal.MaterialExpressionLocalPosition, -900, 1000)   # cm in the body mesh: x forward, z up
+    bars = []
+    for i in range(MAX_LAMP_BARS):
+        bars.append(("B{}".format(i), g.vector("LampBar{}".format(i), (0.0, 0.0, 0.0), -1300, 1100 + 300 * i, "Lamp bars")))
+        bars.append(("S{}".format(i), g.vector("LampShape{}".format(i), (0.0, 1.0, 0.0), -1300, 1250 + 300 * i, "Lamp bars")))
     emis = g.custom("LEDEmissive", LIGHT_HLSL,
                     [("Color", color), ("Intensity", intensity), ("BrakeIntensity", brake_int),
                      ("Braking", braking), ("EmissiveScale", scale), ("SegmentAmount", seg_amount),
-                     ("SegmentDensity", seg_density), ("UV", uv), ("VN", vn), ("CamV", cam)], 3, -500, 0)
+                     ("SegmentDensity", seg_density), ("UV", uv), ("VN", vn), ("CamV", cam), ("P", local)] + bars,
+                    3, -500, 0)
     g.out(lens, MP.MP_BASE_COLOR)
     g.out(roughness, MP.MP_ROUGHNESS)
     g.out(metallic, MP.MP_METALLIC)
@@ -1539,6 +1671,53 @@ def build_heat_shimmer(mat, g, refs):
     g.out(g.const(0.0, -250, 400), MP.MP_SPECULAR)
 
 
+HEADLIGHT_POOL_HLSL = r"""
+// What the dipped beams leave on the road ahead of the player, metres: u ahead of the nose, y to the right.
+float u = UV.x * 36.0;
+float y = (UV.y * 2.0 - 1.0) * 9.0;
+float w = 0.70 + 0.155 * u;
+float2 c = (y - float2(-0.75 - 0.075 * u, 0.75 + 0.095 * u)) / w;     // toed out: from the chase camera the car hides what lies dead ahead
+// The beam climbs to the right, so the right lamp carries further.
+float2 far = float2(15.0, 21.0);
+float2 lamps = exp(-c * c) / (1.0 + pow(u / far, 2.4));
+float hot = dot(lamps, float2(1.0, 1.0)) * smoothstep(0.0, 6.5, u);
+float wide = exp(-pow(abs(y) / (2.0 + 0.50 * u), 2.6)) * smoothstep(0.0, 3.0, u) / (1.0 + pow(u / 13.0, 2.2));
+float a = y / (u + 2.2);
+float facets = 1.0 + 0.15 * sin(a * 27.0 + 0.6) + 0.10 * sin(a * 59.0 + 2.1);      // reflector ribs: a beam is never even
+// Worn lanes and patches; the fine grain fades out before it gets thinner than a pixel.
+float2 q = WP.xy / 130.0;
+float worn = 0.5 + 0.5 * sin(q.x * 1.7 + sin(q.y * 2.3) * 1.6) * sin(q.y * 1.9 - q.x * 0.8);
+float2 gp = WP.xy * 0.45;
+float2 gi = floor(gp), gf = frac(gp);
+gf = gf * gf * (3.0 - 2.0 * gf);
+#define APEX_BH(o) frac(sin(dot(fmod(gi + (o), 289.0), float2(12.9898, 78.233))) * 43758.5453)
+float grain = lerp(lerp(APEX_BH(float2(0, 0)), APEX_BH(float2(1, 0)), gf.x), lerp(APEX_BH(float2(0, 1)), APEX_BH(float2(1, 1)), gf.x), gf.y);
+#undef APEX_BH
+float k = (0.82 + 0.30 * worn) * lerp(1.0, 0.70 + 0.60 * grain, saturate(1.0 - u / 14.0));
+// Road only: the light thins out above it (kerbs, barrier feet), at the box's ends and under the bumper of the car ahead.
+float h = abs(dot(WP - OP, OD));
+float r = Reach * 0.01;
+float keep = (1.0 - smoothstep(35.0, 120.0, h)) * (1.0 - smoothstep(0.80, 1.0, abs(UV.y * 2.0 - 1.0))) * (1.0 - smoothstep(max(r - 5.0, 0.0), r, u));
+return Color * ((hot * 0.70 + wide * 0.45) * facets * k * keep * Beam * Gain / max(Alpha, 0.01));     // the pass multiplies by opacity
+"""
+
+
+def build_headlight_pool(mat, g, refs):
+    """Road decal drawn by ApexCarGround ahead of the player at night: the lit road without a light pass."""
+    configure(mat, blend="translucent", shading="lit")
+    set_prop(mat, "material_domain", enum_value(unreal.MaterialDomain, "MD_DEFERRED_DECAL"))
+    op = g.const(0.03, -900, 800)
+    pool = g.custom("HeadlightPool", HEADLIGHT_POOL_HLSL,
+                    [("UV", g.texcoord(0, -900, 0)), ("WP", g.expr(unreal.MaterialExpressionWorldPosition, -900, 100)),
+                     ("OP", g.vector("RoadPoint", (0.0, 0.0, 0.0), -900, 200)), ("OD", g.vector("RoadUp", (0.0, 0.0, 1.0), -900, 300)),
+                     ("Color", g.vector("Color", (0.86, 0.93, 1.0), -900, 400)), ("Beam", g.scalar("Beam", 0.0, -900, 500)),
+                     ("Reach", g.scalar("Reach", 3400.0, -900, 600)), ("Gain", g.scalar("Gain", 0.80, -900, 700)), ("Alpha", op)], 3, -500, 0)
+    g.out(pool, MP.MP_EMISSIVE_COLOR)
+    g.out(op, MP.MP_OPACITY)
+    # The light comes from the emissive pass; 3% of a dark asphalt is all it does to the road's own surface.
+    g.out(g.expr(unreal.MaterialExpressionConstant3Vector, -500, 400, constant=unreal.LinearColor(0.04, 0.04, 0.045, 1.0)), MP.MP_BASE_COLOR)
+
+
 MASTERS = (
     ("M_Apex_CarPaint", build_car_paint),
     ("M_Apex_CarGlass", build_car_glass),
@@ -1555,6 +1734,7 @@ MASTERS = (
     ("M_Apex_Exhaust", build_exhaust),
     ("M_Apex_ExhaustFlame", build_exhaust_flame),
     ("M_Apex_HeatShimmer", build_heat_shimmer),
+    ("M_Apex_HeadlightPool", build_headlight_pool),
 )
 
 TEXTURED_MASTERS = ("M_Apex_CarTrim", "M_Apex_Tire", "M_Apex_Carbon")
@@ -1854,6 +2034,10 @@ def main():
     log("NITRO RIFT car materials starting (engine {})".format(unreal.SystemLibrary.get_engine_version()))
     if not EAL.does_directory_exist(CAR_DIR):
         EAL.make_directory(CAR_DIR)
+
+    import apex_headlight_profile   # the beam texture of ApexVehicleFXComponent's headlights
+    if apex_headlight_profile.main():
+        error("headlight beam profile was not imported")
 
     cars, _doc = load_cars()
     for car in cars:

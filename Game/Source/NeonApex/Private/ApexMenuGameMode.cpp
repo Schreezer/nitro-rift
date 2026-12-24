@@ -13,14 +13,12 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/CollisionProfile.h"
-#include "Engine/ExponentialHeightFog.h"
-#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
-#include "Components/PointLightComponent.h"
-#include "Components/RectLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -55,7 +53,7 @@ namespace
 		case EApexMenuScreen::Garage:      return { -40.8f, 6.f, 30.f, FVector2D(0.38f, 0.04f), FVector2D(0.58f, 0.74f), 900.f };
 		case EApexMenuScreen::Main:        return { -40.8f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
 		case EApexMenuScreen::TrackSelect: return { -15.5f, 30.f, 40.f, FVector2D(-0.28f, 0.1f), FVector2D(0.5f, 0.5f), 1380.f };
-		case EApexMenuScreen::Settings:    return { -139.2f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
+		case EApexMenuScreen::Settings:    return { -40.8f, 7.f, 32.f, FVector2D(0.46f, 0.f), FVector2D(0.5f, 0.62f), 1000.f };
 		// Title: the car sits low, under the logo and the "PRESS ENTER" line (y ~610 px at 1080p).
 		case EApexMenuScreen::Title:
 		default:                           return { -40.2f, 2.f, 38.f, FVector2D(0.f, -0.5f), FVector2D(0.56f, 0.3f), 1170.f };
@@ -200,11 +198,11 @@ UStaticMeshComponent* AApexMenuGameMode::AddMesh(UStaticMesh* Mesh, const FVecto
 	return C;
 }
 
-void AApexMenuGameMode::AddSpotLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float OuterConeDeg, bool bShadows)
+USpotLightComponent* AApexMenuGameMode::AddSpotLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float OuterConeDeg, bool bShadows)
 {
 	if (!Showroom)
 	{
-		return;
+		return nullptr;
 	}
 	USpotLightComponent* L = NewObject<USpotLightComponent>(Showroom);
 	L->SetMobility(EComponentMobility::Movable);
@@ -218,58 +216,60 @@ void AApexMenuGameMode::AddSpotLight(const FVector& Location, const FVector& Tar
 	L->SetInnerConeAngle(OuterConeDeg * 0.55f);
 	L->SetOuterConeAngle(OuterConeDeg);
 	L->SetCastShadows(bShadows);
-	// Only the key draws a beam in the haze; coloured lights scattering in it read as glowing blobs.
-	L->SetVolumetricScatteringIntensity(bShadows ? 0.6f : 0.f);
 	if (bShadows)
 	{
 		L->SetSourceRadius(35.f);  // soft contact shadow under the car
 	}
 	L->RegisterComponent();
 	Showroom->AddInstanceComponent(L);
+	return L;
 }
 
-void AApexMenuGameMode::AddPointLight(const FVector& Location, const FLinearColor& Color, float IntensityCd, float Radius)
+void AApexMenuGameMode::AddLathe(const TArray<FVector2D>& Profile, UMaterialInterface* Material, bool bCollide)
 {
-	if (!Showroom)
+	if (!Showroom || Profile.Num() < 2)
 	{
 		return;
 	}
-	UPointLightComponent* L = NewObject<UPointLightComponent>(Showroom);
-	L->SetMobility(EComponentMobility::Movable);
-	L->SetupAttachment(Showroom->GetRootComponent());
-	L->SetRelativeLocation(Location);
-	L->SetIntensityUnits(ELightUnits::Candelas);
-	L->SetIntensity(IntensityCd);
-	L->SetLightColor(Color);
-	L->SetAttenuationRadius(Radius);
-	L->SetCastShadows(false);
-	L->RegisterComponent();
-	Showroom->AddInstanceComponent(L);
-}
-
-void AApexMenuGameMode::AddRectLight(const FVector& Location, const FVector& Target, const FLinearColor& Color, float IntensityCd, float Width, float Height, float BarnDoorDeg)
-{
-	if (!Showroom)
+	constexpr int32 Sides = 180;
+	TArray<FVector> Verts;
+	TArray<int32> Tris;
+	TArray<FVector> Normals;
+	TArray<FVector2D> UVs;
+	TArray<FProcMeshTangent> Tangents;
+	for (int32 p = 0; p + 1 < Profile.Num(); ++p)
 	{
-		return;
+		// Own vertices per band: the edge of the disc stays an edge.
+		const FVector2D A = Profile[p], B = Profile[p + 1];
+		const FVector2D N2 = FVector2D(B.Y - A.Y, A.X - B.X).GetSafeNormal();
+		const int32 First = Verts.Num();
+		for (int32 i = 0; i <= Sides; ++i)
+		{
+			const double Ang = UE_DOUBLE_TWO_PI * double(i) / double(Sides);
+			const FVector Out(FMath::Cos(Ang), FMath::Sin(Ang), 0.0);
+			for (const FVector2D& Q : { A, B })
+			{
+				Verts.Add(Out * Q.X + FVector(0.0, 0.0, Q.Y));
+				Normals.Add((Out * N2.X + FVector(0.0, 0.0, N2.Y)).GetSafeNormal());
+				UVs.Add(FVector2D(Out.X * Q.X, Out.Y * Q.X) / 100.0);
+				Tangents.Add(FProcMeshTangent(float(-Out.Y), float(Out.X), 0.f));
+			}
+		}
+		for (int32 i = 0; i < Sides; ++i)
+		{
+			const int32 V = First + i * 2;
+			Tris.Append({ V, V + 1, V + 2, V + 1, V + 3, V + 2 });
+		}
 	}
-	URectLightComponent* L = NewObject<URectLightComponent>(Showroom);
-	L->SetMobility(EComponentMobility::Movable);
-	L->SetupAttachment(Showroom->GetRootComponent());
-	L->SetRelativeLocation(Location);
-	L->SetRelativeRotation((Target - Location).Rotation());  // rect lights emit along +X
-	L->SetIntensityUnits(ELightUnits::Candelas);
-	L->SetIntensity(IntensityCd);
-	L->SetLightColor(Color);
-	L->SetAttenuationRadius(2600.f);
-	L->SetSourceWidth(Width);
-	L->SetSourceHeight(Height);
-	L->SetBarnDoorAngle(BarnDoorDeg);
-	L->SetBarnDoorLength(BarnDoorDeg > 0.f ? 30.f : 0.f);
-	L->SetCastShadows(false);
-	L->SetVolumetricScatteringIntensity(0.f);
-	L->RegisterComponent();
-	Showroom->AddInstanceComponent(L);
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Showroom);
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetupAttachment(Showroom->GetRootComponent());
+	Mesh->CreateMeshSection(0, Verts, Tris, Normals, UVs, TArray<FColor>(), Tangents, bCollide);
+	Mesh->SetMaterial(0, Material);
+	Mesh->SetCollisionProfileName(bCollide ? UCollisionProfile::BlockAll_ProfileName : UCollisionProfile::NoCollision_ProfileName);
+	Mesh->SetCastShadow(false);
+	Mesh->RegisterComponent();
+	Showroom->AddInstanceComponent(Mesh);
 }
 
 void AApexMenuGameMode::BuildShowroom()
@@ -294,12 +294,18 @@ void AApexMenuGameMode::BuildShowroom()
 	Showroom->AddInstanceComponent(Root);
 
 	UStaticMesh* Plane = ApexAssets::LoadMesh(ApexConst::PlaneMesh);
-	UStaticMesh* Cylinder = ApexAssets::LoadMesh(ApexConst::CylinderMesh);
 	UStaticMesh* Cube = ApexAssets::LoadMesh(ApexConst::CubeMesh);
 
-	// Polished dark floor: a satin clear coat gives a soft, slightly blurred reflection of the car and the neon (a
-	// mirror coat smeared the turning car through the reflection history).
-	UMaterialInstanceDynamic* FloorMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.005f, 0.006f, 0.011f), 0.0f, 0.3f);
+	auto Around = [](float AzimuthDeg, float Dist, float Z)
+	{
+		const float A = FMath::DegreesToRadians(AzimuthDeg);
+		return FVector(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist, Z);
+	};
+	const float CamAz = GetShot(EApexMenuScreen::Garage).AzimuthDeg;
+	const float BackAz = CamAz + 180.f;   // straight behind the car; larger angles are further right on the garage screen
+
+	// Polished dark floor: a satin clear coat gives a soft, slightly blurred reflection of the car.
+	UMaterialInstanceDynamic* FloorMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.006f, 0.0065f, 0.009f), 0.0f, 0.3f);
 	if (FloorMat)
 	{
 		FloorMat->SetScalarParameterValue(TEXT("ClearCoat"), 0.8f);
@@ -307,79 +313,90 @@ void AApexMenuGameMode::BuildShowroom()
 	}
 	AddMesh(Plane, FVector(0.f, 0.f, 0.f), FRotator::ZeroRotator, FVector(90.f, 90.f, 1.f), FloorMat, true);
 
-	// Turntable: glossy black lacquer disc (Cylinder is 100 cm wide/tall with a centred pivot). Dark and glossy so it
-	// mirrors the car; a brighter satin metal turned into a flat grey stage under the soft box.
-	UMaterialInstanceDynamic* DiscMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.008f, 0.009f, 0.012f), 0.2f, 0.22f);
-	AddMesh(Cylinder, FVector(0.f, 0.f, DiscTopZ * 0.5f), FRotator::ZeroRotator, FVector(8.6f, 8.6f, DiscTopZ / 100.f), DiscMat, true);
-
-	// Thin cyan rim peeking out from under the disc.
-	const float CyanStrength = 9.f;
-	UMaterialInstanceDynamic* CyanGlow = ApexAssets::MakeGlow(Showroom, FLinearColor(0.f, 0.85f, 1.f), CyanStrength);
-	AddMesh(Cylinder, FVector(0.f, 0.f, 3.5f), FRotator::ZeroRotator, FVector(8.8f, 8.8f, 0.05f), CyanGlow, false);
-
-	// Thin magenta halo on the floor: a magenta disc masked by a slightly smaller floor-coloured disc.
-	const float MagentaStrength = 7.f;
-	UMaterialInstanceDynamic* MagentaGlow = ApexAssets::MakeGlow(Showroom, FLinearColor(1.f, 0.05f, 0.6f), MagentaStrength);
-	AddMesh(Cylinder, FVector(0.f, 0.f, 1.0f), FRotator::ZeroRotator, FVector(10.f, 10.f, 0.02f), MagentaGlow, false);
-	AddMesh(Cylinder, FVector(0.f, 0.f, 1.25f), FRotator::ZeroRotator, FVector(9.8f, 9.8f, 0.025f), FloorMat, false);
-
-	GlowMaterials.Reset();
-	GlowBaseStrength.Reset();
-	if (CyanGlow) { GlowMaterials.Add(CyanGlow); GlowBaseStrength.Add(CyanStrength); }
-	if (MagentaGlow) { GlowMaterials.Add(MagentaGlow); GlowBaseStrength.Add(MagentaStrength); }
-
-	// Neon light bars on an arc behind the car (behind = away from the default camera side).
-	const FVector2D BackDir = FVector2D(-0.76f, 0.65f).GetSafeNormal();
-	const float BackYaw = FMath::RadiansToDegrees(FMath::Atan2(BackDir.Y, BackDir.X));
-	const int32 NumBars = 9;
-	const float BarStrength = 14.f;
-	for (int32 i = 0; i < NumBars; ++i)
+	// Turntable: a low black-lacquer disc with a rounded edge, and one thin light line in the groove under it. Both are
+	// built here with enough sides to be round at any size (the engine's cylinder showed its corners).
+	UMaterialInstanceDynamic* DiscMat = ApexAssets::MakePaint(Showroom, FLinearColor(0.006f, 0.0062f, 0.008f), 0.0f, 0.42f);
+	if (DiscMat)
 	{
-		const float A = FMath::DegreesToRadians(BackYaw + FMath::Lerp(-62.f, 62.f, float(i) / float(NumBars - 1)));
-		const float Radius = 1550.f;
-		const float Height = (i % 2 == 0) ? 620.f : 480.f;
-		const FVector Loc(FMath::Cos(A) * Radius, FMath::Sin(A) * Radius, Height * 0.5f);
-		const bool bCyan = (i % 2 == 0);
-		UMaterialInstanceDynamic* BarMat = ApexAssets::MakeGlow(Showroom, bCyan ? FLinearColor(0.f, 0.85f, 1.f) : FLinearColor(1.f, 0.05f, 0.6f), BarStrength);
-		AddMesh(Cube, Loc, FRotator(0.f, FMath::RadiansToDegrees(A), 0.f), FVector(0.1f, 0.1f, Height / 100.f), BarMat, false);
-		if (BarMat && (i % 3 == 1))
+		DiscMat->SetScalarParameterValue(TEXT("ClearCoat"), 1.f);
+		DiscMat->SetScalarParameterValue(TEXT("ClearCoatRoughness"), 0.13f);   // blurs the car's reflection with depth
+	}
+	const float R = 430.f;
+	AddLathe({ FVector2D(R - 6.f, 4.f), FVector2D(R, 5.f), FVector2D(R, DiscTopZ - 2.5f), FVector2D(R - 0.8f, DiscTopZ - 0.8f), FVector2D(R - 2.5f, DiscTopZ), FVector2D(0.f, DiscTopZ) }, DiscMat, true);
+	RingMaterial = ApexAssets::MakeGlow(Showroom, FLinearColor(0.75f, 0.9f, 1.f), 5.f);
+	AddLathe({ FVector2D(R - 5.f, 1.f), FVector2D(R - 5.f, 4.f) }, RingMaterial, false);
+
+	// Back wall: a curve of tall matt slats over a darker backing. It is only lit from below its own foot, behind and to
+	// the right of the car, so it is brightest at the floor, dies away upwards and is black where the menu panel sits.
+	if (Cube)
+	{
+		const float WallR = 1650.f;
+		const float StepDeg = 2.6f;
+		for (int32 Layer = 0; Layer < 2; ++Layer)
 		{
-			GlowMaterials.Add(BarMat);
-			GlowBaseStrength.Add(BarStrength);
+			const bool bBacking = Layer == 0;
+			UInstancedStaticMeshComponent* Slats = NewObject<UInstancedStaticMeshComponent>(Showroom);
+			Slats->SetMobility(EComponentMobility::Movable);
+			Slats->SetStaticMesh(Cube);
+			Slats->SetMaterial(0, ApexAssets::MakePaint(Showroom, bBacking ? FLinearColor(0.004f, 0.0045f, 0.006f) : FLinearColor(0.045f, 0.048f, 0.06f), 0.0f, 0.62f));
+			Slats->SetupAttachment(Showroom->GetRootComponent());
+			Slats->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Slats->SetCastShadow(false);
+			for (float A = -78.f; A <= 78.f; A += StepDeg)
+			{
+				const bool bFront = (FMath::RoundToInt(A / StepDeg) & 1) != 0;
+				const float Dist = WallR + (bBacking ? 34.f : (bFront ? -16.f : 0.f));
+				Slats->AddInstance(FTransform(FRotator(0.f, BackAz + A, 0.f), Around(BackAz + A, Dist, 900.f), FVector(0.14f, bBacking ? 0.84f : 0.66f, 18.f)));
+			}
+			Slats->RegisterComponent();
+			Showroom->AddInstanceComponent(Slats);
 		}
 	}
-	// A low horizontal strip tying the bars together.
-	UMaterialInstanceDynamic* StripMat = ApexAssets::MakeGlow(Showroom, FLinearColor(0.35f, 0.1f, 1.f), 10.f);
-	AddMesh(Cube, FVector(BackDir.X * 1500.f, BackDir.Y * 1500.f, 40.f), FRotator(0.f, BackYaw + 90.f, 0.f), FVector(24.f, 0.05f, 0.05f), StripMat, false);
 
-	// Lighting, studio style: an overhead soft box and a broad camera-side soft box draw clean highlight bands along
-	// the paint; one shadowed key models the shape and grounds the car; coloured rims from high behind cut the
-	// silhouette. Everything sits high, so no light (or its floor reflection) shows under the car.
-	const FVector Target(0.f, 0.f, 50.f);
-	auto Around = [](float AzimuthDeg, float Dist, float Z)
+	// Light. The shape of the paint comes from what it reflects, as in a photo studio: three long soft boxes over the car.
+	// They are real glowing panels, out of the camera's view; a sky light captures them once, so they show in the coat of
+	// every car, the glass and the floor for the price of a texture lookup. One shadowed key grounds the car.
+	const FLinearColor PanelColor(1.f, 0.985f, 0.96f);
+	const float LongYaw = HeroYaw;
+	for (int32 i = -1; i <= 1; ++i)
 	{
-		const float A = FMath::DegreesToRadians(AzimuthDeg);
-		return FVector(FMath::Cos(A) * Dist, FMath::Sin(A) * Dist, Z);
-	};
-	const float CamAz = GetShot(EApexMenuScreen::Garage).AzimuthDeg;
-	AddRectLight(FVector(0.f, 0.f, 640.f), FVector(0.f, 0.f, 0.f), FLinearColor(1.f, 0.98f, 0.95f), 7500.f, 460.f, 150.f, 55.f);
-	AddRectLight(Around(CamAz + 8.f, 900.f, 330.f), Target, FLinearColor(0.92f, 0.95f, 1.f), 3200.f, 520.f, 140.f, 0.f);
-	AddSpotLight(Around(CamAz + 32.f, 640.f, 560.f), Target, FLinearColor(1.f, 0.95f, 0.9f), 4500.f, 34.f, true);
-	AddSpotLight(Around(CamAz - 75.f, 700.f, 420.f), Target, FLinearColor(0.6f, 0.78f, 1.f), 1800.f, 48.f, false);
-	AddSpotLight(Around(CamAz + 180.f + 58.f, 620.f, 300.f), Target, FLinearColor(0.f, 0.75f, 1.f), 3400.f, 46.f, false);
-	AddSpotLight(Around(CamAz + 180.f - 58.f, 620.f, 300.f), Target, FLinearColor(1.f, 0.1f, 0.65f), 3400.f, 46.f, false);
-
-	// Thin haze so the key draws a faint beam without fogging the car.
-	if (AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FTransform::Identity, Params))
-	{
-		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
+		UMaterialInstanceDynamic* PanelMat = ApexAssets::MakeGlow(Showroom, PanelColor, i == 0 ? 60.f : 34.f);
+		const FVector Side = FRotator(0.f, LongYaw + 90.f, 0.f).Vector();
+		UStaticMeshComponent* Panel = AddMesh(Cube, Side * (float(i) * 430.f) + FVector(0.f, 0.f, i == 0 ? 720.f : 600.f), FRotator(0.f, LongYaw, float(i) * -28.f),
+			FVector(11.f, i == 0 ? 1.7f : 1.1f, 0.05f), PanelMat, false);
+		if (Panel)
 		{
-			FogComp->SetFogDensity(0.012f);
-			FogComp->SetFogHeightFalloff(0.5f);
-			FogComp->SetFogInscatteringColor(FLinearColor(0.003f, 0.006f, 0.022f)); // UE-API-CHECK: setter name after the 5.3 "inscattering luminance" rename
-			FogComp->SetVolumetricFog(true);
-			FogComp->SetVolumetricFogScatteringDistribution(0.35f);
+			Panel->SetCastShadow(false);
+			SoftBoxes.Add(Panel);
 		}
+	}
+	SkyLight = NewObject<USkyLightComponent>(Showroom);
+	SkyLight->SetMobility(EComponentMobility::Movable);
+	SkyLight->SetupAttachment(Showroom->GetRootComponent());
+	SkyLight->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
+	SkyLight->SourceType = ESkyLightSourceType::SLS_CapturedScene;
+	SkyLight->SkyDistanceThreshold = 330.f;   // everything further than this counts as sky: the panels and the wall, not the car
+	SkyLight->bRealTimeCapture = false;
+	SkyLight->bLowerHemisphereIsBlack = true;
+	SkyLight->LowerHemisphereColor = FLinearColor(0.02f, 0.021f, 0.026f);
+	SkyLight->SetCastShadows(false);
+	SkyLight->SetIntensity(1.35f);
+	SkyLight->RegisterComponent();
+	Showroom->AddInstanceComponent(SkyLight);
+	bRecaptureSky = true;   // once the panels have been drawn
+
+	const FVector Target(0.f, 0.f, 50.f);
+	AddSpotLight(Around(CamAz + 34.f, 640.f, 560.f), Target, FLinearColor(1.f, 0.96f, 0.91f), 3000.f, 34.f, true);
+	AddSpotLight(Around(CamAz - 78.f, 700.f, 380.f), Target, FLinearColor(0.72f, 0.84f, 1.f), 1300.f, 48.f, false);
+	AddSpotLight(Around(BackAz + 58.f, 620.f, 300.f), Target, FLinearColor(0.7f, 0.85f, 1.f), 2400.f, 46.f, false);
+	AddSpotLight(Around(BackAz - 58.f, 620.f, 300.f), Target, FLinearColor(1.f, 0.55f, 0.78f), 1500.f, 46.f, false);
+	// The wall wash. The lights are under the floor plane and cast no shadow, so they reach the wall but never the floor.
+	const float WashAz[4] = { 0.f, 12.f, 24.f, 37.f };
+	const float WashCd[4] = { 700.f, 1250.f, 1250.f, 900.f };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FLinearColor Tint = FMath::Lerp(FLinearColor(0.22f, 0.42f, 1.f), FLinearColor(0.55f, 0.3f, 1.f), float(i) / 3.f);
+		AddSpotLight(Around(BackAz + WashAz[i], 1370.f, -70.f), Around(BackAz + WashAz[i], 1650.f, 90.f), Tint, WashCd[i], 74.f, false);
 	}
 
 	// Camera.
@@ -400,9 +417,18 @@ void AApexMenuGameMode::BuildShowroom()
 			PP.VignetteIntensity = 0.45f;
 			PP.bOverride_SceneFringeIntensity = true;
 			PP.SceneFringeIntensity = 0.f;
-			// Lumen reflection / final gather quality stay at the project defaults: with the glossy disc mirroring
-			// the car, reflection quality 2 + final gather 1.5 dropped the heavier imported cars (Aurora, Ironclad,
-			// Nova Zero, Umbra) to 45-57 fps in the garage.
+			// The project default is Lumen, which hangs the GPU of this Mac sooner or later (ApexVideo.cpp) and was the
+			// slowest thing in the garage. The panels in the sky light do its work here; the floor mirrors in screen space.
+			PP.bOverride_DynamicGlobalIlluminationMethod = true;
+			PP.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+			PP.bOverride_ReflectionMethod = true;
+			PP.ReflectionMethod = EReflectionMethod::ScreenSpace;
+			PP.bOverride_ScreenSpaceReflectionIntensity = true;
+			PP.ScreenSpaceReflectionIntensity = 100.f;
+			PP.bOverride_ScreenSpaceReflectionQuality = true;
+			PP.ScreenSpaceReflectionQuality = 50.f;
+			PP.bOverride_ScreenSpaceReflectionMaxRoughness = true;
+			PP.ScreenSpaceReflectionMaxRoughness = 0.5f;
 			PP.bOverride_MotionBlurAmount = true;
 			PP.MotionBlurAmount = 0.f;
 			// The showroom is mostly black: clamp eye adaptation so it cannot blow out the lit car.
@@ -482,6 +508,12 @@ void AApexMenuGameMode::SpawnPreviewCar(int32 CarIndex, const FLinearColor& Pain
 	GroundCar(Car);
 	StyleShowroomCar(Car);
 	MeasureCar(Car);
+
+	if (RingMaterial)
+	{
+		// The light line takes a hint of the car's own glow colour.
+		RingMaterial->SetVectorParameterValue(ApexConst::ParamColor, FMath::Lerp(Spec.AccentGlow, FLinearColor(0.8f, 0.92f, 1.f), 0.45f));
+	}
 
 	PreviewVehicle = Car;
 	ShownCarIndex = CarIndex;
@@ -655,7 +687,7 @@ void AApexMenuGameMode::QuitGame()
 }
 
 // -------------------------------------------------------------------------------------------------
-// Tick: turntable, camera rig, neon pulse
+// Tick: turntable, camera rig
 // -------------------------------------------------------------------------------------------------
 
 float AApexMenuGameMode::GetViewAspect() const
@@ -780,15 +812,21 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 
 	UpdateCamera(Dt, false);
 
-	// Neon breathes on a slow two-beat rhythm.
-	const float T = float(ShowroomTime);
-	for (int32 i = 0; i < GlowMaterials.Num(); ++i)
+	if (bRecaptureSky && SkyLight)
 	{
-		if (UMaterialInstanceDynamic* MID = GlowMaterials[i])
+		++ShowroomFrames;
+		if (ShowroomFrames == 3)
 		{
-			const float Phase = T * 1.7f + float(i) * 0.9f;
-			const float Pulse = 0.7f + 0.3f * FMath::Square(FMath::Sin(Phase));
-			MID->SetScalarParameterValue(ApexConst::ParamEmissive, GlowBaseStrength.IsValidIndex(i) ? GlowBaseStrength[i] * Pulse : 20.f * Pulse);
+			SkyLight->RecaptureSky();
+		}
+		else if (ShowroomFrames > 8)
+		{
+			// The soft boxes only exist for the sky light: once captured they would just hang in the picture.
+			bRecaptureSky = false;
+			for (UStaticMeshComponent* Panel : SoftBoxes)
+			{
+				Panel->SetVisibility(false);
+			}
 		}
 	}
 }
@@ -843,8 +881,9 @@ namespace
 			FlowKey(14.5, EKeys::Gamepad_DPad_Down),          // action row
 			FlowShot(15.0, TEXT("flow_08_garage_locked")),
 			FlowKey(15.4, EKeys::Gamepad_FaceButton_Bottom),  // buy (or "not enough credits")
-			FlowShot(15.9, TEXT("flow_08b_garage_buy")),
-			{ 16.0, EApexFlowAct::LogSave, FKey(), TEXT("after buy") },
+			FlowKey(15.7, EKeys::Gamepad_FaceButton_Bottom),  // spending asks twice
+			FlowShot(16.0, TEXT("flow_08b_garage_buy")),
+			{ 16.1, EApexFlowAct::LogSave, FKey(), TEXT("after buy") },
 			FlowKey(16.4, EKeys::Escape),                     // back to main
 			FlowShot(17.6, TEXT("flow_08c_main_ride")),
 			FlowKey(18.0, EKeys::W),                          // GARAGE -> RACE
@@ -867,13 +906,13 @@ namespace
 		return Steps;
 	}
 
-	/** Back from the race: the garage, the main menu, settings, quit. */
+	/** Back from the race with NEXT RACE: the track screen, the main menu, settings, quit. */
 	const TArray<FApexFlowStep>& FlowReturnSteps()
 	{
 		static const TArray<FApexFlowStep> Steps = {
 			FlowShot(1.8, TEXT("flow_17_return")),
 			{ 1.9, EApexFlowAct::LogSave, FKey(), TEXT("back from race") },
-			FlowKey(2.4, EKeys::Gamepad_FaceButton_Right),    // B: garage -> main
+			FlowKey(2.4, EKeys::Gamepad_FaceButton_Right),    // B: back to main
 			FlowShot(3.6, TEXT("flow_18_main_after")),
 			FlowKey(4.0, EKeys::Down),
 			FlowKey(4.3, EKeys::Down),                        // SETTINGS

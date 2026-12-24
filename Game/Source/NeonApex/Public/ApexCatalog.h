@@ -122,6 +122,27 @@ namespace ApexCatalog
 
 	/** Paint swatches offered in the garage. */
 	NEONAPEX_API const TArray<FLinearColor>& GetPaintSwatches();
+
+	/** One paint the garage offers for a car. */
+	struct FPaintChoice
+	{
+		FText Name;
+		FLinearColor Base = FLinearColor::White;
+	};
+	/** The car's own factory paints first (car.json paint_variants: they carry their livery, metal and accent colours),
+	 *  then the shared colours that are not close to one of them. Same order every time. */
+	NEONAPEX_API const TArray<FPaintChoice>& GetCarPaints(int32 CarIndex);
+
+	/** What the track screen says about a track besides FApexTrackInfo. */
+	struct FTrackCard
+	{
+		FText Setting;          // "NIGHT  ·  WET"
+		FText DifficultyText;   // "HARD"
+		int32 Difficulty = 1;   // 1..5 pips
+		/** Pictures rendered by the game itself (Content/NeonApex/Menu, scripts/bake_track_pictures.sh), best first. */
+		TArray<FString> Pictures;
+	};
+	NEONAPEX_API const FTrackCard& GetTrackCard(FName Id);
 }
 
 /** Asset helpers with safe fallbacks so the game runs before any content is authored. */

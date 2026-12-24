@@ -105,12 +105,17 @@ def portal(name, signs, lod):
     if signs:
         for y in (-4.6, 4.6):
             mb.box((-0.72, y, zb + 0.5), (0.24, 5.8, 2.1), FR, skip_bottom=False)
-            for z in (zb - 0.46, zb + 1.43):
-                strut(mb, (-0.86, y - 2.8, z), (-0.86, y + 2.8, z), 0.06, AM)
-            for k in range(4):                                     # chevrons down the lane
-                yc = y - 2.1 + k * 1.4
-                for e in (-1, 1):
-                    strut(mb, (-0.86, yc + e * 0.42, zb + 0.95), (-0.86, yc, zb + 0.1), 0.05, AM, 0.2)
+            for z in (zb - 0.42, zb + 1.42):                       # one line of light along the top and the foot of the board
+                strut(mb, (-0.86, y - 2.75, z), (-0.86, y + 2.75, z), 0.05, AM, 0.09)
+            for k in range(2):                                     # a solid lane arrow per lane: legible from 150 m, whole at any size
+                yc = y - 1.4 + k * 2.8
+                zc = zb + 0.5
+                arrow = [(-0.20, 0.74), (0.20, 0.74), (0.20, -0.06), (0.62, -0.06), (0.0, -0.74), (-0.62, -0.06), (-0.20, -0.06)]
+                for tri in ((0, 1, 2, 6), (3, 4, 5)):
+                    q = [Vector((-0.855, yc - arrow[i][0], zc + arrow[i][1])) for i in tri]
+                    if (q[1] - q[0]).cross(q[2] - q[0]).x > 0:
+                        q.reverse()
+                    mb.face(q, L.box_uv(q, 2.0), AM)
             if lod == 0:
                 for e in (-2.4, 2.4):
                     mb.box((-0.55, y + e, zb + 0.3), (0.2, 0.12, 0.8), MT)

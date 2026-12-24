@@ -17,6 +17,8 @@
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "ApexRaceGameMode.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -311,6 +313,7 @@ bool AApexTrafficCar::ApplyImportedLook(const FLinearColor& Paint)
 		Setup.bLiteral = true;
 		WheelMotion->AddWheel(Setup);
 	}
+	WheelMotion->SetNight(bNight ? 1.f : 0.f);
 	SetImportedWrecked(false);
 	return true;
 }
@@ -332,6 +335,10 @@ void AApexTrafficCar::SetImportedWrecked(bool bWrecked)
 	if (PaintSlot != INDEX_NONE && PaintMID)
 	{
 		ImportBody->SetMaterial(PaintSlot, PaintMID);
+	}
+	if (UMaterialInstanceDynamic* Sheet = Cast<UMaterialInstanceDynamic>(ImportBody->GetMaterial(0)))
+	{
+		Sheet->SetScalarParameterValue(FName(TEXT("LampGain")), bWrecked ? 0.f : (bNight ? 14.f : 3.f));   // lamps out in a wreck
 	}
 	ImportBody->SetRelativeLocation(FVector(0.f, 0.f, -HalfExtent.Z));   // mesh pivot is on the ground
 	const FVector* Hubs = bWrecked && ImportWreckMesh ? WreckHubs : ImportHubs;
@@ -600,6 +607,7 @@ void AApexTrafficCar::PlaceOnTrack(float InDistance, float LaneOffset, float Cru
 	bWantsRecycle = false;
 	DespawnTimer = 0.f;
 	JumpCheckTimer = FMath::FRandRange(0.f, 0.25f);
+	ToRamp = AApexTrafficManager::DistanceToRampZone(*Track, Distance);
 
 	if (Body->IsSimulatingPhysics())
 	{
@@ -662,10 +670,21 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 
 	if (bSmashed)
 	{
+		TickWreck(DeltaSeconds);
 		PlaceWheels(DeltaSeconds);
 		UpdateGround();
 		DespawnTimer -= DeltaSeconds;
-		if (DespawnTimer <= 0.f)
+		// A wreck in front of the player stays where it is: it goes once it is behind the lens, or out of sight.
+		bool bSeen = false;
+		if (DespawnTimer <= 0.f && DespawnTimer > -12.f)
+		{
+			if (const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0))
+			{
+				const FVector To = GetActorLocation() - PCM->GetCameraLocation();
+				bSeen = FVector::DotProduct(To, PCM->GetCameraRotation().Vector()) > 0.f && To.SizeSquared() < FMath::Square(20000.f);
+			}
+		}
+		if (DespawnTimer <= 0.f && !bSeen)
 		{
 			if (AApexTrafficManager* M = Manager.Get())
 			{
@@ -698,7 +717,9 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 	}
 	else
 	{
-		CurrentSpeed = FMath::FInterpTo(CurrentSpeed, FMath::Min(CruiseSpeed, SpeedLimit), Dt, 1.2f);
+		// Ramps are for racers: civilians pull over to the edge lane and stop short of the run-up.
+		const float Stop = FMath::Sqrt(2.f * 320.f * FMath::Max(ToRamp - 400.f, 0.f));
+		CurrentSpeed = FMath::Min(FMath::FInterpTo(CurrentSpeed, FMath::Min(CruiseSpeed, SpeedLimit), Dt, 1.2f), Stop);
 	}
 	Distance = FMath::Fmod(Distance + CurrentSpeed * Dt, L);
 	if (Distance < 0.f)
@@ -744,30 +765,20 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 	PlaceWheels(Dt);
 	UpdateGround();
 
-	// Jumps: far from the player the manager recycles us (bWantsRecycle); near the player we launch off the ramp for real.
-	if (bWantsRecycle)
+	ToRamp -= CurrentSpeed * Dt;
+	JumpCheckTimer -= Dt;
+	if (JumpCheckTimer <= 0.f)
 	{
-		if (Track->IsJumpAhead(Distance, 450.f))
+		JumpCheckTimer = 0.25f;
+		ToRamp = AApexTrafficManager::DistanceToRampZone(*Track, Distance);
+		bWantsRecycle = ToRamp < 30000.f;   // where the player cannot see it, the manager moves it past the ramp
+		if (bWantsRecycle)
 		{
-			bSmashed = true; // out of play: no longer a near-miss/takedown target
-			DespawnTimer = DespawnDelay;
-			// Same collision as a smashed car: world + other traffic only, never racers.
-			Body->SetCollisionResponseToAllChannels(ECR_Ignore);
-			Body->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
-			Body->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
-			Body->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
-			Body->SetSimulatePhysics(true);
-			Body->SetMassOverrideInKg(NAME_None, MassKg, true);
-			Body->SetPhysicsLinearVelocity(KinematicVelocity + T.GetRotation().GetUpVector() * 150.f);
-		}
-	}
-	else
-	{
-		JumpCheckTimer -= Dt;
-		if (JumpCheckTimer <= 0.f)
-		{
-			JumpCheckTimer = 0.25f;
-			bWantsRecycle = Track->IsJumpAhead(Distance, 2500.f);
+			const TArray<float> Lanes = Track->GetTrafficLaneOffsets();
+			if (Lanes.Num() > 0)
+			{
+				TargetLane = TargetLane >= 0.f ? FMath::Max(Lanes) : FMath::Min(Lanes);
+			}
 		}
 	}
 }
@@ -783,7 +794,7 @@ void AApexTrafficCar::OnBodyHit(UPrimitiveComponent* HitComp, AActor* OtherActor
 	{
 		return;
 	}
-	const FVector RelVel = V->GetVelocity() - KinematicVelocity;
+	const FVector RelVel = V->GetVelocityBeforeHit() - KinematicVelocity;   // (its velocity now is the bounce off this kinematic body)
 	FVector Dir = GetActorLocation() - V->GetActorLocation();
 	Dir.Z = 0.f;
 	Dir = Dir.GetSafeNormal();
@@ -791,10 +802,10 @@ void AApexTrafficCar::OnBodyHit(UPrimitiveComponent* HitComp, AActor* OtherActor
 	// Mirror the vehicle's takedown gate (racing speed + enough closing speed) so nearly every smash is also
 	// a credited Takedown; slow bumps just bounce off the kinematic body.
 	// (No impulse test: a slow racer against this kinematic body reports impulses of any size. AApexVehicle::ShoveOff has it.)
-	const bool bFastEnough = V->GetSpeedKmh() >= 75.f && ClosingKmh >= SmashClosingKmh;
+	const bool bFastEnough = V->GetVelocityBeforeHit().Size() * ApexConst::CmsToKmh >= 75.f && ClosingKmh >= SmashClosingKmh;
 	if (bFastEnough)
 	{
-		Smash(V, RelVel * 0.8f + Dir * 600.f);
+		Smash(V, RelVel);
 	}
 }
 
@@ -841,29 +852,117 @@ void AApexTrafficCar::Smash(AActor* By, FVector Impulse)
 	Body->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
 	Body->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block); // other traffic: pile-ups
 
+	if (!WreckMat)
+	{
+		WreckMat = NewObject<UPhysicalMaterial>(this);
+		WreckMat->Friction = 0.42f;      // metal on asphalt: scrapes to a stop instead of digging a corner in and vaulting
+		WreckMat->Restitution = 0.04f;
+		WreckMat->bOverrideFrictionCombineMode = true;
+		WreckMat->FrictionCombineMode = EFrictionCombineMode::Min;
+		WreckMat->bOverrideRestitutionCombineMode = true;
+		WreckMat->RestitutionCombineMode = EFrictionCombineMode::Min;
+	}
+	Body->SetPhysMaterialOverride(WreckMat);
 	Body->SetSimulatePhysics(true); // UE-API-CHECK: switching a kinematic root to simulated at runtime keeps attached visuals following
 	Body->SetMassOverrideInKg(NAME_None, MassKg, true);
-	Body->SetLinearDamping(0.1f);
-	Body->SetAngularDamping(0.3f);
-	Body->SetPhysicsLinearVelocity(KinematicVelocity);
+	Body->SetCenterOfMass(FVector(0.f, 0.f, -0.45f * HalfExtent.Z));   // the engine and floor are at the bottom
+	Body->SetLinearDamping(0.05f);
+	Body->SetAngularDamping(0.7f);
+	WreckTime = 0.f;
+	KickCooldown = 0.5f;
 
-	FVector Imp = Impulse;
-	if (Imp.IsNearlyZero() && By)
+	// A tonne and a half of car: it is shoved down the road and spun round, low; now and then a small one hit very hard goes over.
+	FVector Dir = GetActorForwardVector();
+	FVector Hit = Impulse;
+	if (By)
 	{
-		FVector Dir = GetActorLocation() - By->GetActorLocation();
-		Dir.Z = 0.f;
-		Imp = (By->GetVelocity() - KinematicVelocity) * 0.8f + Dir.GetSafeNormal() * 800.f;
+		Dir = (GetActorLocation() - By->GetActorLocation()).GetSafeNormal2D();
+		if (Hit.IsNearlyZero())
+		{
+			const AApexVehicle* Racer = Cast<AApexVehicle>(By);
+			Hit = (Racer ? Racer->GetVelocityBeforeHit() : By->GetVelocity()) - KinematicVelocity;
+		}
 	}
-	const float MassScale = FMath::Clamp(1300.f / MassKg, 0.35f, 1.2f);
-	Imp *= MassScale;
-	Imp.Z = FMath::Max(Imp.Z, 0.f) + FMath::FRandRange(500.f, 900.f) * MassScale;
-	Imp = Imp.GetClampedToMaxSize(4500.f);
-	Body->AddImpulse(Imp, NAME_None, true);
-
-	const FVector Spin(FMath::FRandRange(-500.f, 500.f), FMath::FRandRange(-180.f, 180.f), FMath::FRandRange(-700.f, 700.f));
-	Body->AddAngularImpulseInDegrees(Spin * MassScale, NAME_None, true);
+	Hit.Z = 0.f;
+	const float MassScale = FMath::Clamp(1300.f / MassKg, 0.3f, 1.f);
+	const float Force = (float)Hit.Size();                                       // cm/s of closing speed
+	const FVector Fwd = GetActorForwardVector(), Right = GetActorRightVector(), Up = GetActorUpVector();
+	const float Across = (float)FVector::DotProduct(Dir, Right);
+	// It leaves faster than the racer comes on (or the racer would drive through it) and to one side: away from the side it was
+	// struck on, or, hit square, to whichever side has more road.
+	const float Shoved = FMath::Max(MassScale, 0.8f);
+	const float OutSign = FMath::Abs(Across) > 0.12f ? FMath::Sign(Across) : (Lateral > 0.f ? -1.f : 1.f);
+	FVector V = KinematicVelocity + Hit * (0.98f * FMath::Max(MassScale, 0.9f)) + Dir * (650.f * Shoved);
+	V += Right * (OutSign * FMath::Clamp(520.f + 0.07f * Force, 520.f, 950.f) * Shoved);
+	const bool bOver = Variant != EApexTrafficVariant::Truck && Force > 3000.f && FMath::FRand() < 0.3f;
+	V.Z = KinematicVelocity.Z + (bOver ? 330.f : FMath::FRandRange(70.f, 150.f)) * FMath::Max(MassScale, 0.5f);
+	Body->SetPhysicsLinearVelocity(V.GetClampedToMaxSize(9500.f));
+	// Hit off centre, the tail steps round; it leans the way it is pushed.
+	const float YawSign = FMath::Abs(Across) > 0.06f ? -FMath::Sign(Across) : (FMath::RandBool() ? 1.f : -1.f);
+	const float Yaw = YawSign * FMath::Clamp(70.f + 0.05f * Force, 90.f, 300.f) * FMath::FRandRange(0.75f, 1.2f);
+	const float Roll = (Across >= 0.f ? 1.f : -1.f) * (bOver ? FMath::FRandRange(190.f, 260.f) : FMath::FRandRange(20.f, 60.f));
+	Body->SetPhysicsAngularVelocityInDegrees((Up * Yaw - Fwd * Roll + Right * FMath::FRandRange(-18.f, 30.f)) * FMath::Max(MassScale, 0.45f));
 
 	SetLightsOn(false);
 	SetImportedWrecked(true);
 	ApexSfx::Play(this, EApexSfx::Crash, GetActorLocation(), 0.9f);
+}
+
+void AApexTrafficCar::TickWreck(float Dt)
+{
+	if (!Body || !Body->IsSimulatingPhysics())
+	{
+		return;
+	}
+	WreckTime += Dt;
+	KickCooldown -= Dt;
+	FVector V = Body->GetPhysicsLinearVelocity();
+	// Heavy: never more than a metre or so off the road, and down again at once.
+	Body->AddForce(FVector(0.f, 0.f, -650.f), NAME_None, true);
+	if (V.Z > 380.f)
+	{
+		V.Z = 380.f;
+		Body->SetPhysicsLinearVelocity(V);
+	}
+	// Tumbling slows down, spinning round goes on: a wreck ends up sliding, not cartwheeling.
+	const FVector W = Body->GetPhysicsAngularVelocityInDegrees();
+	const FVector Flat = W - FVector::UpVector * W.Z;
+	const float Tumble = (float)Flat.Size();
+	if (Tumble > 230.f)
+	{
+		Body->SetPhysicsAngularVelocityInDegrees(FVector::UpVector * W.Z + Flat * (230.f / Tumble));
+	}
+
+	// Wreckage never stops a racer, but a racer that ploughs into it does knock it aside.
+	if (KickCooldown > 0.f)
+	{
+		return;
+	}
+	const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this);
+	if (!GM)
+	{
+		return;
+	}
+	const FTransform T = GetActorTransform();
+	for (const AApexVehicle* Car : GM->GetVehicles())
+	{
+		if (!Car || Car->IsGhosted() || FVector::DistSquared(Car->GetActorLocation(), T.GetLocation()) > FMath::Square(620.f))
+		{
+			continue;
+		}
+		const FVector L = T.InverseTransformPositionNoScale(Car->GetActorLocation());
+		const FVector Rel = Car->GetVelocity() - V;
+		if (FMath::Abs(L.X) < HalfExtent.X + 150.f && FMath::Abs(L.Y) < HalfExtent.Y + 130.f && FMath::Abs(L.Z) < HalfExtent.Z + 90.f && Rel.SizeSquared2D() > FMath::Square(500.f))
+		{
+			const FVector Away = (T.GetLocation() - Car->GetActorLocation()).GetSafeNormal2D();
+			const float MassScale = FMath::Clamp(1300.f / MassKg, 0.3f, 1.f);
+			V += (Rel * 0.5f + Away * 500.f) * MassScale;
+			V.Z = FMath::Clamp((float)V.Z + 60.f, -300.f, 160.f);
+			Body->SetPhysicsLinearVelocity(V.GetClampedToMaxSize(9500.f));
+			Body->SetPhysicsAngularVelocityInDegrees(W * 0.5f + FVector::UpVector * (FVector::CrossProduct(Rel.GetSafeNormal2D(), Away).Z >= 0.f ? 170.f : -170.f) * MassScale);
+			ApexSfx::Play(this, EApexSfx::Crash, T.GetLocation(), 0.5f);
+			KickCooldown = 0.6f;
+			break;
+		}
+	}
 }

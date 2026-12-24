@@ -10,16 +10,18 @@
 //     vignette on nitro, bloom burst on Shockwave, desaturate punch on wreck, plus the optional
 //     M_Apex_SpeedPP blendable (SpeedAmount / NitroAmount);
 //   - lights: headlight spot(s), tail light + brake glow bars, accent underglow pulsing with nitro;
-//   - particles via UApexParticlePool: nitro flame cones + embers, tyre smoke (cards lit from baked light sides, M_Apex_SmokeCard), sparks (hits, scrapes,
-//     hard landings), shockwave rings, debris, landing dust, a few speed motes; and skid marks;
-//   - exhaust nitro at every car.json exhaust tip (placeholder cars: two rear points): a layered flame per tip
-//     (blue-white core cone inside a violet-blue plume, flickering), shock diamonds in the Perfect / Shockwave
-//     tiers, lift-off pops with sparks, a tip light (player) and an optional heat-shimmer quad;
+//   - particles via UApexParticlePool: tyre smoke (cards lit from baked light sides, M_Apex_SmokeCard), hair-thin sparks and contact
+//     flashes (M_Apex_Spark), torn panels, glass grains, landing dust, a few speed motes; skid marks and roof gouges;
+//   - nitro at every car.json exhaust tip: a ray-marched jet (M_Apex_NitroJet) with a white core and shock diamonds that grows
+//     through the tiers, its light on the road, lift-off pops with sparks, a tip light (player), a heat-shimmer quad;
+//   - shockwave: a front that bends the picture and lifts spray or dust off the road (SM_FX_ShockWall), gone in 0.36 s;
+//   - wrecks: the body is swapped for its crushed twin (SM_Wreck_<Car>, scraped by M_Apex_CarDamage), the bumper and a front wheel
+//     come off and roll away, engine smoke, sparks and gouges wherever a corner of the roof drags;
+//   - respawn: a band of light sweeps over the car itself (M_Apex_CarSweep);
 //   - brake disc heat (imported cars): glows the discs orange after hard braking, then cools;
 //   - speed sensation (round 4): tiered nitro FOV kick (Normal / Perfect / Shockwave), low-frequency road-seam
 //     thumps at top speed (springy, so motion blur does not smear the car), a few pale motes passing at the frame
-//     edge, a SM_VFX_NitroCone jet sheath per exhaust in the tier colour (fallback only), SM_VFX_ShockwaveRing bursts on nitro ignition / Perfect / Shockwave / big landings, taillight light
-//     trails at speed (additive M_Apex_SpeedFXAdd tubes; AI cars at night), and continuous wall-scrape sparks;
+//     edge, a SM_VFX_NitroCone jet sheath per exhaust in the tier colour (fallback only), taillight light trails at speed (additive M_Apex_SpeedFXAdd tubes; AI cars at night), and continuous wall-scrape sparks;
 //   - one-shot sounds via ApexSfx for every score event, nitro ignition, landings, crashes.
 // AI cars get lights and (cheaper, distance-culled) particles only.
 #pragma once
@@ -184,11 +186,26 @@ private:
 	void UpdateCamera(float Dt);
 	void UpdatePostProcess(float Dt);
 	void UpdateSheaths(float Dt);
-	void UpdateRings(float Dt);
+	void UpdateShock(float Dt);
 	void UpdateTrails(float Dt);
 	void UpdateScrape(float Dt);
-	/** SM_VFX_ShockwaveRing burst on the car: bVertical = a disc behind the car facing back, else flat on the ground. */
-	void SpawnMeshRing(bool bVertical, float RadiusFrom, float RadiusTo, float Life, const FLinearColor& Tint, float Strength);
+	/** Shock front running out over the road from the car. Strength 1 = Shockwave. Spray: how much dust or water it lifts. */
+	void FireShock(float RadiusTo, float Life, float Strength, float Spray);
+	/** One spark. Heat 1 = white, 0 = dull red. */
+	void EmitSpark(const FVector& Loc, const FVector& Vel, float Life, float Heat, float Size = 0.45f, float Gain = 1.f);
+	/** Hot flash where metal strikes, Size cm across. */
+	void EmitFlash(const FVector& Loc, float Size, float Gain = 1.f);
+	/** Height and slope of the road under P, for things that bounce. False when there is none near. */
+	bool RoadPlane(const FVector& P, float& OutZ, FVector2f& OutSlope) const;
+	// wrecks and respawns
+	void FindBodyParts();
+	void ShowWreck(bool bOn);
+	void ThrowPart(int32 Slot, UStaticMesh* Mesh, const FTransform& From, const FVector& Vel, const FVector& SpinDeg, float Radius, bool bWheel);
+	void UpdateThrown(float Dt);
+	void UpdateWreckTrail(float Dt);
+	void SetOverlay(UMaterialInterface* Material, bool bWheels);
+	void StartSweep();
+	void UpdateSweep(float Dt);
 
 	void OnLanded(float AirTime);
 	void OnNitroTierChanged(EApexNitroTier OldTier, EApexNitroTier NewTier);
@@ -201,9 +218,9 @@ private:
 	void SpawnPuff(const FVector& Loc, const FVector& Vel, float Life, float Size0, float Size1, const FLinearColor& Color, float Rise, float Drag, float FadeIn = 0.1f);
 	void SetupSmokeLight(UMaterialInstanceDynamic* MID);
 	void UpdateSmokeView();
+	void UpdateSparkView();
 	void TickWarmUp();
 	void SpawnDebris(int32 Count, const FVector& Origin, float Speed);
-	void SpawnRing(UApexParticlePool* Pool, int32 Segments, float Speed, float Thickness, float HeightOffset, float Life);
 	void PlaySfx(EApexSfx Type, float Volume);
 
 	/** Unlit, shadowless, collision-free mesh part on Parent (default: the actor root). */
@@ -223,7 +240,8 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> FlamePool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SmokePool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SparkPool;
-	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> DebrisPool;
+	UPROPERTY(Transient) TArray<TObjectPtr<UApexParticlePool>> PanelPools;       // one per torn panel mesh
+	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> GlassPool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> StreakPool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> SkidPool;
 	UPROPERTY(Transient) TObjectPtr<UApexParticlePool> TrailPool;
@@ -233,8 +251,21 @@ private:
 	UPROPERTY(Transient) TArray<int32> SheathExhaust;                            // exhaust index of each sheath
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SheathOuterMID;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SheathCoreMID;
-	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> RingMeshes;    // pooled SM_VFX_ShockwaveRing
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RingMIDs;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> ShockWall;             // SM_FX_ShockWall
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> ShockMID;
+
+	// ---- wreck and respawn ----
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> BodyPart;              // the vehicle's body mesh component
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> WheelParts;    // the vehicle's wheel meshes, wheel order
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> IntactMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> WreckMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> BumperMesh;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> IntactMaterials;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DamageMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PieceDamageMID;    // for the parts that came off
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> SweepMID;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PanelMID;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> ThrownParts;   // 0 bumper, 1 wheel
 
 	// ---- lights / meshes ----
 	UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> Headlights;
@@ -246,10 +277,13 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> ShockDiamonds; // DiamondsPerExhaust per exhaust
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlasmaHalos;   // plasma: nozzle glow disc per exhaust (reads end-on)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PlasmaHaloMID;
-	/** Nitro jet per exhaust (M_Apex_NitroJet): an axis-aligned card turned to the camera + a flare on the pipe mouth. */
+	/** Nitro jet per exhaust: the box its volume lives in (M_Apex_NitroJet) + a glow card on the pipe mouth (M_Apex_FXGlow). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> JetCards;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> JetFlares;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> JetRoad;               // player, night: the jets' light on the asphalt
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> JetRoadMID;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> JetMIDs;
+	TArray<FVector2f, TInlineAllocator<4>> JetShape;   // length and pipe radius last given to each jet's material
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> JetFlareMID;
 	UPROPERTY(Transient) TArray<int32> JetExhaust;
 	UPROPERTY(Transient) FApexCarGroundDecal GroundDecal;
@@ -309,7 +343,8 @@ private:
 	bool bJetsVisible = false;
 	EApexNitroTier LastJetTier = EApexNitroTier::Off;
 	float JetIgnite = 0.f;        // 0 -> 1 as the jet lights, back to 0 as it dies
-	float JetTierBlend = 1.f;     // eased TierBoost
+	float JetReach = 205.f;       // eased length of the tier's jet, cm (5 cm pipe)
+	float JetGirth = 1.f;         // eased width of the tier's jet
 	float JetKick = 0.f;          // 1 when the jet lights or changes tier, fades
 	float LastJetIgnite = -1.f;
 	FVector GroundUnderCar = FVector::ZeroVector;
@@ -327,7 +362,7 @@ private:
 	float LastUnderglowIntensity = -1.f;
 	bool bUnderglowTinted = false;
 	float LastHeadlightIntensity = -1.f;
-	float HeadDip = 1.f, HeadDipTarget = 1.f, NextDipCheck = 0.f;   // beams dipped behind another car
+	float HeadDip = 1.f, HeadDipTarget = 1.f, NextDipCheck = 0.f, BeamReach = 3400.f, BeamReachTarget = 3400.f, BeamFlicker = 1.f;   // beams dipped behind another car
 	float LastSpeedPP = -1.f;
 	float LastNitroPP = -1.f;
 	float SparkBudget = 40.f;
@@ -357,6 +392,7 @@ private:
 	// emitters
 	float SmokeAccum[4] = { 0.f, 0.f, 0.f, 0.f };
 	float FlameAccum = 0.f;
+	float SprayAccum = 0.f;
 	float StreakAccum = 0.f;
 	bool bSkidActive[4] = { false, false, false, false };
 	FVector SkidLast[4] = { FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector, FVector::ZeroVector };
@@ -374,19 +410,26 @@ private:
 	float PipeHeat = 0.f;
 
 	// speed sensation
-	struct FRingFX
+	float ShockAge = 0.f, ShockLife = 0.f, ShockRadius = 0.f, ShockStrength = 0.f;    // ShockLife 0 = none
+	FQuat ShockRot = FQuat::Identity;
+	struct FThrown
 	{
-		float Age = 0.f;
-		float Life = 0.f;
-		float R0 = 0.f;
-		float R1 = 0.f;
-		float Strength = 0.f;
-		float LastFade = -1.f;
-		bool bVertical = false;
-		bool bActive = false;
+		FVector Pos = FVector::ZeroVector, Vel = FVector::ZeroVector, Spin = FVector::ZeroVector;    // Spin: rad/s about world axes
+		FQuat Rot = FQuat::Identity;
+		float Radius = 30.f, Age = -1.f, Ground = -1.0e9f, NextTrace = 0.f;                          // Age < 0 = not in use
+		bool bWheel = false, bSparked = false;
 	};
-	TArray<FRingFX> Rings;
-	int32 NextRing = 0;
+	FThrown Thrown[2];
+	TWeakObjectPtr<USceneComponent> LostWheelNode;
+	bool bWreckShown = false;
+	bool bDamageOn = false;
+	float SweepAge = -1.f;            // < 0 = no sweep
+	float GhostRim = 0.f;
+	float WreckSmoke = 0.f;           // s of engine smoke left
+	float WreckSmokeAccum = 0.f, DragAccum = 0.f, DragFlash = 0.f;
+	bool bGouge[8] = {};
+	FVector GougeLast[8];
+	float RoadDragTime = 0.f;         // s since a corner of the body last touched the road, counted down
 	bool bSheathsVisible = false;
 	EApexNitroTier LastSheathTier = EApexNitroTier::Off;
 	bool bSmokeLit = false;
@@ -408,6 +451,7 @@ private:
 	FVector SmokeKeyDir = FVector::UpVector;     // towards the light the smoke is lit by
 	int32 SmokeVariant = 0;
 	bool bSmokeCards = false;
+	bool bSparkCards = false;
 
 	bool bWarmUp = false;
 	int32 PPWarmFrames = 0;

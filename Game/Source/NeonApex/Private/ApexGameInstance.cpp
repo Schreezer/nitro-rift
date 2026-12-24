@@ -2,7 +2,20 @@
 #include "ApexSaveGame.h"
 #include "ApexAssetRegistry.h"
 #include "ApexCatalog.h"
+#include "ApexHUD.h"
 #include "ApexMenuWidgets.h"
+#include "ApexRaceGameMode.h"
+#include "ApexRaceGameState.h"
+#include "ApexVehicle.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/FileHelper.h"
+#include "UnrealClient.h"
+#include "Widgets/SViewport.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
@@ -24,6 +37,235 @@ void UApexGameInstance::Init()
 {
 	Super::Init();
 	LoadOrCreate();
+
+	FString ScriptFile;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ApexKeys="), ScriptFile) && FFileHelper::LoadFileToStringArray(KeyScript, *ScriptFile))
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexKeys: %d lines from %s"), KeyScript.Num(), *ScriptFile);
+		KeyScriptSince = FPlatformTime::Seconds();
+		KeyScriptHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UApexGameInstance::TickKeyScript));
+	}
+}
+
+void UApexGameInstance::Shutdown()
+{
+	FTSTicker::GetCoreTicker().RemoveTicker(KeyScriptHandle);
+	Super::Shutdown();
+}
+
+// -ApexKeys=<file>, one command per line, run in order ('#' starts a comment):
+//   key <Key> [s]       press and let go after s seconds (0.08), e.g. "key Enter", "key Gamepad_FaceButton_Bottom"
+//   click <x> <y>       left click at a fraction of the window (0..1); move <x> <y> only points there. The system's own
+//                       cursor is not touched.
+//   wait <state> [s]    until title, main, garage, track, settings, prerace, countdown, racing, paused, finished or results,
+//                       s seconds at most (90); logs how long it took
+//   burst <name> <n>    n frames in a row, one shot each
+//   until <m>           until the player has driven that far since the start line (all laps)
+//   photo <name> <x> <y> <z> <look x> <look y> <look z> <fov>    a picture of the race without HUD: time nearly stops and a
+//                       camera takes the place given in metres ahead, right and up from the player's car
+//   sleep <s> | shot <name> | cmd <console command> | save (logs the save) | quit
+namespace
+{
+	FString DescribeState(const UApexGameInstance* GI)
+	{
+		if (const AApexRaceGameMode* GM = AApexRaceGameMode::Get(GI))
+		{
+			const APlayerController* PC = GI->GetFirstLocalPlayerController();
+			const AApexHUD* HUD = PC ? PC->GetHUD<AApexHUD>() : nullptr;
+			if (HUD && HUD->IsResultsOpen()) { return TEXT("results"); }
+			if (HUD && HUD->IsPauseMenuOpen()) { return TEXT("paused"); }
+			switch (GM->GetPhase())
+			{
+			case EApexRacePhase::PreRace:   return TEXT("prerace");
+			case EApexRacePhase::Countdown: return TEXT("countdown");
+			case EApexRacePhase::Racing:    return TEXT("racing");
+			default:                        return TEXT("finished");
+			}
+		}
+		return ApexMenu::ScreenName(ApexMenu::ActiveScreen());
+	}
+
+	void InjectMouse(const FVector2D& At01, bool bClick)
+	{
+		if (!FSlateApplication::IsInitialized() || !GEngine || !GEngine->GameViewport || !GEngine->GameViewport->GetGameViewportWidget())
+		{
+			return;
+		}
+		const FGeometry& G = GEngine->GameViewport->GetGameViewportWidget()->GetCachedGeometry();
+		const FVector2D At = G.LocalToAbsolute(FVector2D(G.GetLocalSize()) * At01);
+		FSlateApplication& App = FSlateApplication::Get();
+		const TSet<FKey> None;
+		const TSet<FKey> Left = { EKeys::LeftMouseButton };
+		const FPointerEvent Move(0, At, At - FVector2D(1.0, 0.0), None, EKeys::Invalid, 0.f, App.GetModifierKeys());
+		ApexMenu::PointerRests(false);   // the real pointer stays where it is: let this one count
+		App.ProcessMouseMoveEvent(Move);
+		if (bClick)
+		{
+			App.ProcessMouseButtonDownEvent(nullptr, FPointerEvent(0, At, At, Left, EKeys::LeftMouseButton, 0.f, App.GetModifierKeys()));
+			App.ProcessMouseButtonUpEvent(FPointerEvent(0, At, At, None, EKeys::LeftMouseButton, 0.f, App.GetModifierKeys()));
+		}
+	}
+}
+
+bool UApexGameInstance::TickPhoto(const TArray<FString>& Arg)
+{
+	APlayerController* PC = GetFirstLocalPlayerController();
+	const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this);
+	AApexVehicle* Car = GM ? GM->GetPlayerVehicle() : nullptr;
+	if (!PC || !Car || Arg.Num() < 9)
+	{
+		return true;
+	}
+	if (KeyScriptBurst == 0)
+	{
+		auto At = [&Arg](int32 i) { return FVector(FCString::Atof(*Arg[i]), FCString::Atof(*Arg[i + 1]), FCString::Atof(*Arg[i + 2])) * 100.0; };
+		const FTransform Frame(FRotator(0.f, Car->GetActorRotation().Yaw, 0.f), Car->GetActorLocation());
+		const FVector Eye = Frame.TransformPosition(At(2));
+		ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(Eye, (Frame.TransformPosition(At(5)) - Eye).Rotation());
+		if (!Cam)
+		{
+			return true;
+		}
+		Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
+		Cam->GetCameraComponent()->SetFieldOfView(FCString::Atof(*Arg[8]));
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.01f);
+		PhotoFrom = PC->GetViewTarget();
+		PhotoCamera = Cam;
+		PC->SetViewTarget(Cam);
+	}
+	if (PC->MyHUD)
+	{
+		PC->MyHUD->bShowHUD = false;
+	}
+	// A second for the textures and the temporal image, then the shot, then back.
+	++KeyScriptBurst;
+	if (KeyScriptBurst == 70)
+	{
+		FScreenshotRequest::RequestScreenshot(Arg[1] + TEXT(".png"), /*bShowUI=*/false, /*bAddFilenameSuffix=*/false);
+	}
+	if (KeyScriptBurst < 74)
+	{
+		return false;
+	}
+	KeyScriptBurst = 0;
+	if (PC->MyHUD)
+	{
+		PC->MyHUD->bShowHUD = true;
+	}
+	PC->SetViewTarget(PhotoFrom.IsValid() ? PhotoFrom.Get() : Car);
+	if (PhotoCamera.IsValid())
+	{
+		PhotoCamera->Destroy();
+	}
+	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+	return true;
+}
+
+bool UApexGameInstance::TickKeyScript(float DeltaTime)
+{
+	const double Now = FPlatformTime::Seconds();
+	for (int32 i = KeyScriptHeld.Num() - 1; i >= 0; --i)
+	{
+		if (Now >= KeyScriptHeld[i].Value)
+		{
+			ApexMenu::InjectKey(FKey(KeyScriptHeld[i].Key), false);
+			KeyScriptHeld.RemoveAt(i);
+		}
+	}
+	if (Now < KeyScriptNext || !GetWorld() || !GetWorld()->HasBegunPlay())
+	{
+		return true;
+	}
+	if (!KeyScript.IsValidIndex(KeyScriptLine))
+	{
+		return KeyScriptHeld.Num() > 0;
+	}
+	TArray<FString> Arg;
+	const FString Line = KeyScript[KeyScriptLine].TrimStartAndEnd();
+	Line.ParseIntoArrayWS(Arg);
+	auto Next = [this, Now]() { ++KeyScriptLine; KeyScriptSince = Now; };
+	if (Arg.Num() == 0 || Arg[0].StartsWith(TEXT("#")))
+	{
+		Next();
+		return true;
+	}
+	const FString State = DescribeState(this);
+	auto Number = [&Arg](int32 i, float Default) { return Arg.IsValidIndex(i) ? FCString::Atof(*Arg[i]) : Default; };
+	if (Arg[0] == TEXT("wait"))
+	{
+		const bool bThere = Arg.IsValidIndex(1) && Arg[1] == State;
+		if (bThere || Now - KeyScriptSince > Number(2, 90.f))
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexKeys: %s '%s' after %.2f s"), bThere ? TEXT("reached") : TEXT("NEVER reached"), Arg.IsValidIndex(1) ? *Arg[1] : TEXT("?"), Now - KeyScriptSince);
+			Next();
+		}
+		return true;
+	}
+	if (Arg[0] == TEXT("burst") && Arg.IsValidIndex(1))
+	{
+		FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%02d.png"), *Arg[1], KeyScriptBurst), /*bShowUI=*/true, /*bAddFilenameSuffix=*/false);
+		if (++KeyScriptBurst >= int32(Number(2, 8.f)))
+		{
+			KeyScriptBurst = 0;
+			Next();
+		}
+		return true;
+	}
+	if (Arg[0] == TEXT("until"))
+	{
+		const AApexRaceGameState* GS = GetWorld()->GetGameState<AApexRaceGameState>();
+		const FApexRacerStanding* Me = GS ? GS->GetPlayerStanding() : nullptr;
+		if ((Me && Me->TotalProgress >= Number(1, 0.f) * 100.f) || Now - KeyScriptSince > 240.0)
+		{
+			Next();
+		}
+		return true;
+	}
+	if (Arg[0] == TEXT("photo"))
+	{
+		if (TickPhoto(Arg))
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexKeys: [%s] %s"), *State, *Line);
+			Next();
+		}
+		return true;
+	}
+	UE_LOG(LogApex, Display, TEXT("ApexKeys: [%s] %s"), *State, *Line);
+	Next();
+	if (Arg[0] == TEXT("key") && Arg.IsValidIndex(1))
+	{
+		const FKey Key(*Arg[1]);
+		ApexMenu::InjectKey(Key, true);
+		KeyScriptHeld.Add({ Key.GetFName(), Now + Number(2, 0.08f) });
+		KeyScriptNext = Now + 0.12;
+	}
+	else if (Arg[0] == TEXT("click") || Arg[0] == TEXT("move"))
+	{
+		InjectMouse(FVector2D(Number(1, 0.5f), Number(2, 0.5f)), Arg[0] == TEXT("click"));
+		KeyScriptNext = Now + 0.12;
+	}
+	else if (Arg[0] == TEXT("sleep"))
+	{
+		KeyScriptNext = Now + Number(1, 1.f);
+	}
+	else if (Arg[0] == TEXT("shot") && Arg.IsValidIndex(1))
+	{
+		FScreenshotRequest::RequestScreenshot(Arg[1] + TEXT(".png"), /*bShowUI=*/true, /*bAddFilenameSuffix=*/false);
+		KeyScriptNext = Now + 0.25;
+	}
+	else if (Arg[0] == TEXT("cmd"))
+	{
+		GEngine->Exec(GetWorld(), *Line.RightChop(4));
+	}
+	else if (Arg[0] == TEXT("save"))
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexKeys: %s"), *DescribeSave());
+	}
+	else if (Arg[0] == TEXT("quit"))
+	{
+		FPlatformMisc::RequestExit(false);
+	}
+	return true;
 }
 
 UApexGameInstance* UApexGameInstance::Get(const UObject* WorldContext)
@@ -289,9 +531,19 @@ void UApexGameInstance::StartRace()
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/Race")));
 }
 
+void UApexGameInstance::PrepareNextRace()
+{
+	const TArray<FApexTrackInfo>& Tracks = ApexCatalog::GetTracks();
+	const FName Now = GetSelectedTrack();
+	const int32 Index = Tracks.IndexOfByPredicate([Now](const FApexTrackInfo& T) { return T.Id == Now; });
+	SelectTrack(Tracks[(Index + 1) % Tracks.Num()].Id);
+	bNextRace = true;
+}
+
 void UApexGameInstance::ReturnToMenu()
 {
 	bReturningFromRace = true;
+	++TimesBack;
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/MainMenu")));
 }
 
@@ -299,7 +551,9 @@ EApexMenuScreen UApexGameInstance::ConsumeMenuEntryScreen()
 {
 	const bool bFromRace = bReturningFromRace;
 	bReturningFromRace = false;
-	return bFromRace ? EApexMenuScreen::Garage : EApexMenuScreen::Title;
+	const bool bToTracks = bNextRace;
+	bNextRace = false;
+	return bFromRace ? (bToTracks ? EApexMenuScreen::TrackSelect : EApexMenuScreen::Garage) : EApexMenuScreen::Title;
 }
 
 int32 UApexGameInstance::GetCredits() const

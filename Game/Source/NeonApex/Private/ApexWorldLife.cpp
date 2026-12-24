@@ -957,19 +957,27 @@ void AApexWorldLife::BuildCrowds()
 		const float BaseYaw = ApexWorldMath::YawForLocalY(-ToTrack);
 		const float SizeX = FMath::Max(100.f, (float)Z.SizeCm.X);
 		const float SizeY = FMath::Max(100.f, (float)Z.SizeCm.Y);
-		const int32 Rows = FMath::Clamp(FMath::RoundToInt(SizeY / 110.f), 1, 12);
-		const int32 Cols = FMath::Max(1, FMath::DivideAndRoundUp(N, Rows));
-		for (int32 i = 0; i < N; ++i)
+		// People stand in groups: a few at the rail, others behind them looking over a shoulder, and open ground between the groups.
+		float X = -0.5f * SizeX + Rng.FRandRange(0.f, 250.f);
+		int32 ToPlace = N;
+		const float Gap = FMath::Max(60.f, (SizeX - N * 42.f) / FMath::Max(1.f, N / 3.2f));
+		while (ToPlace > 0)
 		{
-			const int32 Row = i / Cols;
-			const int32 Col = i % Cols;
-			const float LX = ((Col + 0.5f) / Cols - 0.5f) * SizeX + Rng.FRandRange(-18.f, 18.f);
-			const float LY = ((Row + 0.5f) / Rows - 0.5f) * SizeY + Rng.FRandRange(-15.f, 15.f);
-			const FVector P = C + AxisX * LX + AxisY * LY;
-			const float S = Rng.FRandRange(0.92f, 1.08f);
-			const FTransform X(FRotator(0.f, BaseYaw + Rng.FRandRange(-12.f, 12.f), 0.f), P, FVector(S));
-			AddInstance(Batch, X, FLinearColor::White, 1.f, float(Rng.RandRange(0, 15)), Rng.FRandRange(0.f, 2.f * UE_PI));
-			++NumCrowd;
+			const int32 People = FMath::Min(ToPlace, Rng.RandRange(1, 6));
+			for (int32 g = 0; g < People; ++g)
+			{
+				const bool bBehind = g > 0 && Rng.FRand() < 0.4f;
+				X += bBehind ? Rng.FRandRange(8.f, 26.f) : Rng.FRandRange(44.f, 72.f);
+				const float LX = FMath::Fmod(X + 0.5f * SizeX, SizeX) - 0.5f * SizeX;
+				const float LY = FMath::Clamp((bBehind ? 75.f : 0.f) + FMath::Abs(Rng.FRandRange(-1.f, 1.f) * Rng.FRandRange(0.f, 1.f)) * SizeY, 0.f, SizeY) - 0.5f * SizeY;
+				const FVector P = C + AxisX * LX + AxisY * LY;
+				const float Tall = Rng.FRandRange(0.92f, 1.07f);
+				const FTransform Xf(FRotator(0.f, BaseYaw + Rng.FRandRange(-22.f, 22.f), 0.f), P, FVector(Tall));
+				AddInstance(Batch, Xf, FLinearColor::White, 1.f, float(Rng.RandRange(0, 15)), Rng.FRandRange(0.f, 2.f * UE_PI));
+				++NumCrowd;
+			}
+			ToPlace -= People;
+			X += Rng.FRandRange(0.3f, 1.7f) * Gap;
 		}
 	}
 }

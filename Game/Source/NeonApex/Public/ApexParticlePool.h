@@ -28,7 +28,9 @@ enum class EApexParticleAlign : uint8
 	Tumble,     // Rotation * spin around SpinAxis
 	Velocity,   // +X follows the velocity direction (sparks, streaks)
 	Fixed,      // Rotation as spawned (rings, skid marks)
-	Camera,     // flat card (Plane mesh) turned to the lens, rolled by SpinDegPerSec * age + RollRad (smoke)
+	Camera,     // flat card (Plane mesh) turned to the lens, rolled by SpinDegPerSec * age + RollRad (smoke, flashes)
+	Streak,     // M_Apex_Spark card (Plane mesh): the path the spark draws on the picture during one exposure, a hair wide.
+	            // Color = heat, kind, gain, opacity. Width and length are held between limits in picture lines (SetLens).
 };
 
 /** Everything needed to spawn one particle. Plain struct: fill the fields you care about. */
@@ -44,7 +46,8 @@ struct FApexParticleSpawn
 	FLinearColor Color = FLinearColor::White; // RGB + A (opacity, if the material reads custom data)
 	float GravityZ = 0.f;                     // cm/s^2 (negative falls, positive rises)
 	float Drag = 0.f;                         // 1/s, velocity *= 1 / (1 + Drag * dt)
-	float GroundZ = -1.0e9f;                  // bounce plane (world Z); default = none
+	float GroundZ = -1.0e9f;                  // bounce plane (world Z) below Location; default = none
+	FVector2f GroundSlope = FVector2f::ZeroVector; // rise of that plane per cm along world X / Y (sparks fly 20 m: roads climb)
 	float Bounce = 0.f;                       // restitution when hitting GroundZ (0 = stick/slide)
 	EApexParticleAlign Align = EApexParticleAlign::Tumble;
 	FQuat Rotation = FQuat::Identity;
@@ -73,7 +76,11 @@ struct FApexParticle
 	float GravityZ = 0.f;
 	float Drag = 0.f;
 	float GroundZ = -1.0e9f;
+	FVector2f GroundSlope = FVector2f::ZeroVector;
+	FVector2D Anchor = FVector2D::ZeroVector;
 	float Bounce = 0.f;
+	float Angle = 0.f;               // tumble so far
+	bool bResting = false;           // debris that has come to lie on the road
 	float SpinRad = 0.f;
 	float RollRad = 0.f;
 	int32 Variant = 0;
@@ -106,6 +113,12 @@ public:
 
 	/** Lens position and up axis for Camera-aligned particles; set it before Tick. */
 	void SetView(const FVector& Eye, const FVector& Up) { ViewEye = Eye; ViewUp = Up; }
+
+	/** Streaks and flashes: how fast the lens itself moves, and how many picture lines 1 cm covers at 1 cm distance. */
+	void SetLens(const FVector& EyeVelocity, float LinesPerRadian) { ViewVel = EyeVelocity; ViewLines = LinesPerRadian; }
+
+	/** Tumbling pieces are modelled panels, not flattened cubes. */
+	void SetModelledDebris() { bModelledDebris = true; }
 
 	/** Kill every particle immediately (instances parked on the next Tick). */
 	void Clear();
@@ -142,4 +155,7 @@ private:
 	int32 CustomFloats = 4;
 	FVector ViewEye = FVector::ZeroVector;
 	FVector ViewUp = FVector::UpVector;
+	FVector ViewVel = FVector::ZeroVector;
+	float ViewLines = 800.f;
+	bool bModelledDebris = false;
 };

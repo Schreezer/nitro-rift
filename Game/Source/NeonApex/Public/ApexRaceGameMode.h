@@ -26,6 +26,7 @@ struct FApexRacerTrackState
 	bool bStarted = false;        // crossed the start line for the first time
 	float MissedTimer = 0.f;      // time spent beyond the skip window (missed-checkpoint resync)
 	int32 FinishOrder = 0;
+	float StepPart = 1.f;         // how much of this step had passed when it reached the gate being counted, 0..1
 };
 
 /** Race-level events for the player that the vehicle itself cannot know about
@@ -230,6 +231,19 @@ private:
 	bool bResultsShown = false;
 	bool bResultSubmitted = false;
 	FApexRaceResult PendingResult;
+
+	// The curtain: black behind the title card until the textures of the first shot are in, CurtainMax at most.
+	bool IsSceneReady() const;
+	void UpdateCurtain(float RealDt);
+	bool bCurtain = false;
+	float CurtainTime = 0.f;
+	int32 ReadyFrames = 0;
+	static constexpr float CurtainMax = 6.f;
+
+	void LogResults() const;
+	/** -ApexRestartTest: restarts the race out of every state (flyby, countdown, paused, wreck, air, finish), then quits to the menu. */
+	void TickRestartTest();
+	float ResultLogAt = -1.f;
 
 	// Warm-up behind the orbit shot: every effect the race can show is drawn once, too small to see, so its shaders and
 	// pipelines are ready before the countdown. The countdown waits for that, WarmUpMaxHold at most.

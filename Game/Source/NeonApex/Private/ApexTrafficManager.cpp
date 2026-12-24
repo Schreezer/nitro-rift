@@ -117,6 +117,43 @@ bool AApexTrafficManager::IsLaneClear(float Distance, float Lane, float GapAhead
 	return true;
 }
 
+float AApexTrafficManager::DistanceToRampZone(const AApexTrack& InTrack, float Distance)
+{
+	const float Lap = InTrack.GetLapLength();
+	if (Lap <= 1000.f)
+	{
+		return 1.e6f;
+	}
+	float Best = 1.e6f;
+	auto Zone = [&](float From, float To)
+	{
+		auto Ahead = [Lap](float D) { const float R = FMath::Fmod(D, Lap); return R < 0.f ? R + Lap : R; };
+		Best = Ahead(Distance - From) < To - From ? 0.f : FMath::Min(Best, Ahead(From - Distance));
+	};
+	constexpr float RunUp = 14000.f;
+	for (const FApexTrackFeature& F : InTrack.GetFeatures())
+	{
+		if (F.Road != 0)
+		{
+			continue;
+		}
+		switch (F.Type)
+		{
+		case EApexTrackFeatureType::BigJump:    Zone(F.Distance - F.Length - RunUp, F.Distance + F.Gap + 33000.f); break;   // flights reach 300 m
+		case EApexTrackFeatureType::BarrelRoll: Zone(F.Distance - F.Length - RunUp, F.Distance + 14000.f); break;
+		case EApexTrackFeatureType::Kicker:     Zone(F.Distance - F.Length - 10000.f, F.Distance + 11000.f); break;
+		default: break;
+		}
+		if (Best <= 0.f) { return 0.f; }
+	}
+	for (const FVector& L : InTrack.GetRampLines())
+	{
+		Zone((float)L.X - RunUp, (float)L.Y + 33000.f);
+		if (Best <= 0.f) { return 0.f; }
+	}
+	return Best;
+}
+
 void AApexTrafficManager::ReleaseCar(AApexTrafficCar* Car)
 {
 	if (Car)
@@ -148,7 +185,7 @@ bool AApexTrafficManager::PlaceCar(AApexTrafficCar* Car, float PlayerDist, bool 
 	}
 	// First fill (and pre-race) uses the whole band; recycled cars come back out of sight.
 	const bool bInitialFill = bPreRace || !Car->HasEverBeenPlaced();
-	for (int32 Attempt = 0; Attempt < 8; ++Attempt)
+	for (int32 Attempt = 0; Attempt < 12; ++Attempt)
 	{
 		const bool bBehind = !bPreRace && NumBehind < DesiredBehind && FMath::FRand() < 0.5f;
 		float Rel;
@@ -167,8 +204,8 @@ bool AApexTrafficManager::PlaceCar(AApexTrafficCar* Car, float PlayerDist, bool 
 		}
 		const float D = Wrap(PlayerDist + Rel);
 
-		// Never start on a run-up to a jump or over a gap.
-		if (Track->IsJumpAhead(Wrap(D - 15000.f), 18000.f))
+		// Never start on or near a ramp's stretch of road: 400 m to go, so the player catches it before it has to pull over.
+		if (DistanceToRampZone(*Track, D) < 40000.f)
 		{
 			continue;
 		}
@@ -302,7 +339,7 @@ void AApexTrafficManager::Tick(float DeltaSeconds)
 				continue; // tumbling; it releases itself after its despawn delay
 			}
 			const float Rel = SignedWrap(Car->GetTrackDistance() - PlayerDist);
-			// A car nearing a jump is recycled only where the player cannot see it pop; close by, it launches off the ramp.
+			// A car nearing a jump is recycled only where the player cannot see it pop; close by, it pulls over and stops.
 			const bool bJumpRecycle = Car->WantsRecycle() && (Rel < -3000.f || Rel > 25000.f);
 			const bool bTooFar = Rel < -RecycleBehind || Rel > RecycleAhead;
 			const bool bOnGrid = bPreRace && Rel > -6000.f && Rel < PreRaceClearDistance * 0.5f;

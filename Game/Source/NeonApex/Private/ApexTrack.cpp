@@ -38,6 +38,12 @@ namespace ApexTrackTuning
 	constexpr int32 SamplesPerChunk = 100;        // road / wall mesh chunk size (keeps collision cooking small)
 	constexpr float WallHeight = 110.f;
 	constexpr float StripTopCm = 9.f, StripLowCm = 13.f;   // barrier neon tubes
+	const TCHAR* const BarrierNightMaterial = TEXT("/Game/NeonApex/Barrier/MI_Barrier_Night.MI_Barrier_Night");
+	const TCHAR* const BarrierDayMaterial = TEXT("/Game/NeonApex/Barrier/MI_Barrier_Day.MI_Barrier_Day");
+	const TCHAR* const TrackPaintMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_TrackPaint.M_Apex_TrackPaint");
+	constexpr float BarrierSheetCm = 400.f;       // height of the T_Barrier_* sheets
+	constexpr float BarrierWearCm = 3200.f;       // length of T_Barrier_Wear
+	constexpr float LampHeightCm = 236.f;         // wall washers on tall walls
 	const TCHAR* const TrackNeonMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_TrackNeon.M_Apex_TrackNeon");
 	constexpr float CatchFenceHeight = 350.f;     // around big-jump landings
 	constexpr float RampFenceHeight = 260.f;      // after kickers / barrel rolls
@@ -385,6 +391,7 @@ void AApexTrack::BuildTrack(FName TrackId)
 		BuildRoadMeshes(r);
 	}
 	BuildTunnels();
+	BuildBarrierLamps();
 	BuildRamps();
 	BuildStartGantry();
 	BuildCornerSigns();
@@ -447,6 +454,8 @@ void AApexTrack::ClearBuilt()
 	TrafficLanes.Reset();
 	ContainerMIDs.Reset();
 	StreetTextures.Reset();
+	LampHoods.Reset();
+	LampLenses.Reset();
 	RoadCars.Reset();
 	NextCarScan = 0.f;
 	SetActorTickEnabled(false);
@@ -500,7 +509,12 @@ void AApexTrack::CreateMaterials()
 	{
 		WallMID = ApexAssets::MakePaint(this, T.WallColor, 0.f, 0.85f);   // glossier, a passing underglow is a cyan slash on it
 	}
+	const TCHAR* const BarrierPath = T.bNight ? BarrierNightMaterial : BarrierDayMaterial;
+	BarrierMat = ApexAssets::HasAuthoredMaterial(BarrierPath) ? ApexAssets::LoadMaterial(BarrierPath) : nullptr;
 	RampMID = ApexAssets::MakePaint(this, T.WallColor * 0.6f + T.GlowAccent * 0.06f, 0.1f, 0.6f);
+	// Ramp edges: a light strip at night, road-works orange by day (pink neon in full sun read as a rendering mistake).
+	RampEdgeMID = T.bNight ? ApexAssets::MakeGlow(this, T.GlowAccent, T.GlowStrength * 0.7f) : ApexAssets::MakePaint(this, FLinearColor(0.62f, 0.17f, 0.02f), 0.f, 0.55f);
+	ReflectorMID = ApexAssets::MakeGlow(this, FLinearColor(1.f, 0.42f, 0.06f), T.bNight ? 1.6f : 0.35f);
 	DarkMetalMID = ApexAssets::MakePaint(this, FLinearColor(0.03f, 0.03f, 0.036f), 0.8f, 0.3f);
 	GlowPrimaryMID = ApexAssets::MakeGlow(this, T.GlowPrimary, T.GlowStrength);
 	GlowSecondaryMID = ApexAssets::MakeGlow(this, T.GlowSecondary, T.GlowStrength * 0.85f);
@@ -525,8 +539,8 @@ void AApexTrack::CreateMaterials()
 		}
 		return MID;
 	};
-	StripTopMID = MakeStrip(T.GlowPrimary, T.GlowStrength * 0.45f, StripTopCm, 1.f, 34.f);
-	StripLowMID = MakeStrip(T.GlowSecondary, T.GlowStrength * 0.6f, StripLowCm, 0.f, 46.f);
+	StripTopMID = MakeStrip(T.GlowPrimary, T.GlowStrength * 0.34f, StripTopCm, 1.f, 34.f);
+	StripLowMID = MakeStrip(T.GlowSecondary, T.GlowStrength * 0.40f, StripLowCm, 0.f, 46.f);
 	// A chevron board has to read, not burn: at the wall-neon strength the arrows clipped to white.
 	ChevronMID = ApexAssets::MakeGlow(this, T.GlowAccent, T.bNight ? 2.4f : 5.f);
 	LaneDashMID = ApexAssets::MakeGlow(this, FLinearColor(0.75f, 0.8f, 0.9f), T.bNight ? 0.7f : 1.5f);
@@ -1380,6 +1394,25 @@ FTransform AApexTrack::GetRoadTransform(int32 Road, float Distance, float Latera
 
 // ------------------------------------------------------------------------------------------------- component helpers
 
+/** One flat panel of cast concrete, drawn from the barrier sheet: feet, tops, facing, and metres along it (cm). */
+static void CastQuad(FApexMeshBuilder& M, const FVector& FootA, const FVector& FootB, const FVector& TopB, const FVector& TopA, const FVector& Facing, float UA, float UB)
+{
+	const FVector N = Facing.GetSafeNormal();
+	const FVector T = (FootB - FootA).GetSafeNormal() * (FVector::DotProduct(FVector::CrossProduct(FVector::UpVector, N), FootB - FootA) > 0.0 ? 1.f : -1.f);
+	const float Sign = FVector::DotProduct(T, FootB - FootA) > 0.0 ? 1.f : -1.f;
+	const FLinearColor VC(0.35f, 0.f, 0.f, 0.12f);
+	const FVector P[4] = { FootA, FootB, TopB, TopA };
+	const float U[4] = { UA, UB, UB, UA };
+	int32 Ix[4];
+	for (int32 q = 0; q < 4; ++q)
+	{
+		const float Z = q < 2 ? 0.f : (float)FVector::Dist(P[q], P[3 - q]);
+		Ix[q] = M.AddVertex(P[q], N, FVector2D(Sign * U[q] / BarrierSheetCm, FMath::Min(Z, 380.f) / BarrierSheetCm), VC, T);
+		M.UV1s.Add(FVector2D(U[q] / BarrierWearCm, 0.f));
+	}
+	M.AddQuad(Ix[0], Ix[1], Ix[2], Ix[3], N);
+}
+
 UProceduralMeshComponent* AApexTrack::NewMeshComponent(const TCHAR* BaseName, bool bCollision, bool bBlockCamera)
 {
 	UProceduralMeshComponent* M = NewObject<UProceduralMeshComponent>(this, MakeUniqueObjectName(this, UProceduralMeshComponent::StaticClass(), FName(BaseName)));
@@ -1537,7 +1570,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			const bool bCapStart = Iv.bCapA && Start == 0;
 			const bool bCapEnd = Iv.bCapB && End == Dists.Num() - 1;
 
-			FApexMeshBuilder Top, Under, Edge, Dash;
+			FApexMeshBuilder Top, Under, Edge, Dash, SlabEnd;
 			const int32 NF = Frames.Num();
 			// Rebase V per chunk by whole ribbon periods: mesh UVs are stored at half precision, so raw
 			// lap metres (several km) round to multi-metre steps and smear the road texture into streaks.
@@ -1621,7 +1654,17 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			{
 				const FVector Lt = F.Location - F.Right * F.HalfWidth;
 				const FVector Rt = F.Location + F.Right * F.HalfWidth;
-				Under.AddFlatQuad(Lt, Rt, Rt - F.Up * RoadThickness, Lt - F.Up * RoadThickness, Facing);
+				if (!BarrierMat)
+				{
+					Under.AddFlatQuad(Lt, Rt, Rt - F.Up * RoadThickness, Lt - F.Up * RoadThickness, Facing);
+					return;
+				}
+				const int32 NC = FMath::Max(1, FMath::RoundToInt(2.f * F.HalfWidth / BarrierSheetCm));
+				for (int32 c = 0; c < NC; ++c)
+				{
+					const FVector A = FMath::Lerp(Lt, Rt, (float)c / NC), B = FMath::Lerp(Lt, Rt, (float)(c + 1) / NC);
+					CastQuad(SlabEnd, A - F.Up * RoadThickness, B - F.Up * RoadThickness, B, A, Facing, c * BarrierSheetCm, (c + 1) * BarrierSheetCm);
+				}
 			};
 			if (bCapStart) { Cap(Frames[0], -Frames[0].Forward); }
 			if (bCapEnd) { Cap(Frames[NF - 1], Frames[NF - 1].Forward); }
@@ -1652,6 +1695,7 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 			Under.Commit(PMC, 0, false, UndersideMID);
 			Edge.Commit(PMC, 1, false, WallGlowMID ? WallGlowMID.Get() : GlowPrimaryMID.Get());
 			Dash.Commit(PMC, 2, false, LaneDashMID);
+			SlabEnd.Commit(PMC, 4, false, BarrierMat);
 			Top.Commit(PMC, 3, true, bMain ? RoadMID : ShortcutRoadMID);
 
 			// Neighbouring frames on the same continuous ribbon (other chunk / across the loop seam), so walls only get
@@ -1678,14 +1722,93 @@ void AApexTrack::BuildRoadMeshes(int32 RoadIndex)
 	}
 }
 
+AApexTrack::FBarrierCast AApexTrack::BarrierCastAt(int32 RoadIndex, int32 Cast, int32 Side) const
+{
+	FBarrierCast C;
+	const FApexTrackRoad& R = Roads[RoadIndex];
+	const int32 NumCasts = FMath::Max(1, R.Samples.Num() / 2);
+	Cast = R.bClosed ? ((Cast % NumCasts) + NumCasts) % NumCasts : FMath::Clamp(Cast, 0, NumCasts - 1);
+	const FApexTrackSample& S = R.Samples[FMath::Min(Cast * 2, R.Samples.Num() - 1)];
+	auto Rnd = [RoadIndex, Side](int32 N, uint32 Salt)
+	{
+		uint32 H = ((uint32)N + 1u) * 2654435761u ^ (Salt * 40503u + (uint32)(Side + 2) * 9176u + (uint32)RoadIndex * 131071u);
+		H ^= H >> 15; H *= 2246822519u; H ^= H >> 13; H *= 3266489917u; H ^= H >> 16;
+		return (float)(H & 0xFFFFFFu) / 16777216.f;
+	};
+	C.Variant = (Cast + (int32)(Rnd(Cast / 2, 1u) * 3.f)) & 3;
+	C.Shade = Rnd(Cast, 2u);
+	if (S.bTunnel)
+	{
+		C.bTopTube = C.bLowTube = true;   // the lining (FApexSetPiecesHarbor) leaves these lines free and is baked with their light
+		return C;
+	}
+	const bool bNight = Layout && Layout->Theme.bNight;
+	const float Outside = S.Curvature > 0.f ? -1.f : 1.f;
+	const bool bCorner = FMath::Abs(S.Curvature) > 1.f / 30000.f;
+	const bool bOuter = bCorner && Outside == (float)Side;
+	C.Rubber = FMath::Lerp(0.10f, 0.45f, Rnd(Cast / 7, 3u)) + (bOuter ? 0.55f * FMath::Clamp(FMath::Abs(S.Curvature) * 12000.f, 0.4f, 1.f) : 0.f);
+
+	bool bRunUp = false, bLanding = false;
+	if (RoadIndex == 0)
+	{
+		for (const FVector2D& Z : JumpZones)
+		{
+			bRunUp |= InWrappedRange(S.Distance, (float)Z.X - 9000.f, (float)Z.X, R.Length);
+			bLanding |= InWrappedRange(S.Distance, (float)Z.Y - 5000.f, (float)Z.Y + 9000.f, R.Length);
+		}
+	}
+	if (bLanding)
+	{
+		C.Rubber = FMath::Max(C.Rubber, 0.8f);
+	}
+	const float H = Side < 0 ? S.WallHeightL : S.WallHeightR;
+	C.bLamp = bNight && H > LampHeightCm + 18.f && Cast % 3 == 1;
+
+	// Light tubes only where they tell the driver something: the outside of a corner, the run-up to a jump, a shortcut.
+	if (bNight)
+	{
+		C.bTopTube = bOuter && (Cast & 3) < 2;
+		C.bLowTube = (bRunUp && (Cast & 1) == 0) || (RoadIndex > 0 && (Cast & 3) == 0);
+	}
+	C.bReflector = !C.bTopTube && Cast % 4 == 2;
+
+	// Paint: arrows round the outside of the bends, stripes on the run-up, a name in short runs on the rest.
+	if (bOuter)
+	{
+		C.Name = Cast % 3 == 0 ? 11 : 0;
+	}
+	else if (bRunUp)
+	{
+		C.Name = Cast % 4 == 0 ? 12 : 0;
+	}
+	else
+	{
+		const int32 Block = Cast / 14, In = Cast % 14;
+		const bool bUsed = Rnd(Block, 5u) < 0.62f;
+		if (bUsed && (In == 4 || In == 6 || (In == 8 && Rnd(Block, 6u) < 0.5f)))
+		{
+			C.Name = 1 + (int32)(Rnd(Block, 7u) * 9.99f);
+		}
+		else if (In == 12 && Rnd(Block, 8u) < 0.3f)
+		{
+			C.Name = 13 + (int32)(Rnd(Block, 9u) * 2.99f);
+		}
+	}
+	return C;
+}
+
 void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& Frames, int32 ChunkId, int32 PrevSample, int32 NextSample)
 {
 	const FApexTrackRoad& R = Roads[RoadIndex];
-	FApexMeshBuilder Body, TopStrip, Stripe;
+	// Body is the smooth wall cars slide along (and the picture too when the barrier art is missing). Shell is what is seen
+	// otherwise: a foot, a face that leans back, a ledge under tall walls and a coping, never in front of Body.
+	FApexMeshBuilder Body, Shell, TopStrip, Stripe, Reflect;
 	const int32 NF = Frames.Num();
+	const float CastCm = BarrierCastCm(RoadIndex);
 
 	for (int32 Side = -1; Side <= 1; Side += 2)
 	{
+		auto HeightAt = [&](int32 i) { const FApexTrackSample& S = R.Samples[Frames[i].SampleIndex]; return Side < 0 ? S.WallHeightL : S.WallHeightR; };
 		int32 k = 0;
 		while (k < NF)
 		{
@@ -1707,13 +1830,10 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 			if (End > k)
 			{
 				const int32 Base = Body.Vertices.Num();
-				const int32 TBase = TopStrip.Vertices.Num();
-				const int32 SBase = Stripe.Vertices.Num();
 				for (int32 i = k; i <= End; ++i)
 				{
 					const FApexTrackFrame& F = Frames[i];
-					const FApexTrackSample& S = R.Samples[F.SampleIndex];
-					const float H = Side < 0 ? S.WallHeightL : S.WallHeightR;
+					const float H = HeightAt(i);
 					const FVector Out = F.Right * (float)Side;            // away from the road
 					const FVector E = F.Location + Out * F.HalfWidth;
 					const FVector O = E + Out * WallThickness;
@@ -1725,19 +1845,6 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 					Body.AddVertex(O + F.Up * H, F.Up, FVector2D(WallThickness / 100.f, V), FLinearColor::White, F.Forward);
 					Body.AddVertex(O + F.Up * H, Out, FVector2D(0.f, V), FLinearColor::White, F.Forward);
 					Body.AddVertex(O - F.Up * RoadThickness, Out, FVector2D((H + RoadThickness) / 100.f, V), FLinearColor::White, F.Forward);
-					// Neon tube along the top edge, on the road-side face: a flat strip on top of the wall is seen edge-on from the
-					// chase camera (which sits at about wall height) and broke into dashes.
-					const FLinearColor Across(0.5f + 0.5f * (float)F.Up.X, 0.5f + 0.5f * (float)F.Up.Y, 0.5f + 0.5f * (float)F.Up.Z);
-					TopStrip.AddVertex(E - Out * 2.f + F.Up * (H + 1.f - StripTopCm), -Out, FVector2D(0.f, V), Across, F.Forward);
-					TopStrip.AddVertex(E - Out * 2.f + F.Up * (H + 1.f), -Out, FVector2D(1.f, V), Across, F.Forward);
-					// thin stripe low on the inner face (and a second one halfway up tall walls / tunnels)
-					const float S0 = 30.f, S1 = S0 + StripLowCm;
-					const float M0 = FMath::Max(H * 0.5f, S1 + 20.f), M1 = M0 + 14.f;
-					const FVector In = -Out * 1.5f;
-					Stripe.AddVertex(E + In + F.Up * S0, -Out, FVector2D(0.f, V), Across, F.Forward);
-					Stripe.AddVertex(E + In + F.Up * S1, -Out, FVector2D(1.f, V), Across, F.Forward);
-					Stripe.AddVertex(E + In + F.Up * FMath::Min(M0, H - 20.f), -Out, FVector2D(0.f, V), Across, F.Forward);
-					Stripe.AddVertex(E + In + F.Up * FMath::Min(M1, H - 6.f), -Out, FVector2D(1.f, V), Across, F.Forward);
 				}
 				for (int32 i = 0; i < End - k; ++i)
 				{
@@ -1747,16 +1854,130 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 					Body.AddQuad(A + 0, A + 1, B + 1, B + 0, -Out);
 					Body.AddQuad(A + 2, A + 3, B + 3, B + 2, F.Up);
 					Body.AddQuad(A + 4, A + 5, B + 5, B + 4, Out);
-					const int32 TA = TBase + i * 2, TB = TBase + (i + 1) * 2;
-					TopStrip.AddQuad(TA, TA + 1, TB + 1, TB, -Out);
-					const int32 SA = SBase + i * 4, SB = SBase + (i + 1) * 4;
-					Stripe.AddQuad(SA, SA + 1, SB + 1, SB, -Out);
-					const FApexTrackSample& Smp = R.Samples[F.SampleIndex];
-					if ((Side < 0 ? Smp.WallHeightL : Smp.WallHeightR) > 200.f)
-					{
-						Stripe.AddQuad(SA + 2, SA + 3, SB + 3, SB + 2, -Out);
-					}
 				}
+
+				// One cast at a time: its own vertices, so the joint is sharp and the sheet can change from cast to cast.
+				int32 P0 = k;
+				while (P0 < End)
+				{
+					const int32 Id = FMath::FloorToInt(Frames[P0].Distance / CastCm + 0.02f);
+					int32 P1 = P0 + 1;
+					while (P1 < End && FMath::FloorToInt(Frames[P1].Distance / CastCm + 0.02f) == Id)
+					{
+						++P1;
+					}
+					const FBarrierCast C = BarrierCastAt(RoadIndex, Id, Side);
+					const float Start = Id * CastCm;
+					const float WearOffset = 0.37f * (float)(Side + 1) + (float)RoadIndex * 0.21f;
+					const float WearBase = FMath::FloorToFloat(Start / BarrierWearCm);
+					// Seen from the road the travel direction runs right on the left wall and left on the right one: turn the sheet
+					// round there so that lettering reads. Arrows are the exception, they have to point down the road.
+					const bool bTurn = Side > 0 && C.Name != 11;
+					const float LampVC = C.bLamp && FMath::Min(HeightAt(P0), HeightAt(P1)) > LampHeightCm + 18.f ? 1.f : 0.f;
+					const FLinearColor VC(FMath::Clamp(C.Rubber, 0.f, 1.f), LampVC, (float)C.Name / 255.f, ((float)C.Variant + FMath::Lerp(0.03f, 0.95f, C.Shade)) * 0.25f);
+
+					if (BarrierMat)
+					{
+						constexpr int32 NumFaces = 9;
+						const int32 CBase = Shell.Vertices.Num();
+						for (int32 i = P0; i <= P1; ++i)
+						{
+							const FApexTrackFrame& F = Frames[i];
+							const float H = HeightAt(i);
+							const FVector Out = F.Right * (float)Side;
+							const FVector E = F.Location + Out * F.HalfWidth;
+							const float T = FMath::Clamp((F.Distance - Start) / CastCm, 0.f, 1.f);
+							const float U = bTurn ? 1.f - T : T;
+							const FVector Tan = bTurn ? -F.Forward : F.Forward;
+							const float Wear = F.Distance / BarrierWearCm - WearBase + WearOffset;
+							const float Ledge = FMath::Min(107.f, H - 15.f);
+							// x: cm outwards from the collision wall, y: cm above the road
+							const FVector2D Pt[NumFaces + 1] = {
+								{ 0.f, -25.f }, { 0.5f, 9.f }, { 5.f, 34.f }, { 7.f, Ledge }, { 11.f, Ledge + 5.f }, { 11.f, H - 12.f },
+								{ 2.f, H - 9.f }, { 2.f, H }, { WallThickness, H }, { WallThickness, -RoadThickness } };
+							const float SheetV[NumFaces][2] = {
+								{ -25.f, 9.f }, { 9.f, 34.f }, { 34.f, Ledge }, { Ledge, Ledge + 5.f }, { Ledge + 5.f, FMath::Min(H - 12.f, 382.f) },
+								{ 385.f, 386.f }, { 386.f, 390.f }, { 390.f, 399.f }, { FMath::Min(H, 382.f), 2.f } };
+							for (int32 f = 0; f < NumFaces; ++f)
+							{
+								const FVector2D Along = Pt[f + 1] - Pt[f];
+								// normal of the edge, turned towards the road (x runs away from it)
+								const FVector2D N2 = FVector2D(-Along.Y, Along.X).GetSafeNormal();
+								const FVector N = (Out * N2.X + F.Up * N2.Y).GetSafeNormal();
+								for (int32 e = 0; e < 2; ++e)
+								{
+									const FVector2D& Q = Pt[f + e];
+									Shell.AddVertex(E + Out * Q.X + F.Up * Q.Y, N, FVector2D(U, FMath::Max(SheetV[f][e], 0.f) / BarrierSheetCm), VC, Tan);
+									Shell.UV1s.Add(FVector2D(Wear, 0.f));
+								}
+							}
+						}
+						for (int32 i = 0; i < P1 - P0; ++i)
+						{
+							for (int32 f = 0; f < NumFaces; ++f)
+							{
+								const int32 A = CBase + i * NumFaces * 2 + f * 2, B = A + NumFaces * 2;
+								Shell.AddQuad(A, A + 1, B + 1, B, Shell.Normals[A]);
+							}
+						}
+						if (LampVC > 0.f)
+						{
+							const FApexTrackFrame F = FrameAt(RoadIndex, Start + 0.5f * CastCm);
+							const FVector Out = F.Right * (float)Side;
+							const FVector E = F.Location + Out * F.HalfWidth;
+							LampHoods.Add(BoxXform(E + Out * 5.f + F.Up * LampHeightCm, F.Forward, F.Up, FVector(58.f, 15.f, 8.f)));
+							LampLenses.Add(BoxXform(E + Out * 4.f + F.Up * (LampHeightCm - 4.6f), F.Forward, F.Up, FVector(46.f, 8.f, 2.f)));
+						}
+					}
+
+					// Tubes: one length per cast with a dark gap at both ends. Whole in the tunnel, where the lining expects a line.
+					const bool bWhole = R.Samples[Frames[P0].SampleIndex].bTunnel || !BarrierMat;
+					const bool bTop = C.bTopTube || !BarrierMat, bLow = C.bLowTube || !BarrierMat;
+					auto Tube = [&](FApexMeshBuilder& M, float Z0, float Z1, bool bFromTop, float Proud)
+					{
+						const int32 TBase = M.Vertices.Num();
+						const float Inset = bWhole ? 0.f : 28.f;
+						for (int32 i = P0; i <= P1; ++i)
+						{
+							const FApexTrackFrame& F = Frames[i];
+							const FVector Out = F.Right * (float)Side;
+							const float H = HeightAt(i);
+							const float Shift = i == P0 ? Inset : i == P1 ? -Inset : 0.f;
+							const FVector E = F.Location + Out * (F.HalfWidth - Proud) + F.Forward * Shift + F.Up * (bFromTop ? H : 0.f);
+							const FLinearColor Across(0.5f + 0.5f * (float)F.Up.X, 0.5f + 0.5f * (float)F.Up.Y, 0.5f + 0.5f * (float)F.Up.Z);
+							const float V = (F.Distance - Start + Shift) / 100.f;
+							M.AddVertex(E + F.Up * Z0, -Out, FVector2D(0.f, V), Across, F.Forward);
+							M.AddVertex(E + F.Up * Z1, -Out, FVector2D(1.f, V), Across, F.Forward);
+						}
+						for (int32 i = 0; i < P1 - P0; ++i)
+						{
+							const int32 A = TBase + i * 2;
+							M.AddQuad(A, A + 1, A + 3, A + 2, -Frames[P0 + i].Right * (float)Side);
+						}
+					};
+					if (bTop)
+					{
+						Tube(TopStrip, 1.f - StripTopCm, 1.f, true, 2.f);
+					}
+					if (bLow)
+					{
+						Tube(Stripe, 30.f, 30.f + StripLowCm, false, 1.5f);
+						if (bWhole && HeightAt(P0) > 200.f)
+						{
+							const float M0 = HeightAt(P0) * 0.5f;
+							Tube(Stripe, M0, M0 + 14.f, false, 1.5f);
+						}
+					}
+					if (C.bReflector && BarrierMat)
+					{
+						const FApexTrackFrame& F = Frames[P0];
+						const FVector Out = F.Right * (float)Side;
+						const FVector Q = F.Location + Out * (F.HalfWidth + 0.8f) + F.Forward * 60.f + F.Up * (HeightAt(P0) - 4.5f);
+						Reflect.AddFlatQuad(Q - F.Forward * 6.f - F.Up * 2.6f, Q + F.Forward * 6.f - F.Up * 2.6f, Q + F.Forward * 6.f + F.Up * 2.6f, Q - F.Forward * 6.f + F.Up * 2.6f, -Out);
+					}
+					P0 = P1;
+				}
+
 				// End caps so the wall reads as a solid block where it stops.
 				auto Cap = [&](const FApexTrackFrame& F, const FVector& Facing)
 				{
@@ -1766,6 +1987,21 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 					const FVector E = F.Location + Out * F.HalfWidth;
 					const FVector O = E + Out * WallThickness;
 					Body.AddFlatQuad(E - F.Up * 25.f, E + F.Up * H, O + F.Up * H, O - F.Up * RoadThickness, Facing);
+					if (BarrierMat)
+					{
+						const FVector Ei = E + Out * 7.f;
+						const FLinearColor VC(0.2f, 0.f, 0.f, 0.12f);
+						const float V1 = FMath::Min(H, 380.f) / BarrierSheetCm;
+						const FVector P[4] = { E - F.Up * 25.f, Ei + F.Up * H, O + F.Up * H, O - F.Up * RoadThickness };
+						const FVector2D UV[4] = { { 0.1f, 0.f }, { 0.1f, V1 }, { 0.22f, V1 }, { 0.22f, 0.f } };
+						int32 Ix[4];
+						for (int32 q = 0; q < 4; ++q)
+						{
+							Ix[q] = Shell.AddVertex(P[q], Facing, UV[q], VC, Out);
+							Shell.UV1s.Add(FVector2D(0.1f, 0.f));
+						}
+						Shell.AddQuad(Ix[0], Ix[1], Ix[2], Ix[3], Facing);
+					}
 				};
 				// Only where the wall really stops: a run touching the chunk seam continues in the next chunk when
 				// the neighbouring frame there has a wall too (two facing caps at the seam snag scraping cars).
@@ -1798,7 +2034,51 @@ void AApexTrack::BuildWallChunk(int32 RoadIndex, const TArray<FApexTrackFrame>& 
 	UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("WallChunk"), true, false);
 	TopStrip.Commit(PMC, 0, false, StripTopMID);
 	Stripe.Commit(PMC, 1, false, StripLowMID);
+	Reflect.Commit(PMC, 3, false, ReflectorMID);
+	Shell.Commit(PMC, 4, false, BarrierMat);
 	Body.Commit(PMC, 2, true, WallMID);
+	if (!Shell.IsEmpty())
+	{
+		PMC->SetMeshSectionVisible(2, false);   // still collides
+	}
+}
+
+/** apex.Near.Barrier 0|1: the plain extruded wall or the cast barrier, for GPU cost A/B (-ApexPerfAB). */
+static FAutoConsoleCommandWithWorldAndArgs CmdNearBarrier(TEXT("apex.Near.Barrier"), TEXT("0/1: plain wall or cast barrier."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+	{
+		const bool bCast = Args.Num() == 0 || Args[0] != TEXT("0");
+		const AApexTrack* Track = AApexTrack::Get(World);
+		if (!Track)
+		{
+			return;
+		}
+		TInlineComponentArray<UProceduralMeshComponent*> Chunks(Track);
+		for (UProceduralMeshComponent* C : Chunks)
+		{
+			if (C->GetName().StartsWith(TEXT("WallChunk")) && C->GetNumSections() > 4)
+			{
+				C->SetMeshSectionVisible(2, !bCast);
+				C->SetMeshSectionVisible(4, bCast);
+			}
+		}
+	}));
+
+void AApexTrack::BuildBarrierLamps()
+{
+	if (LampHoods.Num() == 0)
+	{
+		return;
+	}
+	UInstancedStaticMeshComponent* Hoods = NewInstancedComponent(TEXT("BarrierLampHoods"), CubeMesh, DarkMetalMID, false);
+	UInstancedStaticMeshComponent* Lenses = NewInstancedComponent(TEXT("BarrierLampLenses"), CubeMesh, ApexAssets::MakeGlow(this, FLinearColor(1.f, 0.72f, 0.42f), 9.f), false);
+	for (UInstancedStaticMeshComponent* C : { Hoods, Lenses })
+	{
+		if (C) { C->SetCullDistances(0, 30000); }
+	}
+	AddInstancesSafe(Hoods, LampHoods);
+	AddInstancesSafe(Lenses, LampLenses);
+	UE_LOG(LogApex, Log, TEXT("ApexTrack: %d barrier lamps."), LampHoods.Num());
 }
 
 // ------------------------------------------------------------------------------------------------- the street in the wet road
@@ -1981,19 +2261,34 @@ void AApexTrack::BakeStreetLight(int32 RoadIndex, UMaterialInstanceDynamic* MID)
 		++Used;
 	}
 
-	// The barriers' own neon: a line along both kerbs.
+	// The barriers' own light: lengths of tube and wall washers, cast by cast (BarrierCastAt).
 	const FApexTrackTheme& T = Layout->Theme;
-	const float Step = LapM / 1024.f;
-	for (float S = 0.5f * Step; S < LapM; S += Step)
+	const float CastM = BarrierCastCm(RoadIndex) / 100.f;
+	const int32 NumCasts = FMath::FloorToInt(LapM / CastM);
+	for (int32 Id = 0; Id < NumCasts; ++Id)
 	{
+		const float S = ((float)Id + 0.5f) * CastM;
 		const FApexTrackSample& Smp = R.Samples[FMath::Clamp(FMath::RoundToInt(S * 100.f / R.Spacing), 0, R.Samples.Num() - 1)];
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			if (Smp.bRoad && (Side == 0 ? Smp.bWallL : Smp.bWallR))
 			{
 				const float H = (Side == 0 ? Smp.WallHeightL : Smp.WallHeightR) / 100.f;
-				Splat(Side, S, 0.62f * Step, 0.36f, 0.07f, T.GlowSecondary * (T.GlowStrength * 0.42f));
-				Splat(Side, S, 0.62f * Step, H, 0.06f, T.GlowPrimary * (T.GlowStrength * 0.3f));
+				const FBarrierCast C = BarrierCastAt(RoadIndex, Id, Side == 0 ? -1 : 1);
+				if (C.bLowTube)
+				{
+					Splat(Side, S, 0.40f * CastM, 0.36f, 0.07f, T.GlowSecondary * (T.GlowStrength * 0.30f));
+				}
+				if (C.bTopTube)
+				{
+					Splat(Side, S, 0.40f * CastM, H, 0.06f, T.GlowPrimary * (T.GlowStrength * 0.24f));
+				}
+				if (C.bLamp)
+				{
+					// the lens, and the lit patch of concrete under it
+					Splat(Side, S, 0.45f, LampHeightCm / 100.f, 0.25f, FLinearColor(1.f, 0.72f, 0.42f) * 6.f);
+					Splat(Side, S, 0.8f, 1.5f, 0.6f, FLinearColor(1.f, 0.66f, 0.38f) * 0.8f);
+				}
 			}
 		}
 	}
@@ -2393,13 +2688,13 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 			Surface.AddQuad(A, B, C, D, Frames[i].Up);
 		}
 	}
-	// Sides.
+	// Sides: cast like the barriers (the same sheet, 4 m casts from the toe on), foot at the bottom of the picture.
 	for (int32 i = 0; i < NS; ++i)
 	{
 		const int32 jL = 0, jR = NU;
 		const FVector& FR = Frames[i].Right;
-		Body.AddFlatQuad(Foot[i * (NU + 1) + jL], Grid(i, jL), Grid(i + 1, jL), Foot[(i + 1) * (NU + 1) + jL], -FR);
-		Body.AddFlatQuad(Foot[i * (NU + 1) + jR], Grid(i, jR), Grid(i + 1, jR), Foot[(i + 1) * (NU + 1) + jR], FR);
+		CastQuad(Body, Foot[i * (NU + 1) + jL], Foot[(i + 1) * (NU + 1) + jL], Grid(i + 1, jL), Grid(i, jL), -FR, RowS[i] * Len, RowS[i + 1] * Len);
+		CastQuad(Body, Foot[i * (NU + 1) + jR], Foot[(i + 1) * (NU + 1) + jR], Grid(i + 1, jR), Grid(i, jR), FR, RowS[i] * Len, RowS[i + 1] * Len);
 	}
 	// Tall end: the lip face for ramps, the leading face for landings (solid, you hit it if short). Both are ramp body:
 	// a fully emissive lip face read as a 3 x 23 m solid neon panel from the landing side (canyon jump2 camera).
@@ -2410,7 +2705,7 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 	{
 		const FVector A = Foot[iEnd * (NU + 1) + j], B = Foot[iEnd * (NU + 1) + j + 1];
 		const FVector C = Grid(iEnd, j + 1), D = Grid(iEnd, j);
-		(bLanding ? Body : Face).AddFlatQuad(A, B, C, D, EndFacing);
+		CastQuad(bLanding ? Body : Face, A, B, C, D, EndFacing, (float)j * F.Width / NU, (float)(j + 1) * F.Width / NU);
 		if (!bLanding)
 		{
 			const FVector Out = EndFacing.GetSafeNormal() * 1.5f;
@@ -2446,9 +2741,10 @@ void AApexTrack::BuildRampMesh(const FApexTrackFeature& F)
 	}
 
 	UProceduralMeshComponent* PMC = NewMeshComponent(bLanding ? TEXT("LandingRamp") : TEXT("Ramp"), true, false);
-	Glow.Commit(PMC, 0, false, GlowAccentMID);
-	Face.Commit(PMC, 3, false, RampMID);   // lip face: as before, no collision (only reachable from the gap)
-	Body.Commit(PMC, 1, true, RampMID);
+	UMaterialInterface* const SideMat = BarrierMat ? BarrierMat.Get() : RampMID.Get();
+	Glow.Commit(PMC, 0, false, RampEdgeMID);
+	Face.Commit(PMC, 3, false, SideMat);   // lip face: as before, no collision (only reachable from the gap)
+	Body.Commit(PMC, 1, true, SideMat);
 	Surface.Commit(PMC, 2, true, F.Road == 0 ? RoadMID : ShortcutRoadMID);
 }
 
@@ -2560,8 +2856,12 @@ void AApexTrack::BuildStartGantry()
 	// Towers at the arch feet, a banner beam with abstract chevrons, and the chequered line.
 	UInstancedStaticMeshComponent* Towers = bImportedGantry ? nullptr : NewInstancedComponent(TEXT("GantryTowers"), CubeMesh, DarkMetalMID, true);
 	UInstancedStaticMeshComponent* Bands = bImportedGantry ? nullptr : NewInstancedComponent(TEXT("GantryBands"), CubeMesh, GlowAccentMID, false);
-	UInstancedStaticMeshComponent* Checks = NewInstancedComponent(TEXT("StartLine"), CubeMesh, GlowWhiteMID, false);
 	TArray<FTransform> TowerX, BandX, CheckX;
+	UInstancedStaticMeshComponent* Checks = ApexAssets::HasAuthoredMaterial(TrackPaintMaterial) ? nullptr : NewInstancedComponent(TEXT("StartLine"), CubeMesh, GlowWhiteMID, false);
+	if (!Checks)
+	{
+		BuildStartLine();
+	}
 	const float TowerOff = Hw + 520.f;
 	for (int32 Side = -1; Side <= 1; Side += 2)
 	{
@@ -2620,13 +2920,44 @@ void AApexTrack::BuildStartGantry()
 	}
 }
 
+void AApexTrack::BuildStartLine()
+{
+	// Paint on the asphalt: a strip following the crown, drawn as a decal so the grain and the wet film of the road stay. The old
+	// line was a row of glowing white boxes.
+	constexpr int32 Cols = 12;
+	constexpr float Half = 150.f;
+	FApexMeshBuilder M;
+	for (int32 Row = 0; Row < 2; ++Row)
+	{
+		const FApexTrackFrame F = FrameAt(0, Row == 0 ? -Half : Half);
+		for (int32 c = 0; c <= Cols; ++c)
+		{
+			const float Lat = (-1.f + 2.f * (float)c / Cols) * (F.HalfWidth - 60.f);
+			M.AddVertex(F.Location + F.Right * Lat + F.Up * (CrownHeight(Lat, F.HalfWidth) + 0.8f), F.Up,
+				FVector2D((Lat + F.HalfWidth) / 100.f, Row * 2.f * Half / 100.f), FLinearColor::White, F.Right);
+		}
+	}
+	for (int32 c = 0; c < Cols; ++c)
+	{
+		M.AddQuad(c, c + 1, Cols + 1 + c + 1, Cols + 1 + c, FVector::UpVector);
+	}
+	UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("StartLine"), false, false);
+	PMC->SetCastShadow(false);
+	M.Commit(PMC, 0, false, ApexAssets::LoadMaterial(TrackPaintMaterial));
+}
+
 // ------------------------------------------------------------------------------------------------- chevrons & pillars
 
 void AApexTrack::BuildCornerSigns()
 {
 	const FApexTrackRoad& Main = Roads[0];
-	UInstancedStaticMeshComponent* Boards = NewInstancedComponent(TEXT("ChevronBoards"), CubeMesh, DarkMetalMID, false);
-	UInstancedStaticMeshComponent* Arrows = NewInstancedComponent(TEXT("ChevronArrows"), CubeMesh, ChevronMID, false);
+	// Painted reflective boards on two posts; the plain dark box with glowing bars only when their art is missing.
+	const FString SheetPath = GetTheme().bNight ? TEXT("/Game/NeonApex/Barrier/MI_CornerBoard_Night.MI_CornerBoard_Night")
+		: TEXT("/Game/NeonApex/Barrier/MI_CornerBoard_Day.MI_CornerBoard_Day");
+	UMaterialInterface* Sheet = ApexAssets::HasAuthoredMaterial(*SheetPath) ? ApexAssets::LoadMaterial(*SheetPath) : nullptr;
+	FApexMeshBuilder Faces;
+	UInstancedStaticMeshComponent* Boards = NewInstancedComponent(TEXT("ChevronBoards"), CubeMesh, Sheet ? ApexAssets::MakePaint(this, FLinearColor(0.26f, 0.26f, 0.27f), 0.6f, 0.5f) : DarkMetalMID.Get(), false);
+	UInstancedStaticMeshComponent* Arrows = Sheet ? nullptr : NewInstancedComponent(TEXT("ChevronArrows"), CubeMesh, ChevronMID, false);
 	TArray<FTransform> BoardX, ArrowX;
 	const float Lap = Main.Length;
 	float LastPlaced = -1e9f;
@@ -2659,6 +2990,23 @@ void AApexTrack::BuildCornerSigns()
 		const FVector Rh = FVector::CrossProduct(FVector::UpVector, Fh).GetSafeNormal();
 		const FVector Top = S.Location + S.Right * (Outside * (S.HalfWidth + WallThickness * 0.5f)) + S.Up * WallH;
 		const FVector Board = Top + FVector::UpVector * 140.f;
+		if (Sheet)
+		{
+			const FVector Along = Rh * Turn;            // the way the arrows point; the sheet is drawn pointing to +U
+			const FVector C = Board - Fh * 3.2f, U = Along * 150.f, V = FVector::UpVector * 57.5f;
+			const FVector P[4] = { C - U - V, C + U - V, C + U + V, C - U + V };
+			const FVector2D Uv[4] = { { 0.0, 1.0 }, { 1.0, 1.0 }, { 1.0, 0.0 }, { 0.0, 0.0 } };
+			int32 Ix[4];
+			for (int32 q = 0; q < 4; ++q) { Ix[q] = Faces.AddVertex(P[q], -Fh, Uv[q], FLinearColor::White, Along); }
+			Faces.AddQuad(Ix[0], Ix[1], Ix[2], Ix[3], -Fh);
+			BoardX.Add(BoxXform(Board, -Fh, FVector::UpVector, FVector(6.f, 300.f, 115.f)));
+			for (int32 Side = -1; Side <= 1; Side += 2)
+			{
+				BoardX.Add(BoxXform(Board + Along * (95.f * Side) + Fh * 6.f - FVector::UpVector * 45.f, Fh, FVector::UpVector, FVector(7.f, 7.f, 200.f)));
+				BoardX.Add(BoxXform(Top + Along * (95.f * Side) + Fh * 6.f + FVector::UpVector * 1.5f, Fh, FVector::UpVector, FVector(18.f, 18.f, 3.f)));
+			}
+			continue;
+		}
 		BoardX.Add(BoxXform(Board, -Fh, FVector::UpVector, FVector(12.f, 300.f, 115.f)));
 		BoardX.Add(BoxXform(Top + FVector::UpVector * 40.f, Fh, FVector::UpVector, FVector(14.f, 14.f, 80.f)));
 		// Two ">" glyphs pointing into the corner.
@@ -2677,6 +3025,12 @@ void AApexTrack::BuildCornerSigns()
 	}
 	AddInstancesSafe(Boards, BoardX);
 	AddInstancesSafe(Arrows, ArrowX);
+	if (Sheet && !Faces.IsEmpty())
+	{
+		UProceduralMeshComponent* PMC = NewMeshComponent(TEXT("CornerBoards"), false, false);
+		PMC->SetCastShadow(false);
+		Faces.Commit(PMC, 0, false, Sheet);
+	}
 }
 
 void AApexTrack::BuildPillars()

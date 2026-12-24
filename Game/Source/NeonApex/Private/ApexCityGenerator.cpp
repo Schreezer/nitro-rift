@@ -8,10 +8,16 @@
 #include "ApexTrackLayouts.h"
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "TimerManager.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "StaticMeshResources.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "PhysicsEngine/BodySetup.h"
@@ -116,13 +122,165 @@ static void ForWorldMeshes(const TArray<FString>& Args, UWorld* World, TFunction
 static FAutoConsoleCommandWithWorldAndArgs CmdCityShow(TEXT("apex.City.Show"), TEXT("0/1 [filter]: hide or show world meshes by path."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
 	{
-		ForWorldMeshes(Args, World, [](UStaticMeshComponent& C, bool bOn) { C.SetVisibility(bOn); });
+		ForWorldMeshes(Args, World, [](UStaticMeshComponent& C, bool bOn)
+		{
+			if (!bOn && C.IsVisible()) { C.ComponentTags.AddUnique(TEXT("CityHidden")); C.SetVisibility(false); }
+			else if (bOn && C.ComponentTags.Remove(TEXT("CityHidden")) > 0) { C.SetVisibility(true); }   // only what this command hid
+		});
 	}));
 static FAutoConsoleCommandWithWorldAndArgs CmdCityShadow(TEXT("apex.City.Shadow"), TEXT("0/1 [filter]: shadows of world meshes by path."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
 	{
-		ForWorldMeshes(Args, World, [](UStaticMeshComponent& C, bool bOn) { C.SetCastShadow(bOn); });
+		ForWorldMeshes(Args, World, [](UStaticMeshComponent& C, bool bOn)
+		{
+			if (!bOn && C.CastShadow) { C.ComponentTags.AddUnique(TEXT("CityNoShadow")); C.SetCastShadow(false); }
+			else if (bOn && C.ComponentTags.Remove(TEXT("CityNoShadow")) > 0) { C.SetCastShadow(true); }
+		});
 	}));
+
+/** apex.City.ForceLod <0 = automatic, n = LOD n-1> [filter]: what the distance LODs of the matching world meshes are worth. */
+static FAutoConsoleCommandWithWorldAndArgs CmdCityForceLod(TEXT("apex.City.ForceLod"), TEXT("0 auto, 1.. = LOD0.. [filter]: force a LOD by path."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+	{
+		const int32 Lod = Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 0;
+		ForWorldMeshes(Args, World, [Lod](UStaticMeshComponent& C, bool) { C.SetForcedLodModel(Lod); });
+	}));
+
+/** apex.City.Mat <material path part> <material path>: put another material on every world mesh slot that uses a matching one (the
+ *  old and the new version of a material side by side in one -ApexPerfAB run). */
+static FAutoConsoleCommandWithWorldAndArgs CmdCityMat(TEXT("apex.City.Mat"), TEXT("<path part> <material path>: swap a world material."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+	{
+		UMaterialInterface* To = Args.Num() > 1 ? LoadObject<UMaterialInterface>(nullptr, *Args[1]) : nullptr;
+		if (!To)
+		{
+			UE_LOG(LogApex, Warning, TEXT("apex.City.Mat: needs <path part> <material path>"));
+			return;
+		}
+		int32 Num = 0;
+		for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+		{
+			for (int32 I = 0; It->GetWorld() == World && I < It->GetNumMaterials(); ++I)
+			{
+				const UMaterialInterface* M = It->GetMaterial(I);
+				if (M && M != To && M->GetPathName().Contains(Args[0]))
+				{
+					It->SetMaterial(I, To);
+					++Num;
+				}
+			}
+		}
+		UE_LOG(LogApex, Log, TEXT("apex.City.Mat: %d slots now use %s"), Num, *To->GetName());
+	}));
+
+/** apex.City.Tris [radius m]: which world meshes put the triangles around the camera (vertex work is what the scenery costs; its
+ *  shading measured as nothing). Every instance in front of the camera within the radius counts with the LOD its size asks for. */
+static FAutoConsoleCommandWithWorldAndArgs CmdCityTris(TEXT("apex.City.Tris"), TEXT("[radius m]: triangles in view by mesh."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (!PC || !PC->PlayerCameraManager)
+		{
+			return;
+		}
+		const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+		const FVector Fwd = PC->PlayerCameraManager->GetCameraRotation().Vector();
+		const float ProjX = 1.f / FMath::Tan(FMath::DegreesToRadians(FMath::Max(PC->PlayerCameraManager->GetFOVAngle(), 10.f) * 0.5f));
+		const float MaxDist = (Args.Num() > 0 ? FCString::Atof(*Args[0]) : 3000.f) * 100.f;
+		struct FRow { int64 Tris = 0; int32 Seen = 0; int32 Lod0 = 0; int32 Lods = 0; float Cull = 0.f; };
+		TMap<FString, FRow> Rows;
+		int64 Total = 0;
+		auto Count = [&](const UStaticMeshComponent& C, const FTransform& X)
+		{
+			const UStaticMesh* M = C.GetStaticMesh();
+			const FStaticMeshRenderData* RD = M ? M->GetRenderData() : nullptr;
+			if (!RD || RD->LODResources.Num() == 0)
+			{
+				return;
+			}
+			const FBoxSphereBounds B = M->GetBounds().TransformBy(X);
+			const FVector To = B.Origin - Eye;
+			const float D = FMath::Max((float)To.Size(), 1.f);
+			const UInstancedStaticMeshComponent* I = Cast<UInstancedStaticMeshComponent>(&C);
+			const float Cull = I ? (float)I->InstanceEndCullDistance : C.CachedMaxDrawDistance;
+			if (D - B.SphereRadius > MaxDist || (Cull > 0.f && D > Cull) || FVector::DotProduct(To / D, Fwd) < 0.55f - B.SphereRadius / D)
+			{
+				return;
+			}
+			const float Size = 2.f * ProjX * B.SphereRadius / D;   // of the screen's width, as the engine measures it
+			int32 Lod = 0;
+			while (Lod + 1 < RD->LODResources.Num() && RD->ScreenSize[Lod + 1].GetValue() >= Size)
+			{
+				++Lod;
+			}
+			if (C.ForcedLodModel > 0)
+			{
+				Lod = FMath::Min(C.ForcedLodModel - 1, RD->LODResources.Num() - 1);
+			}
+			FRow& R = Rows.FindOrAdd(M->GetName());
+			const int32 T = RD->LODResources[Lod].GetNumTriangles();
+			R.Tris += T;
+			Total += T;
+			++R.Seen;
+			R.Lod0 = RD->LODResources[0].GetNumTriangles();
+			R.Lods = RD->LODResources.Num();
+			R.Cull = Cull / 100.f;
+		};
+		for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+		{
+			if (It->GetWorld() != World || !It->IsVisible() || !It->IsRegistered())
+			{
+				continue;
+			}
+			if (const UInstancedStaticMeshComponent* I = Cast<UInstancedStaticMeshComponent>(*It))
+			{
+				FTransform X;
+				for (int32 K = 0; K < I->GetInstanceCount(); ++K)
+				{
+					I->GetInstanceTransform(K, X, true);
+					Count(**It, X);
+				}
+			}
+			else
+			{
+				Count(**It, It->GetComponentTransform());
+			}
+		}
+		Rows.ValueSort([](const FRow& A, const FRow& B) { return A.Tris > B.Tris; });
+		UE_LOG(LogApex, Display, TEXT("apex.City.Tris: %lld k in view from %s"), Total / 1000, *Eye.ToCompactString());
+		int32 N = 0;
+		for (const TPair<FString, FRow>& R : Rows)
+		{
+			if (++N > 34)
+			{
+				break;
+			}
+			UE_LOG(LogApex, Display, TEXT("apex.City.Tris:   %5lld k  %4d x %-40s lod0 %d, %d lods, cull %.0f m"), R.Value.Tris / 1000, R.Value.Seen, *R.Key, R.Value.Lod0, R.Value.Lods, R.Value.Cull);
+		}
+	}));
+
+/** The harbor's night air. The theme's violet fog reached 80 % at one kilometre and dyed sky, water and skyline alike; this is the
+ *  haze of a port at night: near-neutral blue-grey, a touch warm toward the city. Applied once the environment has set its theme.
+ *  (Once the layout table carries these values this can go.) */
+static TAutoConsoleVariable<int32> CVarCityNightAir(TEXT("apex.City.NightAir"), 1, TEXT("Harbor: neutral night haze instead of the theme's violet (1)."),
+	FConsoleVariableDelegate::CreateStatic([](IConsoleVariable*) { FApexCityGenerator::ApplyNightAir(nullptr); }));
+
+void FApexCityGenerator::ApplyNightAir(UWorld* World)
+{
+	const bool bOn = CVarCityNightAir.GetValueOnGameThread() != 0;
+	for (TObjectIterator<UExponentialHeightFogComponent> It; It; ++It)
+	{
+		const AApexTrack* Track = It->GetWorld() && It->GetWorld()->IsGameWorld() ? AApexTrack::Get(It->GetWorld()) : nullptr;
+		const FApexTrackLayout* L = Track ? Track->GetLayout() : nullptr;
+		if (!L || L->Style != EApexSceneryStyle::Harbor || !L->Theme.bNight || (World && It->GetWorld() != World))
+		{
+			continue;
+		}
+		It->SetFogInscatteringColor(bOn ? FLinearColor(0.0215f, 0.0300f, 0.0500f) : L->Theme.FogColor);
+		It->SetDirectionalInscatteringColor(bOn ? FLinearColor(0.055f, 0.066f, 0.095f) : L->Theme.FogDirectionalColor);
+		It->SetVolumetricFogAlbedo(bOn ? FColor(225, 224, 228) : FColor(200, 205, 255));
+	}
+}
 
 bool FApexCityGenerator::CanBuild(const FApexWorldContext& Ctx)
 {
@@ -219,6 +377,21 @@ FApexCityStats FApexCityGenerator::Build(FApexWorldContext& Ctx)
 		FlushClaims();
 		BuildWindTurbines();
 		FlushClaims();
+	}
+
+	if (bHarborStyle)
+	{
+		BuildQuays();
+		// The environment applies its theme right after the scenery is built, and again when the map settles.
+		if (UWorld* World = TrackPtr->GetWorld())
+		{
+			TWeakObjectPtr<UWorld> Weak(World);
+			for (const float Delay : { 0.05f, 1.f, 4.f })
+			{
+				FTimerHandle Handle;
+				World->GetTimerManager().SetTimer(Handle, [Weak]() { if (Weak.IsValid()) { ApplyNightAir(Weak.Get()); } }, Delay, false);
+			}
+		}
 	}
 
 	SoftenLightsInTrees();
@@ -493,6 +666,8 @@ void FApexCityGenerator::ResolvePieces()
 			PkShopfront.Add(Pk);
 		}
 	}
+	FPick Bead;
+	BeadShape = ResolveName(TEXT("SM_City_Bead"), Bead) ? Bead.Mesh : nullptr;   // Game/SourceArt/HarborSigns/build_blade.py
 	ResolvePiece(EApexPiece::Sidewalk10, PkSidewalk10);
 	ResolvePiece(EApexPiece::Sidewalk5, PkSidewalk5);
 	ResolvePiece(EApexPiece::SidewalkCorner, PkCorner);
@@ -502,6 +677,15 @@ void FApexCityGenerator::ResolvePieces()
 	ResolvePiece(EApexPiece::StreetLight, PkStreetLight);
 	ResolvePiece(EApexPiece::TrafficLight, PkTrafficLight);
 	ResolvePiece(EApexPiece::BladeSign, PkBlade);
+	// The kit's tube-letter blades are 4000 triangles of 2 cm tube each and unreadable from 60 m (two of them carry invented letters).
+	// Lit word boxes take their place: 32 words in one mesh of 90 triangles (Game/SourceArt/HarborSigns), and the two light boxes.
+	FPick Words;
+	if (ResolveName(TEXT("SM_City_BladeSign"), Words))
+	{
+		PkBlade.RemoveAll([](const FPick& P) { return !P.Name.ToString().Contains(TEXT("GlyphLightbox")); });
+		Words.Weight = 7.f;
+		PkBlade.Add(Words);
+	}
 	ResolvePiece(EApexPiece::BoxSign, PkBox);
 	ResolvePiece(EApexPiece::IconSign, PkIcon);
 	ResolvePiece(EApexPiece::ScriptSign, PkScript);
@@ -855,7 +1039,7 @@ void FApexCityGenerator::AddPiece(const FPick& P, const FTransform& X, const FSt
 	{
 		for (const FVfxPoint& V : VfxSockets(P.Mesh))
 		{
-			if (AddSteamAnchor(X.TransformPosition(V.Local), 250.f))
+			if (AddSteamAnchor(X.TransformPosition(V.Local), 2400.f))
 			{
 				++(V.bDust ? StatSocketDust : StatSocketSteam);
 			}
@@ -978,7 +1162,8 @@ void FApexCityGenerator::Cylinder(int32 Mat, const FVector& C, const FVector& Ax
 
 void FApexCityGenerator::Ball(int32 Mat, const FVector& C, float Diameter, const FStyle& St)
 {
-	AddShape(SphereShape, Mat, FTransform(FQuat::Identity, C, FVector(Diameter / 100.f)), St);
+	// Lamps are points of light: 80 triangles do (the engine sphere has 960, and the beacons and bulbs were a seventh of the scene's).
+	AddShape(BeadShape && Diameter < 300.f ? BeadShape : SphereShape, Mat, FTransform(FQuat::Identity, C, FVector(Diameter / 100.f)), St);
 }
 
 void FApexCityGenerator::Light(const FVector& P, const FLinearColor& Color, float Intensity, float Radius, uint8 Priority)
@@ -996,17 +1181,32 @@ void FApexCityGenerator::Light(const FVector& P, const FLinearColor& Color, floa
 	Anchors->Lights.Add(A);
 }
 
+FLinearColor FApexCityGenerator::StreetGlow(int32 ColorIndex)
+{
+	// Light on walls and road beside a sign: lamps are sodium or tungsten, only the strong tubes tint anything.
+	const int32 C = FMath::Abs(ColorIndex) % 7;
+	const FLinearColor Sodium(1.f, 0.66f, 0.36f);
+	return C == 0 || C == 1 || C == 4 ? FMath::Lerp(ApexCity::SignColor(C), Sodium, 0.25f) : (C == 5 ? FLinearColor(1.f, 0.86f, 0.70f) : Sodium);
+}
+
 void FApexCityGenerator::SoftenLightsInTrees()
 {
-	// A light half a metre from a crown burns its nearest leaves to a flat pale patch: the closer, the dimmer, down to a quarter.
+	// A light half a metre from a crown burns its nearest leaves to a flat pale patch: the closer, the dimmer; inside
+	// the crown it goes (a signal lamp in the leaves turned one tree into a neon bush).
 	int32 Dimmed = 0;
+	const int32 Before = Anchors->Lights.Num();
+	Anchors->Lights.RemoveAll([this](const FApexLightAnchor& L)
+	{
+		return Crowns.ContainsByPredicate([&L](const FSphere& C) { return FVector::DistSquared(L.Location, C.Center) < C.W * C.W; });
+	});
+	const int32 Inside = Before - Anchors->Lights.Num();
 	for (FApexLightAnchor& L : Anchors->Lights)
 	{
 		float Keep = 1.f;
 		for (const FSphere& C : Crowns)
 		{
 			const float Gap = (float)(FVector::Dist(L.Location, C.Center) - C.W);
-			Keep = FMath::Min(Keep, FMath::GetMappedRangeValueClamped(FVector2f(-50.f, 180.f), FVector2f(0.25f, 1.f), Gap));
+			Keep = FMath::Min(Keep, FMath::GetMappedRangeValueClamped(FVector2f(0.f, 300.f), FVector2f(0.06f, 1.f), Gap));
 		}
 		if (Keep < 0.99f)
 		{
@@ -1014,7 +1214,7 @@ void FApexCityGenerator::SoftenLightsInTrees()
 			++Dimmed;
 		}
 	}
-	UE_LOG(LogApex, Log, TEXT("ApexCity: %d street trees, %d lights beside a crown turned down"), Crowns.Num(), Dimmed);
+	UE_LOG(LogApex, Log, TEXT("ApexCity: %d street trees, %d lights inside a crown removed, %d beside one turned down"), Crowns.Num(), Inside, Dimmed);
 }
 
 FTransform FApexCityGenerator::PlaceCentered(const FPick& P, const FVector2D& Center, float YawDeg, float BaseZ, const FVector& Scale) const
@@ -1039,18 +1239,23 @@ FTransform FApexCityGenerator::PlaceFront(const FPick& P, const FVector2D& A, co
 
 void FApexCityGenerator::BuildingCD(float* CD, float LitBonus)
 {
-	const float HueBase = Stream.FRand() < 0.6f ? 35.f : 205.f;
-	const float Hue = FMath::Fmod(HueBase + Stream.FRandRange(-0.06f, 0.06f) * 360.f + 360.f, 360.f);
-	const FLinearColor Tint = FLinearColor(Hue, Stream.FRandRange(0.08f, 0.32f), 1.f).HSVToLinearRGB();
+	// One lamp colour per building: warm for most, neutral white for a quarter, cool for a few.
+	const float Kind = Stream.FRand();
+	const float Vary = Stream.FRandRange(-1.f, 1.f);
+	const float Sat = Stream.FRandRange(0.f, 1.f);
+	const FLinearColor Tint = Kind < 0.62f ? FLinearColor(28.f + 5.f * Vary, 0.38f + 0.22f * Sat, 1.f).HSVToLinearRGB()
+		: (Kind < 0.88f ? FLinearColor(38.f, 0.10f + 0.12f * Sat, 1.f).HSVToLinearRGB() : FLinearColor(200.f + 10.f * Vary, 0.18f + 0.18f * Sat, 1.f).HSVToLinearRGB());
 	CD[ApexWorldCD::TintR] = Tint.R;
 	CD[ApexWorldCD::TintG] = Tint.G;
 	CD[ApexWorldCD::TintB] = Tint.B;
 	CD[ApexWorldCD::Intensity] = Stream.FRandRange(0.6f, 1.2f);
 	CD[ApexWorldCD::Variant] = (float)Stream.RandRange(0, 15) / 16.f;
 	CD[ApexWorldCD::Phase] = Stream.FRand();
-	const float Lit = Stream.FRandRange(0.22f, 0.45f) + LitBonus;
+	// How awake it is: a quarter of the blocks are all but dark, half have a scatter of lights, a few are busy.
+	const float U = Stream.FRandRange(0.f, 1.f);
+	const float Lit = (U < 0.22f ? 0.03f + 0.2f * U : (U < 0.80f ? 0.13f + 0.32f * (U - 0.22f) : 0.36f + 0.9f * (U - 0.80f))) + 0.5f * LitBonus;
 	CD[ApexWorldCD::LitFraction] = FMath::Clamp(bNightTime ? Lit : Lit * 0.4f, 0.f, 1.f);
-	CD[ApexWorldCD::Extra] = 0.f;
+	CD[ApexWorldCD::Extra] = 1.f;   // a building: M_Apex_CityNeon decides which crowns and edge tubes are on
 }
 
 // ------------------------------------------------------------------ packing
@@ -2779,7 +2984,7 @@ void FApexCityGenerator::PlaceFacadeSigns(const FPick& P, const FTransform& X, A
 		{
 			const int32 Col = Stream.RandRange(0, ApexCity::NumSignColors() - 1);
 			const float Out = FMath::Max(380.f, (float)Pk->Box.Max.Y * Scale + 230.f);
-			Light(W + To3(Face) * Out + FVector(0.f, 0.f, (float)Pk->Box.Max.Z * Scale * 0.5f), ApexCity::SignColor(Col), 1100.f, 1800.f, 1);
+			Light(W + To3(Face) * Out + FVector(0.f, 0.f, (float)Pk->Box.Max.Z * Scale * 0.5f), StreetGlow(Col), 1100.f, 1800.f, 1);
 		}
 	}
 }
@@ -3102,7 +3307,7 @@ bool FApexCityGenerator::PlaceModularBuilding(const FVector2D& FrontLeft, const 
 		Put(Fac(Blades[Stream.RandRange(0, 5)]), bLeft ? 70.f : W - 70.f, 0.f, Zb, 0.f, Glow);
 		if ((SignSerial++ & 1) == 0)
 		{
-			Light(B.TransformPosition(FVector(bLeft ? 70.f : W - 70.f, 380.f, Zb + 250.f)), ApexCity::SignColor(Stream.RandRange(0, 2)), 1000.f, 1600.f, 1);
+			Light(B.TransformPosition(FVector(bLeft ? 70.f : W - 70.f, 380.f, Zb + 250.f)), StreetGlow(Stream.RandRange(0, 2) * 2), 1000.f, 1600.f, 1);
 		}
 	}
 	if ((Zone == EZone::Downtown || Ms.bNeon) && Floors >= 4 && Stream.FRand() < 0.3f)
@@ -3372,8 +3577,15 @@ void FApexCityGenerator::PlaceBuildingSigns(const FVector2D& FaceCenter, const F
 			P = To3(FaceCenter + FaceAlong * U + FaceN * 30.f, (Top + Bot) * 0.5f);
 			// A slim tube on a dark fin: the old 80 cm bars read as flat white slabs.
 			const float StripH = FMath::Max(Top - Bot, 300.f);
+			// Three walls in five go without: a neon line on every edge outshone the street. (own stream: the layout stays put)
+			FRandomStream Look(SignSerial * 4513 + int32(P.X * 0.31 + P.Y * 0.17));
+			if (Look.FRand() < 0.4f)
+			{
+			static const int32 Tubes[] = { CM_NeonCyan, CM_NeonWhite, CM_NeonAmber, CM_NeonRed };
+			const int32 Tube = Tubes[Look.RandRange(0, 3)];
 			Box(CM_Dark, P, To3(FaceAlong), Up, FVector(90.f, 40.f, StripH + 60.f), Sign);
-			Box(NeonMatFor(Col), P + To3(FaceN) * 28.f, To3(FaceAlong), Up, FVector(22.f, 16.f, StripH), Glow);
+			Box(Tube, P + To3(FaceN) * 28.f, To3(FaceAlong), Up, FVector(22.f, 16.f, StripH), Glow);
+			}
 		}
 		else
 		{
@@ -3401,7 +3613,7 @@ void FApexCityGenerator::PlaceBuildingSigns(const FVector2D& FaceCenter, const F
 		++Result.Props;
 		if ((SignSerial++ & 1) == 0)
 		{
-			Light(P + To3(FaceN) * 500.f, ApexCity::SignColor(Col), 1600.f, 2200.f, 1);
+			Light(P + To3(FaceN) * 500.f, StreetGlow(Col), 1600.f, 2200.f, 1);
 		}
 	}
 }
@@ -3660,7 +3872,8 @@ bool FApexCityGenerator::PlaceCrossStreet(const TArray<FRunPt>& Pts, const TArra
 			Box(CM_Dark, To3(Pos + Arm * 520.f, Z + 560.f), To3(Arm), Up, FVector(40.f, 40.f, 110.f), Prop);
 			Ball(K == 0 ? CM_NeonRed : CM_NeonGreen, To3(Pos + Arm * 520.f + N * 22.f, Z + 590.f), 24.f, Glow);
 		}
-		Light(To3(Pos + Arm * 500.f, Z + 600.f), K == 0 ? FLinearColor(1.f, 0.1f, 0.05f) : FLinearColor(0.1f, 1.f, 0.3f), 1200.f, 900.f, 1);
+		// (a signal lens is a few hundred candela: at 1200 the green one lit a whole tree like a lantern)
+		Light(To3(Pos + Arm * 500.f, Z + 600.f), K == 0 ? FLinearColor(1.f, 0.1f, 0.05f) : FLinearColor(0.1f, 1.f, 0.3f), 260.f, 700.f, 1);
 	}
 
 	// Roadworks in one lane (the merged RoadWorks cluster: hoarding, dig, compressor, arrow board) instead of the
@@ -4283,7 +4496,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			}
 			if ((Cnt++ & 1) == 0)
 			{
-				Light(Base + Up * 250.f, ApexCity::SignColor(0), 900.f, 1200.f, 1);
+				Light(Base + Up * 250.f, FLinearColor(1.f, 0.84f, 0.76f), 420.f, 1000.f, 1);
 			}
 			++Result.Props;
 		}
@@ -4330,7 +4543,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 		}
 		if ((SignCount++ & 1) == 0)
 		{
-			Light(LightPos, ApexCity::SignColor(Col), 1200.f, 1600.f, 1);
+			Light(LightPos, StreetGlow(Col), 1000.f, 1600.f, 1);
 		}
 		++Result.Props;
 	}
@@ -4381,12 +4594,12 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 			AddPiece(*Grate, FTransform(FRotator(0.f, ApexWorldMath::YawForLocalX(Rot90(P.N)), 0.f), To3(P.P + P.N * 90.f, P.Z + SidewalkTop)), Prop);
 			if (VfxSockets(Grate->Mesh).Num() == 0)
 			{
-				AddSteamAnchor(V, 250.f);
+				AddSteamAnchor(V, 2400.f);
 			}
 		}
 		else
 		{
-			AddSteamAnchor(V, 250.f);
+			AddSteamAnchor(V, 2400.f);
 			Box(CM_Steel, V, To3(Rot90(P.N)), Up, FVector(120.f, 60.f, 6.f), Prop);
 		}
 	}
@@ -4400,7 +4613,7 @@ void FApexCityGenerator::PlaceStreetDressing(int32 Road, const TArray<FRunPt>& P
 		{
 			const FRunPt P = RunAt(Pts, Arc, A);
 			const FVector V = To3(P.P + P.N * 110.f, P.Z + SidewalkTop);
-			if (AddSteamAnchor(V + Up * 2.f, 900.f) && Grate)
+			if (AddSteamAnchor(V + Up * 2.f, Look.FRandRange(3200.f, 7000.f)) && Grate)
 			{
 				FApexDrawKey Key;   // placed directly: AddPiece would add the socket's plume a second time
 				Key.Mesh = Grate->Mesh;
@@ -4463,6 +4676,7 @@ void FApexCityGenerator::BuildShoulderSteam()
 	const FApexTrackRoad& Rd = TrackPtr->GetRoad(0);
 	float Next = 3000.f;
 	int32 Num = 0;
+	FString At;
 	for (int32 I = 0; I < Rd.Samples.Num(); ++I)
 	{
 		const FApexTrackSample& S = Rd.Samples[I];
@@ -4477,10 +4691,14 @@ void FApexCityGenerator::BuildShoulderSteam()
 		{
 			continue;
 		}
-		Num += AddSteamAnchor(To3(P, (float)S.Location.Z), 1800.f) ? 1 : 0;
+		if (AddSteamAnchor(To3(P, (float)S.Location.Z), 1800.f))
+		{
+			++Num;
+			At += FString::Printf(TEXT("%.0f "), S.Distance / 100.f);
+		}
 		Next = S.Distance + Look.FRandRange(4500.f, 8000.f);
 	}
-	UE_LOG(LogApex, Log, TEXT("ApexCity: steam vents %d (%d on the shoulder)"), Anchors ? Anchors->SteamVents.Num() : 0, Num);
+	UE_LOG(LogApex, Log, TEXT("ApexCity: steam vents %d (%d on the shoulder at m [ %s])"), Anchors ? Anchors->SteamVents.Num() : 0, Num, *At);
 }
 
 void FApexCityGenerator::PlaceUtilityPoles(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1)
@@ -5345,6 +5563,77 @@ void FApexCityGenerator::BuildNearBand()
 		++Result.Buildings;
 		++Placed;
 	}
+}
+
+void FApexCityGenerator::BuildQuays()
+{
+	// The bay's shoreline was a ruler line with a tube on it. A working quay: lamps on the edge, finger jetties, barges and tugs
+	// alongside, all of it standing in its own light (Game/SourceArt/HarborQuay).
+	const FPick* Run = Named(TEXT("SM_City_QuayRun_40"));
+	const FPick* Jetty = Named(TEXT("SM_City_Jetty_36"));
+	const FPick* Barge = Named(TEXT("SM_City_Barge"));
+	const FPick* Tug = Named(TEXT("SM_City_Tug"));
+	if (!Run)
+	{
+		return;
+	}
+	const FStyle Edge{ EApexWorldLayer::Near, false, false, 0.f, false, 0 };
+	const float WaterZ = Query->GetWaterZ();
+	FRandomStream Look(0x0BAE);   // own stream: the layout stays put
+	int32 Runs = 0, Boats = 0, Jetties = 0;
+	for (const FBox2D& W : LayoutPtr->WaterRects)
+	{
+		const FVector2D Cn[4] = { W.Min, FVector2D(W.Max.X, W.Min.Y), W.Max, FVector2D(W.Min.X, W.Max.Y) };
+		for (int32 E = 0; E < 4; ++E)
+		{
+			const FVector2D A = Cn[E], B = Cn[(E + 1) % 4];
+			const FVector2D Along = (B - A).GetSafeNormal();
+			const FVector2D In = Rot90(Along);   // counter-clockwise corners: the water is on the left
+			const float Len = Len2(B - A);
+			float Busy = 0.f;                    // berth taken up to here
+			for (float D = 2000.f; D < Len - 2000.f; D += 4000.f)
+			{
+				const FVector2D P = A + Along * D;
+				const FVector2D Land = P - In * 400.f;
+				if (Query->InWater(Land, 0.f) || !Query->InWater(P + In * 600.f, 0.f) || Query->RoadClearance(P, 6000.f) < 2600.f)
+				{
+					continue;
+				}
+				const float G = LayoutPtr->GroundZ + 40.f;   // coping of the scenery's quay wall
+				if (!Terrain.IsInside(Land) || Query->GroundHeight(P - In * 1500.f) > G + 150.f)
+				{
+					continue;
+				}
+				// Local +Y looks out over the water, pivot on the coping.
+				const float Yaw = ApexWorldMath::YawForLocalY(In);
+				float CD[ApexWorldCD::Num] = { 1.f, 1.f, 1.f, Look.FRandRange(0.8f, 1.2f), 0.f, Look.FRand(), 0.3f, 0.f };
+				AddPiece(*Run, FTransform(FRotator(0.f, Yaw, 0.f), To3(P, G)), Edge, CD);
+				++Runs;
+				const float Roll = Look.FRand();
+				if (D < Busy || Query->RoadClearance(P + In * 2000.f, 6000.f) < 4500.f)
+				{
+					continue;
+				}
+				if (Roll < 0.24f && Jetty)
+				{
+					AddPiece(*Jetty, FTransform(FRotator(0.f, Yaw, 0.f), To3(P, G - 40.f)), Edge, CD);
+					Busy = D + 4000.f;
+					++Jetties;
+				}
+				else if (Roll < 0.52f && Barge && Tug)
+				{
+					const bool bTug = Look.FRand() < 0.45f;
+					const FPick& Boat = bTug ? *Tug : *Barge;
+					const float Off = (float)Boat.Box.Max.Y + 160.f + Look.FRandRange(0.f, 120.f);
+					const float Turn = Look.FRand() < 0.5f ? 180.f : 0.f;
+					AddPiece(Boat, FTransform(FRotator(0.f, Yaw + Turn + Look.FRandRange(-1.5f, 1.5f), 0.f), To3(P + In * Off + Along * Look.FRandRange(-600.f, 600.f), WaterZ)), Edge, CD);
+					Busy = D + (bTug ? 4000.f : 8000.f);
+					++Boats;
+				}
+			}
+		}
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexCity: quays %d runs, %d jetties, %d boats"), Runs, Jetties, Boats);
 }
 
 void FApexCityGenerator::BuildFarBand()

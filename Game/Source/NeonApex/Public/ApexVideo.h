@@ -29,6 +29,7 @@ namespace ApexVideo
 		int32 OutputLines;   // 0 = the window's own height
 		int32 RenderLines;
 		int32 FloorLines;    // dynamic resolution never goes under this
+		int32 MostLines;     // ... and never over this, when the GPU has time to spare
 	};
 	NEONAPEX_API const FModeSpec& Spec(EApexVideoMode Mode);
 
@@ -80,6 +81,7 @@ private:
 	void TickDynamicResolution(float RealDt);
 	void TickLog(float RealDt, float RawGpuMs);
 	float FullRenderLines(const FIntPoint& Size, float& OutFloor) const;
+	float MostRenderLines(const FIntPoint& Size) const;
 
 	bool bReady = false;
 	bool bEnterFullscreen = false; // the player plays full screen; asked for once the game is drawing
@@ -99,6 +101,13 @@ private:
 	float SteadyTime = 0.f;        // how long every frame made its slot
 	float RetryDelay = 4.f;        // seconds before a size that did not hold is tried again
 	int32 NumDown = 0, NumUp = 0;
+	// Headroom above the mode's own size.
+	float UpscaleMs = 0.f, BestUpscaleMs = 0.f;   // MetalFX: the same work every frame, so a yardstick for the GPU's clock
+	int32 UpscaleFrames = 0;
+	float RichTime = 0.f;          // how long a bigger size would have fitted with room to spare
+	float RichDelay = 3.f;
+	TWeakObjectPtr<const UWorld> PrimedWorld;
+	int32 PrimeFrames = 0;
 
 	// -ApexVideoCsv=<file>, -ApexPresentLog
 	TArray<FString> CsvRows;

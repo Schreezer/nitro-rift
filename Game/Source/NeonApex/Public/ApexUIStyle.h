@@ -72,6 +72,8 @@ namespace ApexUI
 	NEONAPEX_API const FSlateBrush* RoundedBrush();
 	/** White rounded box (radius 3) for chips and small swatches; tint it. */
 	NEONAPEX_API const FSlateBrush* SmallRoundedBrush();
+	/** White disc; tint it. */
+	NEONAPEX_API const FSlateBrush* DotBrush();
 	/** Deep navy translucent panel with a faint cyan hairline. Use untinted. */
 	NEONAPEX_API const FSlateBrush* PanelBrush();
 	/** Nothing at all (invisible). */
@@ -110,6 +112,7 @@ namespace ApexUI
 	NEONAPEX_API FText FormatNumber(int32 N);                   // "12,500"
 	NEONAPEX_API FText FormatCredits(int32 Credits);            // "12,500 CR"
 	NEONAPEX_API FText Ordinal(int32 Position);                 // "1ST", "2ND", "11TH"
+	NEONAPEX_API FText Laps(int32 Count);                       // "1 LAP", "3 LAPS"
 
 	/** Allocation-free "M:SS.CC" into a caller buffer (for per-frame HUD text). */
 	NEONAPEX_API void FormatRaceTimeBuf(TCHAR* Buffer, int32 BufferLen, float Seconds);

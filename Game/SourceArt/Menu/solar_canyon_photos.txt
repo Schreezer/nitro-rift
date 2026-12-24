@@ -1,0 +1,9 @@
+# The Solar Canyon pictures of the menu: photographed in a race the AI drives (scripts/bake_track_pictures.sh, -ApexKeys).
+wait racing
+until 450
+photo trackpic_solar_canyon_01_pack -7.5 -2.2 0.35 20 -0.8 1.6 60
+until 3600
+photo trackpic_solar_canyon_02_sunset -7.5 -2.2 0.35 20 -0.8 1.6 60
+until 4300
+photo trackpic_solar_canyon_03_jump -7.5 -2.2 0.35 20 -0.8 1.6 60
+quit

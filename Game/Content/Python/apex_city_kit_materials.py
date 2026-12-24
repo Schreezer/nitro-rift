@@ -194,7 +194,12 @@ float3 col = Color;
 float k = 1.0;
 float idx = -1.0;
 if (Var > 0.5) { idx = fmod(floor(Var + 0.5) - 1.0 + PaletteOffset, 10.0); }
-else if (AutoVary > 0.5 && Rnd > 0.0) { idx = fmod(floor(frac(Rnd * 7.31) * 10.0) + PaletteOffset, 10.0); }
+else if (AutoVary > 0.5 && Rnd > 0.0)
+{
+	// The street's colours: warm white, amber, red and pink tubes, cyan as the cold note. Violet and green stay rare.
+	static const float tubes[16] = { 7.0, 3.0, 5.0, 1.0, 9.0, 0.0, 3.0, 7.0, 1.0, 5.0, 8.0, 6.0, 9.0, 1.0, 4.0, 2.0 };
+	idx = tubes[(int)fmod(floor(frac(Rnd * 7.31) * 16.0) + PaletteOffset * 5.0, 16.0)];
+}
 if (idx >= 0.0)
 {
 	float4 p = pal[(int)clamp(idx, 0.0, 9.0)];
@@ -216,7 +221,7 @@ if (Rnd > 1.0 - FlickerChance)
 {
 	float tt = floor(Time * 13.0 + Rnd * 97.0);
 	float h = frac(sin(tt * 12.9898 + Rnd * 78.233) * 43758.5453);
-	fl = (h < 0.3) ? 0.12 : 1.0;
+	fl = (h < 0.3) ? 0.45 : 1.0;   // a sick tube, never a dark word
 }
 return e * fl * (1.0 + NeonResponse * NeonPulse);
 """
@@ -250,7 +255,9 @@ if (kind < 0.5)
 	float pk = (Var > 0.5) ? fmod(floor(Var + 0.5) - 1.0, n) : ((Pick > -0.5) ? min(Pick, n - 1.0) : floor(h * n));
 	float3 cfg = (pk < 0.5) ? CfgA : ((pk < 1.5) ? CfgB : ((pk < 2.5) ? CfgC : CfgD));
 	float2 dims = max(cfg.xy, float2(1.0, 1.0));
-	float fr = floor(fmod(tt * cfg.z, dims.x * dims.y));
+	float frames = dims.x * dims.y;
+	frames -= frames > 40.0 ? 6.0 : 0.0;   // the 64-frame clips end in a fade to black: loop before it, a dead wall is ugly by day
+	float fr = floor(fmod(tt * cfg.z, frames));
 	float2 fuv = (float2(fmod(fr, dims.x), floor(fr / dims.x)) + suv) / dims;
 	float2 gx = du / dims;
 	float2 gy = dv / dims;
@@ -262,7 +269,7 @@ if (kind < 0.5)
 else if (kind < 1.5)
 {
 	// Two animated clips, then the poster atlas (4 x 2, SourceArt/HarborShops/build_posters.py): one poster per screen, changing
-	// every 20 s with a short cut to black.
+	// every 20 s with a hard cut.
 	float n = clamp(floor(TallCount + 0.5), 1.0, 10.0);
 	float pk = (Var > 0.5) ? fmod(floor(Var + 0.5) - 1.0, n) : ((Pick > -0.5) ? min(Pick, n - 1.0) : floor(h * n));
 	if (pk > 1.5)
@@ -270,7 +277,7 @@ else if (kind < 1.5)
 		float slot = tt / 20.0;
 		float idx = fmod(pk - 2.0 + floor(slot) * 3.0, 8.0);
 		c = Posters.SampleGrad(PostersSampler, (float2(fmod(idx, 4.0), floor(idx / 4.0)) + suv) / float2(4.0, 2.0), du / float2(4.0, 2.0), dv / float2(4.0, 2.0)).rgb
-			* saturate(abs(frac(slot) - 0.5) < 0.49 ? 1.0 : 0.1) * PosterGain;
+			* PosterGain;
 	}
 	else
 	{
@@ -282,6 +289,8 @@ else if (kind < 1.5)
 	float2 gy = dv / dims;
 	if (pk < 0.5) { c = TallA.SampleGrad(TallASampler, fuv, gx, gy).rgb; }
 	else { c = TallB.SampleGrad(TallBSampler, fuv, gx, gy).rgb; }
+	// These two clips are flat magenta and cyan edge to edge: as bright as the posters they were neon slabs along the kerb.
+	c *= c * 0.62;
 	}
 }
 else if (kind < 2.5)
@@ -335,24 +344,8 @@ def local_position(w):
 
 
 def inst_rnd(w):
-    """0..1 per instance from where the instance stands. PerInstanceRandom changed from one run to the next, and with it the
-    lit windows, the words on the signs and the rooms behind the shop glass: the same street never looked the same twice."""
-    def make():
-        src = getattr(unreal, "MaterialPositionTransformSource", None)
-        cls = getattr(unreal, "MaterialExpressionTransformPosition", None)
-        if src is None or cls is None:
-            warn("no instance-space transform; falling back to PerInstanceRandom")
-            return w.rnd()
-        tp = w.g.expr(cls, *w.pos(7))
-        AWM.S.set_prop(tp, "transform_source_type", AWM.S.enum_value(src, "TRANSFORMPOSSOURCE_INSTANCE"))
-        AWM.S.set_prop(tp, "transform_type", AWM.S.enum_value(src, "TRANSFORMPOSSOURCE_WORLD"))
-        w.link_any(w.g.expr(unreal.MaterialExpressionConstant3Vector, *w.pos(8)), tp, ("", "Input"))
-        return w.custom("InstanceRandom", """
-float3 p = round(P / 4.0);
-p -= 512.0 * floor(p / 512.0);
-return frac(sin(dot(p, float3(12.9898, 78.233, 37.719))) * 4375.8545);
-""", [("P", tp)], 1, col=6)
-    return w._cached("inst_rnd", make)
+    """0..1 per instance from where the instance stands (apex_world_materials.inst_rnd)."""
+    return AWM.inst_rnd(w)
 
 
 def object_position(w):
@@ -505,7 +498,9 @@ def kit_screen_graph(ctx, mat, w, additive):
     if additive:
         AWM.configure_world(mat, blend="additive", shading="unlit", two_sided=False)
     else:
-        AWM.configure_world(mat, shading="unlit")
+        # Lit: a dark LED wall still shows its cabinets and a sheen of sky.
+        AWM.configure_world(mat, shading="lit")
+        AWM.screen_surface(w)
     black = "/Engine/EngineResources/Black.Black"
     inputs = [("UV", w.uv(0)), ("P", w.wp()), ("Cam", w.cam()), ("OP", object_position(w)), ("Rnd", inst_rnd(w)),
               ("Time", w.time()), ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE))]
@@ -711,8 +706,8 @@ def mi_specs():
         ksurf(n("M_FacadeTrim", FAC), FAC, bc="T_Env_FacadeTrim_BC", n="T_Env_FacadeTrim_N",
               orm="T_Env_FacadeTrim_ORM", wet=1.0, streak=0.55, macro=0.25, grime=0.45, grime_h=320.0),
         AWM.mi(n("M_FacadeInterior", FAC), "M_Apex_FacadeInterior",
-               {"EmissiveStrength": 4.5, "BaseDim": 0.4}, None,
-               {"InteriorBC": "T_Env_Interior_BC", "InteriorE": "T_Env_Interior_E", "InteriorM": "T_Env_Interior_M"},
+               {"EmissiveStrength": 4.5}, None,
+               {"InteriorE": "T_Env_Interior_E", "InteriorM": "T_Env_Interior_M"},
                None, FAC),
         ksurf(n("M_FacadeGlass", FAC), FAC, color=AWM.lin("#0B1220"), rough=0.035, metal=0.15, spec=1.0, wet=0.0,
               streak=0.6),
@@ -728,7 +723,7 @@ def mi_specs():
         kneon(n("M_SignNeonB", SIGN), SIGN, "#19E6FF", 28.0, offset=3.0),
         kneon(n("M_SignBulbs", SIGN), SIGN, "#FFB000", 20.0, auto=0.0, core=0.35, chase=0.75, chase_count=24.0,
               chase_speed=1.2, flicker=0.0),
-        ksurf(n("M_SignLightbox", SIGN), SIGN, bc="T_SignLightbox_BC", e="T_SignLightbox_E", emis=6.0, rough=0.3,
+        ksurf(n("M_SignLightbox", SIGN), SIGN, bc="T_City_SignLightbox_BC", e="T_City_SignLightbox_E", emis=6.0, rough=0.3,
               wet=0.0),
         kscreen(n("M_Screen", SIGN), SIGN, wide=list(WIDE_POOL), tall=list(TALL_POOL), strength=8.0, posters=True),
         kscreen(n("M_HoloCard", SIGN), SIGN, wide=["T_Screen_Waves_E", "T_Screen_Bassline_E", "T_Screen_Waves_E",
@@ -801,8 +796,8 @@ def mi_specs():
               wet=0.2),
         ksurf(n("M_SP_Metro", SP), SP, bc="T_SP_Metro_BC", n="T_SP_Metro_N", orm="T_SP_Metro_ORM", e="T_SP_Metro_E",
               emis=4.0, wet=0.6, streak=0.25),
-        ksurf(n("M_SP_Facade", SP), SP, bc="T_SP_Facade_BC", n="T_SP_Facade_N", orm="T_SP_Facade_ORM",
-              e="T_SP_Facade_E", emis=3.0, wet=0.8, streak=0.5, macro=0.2),
+        ksurf(n("M_SP_Facade", SP), SP, bc="T_City_SetFacade_BC", n="T_SP_Facade_N", orm="T_SP_Facade_ORM",
+              e="T_City_SetFacade_E", emis=3.4, wet=0.8, streak=0.5, macro=0.2),
         ksurf(n("M_SP_RoofSign", SP), SP, bc="T_SP_RoofSign_BC", e="T_SP_RoofSign_E", emis=3.5, rough=0.4, wet=0.2),
         # Nanite plaza: masked (mask = emissive luminance), not additive.
         ksurf(n("M_SP_Holo", SP), SP, color=(0.0, 0.0, 0.0), e="T_SP_Holo_E", emis=8.0, wet=0.0, masked=True,

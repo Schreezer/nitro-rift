@@ -179,6 +179,7 @@ private:
 	void BuildWater();
 	void BuildHarbor(const AApexTrack* Track);
 	void BuildCanyon(const AApexTrack* Track);
+	void DressTown(TArray<FTransform>& OutHouses);
 	void BuildBarrelRollLandmarks(const AApexTrack* Track);
 	void BuildLightPoles(const AApexTrack* Track);
 	void BuildRoadsideGlyphs(const AApexTrack* Track);
@@ -189,6 +190,9 @@ private:
 	void BuildFlightEnvelopes(const AApexTrack* Track);
 	/** Shared setup of world-sink components (ISM, HISM and movables) from their draw key. */
 	void ConfigureWorldComponent(UStaticMeshComponent* C, const FApexDrawKey& Key) const;
+	/** Canyon with the fast lighting: takes a component out of the distance fields when its mesh is smaller than apex.Canyon.FieldSize. */
+	void CutFields(UStaticMeshComponent* C, float SizeCm) const;
+	bool bNightTrack = true;
 	UMaterialInterface* KitMaterial(int32 MatId) const;
 
 	// ------------------------------------------------------------------ terrain / placement queries

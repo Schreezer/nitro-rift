@@ -457,6 +457,9 @@ namespace ApexSetPiecesHarbor
 		const float LenB = bRunout ? 54000.f : 10000.f;
 		const FTransform XB = B.DeckOnRoad(0, DB0, DB0 + LenB, 0.f, 860.f);
 		B.Named(NLand, XB, Deck);
+		FApexSetPieceOpts Tower;
+		Tower.CullDistance = 120000.f;
+		B.Named(FName(TEXT("SM_SP_Rooftop_Tower")), XB, Tower);   // sign pylons and water tower (Game/SourceArt/HarborRoof)
 		if (bRunout)
 		{
 			B.Named(NRun, XB, Deck);
@@ -516,10 +519,14 @@ namespace ApexSetPiecesHarbor
 		B.HoloRing(RingC, FL.Fwd2D, 1.f, 0.f, 18.f, nullptr, SPM::GlowPrimary);
 		B.Light(RingC, Cyan, 6000.f, 4000.f);
 		B.Light(XA.TransformPosition(FVector(4000.f, 0.f, 800.f)), Cyan, 4000.f, 3000.f);
-		B.Light(XB.TransformPosition(FVector(1500.f, 0.f, 800.f)), Magenta, 4000.f, 3000.f);
+		// The roof and the sky deck are lit like roofs are: sodium floods, a lamp under the water tower, the hotel sign's own pink.
+		const FLinearColor Sodium(1.f, 0.68f, 0.38f);
+		B.Light(XB.TransformPosition(FVector(1500.f, 0.f, 800.f)), Sodium, 4500.f, 3200.f);
+		B.Light(XB.TransformPosition(FVector(6600.f, -1150.f, 330.f)), Sodium, 1800.f, 1500.f);
+		B.Light(XB.TransformPosition(FVector(7600.f, 0.f, 1000.f)), FMath::Lerp(Magenta, FLinearColor::White, 0.45f), 1100.f, 2200.f);
 		for (float X = 12000.f; X < LenB; X += 9000.f)
 		{
-			B.Light(XB.TransformPosition(FVector(X, 0.f, 900.f)), X < 20000.f ? Magenta : Cyan, 3000.f, 2500.f);
+			B.Light(XB.TransformPosition(FVector(X, 0.f, 900.f)), Sodium, 3000.f, 2500.f);
 		}
 
 		// Hazard boards on the wall tops 40 m before the roof.

@@ -30,6 +30,9 @@ public:
 	/** True if no active, unsmashed car occupies Lane within [Distance - GapBehind, Distance + GapAhead]. */
 	bool IsLaneClear(float Distance, float Lane, float GapAhead, float GapBehind, const AApexTrafficCar* Ignore) const;
 
+	/** cm from Distance to the next stretch of road that belongs to a ramp: run-up, ramp, flight and landing. 0 = in one. */
+	static float DistanceToRampZone(const AApexTrack& InTrack, float Distance);
+
 	/** Master switch (e.g. for a photo/attract mode). Inactive = all cars parked. */
 	void SetTrafficActive(bool bInActive);
 
@@ -42,7 +45,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Traffic") float RecycleBehind = 60000.f;   // 600 m
 	UPROPERTY(EditAnywhere, Category = "Traffic") float RecycleAhead = 120000.f;
 	/** Before the green light nothing spawns closer than this ahead of the grid. */
-	UPROPERTY(EditAnywhere, Category = "Traffic") float PreRaceClearDistance = 30000.f;
+	UPROPERTY(EditAnywhere, Category = "Traffic") float PreRaceClearDistance = 60000.f;
 
 private:
 	bool PlaceCar(AApexTrafficCar* Car, float PlayerDist, bool bPreRace, int32 NumBehind);

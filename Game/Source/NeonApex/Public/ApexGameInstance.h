@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Engine/GameInstance.h"
 #include "ApexTypes.h"
 #include "ApexGameInstance.generated.h"
@@ -30,6 +31,7 @@ class NEONAPEX_API UApexGameInstance : public UGameInstance
 	GENERATED_BODY()
 public:
 	virtual void Init() override;
+	virtual void Shutdown() override;
 
 	static UApexGameInstance* Get(const UObject* WorldContext);
 
@@ -65,6 +67,10 @@ public:
 	UFUNCTION(BlueprintCallable) void StartRace();
 	/** Back to the menu map. It opens on the garage when coming back from a race. */
 	UFUNCTION(BlueprintCallable) void ReturnToMenu();
+	/** NEXT RACE on the results screen: selects the next track, and the menu opens on the track screen this once. */
+	void PrepareNextRace();
+	/** Which tip the loading covers of this load show (the menu's and the race's are the same). */
+	int32 GetLoadingTip() const { return GetRacesPlayed() + TimesBack; }
 	/** Screen the menu should open on (consumed once by the menu game mode). Title on a fresh boot. */
 	EApexMenuScreen ConsumeMenuEntryScreen();
 
@@ -114,12 +120,26 @@ public:
 	int32 FlowMenuVisits = 0;
 
 private:
+	/** -ApexKeys=<file>: plays the game from a text file with real key, pad and mouse events (see ApexGameInstance.cpp). */
+	bool TickKeyScript(float DeltaTime);
+	bool TickPhoto(const TArray<FString>& Arg);
+	TWeakObjectPtr<AActor> PhotoCamera, PhotoFrom;
+	TArray<FString> KeyScript;
+	int32 KeyScriptBurst = 0;
+	int32 KeyScriptLine = 0;
+	double KeyScriptNext = 0.0;
+	double KeyScriptSince = 0.0;
+	TArray<TPair<FName, double>> KeyScriptHeld;
+	FTSTicker::FDelegateHandle KeyScriptHandle;
+
 	UPROPERTY() TObjectPtr<UApexSaveGame> Save;
 	void LoadOrCreate();
 	FString SlotName;
 	FApexRaceRewards LastRewards;
 	/** Set by ReturnToMenu, read by ConsumeMenuEntryScreen. */
 	bool bReturningFromRace = false;
+	bool bNextRace = false;
+	int32 TimesBack = 0;
 	/** Track of the last race this session (its assets are released when another one starts). */
 	FName LastRacedTrack;
 };

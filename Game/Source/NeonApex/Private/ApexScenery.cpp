@@ -89,6 +89,9 @@ namespace ApexSceneryTuning
 	}
 }
 
+static TAutoConsoleVariable<float> CVarCanyonFieldSize(TEXT("apex.Canyon.FieldSize"), 24.f,
+	TEXT("Solar Canyon, fast lighting: scenery meshes smaller than this many metres stay out of the distance fields (far sun shadows). 0: all go in. Read when the track is built."));
+
 // =================================================================================================== actor
 
 AApexScenery::AApexScenery()
@@ -1116,6 +1119,7 @@ void AApexScenery::BuildLumenProxies(const AApexTrack* Track)
 		C->SetAffectDynamicIndirectLighting(true);
 		C->SetAffectIndirectLightingWhileHidden(true);
 		C->SetEmissiveLightSource(bEmissive);
+		CutFields(C, 0.f);
 		C->SetupAttachment(Root);
 		C->RegisterComponent();
 		AddInstanceComponent(C);
@@ -2515,6 +2519,166 @@ void AApexScenery::BuildHarbor(const AApexTrack* Track)
 	}
 }
 
+/** The desert town after the city generator placed it: every third adobe house stays, the others become its two sisters (one mesh
+ *  forty times over is what made the town read as copies), and soil is banked against every adobe wall down to the real ground. */
+void AApexScenery::DressTown(TArray<FTransform>& OutHouses)
+{
+	struct FRect { float X0, X1, Y0, Y1; bool bSolid; };       // metres, mesh space (UE: +Y is the front); not solid = a porch slab
+	static const TArray<FRect> Plans[4] = {
+		{ { -5.f, 1.7f, -3.4f, 2.8f, true }, { 1.2f, 6.f, -4.4f, 1.5f, true }, { -4.9f, 1.4f, 2.7f, 5.05f, false } },
+		{ { -5.2f, 0.6f, -4.6f, 0.6f, true }, { 0.f, 5.4f, -1.9f, 4.4f, true }, { 0.9f, 5.f, -5.f, -1.3f, true }, { 5.35f, 6.25f, -0.7f, 2.9f, true } },
+		{ { -4.2f, 2.f, -2.8f, 2.4f, true }, { -5.6f, -3.7f, -3.4f, -0.2f, true } },
+		{ { -5.f, 3.f, -4.2f, 3.2f, true }, { 2.6f, 6.2f, -3.6f, 2.f, true }, { -5.2f, 3.2f, 3.1f, 4.8f, false } } };
+	static const TCHAR* Names[4] = { TEXT("SM_Canyon_Town_AdobeHouse"), TEXT("SM_Canyon_Town_AdobeHouse_B"), TEXT("SM_Canyon_Town_AdobeHouse_C"), TEXT("SM_Canyon_Town_AdobeStore") };
+	UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this);
+	UStaticMesh* Meshes[4] = { nullptr, nullptr, nullptr, nullptr };
+	for (int32 K = 0; K < 4; ++K)
+	{
+		Meshes[K] = Registry ? Registry->GetMesh(FName(Names[K])) : nullptr;
+	}
+	if (!Meshes[0])
+	{
+		return;
+	}
+	struct FMove { FApexDrawKey Key; FApexInstanceDesc Inst; };
+	TArray<FMove> Moves;
+	TArray<TPair<int32, FTransform>> Placed;
+	for (TPair<FApexDrawKey, TArray<FApexInstanceDesc>>& It : WorldSink)
+	{
+		if (Meshes[3] && It.Key.Mesh == Meshes[3])
+		{
+			for (const FApexInstanceDesc& I : It.Value)
+			{
+				Placed.Emplace(3, I.Xform);
+			}
+		}
+		if (It.Key.Mesh != Meshes[0])
+		{
+			continue;
+		}
+		const FVector C0 = Meshes[0]->GetBoundingBox().GetCenter() * FVector(1.f, 1.f, 0.f);
+		TArray<FApexInstanceDesc> Keep;
+		for (int32 I = 0; I < It.Value.Num(); ++I)
+		{
+			const int32 K = (I * 2 + I / 3) % 3;       // no two neighbours alike along a street
+			FApexInstanceDesc D = It.Value[I];
+			if (K == 0 || !Meshes[K])
+			{
+				Keep.Add(D);
+				Placed.Emplace(0, D.Xform);
+			}
+			else
+			{
+				// The same lot: footprints share a centre.
+				const FVector Ck = Meshes[K]->GetBoundingBox().GetCenter() * FVector(1.f, 1.f, 0.f);
+				D.Xform.SetLocation(D.Xform.GetLocation() + D.Xform.GetRotation().RotateVector(C0 - Ck));
+				FMove M;
+				M.Key = It.Key;
+				M.Key.Mesh = Meshes[K];
+				M.Inst = D;
+				Moves.Add(M);
+				Placed.Emplace(K, D.Xform);
+			}
+			OutHouses.Add(D.Xform);
+		}
+		It.Value = MoveTemp(Keep);
+	}
+	for (const FMove& M : Moves)
+	{
+		Add(M.Key, M.Inst);
+	}
+
+	// Soil banked against the walls: a ring round every solid block, high at the plaster, running out on the terrain. World
+	// projected like the terrain itself, so there is no seam.
+	FApexMeshBuilder B;
+	const FLinearColor Vc(1.f, 1.f, 1.f, 0.f);
+	for (const TPair<int32, FTransform>& H : Placed)
+	{
+		const TArray<FRect>& Plan = Plans[H.Key];
+		const float BaseZ = (float)H.Value.GetLocation().Z;
+		for (int32 R = 0; R < Plan.Num(); ++R)
+		{
+			const FRect& Rc = Plan[R];
+			if (!Rc.bSolid)
+			{
+				continue;
+			}
+			// Plan points anticlockwise with their outward normals, one every metre and three round each corner.
+			TArray<TPair<FVector2D, FVector2D>> Ring;
+			const FVector2D Cn[4] = { { Rc.X0, Rc.Y0 }, { Rc.X1, Rc.Y0 }, { Rc.X1, Rc.Y1 }, { Rc.X0, Rc.Y1 } };
+			for (int32 S = 0; S < 4; ++S)
+			{
+				const FVector2D A = Cn[S];
+				const FVector2D V = Cn[(S + 1) % 4] - A;
+				const float Len = (float)V.Size();
+				const FVector2D T = V / Len;
+				const FVector2D N(T.Y, -T.X);
+				const int32 Num = FMath::Max(2, FMath::RoundToInt((Len - 1.f) / 1.1f));
+				for (int32 K = 0; K <= Num; ++K)
+				{
+					Ring.Emplace(A + T * (0.5f + (Len - 1.f) * K / Num), N);
+				}
+				Ring.Emplace(Cn[(S + 1) % 4] - T * 0.146f - FVector2D(-T.Y, T.X) * -0.146f, (N + T).GetSafeNormal());
+			}
+			auto Covered = [&Plan, R](const FVector2D& P)
+			{
+				for (int32 K = 0; K < Plan.Num(); ++K)
+				{
+					if (K != R && P.X > Plan[K].X0 && P.X < Plan[K].X1 && P.Y > Plan[K].Y0 && P.Y < Plan[K].Y1)
+					{
+						return true;
+					}
+				}
+				return false;
+			};
+			constexpr int32 Rows = 4;
+			const int32 First = B.Vertices.Num();
+			for (const TPair<FVector2D, FVector2D>& Pt : Ring)
+			{
+				const FVector N3 = H.Value.GetRotation().RotateVector(FVector(Pt.Value.X, Pt.Value.Y, 0.f));
+				const FVector W0 = H.Value.TransformPosition(FVector(Pt.Key.X * 100.f, Pt.Key.Y * 100.f, 0.f));
+				const float Noise = 0.5f + 0.5f * FMath::PerlinNoise2D(FVector2D(W0.X, W0.Y) / 330.f);
+				const float G0 = GetGroundHeight(FVector2D(W0.X, W0.Y));
+				const float Top = FMath::Max(BaseZ + 10.f + 26.f * Noise, G0 + 14.f);
+				const float Reach = 110.f + 110.f * Noise + 1.6f * FMath::Max(0.f, Top - 30.f - G0);
+				const FVector W1 = W0 + N3 * Reach;
+				const float G1 = GetGroundHeight(FVector2D(W1.X, W1.Y)) - 5.f;
+				for (int32 K = 0; K < Rows; ++K)
+				{
+					const float U = K / (float)(Rows - 1);
+					const float F = (1.f - U) * (1.f - U);          // hollow profile, like blown soil
+					const FVector P = FVector(W0 + N3 * FMath::Lerp(-22.f, Reach, U)) * FVector(1.f, 1.f, 0.f) + FVector(0.f, 0.f, G1 + (Top - G1) * F);
+					const float Slope = 2.f * (1.f - U) * (Top - G1) / FMath::Max(Reach, 1.f);
+					B.AddVertex(P, (FVector::UpVector + N3 * Slope).GetSafeNormal(), FVector2D(P.X, P.Y) / 1000.f, Vc, FVector::ForwardVector);
+				}
+			}
+			for (int32 K = 0; K < Ring.Num(); ++K)
+			{
+				const int32 J = (K + 1) % Ring.Num();
+				if (Covered(Ring[K].Key + Ring[K].Value * 0.25f) || Covered(Ring[J].Key + Ring[J].Value * 0.25f))
+				{
+					continue;
+				}
+				for (int32 Row = 0; Row + 1 < Rows; ++Row)
+				{
+					B.AddQuad(First + K * Rows + Row, First + J * Rows + Row, First + J * Rows + Row + 1, First + K * Rows + Row + 1, FVector::UpVector);
+				}
+			}
+		}
+	}
+	if (!B.IsEmpty())
+	{
+		if (UProceduralMeshComponent* M = NewMesh(TEXT("TownBanks"), false))
+		{
+			M->SetCastShadow(false);
+			M->LDMaxDrawDistance = 30000.f;
+			M->SetCachedMaxDrawDistance(30000.f);
+			B.Commit(M, 0, false, GroundMat);
+		}
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexScenery: town: %d adobe buildings (%d swapped for a sister mesh), %d bank triangles."), Placed.Num(), Moves.Num(), B.Triangles.Num() / 3);
+}
+
 void AApexScenery::BuildCanyon(const AApexTrack* Track)
 {
 	using namespace ApexSceneryTuning;
@@ -2586,7 +2750,9 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 	FApexCanyonKitResult KitResult;
 	{
 		FApexCanyonKit CanyonKit(MakeWorldContext(Track), Ravines, WallThickness);
-		KitResult = CanyonKit.Build(ShadesStart);
+		TArray<FTransform> TownHouses;
+		DressTown(TownHouses);
+		KitResult = CanyonKit.Build(ShadesStart, TownHouses);
 	}
 
 	// 1. Cliff blocks on the outer side of each shortcut: the ledge road runs along a cliff face.
@@ -2939,6 +3105,7 @@ FApexWorldContext AApexScenery::MakeWorldContext(const AApexTrack* Track)
 	Ctx.Anchors = &Anchors;
 	Ctx.Density = ApexWorldFlags::GetWorldDensity();
 	Ctx.bNight = Layout ? Layout->Theme.bNight : true;
+	bNightTrack = Ctx.bNight;
 	// A string hash (not the FName index) so the seed is the same in every run, editor or packaged.
 	Ctx.TrackSeed = Layout ? FCrc::StrCrc32(*Layout->Id.ToString().ToLower()) : 0u;
 	return Ctx;
@@ -3088,6 +3255,20 @@ void AApexScenery::Add(const FApexDrawKey& Key, const FApexInstanceDesc& Inst)
 	WorldSink.FindOrAdd(Key).Add(Inst);
 }
 
+void AApexScenery::CutFields(UStaticMeshComponent* C, float SizeCm) const
+{
+	// On the canyon the distance fields only carry the sun's shadows from 400 m out: a rock wall or a mesa matters there, a
+	// boulder, a house or one of Lumen's hidden stand-ins does not, and each instance is culled and traced every frame.
+	static const IConsoleVariable* FullGI = IConsoleManager::Get().FindConsoleVariable(TEXT("apex.World.FullGI"));
+	const bool bLumen = FullGI && FullGI->GetInt() == 1;
+	const float MinSize = CVarCanyonFieldSize.GetValueOnGameThread() * 100.f;
+	if (!bNightTrack && !bLumen && SizeCm < MinSize && C->bAffectDistanceFieldLighting)
+	{
+		C->bAffectDistanceFieldLighting = false;
+		C->ComponentTags.Add(TEXT("FieldsCut"));   // apex.Canyon.Fields 1 cut puts them back for a cost A/B
+	}
+}
+
 void AApexScenery::ConfigureWorldComponent(UStaticMeshComponent* C, const FApexDrawKey& Key) const
 {
 	C->SetStaticMesh(Key.Mesh);
@@ -3112,6 +3293,7 @@ void AApexScenery::ConfigureWorldComponent(UStaticMeshComponent* C, const FApexD
 		C->bAffectDistanceFieldLighting = false;
 		C->bAffectDynamicIndirectLighting = false;
 	}
+	CutFields(C, Key.Mesh->GetBounds().BoxExtent.GetMax() * 2.f);
 	if (Key.Material0)
 	{
 		C->SetMaterial(0, Key.Material0);
@@ -3137,6 +3319,8 @@ UStaticMeshComponent* AApexScenery::AddMovable(const FApexDrawKey& Key, const FT
 	}
 	C->SetMobility(EComponentMobility::Movable);
 	ConfigureWorldComponent(C, Key);
+	// Turning things (rings, rotors) stay out of the distance fields: each one makes the global field re-render every frame.
+	C->bAffectDistanceFieldLighting = false;
 	if (Key.CullDistance > 0.f)
 	{
 		C->SetCachedMaxDrawDistance(Key.CullDistance);

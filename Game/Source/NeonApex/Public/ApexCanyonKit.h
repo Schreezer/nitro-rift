@@ -17,7 +17,10 @@
 //    the cliff kit's convex corners with a strata cap;
 //  - boulders / scree / rockfall at the wall toes and in open desert (boulders group);
 //  - desert flora by distance band (flora group);
-//  - road-edge sand drift decals, dunes, ripple mounds and cracked-mud decals (ground group, when imported).
+//  - road-edge sand drift decals, dunes, ripple mounds and cracked-mud decals (ground group, when imported);
+//  - ground growth: grass, sage and stones on the very spots the terrain material paints litter and evening shadow for
+//    (ApexCanyonKitScatter.inl and T_CanyonG_Scrub_M, both from SourceArt/CanyonGround/bake_canyon_ground.py);
+//  - yards behind the town's adobe houses.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -63,7 +66,8 @@ public:
 	FApexCanyonKit(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWallThickness);
 	~FApexCanyonKit();
 
-	FApexCanyonKitResult Build(FApexCanyonShadeTest ShadesStart);
+	/** TownHouses: the adobe houses the city generator already placed (they get yards). */
+	FApexCanyonKitResult Build(FApexCanyonShadeTest ShadesStart, const TArray<FTransform>& TownHouses);
 
 	/** MI_W_Canyon_Rock (world strata) or MI_W_Canyon_RockFar for procedural fallbacks; nullptr before apex_canyon_materials ran. */
 	static UMaterialInterface* StrataMaterial(UApexAssetRegistry* Registry, bool bFar);

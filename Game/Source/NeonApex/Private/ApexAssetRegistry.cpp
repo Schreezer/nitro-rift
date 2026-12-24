@@ -9,6 +9,10 @@
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture.h"
+#include "ApexTrack.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Materials/MaterialInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Components/MeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -24,6 +28,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Math/RandomStream.h"
 #include "Templates/UniquePtr.h"
+#include "UObject/UObjectIterator.h"
 
 // Named (not anonymous) so a unity build that merges this file with others cannot clash.
 namespace ApexRegistryLocal
@@ -285,6 +290,57 @@ namespace ApexRegistryLocal
 		return FLinearColor::FromSRGBColor(FColor::FromHex(Hex));
 	}
 
+	/**
+	 * Meshes remade in this repo (Game/SourceArt, apex_life_materials.py) that stand in for an imported one of the same size,
+	 * pivot and use. Their materials sit on the mesh. Null when there is none: the imported mesh is used.
+	 */
+	const TCHAR* const Swaps[][2] = {
+		{ TEXT("SM_Roadside_CrowdCard"), TEXT("/Game/NeonApex/Crowd/SM_Crowd_Card") },
+		{ TEXT("SM_Roadside_GrandstandCrowd_20m"), TEXT("/Game/NeonApex/Crowd/SM_Crowd_Stand_A") },
+		{ TEXT("SM_SP_Plaza_Crowd"), TEXT("/Game/NeonApex/Crowd/SM_Crowd_Plaza") },
+	};
+	UStaticMesh* LoadRemade(const FString& Name)
+	{
+		FString Path;
+		if (Name.StartsWith(TEXT("SM_Traffic_")))
+		{
+			Path = TEXT("/Game/NeonApex/Traffic/") + Name;
+		}
+		for (const auto& S : Swaps)
+		{
+			if (Name == S[0]) { Path = S[1]; }
+		}
+		if (Path.IsEmpty())
+		{
+			return nullptr;
+		}
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s.%s"), *Path, *FPaths::GetCleanFilename(Path)), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+
+	/** What people really drive, by body. Taxis and patrol cars wear one livery. */
+	const TArray<FLinearColor>* RealPaints(const FString& MeshName)
+	{
+		static TMap<FString, TArray<FLinearColor>> Map;
+		if (Map.Num() == 0)
+		{
+			auto Set = [](const TCHAR* Key, std::initializer_list<const TCHAR*> Hex)
+			{
+				for (const TCHAR* H : Hex) { Map.FindOrAdd(Key).Add(FLinearColor::FromSRGBColor(FColor::FromHex(H))); }
+			};
+			Set(TEXT("Sedan"), { TEXT("B9BDC1"), TEXT("E4E4DF"), TEXT("4A4E54"), TEXT("1B1D20"), TEXT("20304E"), TEXT("6B1A1E"), TEXT("8E8878"), TEXT("7C858C") });
+			Set(TEXT("Hatchback"), { TEXT("A8221F"), TEXT("E4E4DF"), TEXT("2F5D73"), TEXT("C79A2B"), TEXT("51565B"), TEXT("5E7A58"), TEXT("1E2023"), TEXT("B7BBBF") });
+			Set(TEXT("Taxi"), { TEXT("E9A60F") });
+			Set(TEXT("Police"), { TEXT("16203A") });
+			Set(TEXT("Van"), { TEXT("E6E6E1"), TEXT("E6E6E1"), TEXT("C9CCCE"), TEXT("E8DFC4"), TEXT("7F97A6") });
+			Set(TEXT("BoxTruck"), { TEXT("D9DAD6"), TEXT("9C2A22"), TEXT("2C4A72"), TEXT("3C5B48"), TEXT("C9A23A") });
+			Set(TEXT("Bus"), { TEXT("1F6E74"), TEXT("1F6E74"), TEXT("8A2430") });
+		}
+		FString Key = MeshName;
+		Key.RemoveFromStart(TEXT("SM_Traffic_"));
+		Key.RemoveFromEnd(TEXT("_Wrecked"));
+		return Map.Find(Key);
+	}
+
 	bool ReadVec3(const TSharedPtr<FJsonObject>& Obj, const TCHAR* Field, FVector& Out)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
@@ -490,6 +546,7 @@ void UApexAssetRegistry::ReleaseLoaded()
 	}
 	// Plain pointers into the same assets.
 	ApexRegistryLocal::SidecarFor(this).TrafficCache.Reset();
+	CarPaint.Reset();
 	UE_LOG(LogApex, Display, TEXT("ApexAssetRegistry: released %d assets of the last track"), Released);
 }
 
@@ -508,6 +565,11 @@ UStaticMesh* UApexAssetRegistry::GetMesh(FName AssetName)
 	if (const TObjectPtr<UObject>* Cached = Loaded.Find(AssetName))
 	{
 		return Cast<UStaticMesh>(Cached->Get());
+	}
+	if (UStaticMesh* Remade = LoadRemade(AssetName.ToString()))
+	{
+		Loaded.Add(AssetName, Remade);
+		return Remade;
 	}
 	const FApexAssetEntry* E = Entries.Find(AssetName);
 	if (!E || !E->bMesh)
@@ -759,6 +821,7 @@ void UApexAssetRegistry::ApplySlotMaterials(UMeshComponent* Comp, FName GroupSlu
 				SMC->SetMaterial(I, M);
 			}
 		}
+		ApplyRemadeMaterials(SMC, Mesh);
 		return;
 	}
 	const TArray<FName> Slots = Comp->GetMaterialSlotNames();
@@ -770,6 +833,128 @@ void UApexAssetRegistry::ApplySlotMaterials(UMeshComponent* Comp, FName GroupSlu
 		}
 	}
 }
+
+void UApexAssetRegistry::ApplyRemadeMaterials(UStaticMeshComponent* Comp, const UStaticMesh* Mesh)
+{
+	const FString Path = Mesh->GetPathName();
+	if (Path.Contains(TEXT("SM_Roadside_Grandstand_")))
+	{
+		// Folding plastic seats faded by weather; the saturated blue and magenta read as coloured noise between the people.
+		static const TPair<const TCHAR*, FLinearColor> Seats[] = { { TEXT("SeatAccent"), FLinearColor(0.115f, 0.055f, 0.050f) }, { TEXT("Seat"), FLinearColor(0.040f, 0.052f, 0.068f) } };
+		for (int32 I = 0; I < Comp->GetNumMaterials(); ++I)
+		{
+			const UMaterialInterface* M = Comp->GetMaterial(I);
+			for (const auto& S : Seats)
+			{
+				if (M && M->GetName().EndsWith(S.Key))
+				{
+					Comp->CreateDynamicMaterialInstance(I)->SetVectorParameterValue(ApexConst::ParamColor, S.Value);
+					break;
+				}
+			}
+		}
+		return;
+	}
+	const bool bTraffic = Path.StartsWith(TEXT("/Game/NeonApex/Traffic/"));
+	const bool bCrowd = Path.StartsWith(TEXT("/Game/NeonApex/Crowd/"));
+	if (!bTraffic && !bCrowd)
+	{
+		return;
+	}
+	const AApexTrack* Track = AApexTrack::Get(Comp);
+	const bool bNight = !Track || Track->GetTheme().bNight;
+	if (bCrowd)
+	{
+		static const TCHAR* const Day = TEXT("/Game/NeonApex/Crowd/MI_Spectators_Day.MI_Spectators_Day");
+		if (!bNight)
+		{
+			if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, Day, nullptr, LOAD_NoWarn | LOAD_Quiet)) { Comp->SetMaterial(0, M); }
+		}
+		return;
+	}
+	const int32 Slot = Comp->GetMaterialIndex(FName(TEXT("M_TrafficBody")));
+	UMaterialInterface* Sheet = Slot != INDEX_NONE ? Mesh->GetMaterial(Slot) : nullptr;
+	if (!Sheet)
+	{
+		return;   // a wheel
+	}
+	// Batches take their paint per instance; a single car gets one of the body's real colours and keeps it when it is wrecked.
+	const bool bBatch = Comp->IsA<UInstancedStaticMeshComponent>();
+	const bool bWreck = Mesh->GetName().EndsWith(TEXT("_Wrecked"));
+	TWeakObjectPtr<UMaterialInstanceDynamic>& Kept = CarPaint.FindOrAdd(Comp);
+	UMaterialInstanceDynamic* MID = Kept.Get();
+	const UMaterialInstanceDynamic* Before = MID;
+	if (!MID || MID->Parent != Sheet)
+	{
+		MID = UMaterialInstanceDynamic::Create(Sheet, Comp);
+		Kept = MID;
+		if (!MID)
+		{
+			return;
+		}
+		MID->SetScalarParameterValue(TEXT("LampGain"), bNight ? 14.f : 3.f);
+		MID->SetScalarParameterValue(TEXT("NightEnv"), bNight ? 1.f : 0.f);
+		MID->SetScalarParameterValue(TEXT("Dust"), bNight ? 0.f : 0.12f);
+	}
+	FLinearColor Color = FLinearColor::White;
+	if (!bBatch)
+	{
+		const TArray<FLinearColor>* Paints = ApexRegistryLocal::RealPaints(Mesh->GetName());
+		if (bWreck && Before)
+		{
+			Before->GetVectorParameterValue(FName(ApexConst::ParamColor), Color);
+		}
+		else if (Paints)
+		{
+			Color = (*Paints)[FMath::RandRange(0, Paints->Num() - 1)];
+		}
+	}
+	MID->SetVectorParameterValue(ApexConst::ParamColor, Color);
+	Comp->SetMaterial(Slot, MID);
+}
+
+UStaticMesh* UApexAssetRegistry::SwapRemade(const UStaticMesh* Mesh, bool bRemade) const
+{
+	using namespace ApexRegistryLocal;
+	const FString Path = Mesh ? Mesh->GetPathName() : FString();
+	FString Name = Mesh ? Mesh->GetName() : FString();
+	if (Path.StartsWith(TEXT("/Game/NeonApex/")) == bRemade)
+	{
+		return nullptr;
+	}
+	if (bRemade)
+	{
+		return LoadRemade(Name);
+	}
+	for (const auto& S : Swaps)
+	{
+		if (Path.StartsWith(S[1])) { Name = S[0]; }
+	}
+	const FApexAssetEntry* E = Entries.Find(FName(*Name));
+	return E && E->bMesh ? LoadObject<UStaticMesh>(nullptr, *E->ObjectPath, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+}
+
+/** apex.Near.Remade 0|1 [name part]: the imported civilian cars and crowds, or the remade ones, for GPU cost A/B (-ApexPerfAB). */
+static FAutoConsoleCommandWithWorldAndArgs CmdNearRemade(TEXT("apex.Near.Remade"), TEXT("0/1 [name part]: imported or remade cars and crowds."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic([](const TArray<FString>& Args, UWorld* World)
+	{
+		UApexAssetRegistry* Registry = UApexAssetRegistry::Get(World);
+		const bool bRemade = Args.Num() == 0 || Args[0] != TEXT("0");
+		for (TObjectIterator<UStaticMeshComponent> It; Registry && It; ++It)
+		{
+			const FString Name = It->GetWorld() == World && It->GetStaticMesh() ? It->GetStaticMesh()->GetName() : FString();
+			if (!(Name.StartsWith(TEXT("SM_Traffic_")) || Name.Contains(TEXT("Crowd"))) || Name.Contains(TEXT("_Wheel")) || (Args.Num() > 1 && !Name.Contains(Args[1])))
+			{
+				continue;
+			}
+			if (UStaticMesh* To = Registry->SwapRemade(It->GetStaticMesh(), bRemade))
+			{
+				It->EmptyOverrideMaterials();
+				It->SetStaticMesh(To);
+				Registry->ApplyRemadeMaterials(*It, To);
+			}
+		}
+	}));
 
 // =================================================================================================== data files
 
@@ -926,6 +1111,10 @@ bool UApexAssetRegistry::GetTrafficInfo(FName Vehicle, FApexTrafficVehicleInfo& 
 				}
 			}
 		}
+	}
+	if (Info.Body->GetPathName().StartsWith(TEXT("/Game/NeonApex/Traffic/")))
+	{
+		if (const TArray<FLinearColor>* Real = RealPaints(Base)) { Info.Paints = *Real; }
 	}
 	if (Info.Paints.Num() == 0)
 	{

@@ -75,7 +75,7 @@ public:
 
 	/** km/h of closing speed needed to smash this car from a hit (trucks are tougher). */
 	UPROPERTY(EditAnywhere, Category = "Traffic") float SmashClosingKmh = 30.f;
-	UPROPERTY(EditAnywhere, Category = "Traffic") float DespawnDelay = 4.f;
+	UPROPERTY(EditAnywhere, Category = "Traffic") float DespawnDelay = 7.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Traffic") TObjectPtr<UBoxComponent> Body;
 
@@ -91,6 +91,8 @@ private:
 	FTransform ComputeTrackTransform() const;
 	/** Imported body + wheels (assets-src props, the same kit the side traffic uses). False = keep the engine-cube car. */
 	bool ApplyImportedLook(const FLinearColor& Paint);
+	/** Wreckage: weight, low tumbling, and racers that plough into it. */
+	void TickWreck(float Dt);
 	void SetImportedWrecked(bool bWrecked);
 	void PlaceWheels(float Dt);
 	void UpdateGround();
@@ -150,6 +152,10 @@ private:
 	float ShoveSpeed = 0.f;     // cm/s along the lane
 	float ShoveLateral = 0.f;   // cm/s across it, fades
 	float JumpCheckTimer = 0.f;
+	float ToRamp = 1.e6f;       // cm to the next stretch traffic stays off (run-ups, ramps, landings)
+	float WreckTime = 0.f;
+	float KickCooldown = 0.f;
+	UPROPERTY() TObjectPtr<class UPhysicalMaterial> WreckMat;
 	FVector KinematicVelocity = FVector::ZeroVector;
 	FVector LastLocation = FVector::ZeroVector;
 };

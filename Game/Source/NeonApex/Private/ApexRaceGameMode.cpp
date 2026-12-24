@@ -14,7 +14,12 @@
 #include "ApexCatalog.h"
 #include "ApexMenuWidgets.h"
 
+#include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "ContentStreaming.h"
+#include "Misc/CommandLine.h"
+#include "Misc/CoreDelegates.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -46,6 +51,24 @@ namespace
 
 	TAutoConsoleVariable<int32> CVarWarmUp(TEXT("apex.Race.WarmUp"), 1,
 		TEXT("1: draw every car effect once, too small to see, during the flyby, and hold the countdown (3 s at most) until its pipelines are ready. Read at race start."));
+
+	TAutoConsoleVariable<int32> CVarCurtain(TEXT("apex.Race.Curtain"), 1,
+		TEXT("1: the race opens behind black (with the title card) until its textures are streamed in, 6 s at most. Read at race start."));
+
+	// The engine writes its own notes over the picture ("Preparing Textures (22)", lighting warnings, ...): never in this game.
+	struct FQuietEngine
+	{
+		FQuietEngine()
+		{
+			FCoreDelegates::GetOnPostEngineInit().AddLambda([]
+			{
+				if (!GIsEditor)
+				{
+					GAreScreenMessagesEnabled = false;
+				}
+			});
+		}
+	} GQuietEngine;
 
 	template <typename T>
 	void ShuffleArray(TArray<T>& A)
@@ -461,7 +484,13 @@ void AApexRaceGameMode::EnterPhase(EApexRacePhase NewPhase)
 		{
 			PC->SetViewTarget(OrbitCamera);
 		}
-		ApexSfx::Play(this, EApexSfx::Whoosh, GridCenter, 0.6f);
+		bCurtain = CVarCurtain.GetValueOnGameThread() != 0 && FApp::CanEverRender();
+		CurtainTime = 0.f;
+		ReadyFrames = 0;
+		if (!bCurtain)
+		{
+			ApexSfx::Play(this, EApexSfx::Whoosh, GridCenter, 0.6f);
+		}
 		StartWarmUp();
 		break;
 
@@ -609,6 +638,104 @@ bool AApexRaceGameMode::IsWarm(float RealDt)
 	return bReady || WarmUpHold >= WarmUpMaxHold;
 }
 
+bool AApexRaceGameMode::IsSceneReady() const
+{
+	if (FAssetCompilingManager::Get().GetNumRemainingAssets() > 0)   // editor runs only: textures and meshes still being built
+	{
+		return false;
+	}
+	return !IStreamingManager::Get().IsRenderAssetStreamingEnabled(EStreamableRenderAssetType::Texture)
+		|| IStreamingManager::Get().GetRenderAssetStreamingManager().GetNumWantingResources() == 0;
+}
+
+void AApexRaceGameMode::UpdateCurtain(float RealDt)
+{
+	APlayerController* PC = GetPlayerController();
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	CurtainTime += FMath::Min(RealDt, 0.5f);   // (loading hitches do not count: nothing streams during them)
+	ReadyFrames = IsSceneReady() ? ReadyFrames + 1 : 0;
+	if ((ReadyFrames >= 12 && CurtainTime > 0.6f) || CurtainTime >= CurtainMax)   // (the streamer needs a moment to find out what it wants)
+	{
+		bCurtain = false;
+		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.45f, FLinearColor::Black, false, false);
+		ApexSfx::Play(this, EApexSfx::Whoosh, GridCenter, 0.6f);
+		UE_LOG(LogApex, Display, TEXT("ApexRace: curtain up after %.1f s (%s)"), CurtainTime, ReadyFrames >= 12 ? TEXT("everything streamed in") : TEXT("time limit"));
+		return;
+	}
+	PC->PlayerCameraManager->SetManualCameraFade(1.f, FLinearColor::Black, false);
+}
+
+void AApexRaceGameMode::TickRestartTest()
+{
+	static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("ApexRestartTest"));
+	static int32 Case = -1;
+	static double Since = 0.0;
+	static TWeakObjectPtr<AApexRaceGameMode> Seen;
+	if (!bOn)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Seen.Get() != this)
+	{
+		Seen = this;
+		Since = Now;
+		++Case;
+		UE_LOG(LogApex, Display, TEXT("ApexRestart: race %d is up: dilation %.2f, paused %d, phase %d, cars %d, slow-mo owner %d, position %d"), Case, UGameplayStatics::GetGlobalTimeDilation(this),
+			UGameplayStatics::IsGamePaused(this) ? 1 : 0, int32(Phase), Vehicles.Num(), PlayerCar ? 1 : 0, GetRacerPosition(PlayerCar));
+	}
+	auto Go = [&](const TCHAR* What)
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexRestart: race %d restarts %s (race time %.1f, dilation %.2f)"), Case, What, RaceTime, UGameplayStatics::GetGlobalTimeDilation(this));
+		RestartRace();
+	};
+	const bool bRacing = Phase == EApexRacePhase::Racing;
+	switch (Case)
+	{
+	case 0: if (Phase == EApexRacePhase::PreRace && PhaseTime > 0.5f) { Go(TEXT("in the flyby")); } break;
+	case 1: if (Phase == EApexRacePhase::Countdown && PhaseTime > 1.f) { Go(TEXT("in the countdown")); } break;
+	case 2: if (bRacing && RaceTime > 2.f && PlayerCar) { PlayerCar->Wreck(nullptr); if (PlayerCar->IsWrecked()) { Go(TEXT("in a wreck's slow motion")); } } break;
+	case 3: if (bRacing && RaceTime > 2.f) { UGameplayStatics::SetGamePaused(this, true); Go(TEXT("while paused")); } break;
+	case 4: if (bRacing && RaceTime > 2.f && PlayerCar)
+		{
+			PlayerCar->TeleportTo(FTransform(PlayerCar->GetActorRotation(), PlayerCar->GetActorLocation() + FVector(0.f, 0.f, 3000.f)), true);
+			Go(TEXT("in the air"));
+		} break;
+	case 5: if (bRacing && RaceTime > 2.f)
+		{
+			if (FApexRacerTrackState* P = PlayerRacer()) { P->Standing.Lap = TotalLaps - 1; P->bStarted = true; PassStartLine(*P); P->FinishOrder = 1; OnPlayerFinished(); }
+		}
+		else if (Phase == EApexRacePhase::Finished && ResultsTimer > 1.f) { Go(TEXT("on the victory lap")); } break;
+	case 7: if (PhaseTime > 0.5f) { UE_LOG(LogApex, Display, TEXT("ApexRestart: done")); FPlatformMisc::RequestExit(false); ++Case; } break;
+	case 6: if (bRacing && RaceTime > 2.f)
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexRestart: race %d quits to the menu after %.0f s in all"), Case, Now - Since);
+			QuitToMenu();
+		} break;
+	}
+}
+
+void AApexRaceGameMode::LogResults() const
+{
+	for (const int32 i : PositionOrder)
+	{
+		const FApexRacerStanding& S = Racers[i].Standing;
+		const AApexVehicle* V = S.Vehicle.Get();
+		if (!V) { continue; }
+		const UApexAIDriverComponent* AI = V->FindComponentByClass<UApexAIDriverComponent>();
+		const FApexDriveStats& D = V->Stats;
+		int32 At = 0, St = 0, De = 0, Dr = 0, Ni = 0, Sh = 0, Mi = 0;
+		if (AI && !S.bIsPlayer) { AI->GetCounts(At, St, De, Dr, Ni, Sh, Mi); }
+		UE_LOG(LogApex, Display, TEXT("ApexRace: RESULT %d %s%s (%s, skill %.2f) %s, best lap %.1f s | wrecks %d resets %d flips %d takedowns %d | hunts %d strikes %d defends %d tows %d nitros %d shortcuts %d mistakes %d"),
+			S.Position, *S.DisplayName.ToString(), S.bIsPlayer ? TEXT(" [P]") : TEXT(""), *V->GetSpec().Id.ToString(), AI ? AI->Skill : 0.f,
+			S.bFinished ? *FString::Printf(TEXT("%.2f s"), S.FinishTime) : *FString::Printf(TEXT("%.0f m to go"), (TotalLaps * LapLength - S.TotalProgress) / 100.f),
+			S.BestLap, D.Wrecks, D.Resets, D.Rightings, D.Takedowns, At, St, De, Dr, Ni, Sh, Mi);
+	}
+}
+
 // -ApexTrackSwitch=<s>: after that long in a race, start one on the next track, and log what the game holds in memory each
 // time. Do not give -ApexTrack with it (every race map would select that track again).
 static void TickTrackSwitch(UWorld* World, FName TrackId)
@@ -650,9 +777,17 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	TickTrackSwitch(GetWorld(), TrackId);
+	TickRestartTest();
 
 	// The first frames of a race can take seconds (the city's proxies, shaders). The flyby starts when the player can see it.
-	PhaseTime += Phase == EApexRacePhase::PreRace ? FMath::Min(DeltaSeconds, 0.1f) : DeltaSeconds;
+	if (Phase == EApexRacePhase::PreRace && bCurtain)
+	{
+		UpdateCurtain(FApp::GetDeltaTime());   // the flyby starts when it goes up
+	}
+	else
+	{
+		PhaseTime += Phase == EApexRacePhase::PreRace ? FMath::Min(DeltaSeconds, 0.1f) : DeltaSeconds;
+	}
 
 	switch (Phase)
 	{
@@ -671,7 +806,7 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 		}
 		UpdateOrbitCamera(DeltaSeconds);
 		UpdateProgress(DeltaSeconds);
-		if (IsWarm(FApp::GetDeltaTime()) && PhaseTime >= PreRaceDuration)
+		if (!bCurtain && IsWarm(FApp::GetDeltaTime()) && PhaseTime >= PreRaceDuration)
 		{
 			EnterPhase(EApexRacePhase::Countdown);
 		}
@@ -693,6 +828,15 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 	{
 		RaceTime += DeltaSeconds;
 		UpdateProgress(DeltaSeconds);
+		if (ResultLogAt < 0.f) { ResultLogAt = RaceTime + 20.f; }
+		int32 Home = 0;
+		for (const FApexRacerTrackState& R : Racers) { Home += R.Standing.bFinished ? 1 : 0; }
+		if (ResultLogAt < 1.e6f && (RaceTime >= ResultLogAt || Home == Racers.Num()))
+		{
+			ResultLogAt = 1.e7f;
+			LogResults();
+			if (FParse::Param(FCommandLine::Get(), TEXT("ApexQuitAtFinish"))) { FPlatformMisc::RequestExit(false); }
+		}
 		// Results timer runs on (roughly) real time so a takedown slow-mo does not stretch it.
 		const float Dilation = FMath::Max(UGameplayStatics::GetGlobalTimeDilation(this), 0.1f);
 		ResultsTimer += DeltaSeconds / Dilation;
@@ -1059,9 +1203,34 @@ int32 AApexRaceGameMode::GetRacerPosition(const AApexVehicle* Vehicle) const
 void AApexRaceGameMode::UpdateProgress(float DeltaSeconds)
 {
 	const bool bRacing = (Phase == EApexRacePhase::Racing || Phase == EApexRacePhase::Finished);
+	const int32 HomeBefore = FinishCounter;
 	for (FApexRacerTrackState& R : Racers)
 	{
 		UpdateRacer(R, bRacing ? DeltaSeconds : 0.f);
+	}
+	if (FinishCounter > HomeBefore)
+	{
+		// Two over the line in one frame: the time decides, not who stands first in the list.
+		TArray<FApexRacerTrackState*, TInlineAllocator<8>> Home;
+		for (FApexRacerTrackState& R : Racers) { if (R.FinishOrder > HomeBefore) { Home.Add(&R); } }
+		Home.Sort([](const FApexRacerTrackState& A, const FApexRacerTrackState& B) { return A.Standing.FinishTime < B.Standing.FinishTime; });
+		bool bPlayerHome = false;
+		for (int32 i = 0; i < Home.Num(); ++i)
+		{
+			Home[i]->FinishOrder = HomeBefore + 1 + i;
+			bPlayerHome |= Home[i]->Standing.bIsPlayer;
+			AApexVehicle* V = Home[i]->Standing.Vehicle.Get();
+			if (V && V != PlayerCar)
+			{
+				// Race over for this one: a cool-down lap out of everybody's way.
+				if (UApexAIDriverComponent* AI = V->FindComponentByClass<UApexAIDriverComponent>()) { AI->SetAutopilot(true); }
+			}
+		}
+		UpdatePositions();
+		if (bPlayerHome && Phase == EApexRacePhase::Racing)
+		{
+			OnPlayerFinished();
+		}
 	}
 	UpdatePositions();
 
@@ -1086,6 +1255,7 @@ void AApexRaceGameMode::UpdateRacer(FApexRacerTrackState& R, float DeltaSeconds)
 		return;
 	}
 
+	R.StepPart = 1.f;
 	const FVector Loc = V->GetActorLocation();
 	R.SplineDist = Track->GetDistanceAlongTrack(Loc);
 	const float D = ToRaceDist(R.SplineDist);
@@ -1197,6 +1367,7 @@ void AApexRaceGameMode::ProcessForwardMove(FApexRacerTrackState& R, float From, 
 			if (Off < Delta)
 			{
 				Best = K;
+				R.StepPart = FMath::Clamp(Off / FMath::Max(Delta, 1.f), 0.f, 1.f);
 				break;
 			}
 		}
@@ -1235,13 +1406,14 @@ void AApexRaceGameMode::PassStartLine(FApexRacerTrackState& R)
 	}
 
 	FApexRacerStanding& S = R.Standing;
-	const float LapTime = RaceTime - S.CurrentLapStart;
+	const float CrossedAt = RaceTime - (1.f - R.StepPart) * GetWorld()->GetDeltaSeconds();   // on the line, not at the end of the frame
+	const float LapTime = CrossedAt - S.CurrentLapStart;
 	S.Lap++;
 	if (LapTime > 1.f && (S.BestLap <= 0.f || LapTime < S.BestLap))
 	{
 		S.BestLap = LapTime;
 	}
-	S.CurrentLapStart = RaceTime;
+	S.CurrentLapStart = CrossedAt;
 
 	if (S.bIsPlayer)
 	{
@@ -1252,12 +1424,8 @@ void AApexRaceGameMode::PassStartLine(FApexRacerTrackState& R)
 	if (S.Lap >= TotalLaps)
 	{
 		S.bFinished = true;
-		S.FinishTime = RaceTime;
-		R.FinishOrder = ++FinishCounter;
-		if (S.bIsPlayer && Phase == EApexRacePhase::Racing)
-		{
-			OnPlayerFinished();
-		}
+		S.FinishTime = CrossedAt;
+		R.FinishOrder = ++FinishCounter;   // (settled, and the player's finish handled, in UpdateProgress)
 	}
 }
 

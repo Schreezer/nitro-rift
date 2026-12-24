@@ -756,6 +756,7 @@ CANYON_DEPENDENCIES = {
 _SOURCE_ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt"))
 OVERRIDE_DIRS = ((CANYON_ROOT + "/", os.path.join(_SOURCE_ART, "CanyonRock", "meshes")),
                  ("environment/street/", os.path.join(_SOURCE_ART, "StreetTrees", "meshes")),
+                 ("environment/setpieces/", os.path.join(_SOURCE_ART, "HarborRoof", "meshes")),   # hotel sign pylons, water tower
                  ("environment/", os.path.join(_SOURCE_ART, "Cables", "meshes")))
 
 
@@ -765,7 +766,10 @@ OVERRIDE_DIRS = ((CANYON_ROOT + "/", os.path.join(_SOURCE_ART, "CanyonRock", "me
 EXTRA_DIRS = (("environment/canyon/outpost/meshes", os.path.join(_SOURCE_ART, "CanyonTown", "meshes")),
               ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborShops", "meshes")),
               ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborLine", "meshes")),
-              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborTunnel", "meshes")))
+              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborTunnel", "meshes")),
+              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborQuay", "meshes")),    # quay edge, jetty, boats
+              ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborSigns", "meshes")),   # blade sign
+              ("environment/setpieces/rooftop", os.path.join(_SOURCE_ART, "HarborRoof", "meshes")))   # pylons and water tower
 
 
 def source_art_file(rel):
@@ -782,7 +786,7 @@ def add_extras(plan):
         if folder not in slugs or not os.path.isdir(src):
             continue
         for n in sorted(os.listdir(src)):
-            if n.startswith("SM_") and n.lower().endswith(".fbx"):
+            if n.startswith("SM_") and n.lower().endswith(".fbx") and "{}/{}".format(folder, n) not in plan.by_rel:
                 e = add_entry(plan, Entry(os.path.join(src, n), "{}/{}".format(folder, n), slugs[folder],
                                           asset_label="Game/SourceArt", status="ready"))
                 e.override = True

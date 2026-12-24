@@ -40,16 +40,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bAllowTakedowns = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") bool bRubberBand = true;
 	/** Rubber band strength: +/- this fraction of top speed at RubberBandRange cm from the player. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandMax = 0.16f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandRange = 30000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandMax = 0.10f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandRange = 22000.f;
 	/** Leaders ease off more, and sooner, than the back of the field speeds up: the player always has someone to chase. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadMax = 0.2f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadRange = 20000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadMax = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadRange = 16000.f;
 
 	// Read-only state (debug / HUD)
 	float GetTargetSpeedKmh() const { return TargetSpeedKmh; }
 	bool IsOnShortcut() const { return ActiveShortcut != INDEX_NONE; }
-	bool IsAttacking() const { return AttackTimer > 0.f; }
+	bool IsAttacking() const { return AttackTimer > 0.f || HuntTimer > 0.f; }
+	/** For test runs: what this driver has done since GO. */
+	void GetCounts(int32& Attacks, int32& Contacts, int32& Defends, int32& Drafts, int32& NitroBursts, int32& ShortcutsTaken, int32& Mistakes) const
+	{
+		Attacks = NumAttacks; Contacts = NumStrikes; Defends = NumDefends; Drafts = NumDrafts; NitroBursts = NumNitros; ShortcutsTaken = NumShortcuts; Mistakes = NumMistakes;
+	}
 	bool IsAutopilot() const { return bAutopilot; }
 	/** This tick's main-spline distance and lateral offset (cm), shared so rivals can place us without a spline query. */
 	bool GetTrackPos(float& OutDist, float& OutLateral) const
@@ -98,8 +103,13 @@ private:
 		const FVector& TrackFwd, bool bIgnorePlayer, bool bHoldLine, bool bJumpAhead, float GapTime, float& OutLateral, float& InOutTargetKmh);
 	/** Extra lateral offset (cm) that covers the player closing in from behind on a straight (aggressive drivers). */
 	float UpdateDefend(float DeltaTime, float Dist, float MyLateral, float SpeedKmh, bool bStraight);
-	/** Takedown logic against the player. Returns true and a lateral target when attacking. */
-	bool UpdateAttack(float DeltaTime, const FVector& Loc, const FVector& Fwd, const FVector& Right, float SpeedKmh, float MyLateral, float& OutLateral);
+	/** Going for the player: first the hunt (get alongside: speed up to it, or drop back to it), then the strike (lean on its door,
+	 *  or a slam). Returns true and a lateral target while either is on. */
+	bool UpdateAttack(float DeltaTime, const FVector& Loc, float Dist, float SpeedKmh, float MyLateral, float HalfWidth, float& OutLateral, float& InOutTargetKmh);
+	/** In the hole behind a rival on a straight: OutLateral = its line. False once it is time to pull out and pass. */
+	bool UpdateDraft(float DeltaTime, float Dist, float MyLateral, float SpeedKmh, bool bStraight, float& OutLateral);
+	/** Drivers slip now and then, the lesser ones more often: brake late and run wide, lift, or let the tail step out. */
+	void UpdateMistakes(float DeltaTime, bool bAllowed);
 	float ComputeRubberBand() const;   // -RubberBandMax..+RubberBandMax (+ = behind, go faster)
 	bool UpdateNitro(float DeltaTime, float SpeedKmh, float TargetKmh, float TopKmh, float AbsSteer, float RubberBand);
 	bool UpdateStuck(float DeltaTime, float SpeedKmh, float DesiredSteer, float Throttle, const FVector& Fwd, const FVector& TrackFwd);
@@ -166,8 +176,21 @@ private:
 	float AttackSide = 0.f;
 	/** This attack is a full swipe that can take the player out, not a squeeze. */
 	bool bAttackSlam = false;
-	bool bRamming = false;
-	float RamDecisionCooldown = 0.f;
+	float HuntTimer = 0.f;
+	float HuntX = 0.f, HuntY = 0.f;   // where the hunted player was last seen (log)
+
+	// Slipstream
+	float DraftTimer = 0.f;          // s spent in this tow
+	float DraftCooldown = 0.f;
+	float SlingTimer = 0.f;          // > 0: just pulled out of a tow, use the nitro
+	bool bPassIsOvertake = false;    // the passing line comes from "held up behind a rival", not from an imminent hit
+
+	// Mistakes
+	enum class ESlip : uint8 { None, LateBrake, Lift, Wide };
+	ESlip Slip = ESlip::None;
+	float SlipTimer = 0.f;
+	float NextSlip = 30.f;
+	float SlipSide = 1.f;
 
 	// Defence
 	float DefendTimer = 0.f;
@@ -207,7 +230,7 @@ private:
 	float PackTimer = 0.f;
 	int32 PackSwaps = 0;            // position changes among all racers since GO (sampled every 5 s)
 	TArray<TWeakObjectPtr<AApexVehicle>> PackOrder;
-	int32 NumNitros = 0, NumAttacks = 0, NumShortcuts = 0, NumDefends = 0;
+	int32 NumNitros = 0, NumAttacks = 0, NumStrikes = 0, NumShortcuts = 0, NumDefends = 0, NumDrafts = 0, NumMistakes = 0;
 	float LastThrottle = 0.f;
 	float LastBrake = 0.f;
 
@@ -218,5 +241,6 @@ private:
 	int32 ReverseAttempts = 0;
 	float GoodDrivingTimer = 0.f;
 	float WrongWayTimer = 0.f;
+	float CrawlTimer = 0.f;         // hardly moving with the race on, reversing out of walls included
 	float OutsideWallTimer = 0.f;   // grounded beyond the main road's wall line, not on a shortcut
 };

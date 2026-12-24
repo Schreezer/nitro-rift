@@ -26,6 +26,7 @@
 
 namespace
 {
+	const TCHAR* GBeamMaterial = TEXT("/Game/NeonApex/Materials/Car/M_Apex_HeadlightPool.M_Apex_HeadlightPool");
 	const TCHAR* GCarGroundMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_CarGround.M_Apex_CarGround");
 
 	const FName GBoxX(TEXT("BoxX")), GBoxY(TEXT("BoxY")), GOffsetX(TEXT("OffsetX"));
@@ -34,11 +35,16 @@ namespace
 	const FName GHeight(TEXT("Height")), GContact(TEXT("TyreContact"));
 	const FName GContactRR(TEXT("TyreContactRR"));
 	const FName GGlowColor(TEXT("GlowColor")), GGlowStrength(TEXT("GlowStrength")), GTailStrength(TEXT("TailStrength"));
+	const FName GBeam(TEXT("Beam")), GReach(TEXT("Reach")), GRoadPoint(TEXT("RoadPoint")), GRoadUp(TEXT("RoadUp"));
 
 	constexpr float DecalMarginSide = 130.f;
 	constexpr float DecalMarginFront = 110.f;
 	constexpr float DecalMarginRear = 430.f;    // room for the tail-light streak
 	constexpr float DecalHalfDepth = 45.f;
+	constexpr float BeamLength = 3600.f, BeamHalfWidth = 900.f, BeamHalfDepth = 130.f;   // the material fades with height inside it
+
+	TAutoConsoleVariable<float> CVarBeam(TEXT("apex.Car.HeadlightPool"), 1.f,
+		TEXT("Brightness of the player's headlight pool on the road at night (decal, no light pass). 0 = off."));
 
 	TAutoConsoleVariable<int32> CVarCarGround(TEXT("apex.Car.GroundDecal"), 1,
 		TEXT("1 = contact shadow / underglow rim / tail streak decal under every car. 0 hides them (A/B)."));
@@ -83,6 +89,7 @@ void FApexCarGroundDecal::Create(AActor* Owner, const FApexCarFootprint& InFootp
 	Decal->RegisterComponent();
 	Owner->AddInstanceComponent(Decal);
 	LastHeight = LastGlow = LastTail = -1.f;
+	LastGrow = 0.f;
 	LastContact = FVector4f(-1.f, -1.f, -1.f, -1.f);
 	LastColor = FLinearColor(-1.f, -1.f, -1.f);
 	bShown = true;
@@ -96,6 +103,70 @@ void FApexCarGroundDecal::Destroy()
 	}
 	Decal = nullptr;
 	MID = nullptr;
+	if (IsValid(Beam))
+	{
+		Beam->DestroyComponent();
+	}
+	Beam = nullptr;
+	BeamMID = nullptr;
+	bBeamTried = false;
+	LastBeam = LastReach = -1.f;
+}
+
+// The headlight's own spot is dimmed behind other cars and grazes the road, so from the chase camera the player drove at night
+// without visible lamps. This draws the pool the beams leave on the road: no light pass, and it can never burn a car or a wall.
+void FApexCarGroundDecal::UpdateBeam(const FApexCarGroundState& S, const FVector& N, const FVector& Fwd)
+{
+	const float Strength = S.BeamStrength * CVarBeam.GetValueOnGameThread();
+	const bool bOn = bShown && Strength > 0.02f && S.BeamReach > 250.f;
+	if (!Beam)
+	{
+		AActor* Owner = Decal->GetOwner();
+		if (!bOn || bBeamTried || !Owner)
+		{
+			return;
+		}
+		bBeamTried = true;
+		if (!ApexAssets::HasAuthoredMaterial(GBeamMaterial))
+		{
+			return;
+		}
+		BeamMID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GBeamMaterial), Owner);
+		Beam = NewObject<UDecalComponent>(Owner, MakeUniqueObjectName(Owner, UDecalComponent::StaticClass(), TEXT("FX_HeadlightPool")));
+		Beam->SetupAttachment(Owner->GetRootComponent());
+		Beam->SetUsingAbsoluteLocation(true);
+		Beam->SetUsingAbsoluteRotation(true);
+		Beam->SetUsingAbsoluteScale(true);
+		Beam->DecalSize = FVector(BeamHalfDepth, BeamHalfWidth, 0.5f * BeamLength);
+		Beam->SortOrder = 55;
+		Beam->SetDecalMaterial(BeamMID);
+		Beam->RegisterComponent();
+		Owner->AddInstanceComponent(Beam);
+		UE_LOG(LogApex, Log, TEXT("ApexCarGround: headlight pool on %s"), *Owner->GetName());
+		bBeamShown = true;
+	}
+	if (bOn != bBeamShown)
+	{
+		Beam->SetVisibility(bOn);
+		bBeamShown = bOn;
+	}
+	if (!bOn)
+	{
+		return;
+	}
+	Beam->SetWorldLocationAndRotation(S.GroundPoint + Fwd * (Footprint.HalfLength - 20.f + 0.5f * BeamLength), FRotationMatrix::MakeFromXZ(-N, Fwd).ToQuat());
+	BeamMID->SetVectorParameterValue(GRoadPoint, FLinearColor(S.GroundPoint));
+	BeamMID->SetVectorParameterValue(GRoadUp, FLinearColor(N));
+	if (FMath::Abs(Strength - LastBeam) > 0.01f)
+	{
+		LastBeam = Strength;
+		BeamMID->SetScalarParameterValue(GBeam, Strength);
+	}
+	if (FMath::Abs(S.BeamReach - LastReach) > 5.f)
+	{
+		LastReach = S.BeamReach;
+		BeamMID->SetScalarParameterValue(GReach, S.BeamReach);
+	}
 }
 
 void FApexCarGroundDecal::Update(const FApexCarGroundState& S)
@@ -110,13 +181,28 @@ void FApexCarGroundDecal::Update(const FApexCarGroundState& S)
 		Decal->SetVisibility(bShow);
 		bShown = bShow;
 	}
+	const FVector N = S.GroundNormal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const FVector Fwd = FVector::VectorPlaneProject(S.Forward, N).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	UpdateBeam(S, N, Fwd);
 	if (!bShow)
 	{
 		return;
 	}
-	const FVector N = S.GroundNormal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	const FVector Fwd = FVector::VectorPlaneProject(S.Forward, N).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	// In the air the shadow spreads (GROUND_HLSL "soft"): past the standard box it was cut off along a straight line on the road
+	// under every thrown car. The box grows with it, and gets deeper, because the road is no longer flat under all of it.
+	const float Up = FMath::Clamp(S.HeightCm / 320.f, 0.f, 1.f);
+	const float Reach = FMath::Lerp(40.f, 190.f, Up) * FMath::Lerp(1.35f, 1.15f, Up);
+	const float Grow = FMath::RoundToFloat(FMath::Max(0.f, Reach * 1.5f - DecalMarginFront) / 10.f) * 10.f;
 	const float OffsetX = 0.5f * (DecalMarginFront - DecalMarginRear);
+	if (Grow != LastGrow)
+	{
+		LastGrow = Grow;
+		const float BoxX = Footprint.HalfLength + 0.5f * (DecalMarginFront + DecalMarginRear) + Grow;
+		const float BoxY = Footprint.HalfWidth + DecalMarginSide + Grow;
+		MID->SetScalarParameterValue(GBoxX, BoxX);
+		MID->SetScalarParameterValue(GBoxY, BoxY);
+		Decal->DecalSize = FVector(DecalHalfDepth + 0.35f * Grow, BoxY, BoxX);
+	}
 	Decal->SetWorldLocationAndRotation(S.GroundPoint + Fwd * OffsetX, FRotationMatrix::MakeFromXZ(-N, Fwd).ToQuat());
 
 	if (FMath::Abs(S.HeightCm - LastHeight) > 0.5f)

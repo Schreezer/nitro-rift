@@ -5,7 +5,13 @@
 #include "ApexEnvironment.h"
 #include "UObject/UObjectIterator.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Components/MeshComponent.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "GameFramework/GameUserSettings.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
@@ -35,6 +41,8 @@ namespace
 		TEXT("1: the 3D view drops toward the video mode's floor before the GPU misses 60 fps, in one step of the right size, and climbs back. 0 pins it."));
 	TAutoConsoleVariable<int32> CVarEvenFrames(TEXT("apex.Video.EvenFrames"), 1,
 		TEXT("1: at a capped 60, every picture stays on screen for a full 1/60 s (two refreshes of a 120 Hz panel, never one or three). 0: shown the moment it is done."));
+	TAutoConsoleVariable<int32> CVarHeadroom(TEXT("apex.Video.Headroom"), 1,
+		TEXT("1: Sharp shades up to 1300 lines instead of 1040 while the GPU has proven room for them. 0: 1040 is the most."));
 	TAutoConsoleVariable<int32> CVarDynamicResLog(TEXT("apex.Video.DynamicRes.Log"), 0, TEXT("1: log every change of the dynamic 3D resolution."));
 
 	/**
@@ -98,6 +106,103 @@ namespace
 	FAutoConsoleCommand GTestGpuReport(TEXT("apex.Video.TestGpuReport"), TEXT("Diagnostic: logs a line like MetalRHI's failure report, so that the next launch takes the safe path."),
 		FConsoleCommandDelegate::CreateLambda([] { GLog->Log(FName(TEXT("LogMetal")), ELogVerbosity::Warning, TEXT("Metal Command Buffer Failure: none, a test")); }));
 
+	/**
+	 * -ApexVideoCycle=<file>: in a running race (any driver), switches console variables every so many frames and takes the last
+	 * frames of each stretch as screenshots: the player's own camera, at speed, with and without a setting. For tests.
+	 *   @start <s>   seconds after the race map opens (default 14)      @hold <frames> (30)      @shots <n> consecutive (1)      @rounds <n> (1)
+	 *   <name> | <cvar> <value>; <cvar> <value>; ...      "mat:<Parameter> <value>" sets a scalar on every material of the player's car (stays set)
+	 * Shots are <-ApexShotPrefix>_<round>_<name>_<n>.png. Quits at the end. Use with -UseFixedTimeStep -FPS=60.
+	 */
+	struct FCycle
+	{
+		struct FVariant { FString Name; TArray<TPair<FString, FString>> Set; };
+		TArray<FVariant> Variants;
+		TArray<TPair<IConsoleVariable*, FString>> Undo;
+		FString Prefix = TEXT("cycle");
+		float Start = 14.f;
+		int32 Hold = 30, Shots = 1, Rounds = 1, At = 0, Round = 0, Frame = -1;
+
+		bool Load(const FString& File)
+		{
+			TArray<FString> Lines;
+			FFileHelper::LoadFileToStringArray(Lines, *File);
+			FParse::Value(FCommandLine::Get(), TEXT("ApexShotPrefix="), Prefix);
+			for (const FString& Line : Lines)
+			{
+				TArray<FString> W;
+				Line.ParseIntoArrayWS(W);
+				if (W.Num() == 0 || W[0].StartsWith(TEXT("#"))) { continue; }
+				if (W[0] == TEXT("@start")) { Start = FCString::Atof(*W[1]); continue; }
+				if (W[0] == TEXT("@hold")) { Hold = FCString::Atoi(*W[1]); continue; }
+				if (W[0] == TEXT("@shots")) { Shots = FCString::Atoi(*W[1]); continue; }
+				if (W[0] == TEXT("@rounds")) { Rounds = FCString::Atoi(*W[1]); continue; }
+				FVariant V;
+				FString Rest;
+				if (!Line.Split(TEXT("|"), &V.Name, &Rest)) { V.Name = Line; }
+				V.Name.TrimStartAndEndInline();
+				TArray<FString> Parts;
+				Rest.ParseIntoArray(Parts, TEXT(";"));
+				for (const FString& P : Parts)
+				{
+					W.Reset();
+					P.ParseIntoArrayWS(W);
+					if (W.Num() == 2) { V.Set.Add({ W[0], W[1] }); }
+				}
+				Variants.Add(V);
+			}
+			return Variants.Num() > 0;
+		}
+
+		void Tick(UWorld* World)
+		{
+			if (Variants.Num() == 0 || !World || !World->GetMapName().Contains(TEXT("Race")) || World->GetTimeSeconds() < Start) { return; }
+			if (Frame < 0 || ++Frame >= Hold)
+			{
+				for (int32 i = Undo.Num() - 1; i >= 0; --i) { Undo[i].Key->Set(*Undo[i].Value, ECVF_SetByConsole); }
+				Undo.Reset();
+				if (Frame >= 0 && ++At >= Variants.Num())
+				{
+					At = 0;
+					if (++Round >= Rounds)
+					{
+						Variants.Reset();
+						UE_LOG(LogApex, Display, TEXT("ApexVideoCycle: done"));
+						GEngine->DeferredCommands.Add(TEXT("quit"));
+						return;
+					}
+				}
+				Frame = 0;
+				for (const TPair<FString, FString>& S : Variants[At].Set)
+				{
+					if (S.Key.StartsWith(TEXT("mat:")))
+					{
+						const APawn* Car = World->GetFirstPlayerController() ? World->GetFirstPlayerController()->GetPawn() : nullptr;
+						TInlineComponentArray<UMeshComponent*> Meshes(Car);
+						for (UMeshComponent* M : Meshes)
+						{
+							for (int32 i = 0; i < M->GetNumMaterials(); ++i)
+							{
+								if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(M->GetMaterial(i))) { MID->SetScalarParameterValue(FName(*S.Key.RightChop(4)), FCString::Atof(*S.Value)); }
+							}
+						}
+					}
+					else if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*S.Key))
+					{
+						Undo.Add({ Var, Var->GetString() });
+						Var->Set(*S.Value, ECVF_SetByConsole);
+					}
+					else { UE_LOG(LogApex, Warning, TEXT("ApexVideoCycle: no variable %s"), *S.Key); }
+				}
+			}
+			const int32 Shot = Frame - (Hold - Shots);
+			if (Shot >= 0)
+			{
+				FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%d_%s_%d.png"), *Prefix, Round, *Variants[At].Name, Shot), true, false);
+			}
+		}
+	};
+	FCycle GCycle;
+
 	void SaveInt(const TCHAR* Key, int32 Value)
 	{
 		if (GConfig)
@@ -140,10 +245,10 @@ static FAutoConsoleCommand GVideoSetCommand(TEXT("apex.Video.Set"),
 const ApexVideo::FModeSpec& ApexVideo::Spec(EApexVideoMode Mode)
 {
 	static const FModeSpec Specs[int32(EApexVideoMode::Num)] = {
-		{ 1440,  800,  720 },   // Performance
-		{    0,  900,  800 },   // Balanced
-		{    0, 1040,  880 },   // Sharp (default)
-		{    0, 1400, 1100 },   // Ultra
+		{ 1440,  800,  720,  800 },   // Performance
+		{    0,  900,  800,  900 },   // Balanced
+		{    0, 1040,  880, 1300 },   // Sharp (default)
+		{    0, 1400, 1100, 1400 },   // Ultra
 	};
 	return Specs[FMath::Clamp(int32(Mode), 0, int32(EApexVideoMode::Num) - 1)];
 }
@@ -320,6 +425,11 @@ void UApexVideoSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->Set(0, ECVF_SetByConsole);
 	}
 	FParse::Value(Cmd, TEXT("ApexVideoCsv="), CsvPath);
+	FString CycleFile;
+	if (FParse::Value(Cmd, TEXT("ApexVideoCycle="), CycleFile) && !GCycle.Load(CycleFile))
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexVideoCycle: nothing in %s"), *CycleFile);
+	}
 	bPresentAB = FParse::Param(Cmd, TEXT("ApexPresentAB"));
 	bPresentLog = bPresentAB || FParse::Param(Cmd, TEXT("ApexPresentLog"));
 	if (bPresentLog)
@@ -460,6 +570,18 @@ float UApexVideoSubsystem::FullRenderLines(const FIntPoint& Size, float& OutFloo
 	return Full;
 }
 
+float UApexVideoSubsystem::MostRenderLines(const FIntPoint& Size) const
+{
+	float Floor = 0.f;
+	const float Full = FullRenderLines(Size, Floor);
+	if (CVarHeadroom.GetValueOnGameThread() == 0 || !ApexUpscaler::IsActive())
+	{
+		return Full;
+	}
+	const ApexVideo::FModeSpec& M = ApexVideo::Spec(GMode);
+	return FMath::Max(Full, FMath::Min(float(M.MostLines), OutputLinesFor(M, Size) * 0.8f));
+}
+
 void UApexVideoSubsystem::SetPercentages(const FIntPoint& Size)
 {
 	const ApexVideo::FModeSpec& M = ApexVideo::Spec(GMode);
@@ -481,6 +603,8 @@ void UApexVideoSubsystem::Apply()
 	if (Size != LastSize)
 	{
 		LastSize = Size;
+		BestUpscaleMs = UpscaleMs = 0.f;
+		UpscaleFrames = 0;
 		FIntPoint R, O;
 		ApexVideo::CurrentSizes(R, O);
 		UE_LOG(LogApex, Display, TEXT("ApexVideo: window %dx%d px, 3D shaded at %dx%d, reconstructed to %dx%d (mode %d)"), Size.X, Size.Y, R.X, R.Y, O.X, O.Y, int32(GMode));
@@ -514,6 +638,10 @@ void UApexVideoSubsystem::Tick(float DeltaTime)
 		ApexMacWindow::SetMinimumPictureTime(Minimum);
 	}
 	TickDynamicResolution(FApp::GetDeltaTime());
+	if (GCycle.Variants.Num() > 0)
+	{
+		GCycle.Tick(GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr);
+	}
 }
 
 void UApexVideoSubsystem::TickLog(float RealDt, float RawGpuMs)
@@ -524,9 +652,9 @@ void UApexVideoSubsystem::TickLog(float RealDt, float RawGpuMs)
 		ApexVideo::CurrentSizes(R, O);
 		if (CsvRows.Num() == 0)
 		{
-			CsvRows.Add(TEXT("time,frame_ms,gpu_ms,lines,fast,slow"));
+			CsvRows.Add(TEXT("time,frame_ms,gpu_ms,lines,fast,slow,metalfx_ms"));
 		}
-		CsvRows.Add(FString::Printf(TEXT("%.4f,%.3f,%.3f,%d,%.2f,%.2f"), FPlatformTime::Seconds() - GStartTime, RealDt * 1000.f, RawGpuMs, R.Y, FastMs, SlowMs));
+		CsvRows.Add(FString::Printf(TEXT("%.4f,%.3f,%.3f,%d,%.2f,%.2f,%.3f"), FPlatformTime::Seconds() - GStartTime, RealDt * 1000.f, RawGpuMs, R.Y, FastMs, SlowMs, ApexUpscaler::LastGpuMs()));
 	}
 	if (bPresentLog)
 	{
@@ -557,6 +685,16 @@ void UApexVideoSubsystem::TickLog(float RealDt, float RawGpuMs)
 	}
 }
 
+// MetalFX's time at the GPU's full speed for this output size, where it has been measured (M1 Max, 2992x1870, uncapped: 2.81 ms,
+// 5th to 95th percentile 2.7-2.9). Under a 60 cap the GPU never runs at full speed, so the session's own best would not show it.
+static float KnownUpscaleMs()
+{
+	static const bool bM1Max = GRHIAdapterName.Contains(TEXT("M1 Max"));
+	FIntPoint R, O;
+	ApexVideo::CurrentSizes(R, O);
+	return bM1Max ? 0.502f * float(O.X) * float(O.Y) * 1e-6f : 0.f;
+}
+
 // Keeping 60: the size is chosen from what a frame costs, before frames are missed. The GPU's time falls by about 3 ms for
 // every megapixel less, so one step of the right size does it; the picture is then left alone until the bigger size would fit.
 void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
@@ -574,9 +712,29 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	TickLog(RealDt, RawMs);
 	if (CVarDynamicRes.GetValueOnGameThread() == 0)
 	{
-		if (LinesScale < 1.f)
+		if (LinesScale != 1.f)
 		{
 			LinesScale = 1.f;
+			Apply();
+		}
+		return;
+	}
+	// Scene targets never shrink, and growing them (and MetalFX with them) costs a hitch: take the largest size once, in the
+	// first frames of a race, while the screen is still being set up.
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	if (World && World != PrimedWorld.Get())
+	{
+		PrimedWorld = World;
+		PrimeFrames = World->GetMapName().Contains(TEXT("Race")) ? 4 : 0;
+	}
+	if (PrimeFrames > 0)
+	{
+		const FIntPoint Now = ApexVideo::ViewportSize();
+		float Low = 0.f;
+		if (Now.Y >= 16)
+		{
+			LinesScale = --PrimeFrames > 0 ? MostRenderLines(Now) / FullRenderLines(Now, Low) : 1.f;
+			SinceStep = 0.f;
 			Apply();
 		}
 		return;
@@ -594,11 +752,29 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	const float Ms = SlowMs > 0.f ? FMath::Min(RawMs, SlowMs * 1.35f + 1.f) : RawMs;
 	FastMs = FastMs <= 0.f ? Ms : FMath::Lerp(FastMs, Ms, 0.35f);
 	SlowMs = SlowMs <= 0.f ? Ms : FMath::Lerp(SlowMs, Ms, 0.05f);
+	// How fast the GPU is clocked now. MetalFX does the same work every frame, so its time against its own best tells: at a
+	// capped 60 a light scene reads 14 ms on a GPU that has slowed down, and only this shows that it would take 10.
+	const float UpMs = ApexUpscaler::LastGpuMs();
+	if (UpMs > 0.3f && UpMs < 12.f)
+	{
+		UpscaleMs = UpscaleMs <= 0.f ? UpMs : FMath::Lerp(UpscaleMs, UpMs, 0.05f);
+		if (BestUpscaleMs <= 0.f)
+		{
+			BestUpscaleMs = KnownUpscaleMs();
+		}
+		if (++UpscaleFrames > 60)
+		{
+			BestUpscaleMs = BestUpscaleMs <= 0.f ? UpscaleMs : FMath::Min(BestUpscaleMs, UpscaleMs);
+		}
+	}
+	const float Slowed = BestUpscaleMs > 0.f ? FMath::Clamp(UpscaleMs / BestUpscaleMs, 1.f, 1.6f) : 1.f;
 	const bool bLate = FrameMs > LateMs;
 	LateBits = (LateBits << 1) | (bLate ? 1u : 0u);
 	const int32 NumLate = FMath::CountBits(uint64(LateBits & 0x3FFFFFFFu));
-	OverFrames = FastMs > (NumLate > 0 ? OverMs : FullMs) ? OverFrames + (NumLate > 0 ? 7 : 1) : 0;
-	SteadyTime = bLate && FastMs > 14.f ? 0.f : SteadyTime + RealDt;   // late with the GPU idle is somebody else's doing
+	// One late frame is not a verdict: the start of a race always has one (a shader, a texture), and it used to cost the picture 160
+	// lines for half a minute. Two within half a second are.
+	OverFrames = FastMs > (NumLate > 0 ? OverMs : FullMs) ? OverFrames + (NumLate > 1 ? 7 : 1) : 0;
+	SteadyTime = NumLate >= 3 && FastMs > 14.f ? 0.f : SteadyTime + RealDt;   // late with the GPU idle is somebody else's doing
 
 	// The counters are two or three frames behind: judge a new size only on frames that were drawn with it.
 	if (SinceStep < 0.2f || SinceHitch < 0.6f)
@@ -606,6 +782,7 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 		OverFrames = 0;
 		LateBits = 0;
 		RoomTime = 0.f;
+		RichTime = 0.f;
 		return;
 	}
 
@@ -624,7 +801,7 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	{
 		if (CVarDynamicResLog.GetValueOnGameThread() != 0)
 		{
-			UE_LOG(LogApex, Display, TEXT("ApexVideo: 3D %.0f -> %.0f lines (%s, gpu %.1f / %.1f ms, frame %.1f ms)"), Lines, NewLines, Why, FastMs, SlowMs, FrameMs);
+			UE_LOG(LogApex, Display, TEXT("ApexVideo: 3D %.0f -> %.0f lines (%s, gpu %.1f / %.1f ms at %.0f%% speed (MetalFX %.2f, best %.2f), %d late, frame %.1f ms)"), Lines, NewLines, Why, FastMs, SlowMs, 100.f / Slowed, UpscaleMs, BestUpscaleMs, NumLate, FrameMs);
 		}
 		LinesScale = NewLines / Full;
 		// What the average will read at the new size, so the next decision does not start from the old one.
@@ -635,24 +812,60 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 		OverFrames = 0;
 		LateBits = 0;
 		RoomTime = 0.f;
+		RichTime = 0.f;
 		Apply();
 	};
+	// What the frame takes at the GPU's full speed. A frame lost while the GPU idles along at 75% is not cured by fewer pixels: it
+	// only slows down further (canyon, capped, 80 s each: 1.3% of frames late at 1040 lines, 1.0% at 880, both reading 15 ms).
+	const float Cost = FMath::Max(FastMs, SlowMs) / Slowed;
+	const float Steady = SlowMs / Slowed;      // without the spike of the late frame itself
+	constexpr float HeavyMs = 12.8f;
+	auto LinesAt = [&](float FromMs, float Target) { return FMath::Sqrt(FMath::Max(Megapixels + (Target - FromMs) / MsPerMegapixel, 0.1f) * 1e6f / Aspect); };
 
-	const bool bMissing = NumLate >= 2 && FastMs > (NumLate >= 4 ? 14.f : 15.f);
-	if ((OverFrames >= 20 || bMissing) && Lines > Floor + 1.f)
+	// More than the mode's own size: only what is left over.
+	if (LinesScale > 1.001f)
+	{
+		constexpr float KeepMs = 13.4f;
+		if ((NumLate > 0 && FastMs > 14.f) || FastMs > 16.2f || Cost > KeepMs || Lines > MostRenderLines(Size) + 1.f)
+		{
+			const bool bHurt = NumLate > 0;
+			RichDelay = bHurt ? FMath::Min(RichDelay * 3.f, 180.f) : SinceUp < 15.f ? FMath::Min(RichDelay * 2.f, 60.f) : 6.f;   // no hunting
+			++NumDown;
+			Step(bHurt ? Full : FMath::Clamp(LinesAt(Cost, 12.2f), Full, FMath::Max(Full, Lines - MinStep)), bHurt ? TEXT("headroom gone, late") : TEXT("headroom shrinking"));
+		}
+		return;
+	}
+
+	const bool bMissing = NumLate >= 5 ? FastMs > 14.f : NumLate >= 2 && FastMs > 15.f && Steady > HeavyMs;
+	if (((OverFrames >= 20 && Steady > HeavyMs) || bMissing) && Lines > Floor + 1.f)
 	{
 		const float Want = Megapixels - FMath::Max(FastMs - AimMs, 0.f) / MsPerMegapixel;
-		const float NewLines = FMath::Clamp(FMath::Sqrt(FMath::Max(Want, 0.1f) * 1e6f / Aspect), Floor, Lines - MinStep);
+		// Half way down first, unless frames are being lost in a row: the reading above is mostly the clock.
+		const float Lowest = NumLate >= 4 ? Floor : FMath::Max(Floor, FMath::Min(Lines - MinStep, Lines - 0.5f * (Full - Floor)));
+		const float NewLines = FMath::Clamp(FMath::Sqrt(FMath::Max(Want, 0.1f) * 1e6f / Aspect), Lowest, FMath::Max(Lowest, Lines - MinStep));
 		// A size that did not hold: leave it alone for longer.
 		RetryDelay = SinceUp < 5.f ? FMath::Min(RetryDelay * 2.f, 40.f) : 4.f;
 		++NumDown;
 		Step(FMath::Max(NewLines, Floor), bMissing ? TEXT("frames missed") : TEXT("over budget"));
 		return;
 	}
+	if (LinesScale >= 0.999f)
+	{
+		const float Most = MostRenderLines(Size);
+		const float Fits = FMath::Min(Most, LinesAt(Cost, 12.2f));
+		RichTime = LateBits == 0 && Fits > Full + MinStep * 1.5f ? RichTime + RealDt : 0.f;
+		if (RichTime > RichDelay)
+		{
+			SinceUp = 0.f;
+			++NumUp;
+			Step(Fits, TEXT("headroom"));
+		}
+		return;
+	}
 	if (LinesScale < 0.999f)
 	{
 		// Up only as far as the predicted cost allows, and never for less than a visible step.
-		const float Room = Megapixels + (RoomMs - FMath::Max(SlowMs, FastMs)) / MsPerMegapixel;
+		const float Room = Megapixels + FMath::Max(RoomMs - FMath::Max(SlowMs, FastMs), 12.2f - Cost) / MsPerMegapixel;
 		const float Fits = FMath::Min(Full, FMath::Sqrt(FMath::Max(Room, 0.1f) * 1e6f / Aspect));
 		const bool bRoom = Fits >= FMath::Min(Lines + MinStep, Full) && LateBits == 0;
 		RoomTime = bRoom ? RoomTime + RealDt : 0.f;

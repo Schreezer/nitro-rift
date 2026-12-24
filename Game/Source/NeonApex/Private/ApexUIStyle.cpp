@@ -54,6 +54,12 @@ const FSlateBrush* ApexUI::SmallRoundedBrush()
 	return &Brush;
 }
 
+const FSlateBrush* ApexUI::DotBrush()
+{
+	static const FSlateRoundedBoxBrush Brush(FLinearColor::White);   // no radius given: half the height
+	return &Brush;
+}
+
 const FSlateBrush* ApexUI::PanelBrush()
 {
 	// UE-API-CHECK: FSlateRoundedBoxBrush(Color, Radius, OutlineColor, OutlineWidth) ctor
@@ -308,6 +314,11 @@ FText ApexUI::Ordinal(int32 Position)
 		else if (Mod10 == 3) { Suffix = LOCTEXT("OrdRd", "RD"); }
 	}
 	return FText::Format(LOCTEXT("OrdinalFmt", "{0}{1}"), FText::AsNumber(Position), Suffix);
+}
+
+FText ApexUI::Laps(int32 Count)
+{
+	return Count == 1 ? LOCTEXT("OneLap", "1 LAP") : FText::Format(LOCTEXT("LapsFmt", "{0} LAPS"), FText::AsNumber(Count));
 }
 
 float ApexUI::StatTopSpeed01(const FApexCarSpec& Spec)

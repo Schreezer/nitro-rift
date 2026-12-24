@@ -44,6 +44,8 @@ struct FApexCarGroundState
 	FLinearColor Glow = FLinearColor::Black;      // underglow colour
 	float GlowStrength = 0.f;                     // 0 = no underglow
 	float TailStrength = 0.f;                     // 0 = no tail-light streak
+	float BeamStrength = 0.f;                     // headlight pool on the road ahead (player, night); 0 = none
+	float BeamReach = 3400.f;                     // cm ahead of the nose where the pool ends: the car in front blocks the rest
 	bool bVisible = true;
 };
 
@@ -55,6 +57,8 @@ struct FApexCarGroundDecal
 
 	UPROPERTY(Transient) TObjectPtr<UDecalComponent> Decal = nullptr;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MID = nullptr;
+	UPROPERTY(Transient) TObjectPtr<UDecalComponent> Beam = nullptr;      // M_Apex_HeadlightPool, made when first lit
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BeamMID = nullptr;
 
 	/** Create on Owner (no-op without the authored material). bPlayer sorts it over the others. */
 	void Create(AActor* Owner, const FApexCarFootprint& InFootprint, bool bPlayer);
@@ -64,10 +68,14 @@ struct FApexCarGroundDecal
 
 private:
 	FApexCarFootprint Footprint;
-	float LastHeight = -1.f, LastGlow = -1.f, LastTail = -1.f;
+	float LastHeight = -1.f, LastGlow = -1.f, LastTail = -1.f, LastGrow = 0.f;
 	FVector4f LastContact = FVector4f(-1.f, -1.f, -1.f, -1.f);
 	FLinearColor LastColor = FLinearColor(-1.f, -1.f, -1.f);
 	bool bShown = true;
+
+	void UpdateBeam(const FApexCarGroundState& S, const FVector& N, const FVector& Fwd);
+	float LastBeam = -1.f, LastReach = -1.f;
+	bool bBeamShown = true, bBeamTried = false;
 };
 
 namespace ApexGroundLog

@@ -32,7 +32,10 @@ Nitro has three tiers. Hold it for a normal boost. Release it, then tap again wh
 
 ## Requirements
 
-- A Mac with Apple silicon. The project targets Metal SM6.
+- A Mac with Apple silicon. The project asks for Metal SM6, but on the M1 Max with macOS 27.2 it is developed on, the engine
+  does not take it and logs `Falling back to SM5`: the game runs as `METAL_SM5`. That means cascaded shadow maps instead of
+  virtual ones and no Nanite, so budgets, LODs and shadow settings have to be right without them. Check a log with
+  `grep shaderplatform`.
 - Xcode, in the version the Unreal Engine 5.9 release notes ask for. Open it once to accept the license, then
   run `xcode-select -p` to check that the command line tools point at it.
 - Unreal Engine 5.9, installed at `/Users/Shared/Epic Games/UE_5.9` (the launcher default). If it is
@@ -105,8 +108,13 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexSetPieceLog` | log the set-piece gates (road probes at each lip and landing, boost and launch governors), AI wrecks, and takeoff and landing lines. `-ApexAirLog` adds player flight samples every 0.1 s. |
 | `-ApexPerfLog` | log `ApexPerf:` frame, game, render and GPU times every 5 s, and dump a `ProfileGPU` pass breakdown at 30 s and on slow frames. `gpu` includes MetalFX; `render` includes waiting for the GPU. The summary has the best quartile (p25), which is the number to compare on a shared Mac. |
 | `-ApexPerfAB=<file>` | with `-ApexPerfLog`: interleaved A-B-B-A comparison of console-variable changes (`label \| apply \| undo \| frames per block`). The way to prove a 0.2 ms saving on a busy Mac: accept a line only if its 95% interval excludes 0 and `[null]` reads within 0.1 ms. |
+| `-ApexPerfCapped` | with `-ApexPerfLog` or `-ApexPerfAB`: keep vsync and the player's frame cap. Without it measuring runs switch both off, for that run only. |
 | `-ApexPerfNoDump` | with `-ApexPerfLog`: no `ProfileGPU` dumps. Use it for pass/fail runs, at the size people play: `-ResX=2992 -ResY=1870 -ForceRes -ApexVideoMode=2`. |
 | `-ApexQuitAfter=<s>` | quit after that many seconds |
+| `-ApexTrackSwitch=<s>` | after that long in a race, start one on the next track, again and again, and log the meshes, textures and memory the game holds each time (leak test). Do not combine it with `-ApexTrack`: every race map would select that track again. |
+| `-ApexDrive=<script>` (`-ApexDriveCsv=<file>`) | scripted driving with `-ApexQuickRace` and without `-ApexAutoplay`: the same inputs at the same metre of road in every run. Places cars, holds throttle, steering, drift and nitro for a time, takes shots and sequences, or lets a simulated person drive a whole race. The commands are listed at the top of `ApexDriveTest.cpp`. Every frame of car and camera goes to the CSV (default: `<script>.csv`). |
+| `-ApexKeys=<file>` | plays the whole game from a text file with real key, gamepad and mouse events: `key Enter`, `key Gamepad_DPad_Down`, `click 0.2 0.5` (fractions of the window), `wait racing` (or `title`, `main`, `garage`, `track`, `settings`, `prerace`, `countdown`, `paused`, `finished`, `results`), `sleep 1.5`, `shot <name>`, `burst <name> 8` (eight frames in a row), `until 1200` (metres driven), `photo <name> ...` (a picture of the race without HUD from a place beside the car), `cmd <console command>`, `save`, `quit`. The log says how long every wait took. The format is at the top of the block in `ApexGameInstance.cpp`; the system's own mouse pointer is not touched. |
+| `-ApexSaveSlot=<name>` / `-ApexFreshSave` / `-ApexGrantCredits=<n>` | use another save slot than the player's / start it from scratch / add credits once at boot. Give every scripted run its own slot. |
 | `-ApexTimeDilation=<x>` | run the game faster or slower (soak tests) |
 | `-ApexRain` | start with rain on (`apex.World.Rain` -1 honours it) |
 | `-ApexWorldDensity=<x>` | sets `apex.World.Density` at startup |
@@ -131,19 +139,36 @@ the command line skips the fit from the start. Perf numbers are only comparable 
 
 ### Video modes and the image lab
 
-The window always uses the display's real pixels, so the HUD and menus are drawn at native size. Settings > 3D RESOLUTION
-picks how the 3D view is made (`ApexVideo.cpp`): it is shaded at a fixed number of lines (Sharp: 1040), rebuilt to the
+The window always uses the display's real pixels, so the HUD and menus are drawn at native size. Settings > RESOLUTION
+picks how the 3D view is made (`ApexVideo.cpp`): it is shaded at a fixed number of lines (Sharp: 1300 while the GPU proves it has room, else 1040), rebuilt to the
 window by the MetalFX temporal scaler (`ApexUpscaler.cpp`; Unreal's TSR is the fallback on Macs without it), and drops in
 5% steps toward a floor while the GPU misses 60 fps. The choice is saved in `GameUserSettings.ini` `[ApexVideo]`.
 
 | Flag / variable | Effect |
 |---|---|
 | `-ApexVideoMode=<0-3>` | Fast, Balanced, Sharp, Ultra for this run only |
+| `-ApexPresentLog` | every 10 s, how many display refreshes each picture really stayed on screen (1, 2, 3, 4, 5 or more). An even 60 fps on a 120 Hz panel is all twos. |
+| `-ApexPresentAB` | the same log while `apex.Video.EvenFrames` switches on and off every 10 s |
+| `-ApexVideoCsv=<file>` | one row per frame: `time,frame_ms,gpu_ms,lines,fast,slow` (`lines` = 3D lines shaded, `fast` and `slow` = the two GPU averages dynamic resolution steers by) |
+| `-ApexFullScreenRefuse=<n>` | test: the first n full-screen requests are ignored, as macOS sometimes does. The guard in `ApexMacWindow.cpp` asks three more times and then runs in the window instead of hanging. |
 | `apex.Video.Set <mode> <quality> <fullscreen>` | what the settings menu does (0-3, 0-3, 0/1; -1 skips one), and logs what was really applied. It saves the choice: use a scratch file, `-GameUserSettingsINI=<abs path>` |
 | `apex.Video.DynamicRes` | 1; 0 pins the 3D resolution (use 0 for A/B runs) |
+| `apex.Video.Headroom` | 1: Sharp goes up to 1300 lines while there is room. 0: 1040 is the most. |
+| `apex.Video.DynamicRes.Log` | 0; 1 logs every change of the 3D resolution |
+| `apex.Video.EvenFrames` | 1: at a capped 60 every picture stays up for a full 1/60 s. 0 shows it the moment it is done, which on a 120 Hz panel gives runs of one and three refreshes that read as stutter. |
+| `apex.Video.AllowLumen` | 0: every preset uses the fast lighting (see below). 1 lets the Epic preset use Lumen, which hangs the GPU. Read at launch, so set it with `-ini` or on the command line. |
 | `apex.Video.MetalFX` | 1; 0 uses TSR |
+| `apex.Video.MetalFX.AsyncSubmit` | 0: the RHI thread is flushed before MetalFX's command buffer is handed over (one wait per frame). 1 does not block the render thread. |
+| `apex.Video.MetalFX.ForceFail` | diagnostic: 1 treats the next MetalFX command buffer as failed, to test the way back to TSR |
+| `apex.Video.TestGpuReport` | diagnostic command: logs a line like Metal's failure report, so that the next launch takes the safe path (no MetalFX, at most 1440 lines out) |
 | `apex.Video.MotionBlur` | 0; the menu's MOTION BLUR switch sets 1 |
 | `-ApexImageLab=<file>` | image lab: same metre of road, same speed, fixed time step, one shot and one GPU time per settings variant. The file format is at the top of `ApexImageLab.h`. |
+
+**Fast lighting on every preset.** The project default is Lumen, but races lit by it hung the GPU of an M1 Max (macOS 27.2)
+within minutes: 11 of 16 long harbor races ended that way, and the engine cannot go on after it. None did with the fast lighting,
+so all four quality presets and the menus use it: no bounce light, a stronger sky fill, and temporally filtered screen-space
+reflections (`AApexEnvironment::ApplyLightingPath`). `apex.World.FullGI 1` still turns Lumen on by hand; use it for a still, not
+for play. Anything new has to look right without Lumen.
 
 `RHIGetGPUFrameCycles` (the `gpu` number in `ApexPerf` lines) does not include MetalFX's own command buffer, about 2.7 ms at
 2992x1870; the lab prints it as `upscaler`.
@@ -172,6 +197,22 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.MoonShadows` | 0 | night tracks: 1 lets the moon cast virtual shadows |
 | `apex.World.StaticSkyCapture` | 1 | day tracks: capture the sky light once after the world spawns. 0 captures every frame. |
 | `apex.Audio.Samples` | 1 | the recorded-style sounds (`ApexSampleAudio.cpp`). 0 plays the synthesized ones. Works live. `apex.Audio.SampleGain` is the level of the layer; `apex.Audio.PlaySample <name>` plays one sound. |
+| `apex.City.NightAir` | 1 | harbor: neutral night haze. 0 is the theme's violet. |
+| `apex.World.CheapBatches` | 1 | moving city batches (side traffic, flights, drone show, rain) send only their new transforms. 0 is the old path, which rebuilt each batch's render proxy every frame (A/B). |
+| `apex.World.TrafficContact` | 1 | build: contact shadow under side-traffic cars, one instanced road decal per car |
+| `apex.World.StreetReflections` | 1 | night roads: strength of the street's analytic reflections in the wet asphalt. 0 turns them off (A/B). |
+| `apex.City.Show 0\|1 [filter]` | command | hides or shows the imported world meshes whose path contains the filter, for `-ApexPerfAB` lines |
+| `apex.City.Shadow 0\|1 [filter]` | command | the same for their shadows |
+| `apex.Canyon.Show 0\|1 [filter]` / `apex.Canyon.Shadows 0\|1 <filter>` | command | the same two for the Solar Canyon kit (`terrain` and `dome` name the ground and the sky) |
+| `apex.Near.Remade 0\|1 [name part]` / `apex.Near.Barrier 0\|1` | command | A/B: imported or remade civilian cars and crowds / plain wall or cast barrier |
+| `apex.Race.WarmUp` | 1 | race start: draws every car effect once, too small to see, during the flyby, and holds the countdown (3 s at most) until its pipelines are ready |
+| `apex.Race.Curtain` | 1 | race start: the scene stays black until its textures are streamed in, 6 s at most. Read at race start. |
+| `apex.HUD.Cover` | 1 | race start: the loading cover (track picture, name, tip) stays up until the textures of the first shot are in. 0 leaves it out. |
+| `apex.HUD.Demo` | 0 | 1 cycles every callout, chip, banner and warning during a race (display only) |
+| `apex.Car.Shove` | 1 | a slow bump into a civilian car is a shove. 0 leaves the answer to the physics solver (test runs). |
+| `apex.Car.CheapStance` | 1 | AI cars beyond 60 m stand on the planes their suspension traced. 0: every car traces again after physics. |
+| `apex.FX.Smoke` | 1 | tyre smoke. 0: none. 2: the player's rear tyres smoke all the time (shots and perf A/B). |
+| `apex.FX.SpeedPass` | 1 | the pass that smears the outer edge of the picture with speed and nitro. 0 turns it off. |
 | `apex.RoadDecals` | 1 | build: road decals and drains on the ribbon. 0 turns them off; the ribbon textures still apply. |
 
 Screenshots go to `Game/Saved/Screenshots/MacEditor/`. Add `-stdout -FullStdOutLogOutput` and grep the output
@@ -263,8 +304,8 @@ Source, config, content and `assets-src/` are never touched.
 │       │   ApexSampleAudio                       recorded-style sounds: loading, mixer, what plays when
 │       │   ApexTrack, ApexTrackLayouts, ApexTrackPieces, ApexEnvironment, ApexScenery    tracks and world
 │       │   ApexRaceGameMode, ApexRaceGameState, ApexAIDriverComponent, ApexTraffic*     race rules, AI, traffic
-│       │   ApexHUD, ApexMenuGameMode, ApexMenuWidgets, ApexUIStyle                      HUD and menus
-├── scripts/                        build_editor, setup_content, run_editor, package_mac, run_game, clean
+│       │   ApexHUD, ApexMenuGameMode, ApexMenuWidgets, ApexTrackShow, ApexUIStyle       HUD, menus, loading covers
+├── scripts/                        build_editor, setup_content, run_editor, package_mac, run_game, clean, bake_*, editor_lock
 ├── assets-src/                     asset source repo (separate git repo, read-only from here)
 └── Packaged/                       packaged builds (git-ignored)
 ```
@@ -313,6 +354,17 @@ headless (`-run=pythonscript -script=<file>`).
   the meshes. Without it the meshes keep references to per-FBX materials that were never imported, which
   gives about 1100 `LoadErrors` at startup and breaks a clean cook. To run it on its own, headless:
   `UnrealEditor Game/NeonApex.uproject -run=pythonscript -script=<file that imports apex_bind_slots and calls run()> -nullrhi`.
+
+### Baked art
+
+Small textures and pictures that are made by scripts in this repo, not by hand. Run one again only when its input or its look changes.
+
+| Script | Makes | Needs |
+|---|---|---|
+| `scripts/bake_road_water.py [out.png]` | `T_Road_WaterField.png`: where water stands on the wet roads (rank, shoreline noise, wear), one tile = 40 m of road | Python with numpy |
+| `scripts/bake_smoke_puffs.py [folder]` | `Game/SourceArt/Smoke/T_FX_SmokePuff.png`: four torn puffs at four ages, lit from three sides, imported by `apex_vfx_materials.py` | Python with numpy (Blender's own works) |
+| `scripts/bake_wheel_spin.py` | `Game/SourceArt/WheelSpin`: the smeared rims of the spinning wheels | Blender |
+| `scripts/bake_track_pictures.sh` | `Game/SourceArt/Menu`: the pictures of the track screen and the loading covers, rendered by the game itself (beauty cameras for the harbor, `solar_canyon_photos.txt` during a race for the canyon), and their import (`apex_menu_pictures.py`) | the editor binary, ImageMagick |
 
 ### Road ribbon and decals
 

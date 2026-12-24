@@ -138,6 +138,8 @@ public:
 	/** Harbor: HasGroup(environment_city). Canyon: HasGroup(environment_props) or HasGroup(environment_city). */
 	static bool CanBuild(const FApexWorldContext& Ctx);
 	FApexCityStats Build(FApexWorldContext& Ctx);
+	/** Harbor at night: a neutral haze in place of the theme's violet fog (apex.City.NightAir). World null = every world. */
+	static void ApplyNightAir(UWorld* World);
 	/** Best landmark site: scores a 100 m grid over the terrain bounds + 1 km by how much of the lap looks at it.
 	 *  Returns FVector::ZeroVector when nothing qualifies (the start line itself can never qualify). Z = ground,
 	 *  or water level when the site is in water. */
@@ -370,6 +372,7 @@ private:
 	UStaticMesh* CubeShape = nullptr;
 	UStaticMesh* CylShape = nullptr;
 	UStaticMesh* SphereShape = nullptr;
+	UStaticMesh* BeadShape = nullptr;       // low-poly stand-in for small lamps
 	TArray<TStrongObjectPtr<UMaterialInterface>> HeldMats;
 	UMaterialInterface* CableMat = nullptr;   // held by HeldMats
 	UMaterialInterface* Mats[CM_Num] = {};
@@ -410,6 +413,8 @@ private:
 	TArray<FVector2D> RunReserved;     // arc ranges of the current frontage run kept free of sidewalk props (clusters)
 	TArray<FVector2D> FacadeArcs;      // arc ranges of the current run fronted by facade buildings (they carry their own blades)
 	TArray<FSphere> Crowns;            // street tree crowns: a sign's light inside one is turned down (SoftenLightsInTrees)
+	static FLinearColor StreetGlow(int32 ColorIndex);
+	void BuildQuays();
 	void SoftenLightsInTrees();
 	TArray<FVector2D> LampSpots;       // frontage street lamps and sidewalk utility poles (2D), so other poles keep off them
 	// overhead stats for the build log
