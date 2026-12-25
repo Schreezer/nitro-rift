@@ -1,4 +1,7 @@
 #include "ApexInputConfig.h"
+#include "GameFramework/InputDeviceSubsystem.h"
+#include "GameFramework/InputSettings.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -115,4 +118,42 @@ void UApexInputConfig::Build()
 	Map(Pause, EKeys::Escape);
 	Map(Pause, EKeys::P);
 	Map(Pause, EKeys::Gamepad_Special_Right);
+}
+
+bool ApexPad::IsPlayStation()
+{
+	static bool bPlayStation = false;
+	if (const UInputDeviceSubsystem* Devices = UInputDeviceSubsystem::Get())
+	{
+		const FHardwareDeviceIdentifier Id = Devices->GetMostRecentlyUsedHardwareDevice(IPlatformInputDeviceMapper::Get().GetPrimaryPlatformUser());
+		if (Id.PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad)   // the keyboard in between changes nothing
+		{
+			const FString Name = Id.HardwareDeviceIdentifier.ToString() + Id.InputClassName.ToString();
+			bPlayStation = Name.Contains(TEXT("DualSense")) || Name.Contains(TEXT("DualShock"));
+		}
+	}
+	return bPlayStation;
+}
+
+FText ApexPad::Label(const FText& XboxLabel)
+{
+	if (XboxLabel.IsEmpty() || !IsPlayStation())
+	{
+		return XboxLabel;
+	}
+	static const TPair<const TCHAR*, FText> Names[] = {
+		{ TEXT("A"), NSLOCTEXT("ApexPad", "Cross", "CROSS") }, { TEXT("B"), NSLOCTEXT("ApexPad", "Circle", "CIRCLE") },
+		{ TEXT("X"), NSLOCTEXT("ApexPad", "Square", "SQUARE") }, { TEXT("Y"), NSLOCTEXT("ApexPad", "Triangle", "TRIANGLE") },
+		{ TEXT("RT"), NSLOCTEXT("ApexPad", "R2", "R2") }, { TEXT("LT"), NSLOCTEXT("ApexPad", "L2", "L2") },
+		{ TEXT("RB"), NSLOCTEXT("ApexPad", "R1", "R1") }, { TEXT("LB"), NSLOCTEXT("ApexPad", "L1", "L1") },
+	};
+	const FString& Label = XboxLabel.ToString();
+	for (const TPair<const TCHAR*, FText>& N : Names)
+	{
+		if (Label == N.Key)
+		{
+			return N.Value;
+		}
+	}
+	return XboxLabel;
 }

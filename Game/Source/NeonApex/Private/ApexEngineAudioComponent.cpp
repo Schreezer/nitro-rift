@@ -10,6 +10,12 @@
 #include "Sound/SoundAttenuation.h"
 #include "GameFramework/Actor.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarApexEngineOld(
+	TEXT("apex.Audio.EngineOld"), 0,
+	TEXT("1: legacy engine voice. 0: combustion and motor model. Switch live."),
+	ECVF_Default);
 
 // @portable-begin
 // =============================================================================================
@@ -45,12 +51,190 @@ namespace ApexEngineProfiles
 namespace
 {
 	constexpr int32 GControlBlock = 32;
+
+	// Interpolation and DC removal can overshoot the original soft knee.
+	FORCEINLINE float EngineHeadroom(float Value)
+	{
+		const float Over = FMath::Abs(Value) - 0.9f;
+		if (Over <= 0.f) { return Value; }
+		const float Level = 0.9f + Over / (1.f + 10.f * Over);
+		return Value < 0.f ? -Level : Level;
+	}
+
+	// Bank in firing order (low bit first). Short / long headers displace the pulse at the merge.
+	// The two cross-plane eights have consecutive hits on the same bank. The race eight alternates.
+	struct FManifold
+	{
+		uint32 Banks;
+		float Stagger;    // bank arrival difference in firing intervals
+		float Balance;    // pressure difference either side of the mean
+		float TravelMs;   // round trip to the outlet
+		float BodyHz;
+		float InletHz;
+		float Growl;
+		float Edge;
+		float IdleGain;   // compensation for header and muffler losses
+		float LowGain;
+		float HighGain;
+		uint32 Runners;   // longer primaries in each pair of revolutions
+	};
+
+	constexpr FManifold GManifolds[ApexEngineProfiles::Num] = {
+		// Banks  offset balance  ms    can   intake  growl  edge   idle    low   high   runners
+		{ 0x06,   0.065f, 0.16f,  3.62f, 127.f,  840.f, 0.46f, 0.82f,  0.80f,  0.54f,  0.94f, 0x05  }, // rally: short 4-2-1
+		{ 0xD2,   0.24f,  0.47f,  5.64f,  86.f,  510.f, 0.83f, 0.35f,  0.64f, 1.20f, 1.26f, 0x69  }, // bulldog
+		{ 0x2A,   0.17f,  0.31f,  3.23f, 148.f,  960.f, 0.56f, 0.72f,  0.67f,  0.80f, 1.21f, 0x13  }, // opposed six
+		{ 0x0A,   0.20f,  0.27f,  4.57f, 108.f,  685.f, 0.69f, 0.59f,  0.57f,  0.58f, 1.11f, 0x03  }, // unequal headers
+		{ 0x2AA,  0.135f, 0.23f,  2.65f, 171.f, 1470.f, 0.35f, 0.98f,  0.56f,  0.94f, 1.12f, 0x163 }, // V10
+		{ 0xAAA,  0.056f, 0.21f,  3.92f, 136.f, 1010.f, 0.48f, 0.57f,  0.56f, 1.12f, 1.18f, 0x1C7 }, // GT
+		{ 0xB4,   0.165f, 0.36f,  4.81f, 112.f,  870.f, 0.64f, 0.68f,  0.61f, 1.13f, 1.19f, 0x4D  }, // supercharged
+		{ 0xAA,   0.092f, 0.24f,  2.18f, 184.f, 1280.f, 0.39f, 0.94f,  0.65f,  0.80f, 1.13f, 0x39  }, // flat plane
+		{ 0xAAA,  0.225f, 0.43f,  5.12f, 117.f,  620.f, 0.82f, 0.51f,  0.65f, 1.01f, 1.37f, 0x30F }, // thunder
+		{ 0,      0.f,   0.f,   0.f,   96.f,  510.f, 0.f,  0.f,   1.42f, 1.26f, 1.33f, 0     }  // electric
+	};
 }
 
-void FApexEngineSynthCore::Init(float InSampleRate, uint32 Seed)
+void FApexMotorVoice::Control(int32 Id, const FApexEngineTargets& S, float Load, float SR, int32 Frames)
 {
 	using namespace ApexDsp;
-	SR = FMath::Max(InSampleRate, 8000.f);
+	Voice = Id;
+	const FManifold& M = GManifolds[Id];
+	const FApexEngineProfile& P = ApexEngineProfiles::Get(Id);
+	Rev = S.Rpm01;
+	const float Clock = S.Pitch / SR;
+	const float Hz = (P.IdleRpm + Rev * (P.RedlineRpm - P.IdleRpm)) * P.FiringOrder / 60.f;
+	Step = Hz * Clock;
+	NoiseGain = FMath::Sqrt(1.f / (48000.f * Clock));
+	Can.Set(M.BodyHz * S.Pitch, 1.24f, SR);
+	Inlet.Set(M.InletHz * S.Pitch, 1.85f, SR);
+	Air.Set((490.f + 460.f * Load + 300.f * Rev) * S.Pitch, 0.77f, SR);
+	if (P.Electric > 0.f)
+	{
+		Step = (18.f + 234.f * Rev) * Clock;
+		return;
+	}
+	Throat.Set(P.Formant1 * S.Pitch, 1.62f, SR);
+	KMean = OnePoleCoef(FMath::Max(26.f, Hz * 0.33f) * S.Pitch, SR);
+	KFlow = OnePoleCoef((100.f + Hz * 0.6f) * S.Pitch, SR);
+	KPipe = OnePoleCoef((920.f + 710.f * Load) * S.Pitch, SR);
+	KOutlet = OnePoleCoef((740.f + M.Edge * (490.f + 1360.f * Load + 850.f * Rev)) * S.Pitch, SR);
+	const float Delay = FMath::Clamp(M.TravelMs * 0.001f / Clock, 2.f, (float)PipeSize - 2.f);
+	// Slew changes of propagation speed. No jumps between delay taps on a Doppler sweep.
+	if (Travel == 0.f) { Travel = Delay; }
+	Tap = FMath::Clamp((Delay - Travel) / (float)Frames, -0.12f, 0.12f);
+}
+
+float FApexMotorVoice::Fire(const FApexEngineProfile& P, float Noise, float Load, float Cut, float Crack, ApexDsp::FRng& Rng)
+{
+	using namespace ApexDsp;
+	const FManifold& M = GManifolds[Voice];
+	if (Phase >= Span)
+	{
+		Phase -= Span;
+		Cylinder = (Cylinder + 1) % P.NumCyl;
+		const float Bank = (M.Banks & (1u << Cylinder)) ? 1.f : -1.f;
+		// Reference every arrival to the crank, so the imbalance can't accumulate a pitch error.
+		const float Rough = 1.f - 0.64f * Rev;
+		Drift += 0.18f * (Rng.Bipolar() - Drift);
+		const uint32 NextMask = 1u << ((Cylinder + 1) % P.NumCyl);
+		const float Next = (M.Banks & NextMask) ? 1.f : -1.f;
+		const float Length = (M.Runners & NextMask) ? 1.f : -1.f;
+		const float Arrival = 0.5f * Next * M.Stagger + Length * (0.022f + Rev * 0.046f) + (0.015f + 0.034f * Rough) * Rng.Bipolar();
+		Span = 1.f + Arrival - Offset;
+		Offset = Arrival;
+		Charge = 1.f + M.Balance * Bank + Length * (0.11f + 0.13f * Rev)
+			+ (0.16f + P.Unevenness * 0.38f) * Rng.Bipolar() + Drift * 0.18f;
+		if (Cut > 0.32f && Rng.Unit() < Cut * 0.83f) { Charge *= 0.18f; }
+		Width = (1.f + 0.11f * Rng.Bipolar()) * (1.06f + 0.80f * M.Edge * Load + 0.48f * Rough);
+	}
+	const float T = Phase / Span;
+	Phase += Step * (1.f + Drift * (0.015f + 0.048f * (1.f - Rev) * (1.f - Rev)));
+	// Blowdown has a rounded attack and a long scavenging tail. Both endpoints have zero slope.
+	const float X = FMath::Min(1.f, T * Width);
+	const float Y = 1.f - X;
+	const float Pulse = 65.88f * X * X * Y * Y * Y * Y * Y * Charge;
+	Flow += KFlow * (Pulse - Flow);
+	const float Gas = Noise * NoiseGain * (0.033f + 0.17f * Flow + 0.14f * Pulse);
+	const float Pressure = Pulse + Gas * (0.36f + 0.58f * Load) + Crack;
+	Mean += KMean * (Pressure - Mean);
+	const float Fresh = Pressure - Mean;
+	Travel += Tap;
+	auto Read = [this](float Delay)
+	{
+		const int32 Whole = (int32)Delay;
+		const int32 I = Head - Whole;
+		return FMath::Lerp(Pipe[I & (PipeSize - 1)], Pipe[(I - 1) & (PipeSize - 1)], Delay - (float)Whole);
+	};
+	const float Echo = Read(Travel);
+	const float Chamber = Read(Travel * 0.43f);
+	ReturnLp += KPipe * (Echo - ReturnLp);
+	const float Port = Fresh - 0.32f * ReturnLp + 0.13f * Chamber;
+	Pipe[Head] = Port;
+	Head = (Head + 1) & (PipeSize - 1);
+	// Feed some block vibration around the exhaust so high orders don't bury the crank.
+	const float Angle = ((float)Cylinder + T) / (float)P.NumCyl;
+	const float Crank = FMath::Sin(TwoPi * Angle * 2.f) * (0.035f + Rev * (0.102f + 0.08f * M.Growl));
+	const float Body = Can.BandPass(Port + Crank) * (1.16f + M.Growl);
+	const float Bark = Throat.BandPass(Port) * (0.52f + 0.37f * Load);
+	// The inlet opens later, with a wider valve window. Lifting removes the airbox roar
+	// but leaves the pumping strokes and the long, reflected exhaust note.
+	const float Window = T * (1.f - T);
+	const float Valve = Window * Window * 16.f * Charge;
+	Flushing += KMean * (Valve - Flushing);
+	const float Induction = Inlet.BandPass(Valve - Flushing + Gas * 1.4f) * M.Edge;
+	const float Rush = Air.BandPass(Gas);
+	const float Exhaust = Port * (0.61f + 0.33f * Load) + ReturnLp * (0.37f - 0.31f * Load) + Body + Bark;
+	const float Mix = Exhaust + Crank * 0.63f + Induction * (0.08f + 1.17f * Load) + Rush * (0.75f + 1.2f * Load);
+	const float Driven = SoftClip(Mix * (1.06f + 0.45f * Load));
+	OutLp += KOutlet * (Driven - OutLp);
+	return OutLp;
+}
+
+float FApexMotorVoice::Motor(float Noise, float Load, float Speed)
+{
+	using namespace ApexDsp;
+	// Rotor, pole pairs and gear mesh with small torque ripple. Regen stresses the reduction gear.
+	const float Ripple = Sine(Rotor[0], Step);
+	const float Mesh = Sine(Rotor[1], Step * 5.41f) * (0.26f - 0.16f * Load);
+	const float Field = Sine(Rotor[2], Step * 3.f) * (0.22f + 0.28f * Load);
+	const float Teeth = Sine(Rotor[3], Step * 7.f) * (0.04f + 0.06f * Speed);
+	const float Cooling = Air.BandPass(Noise * NoiseGain);
+	const float Case = Can.BandPass(Noise * NoiseGain);
+	const float Reduction = Inlet.BandPass(Mesh + Cooling);
+	return SoftClip(0.45f * Ripple + (Mesh + Field + Teeth) * (1.f + Ripple * 0.14f)
+		+ Cooling * (0.37f + 0.41f * Speed) + Case * 1.12f + Reduction * 0.42f);
+}
+
+void FApexEngineSynthCore::Init(float InSampleRate, uint32 Seed, bool bRival)
+{
+	// A spatialized rival needs much less bandwidth. Keep the clock continuous across callbacks.
+	const float Rate = FMath::IsFinite(InSampleRate) ? FMath::Clamp(InSampleRate, 8000.f, 384000.f) : 48000.f;
+	Stride = FMath::Max(1, (int32)(Rate / (bRival ? 17000.f : 34000.f)));
+	SR = Rate / (float)Stride;
+	Rng.Seed(Seed);
+	SubFrame = 0;
+	FMemory::Memzero(History, sizeof(History));
+	bPrimed = false;
+	S.Gain = 0.f;
+}
+
+void FApexEngineSynthCore::ResetVoice()
+{
+	using namespace ApexDsp;
+	const int32 Id = WantedProfile;
+	const uint32 Seed = Rng.State;
+	const float Rate = SR;
+	const int32 Divider = Stride;
+	// RenderBlock can switch models while filling the look-ahead buffer. Its first
+	// samples still interpolate against the preceding block, even on a switch.
+	const float Tail[4] = { History[0], History[1], History[2], History[3] };
+	*this = FApexEngineSynthCore{};
+	SR = Rate;
+	Stride = Divider;
+	for (int32 I = 0; I < 4; ++I) { History[I] = Tail[I]; }
+	KCut = SmoothCoef(0.003f, SR);
+	KCrack = SmoothCoef(0.00065f, SR);
+	KShiftRpm = SmoothCoef(0.016f, SR);
 	KRpm = SmoothCoef(0.055f, SR);
 	KLoad = SmoothCoef(0.04f, SR);
 	KSlow = SmoothCoef(0.25f, SR);
@@ -62,12 +246,18 @@ void FApexEngineSynthCore::Init(float InSampleRate, uint32 Seed)
 	PopDecay = FMath::Exp(-1.f / (0.007f * SR));
 	Rng.Seed(Seed);
 	bPrimed = false;
-	SetProfile(ProfileIndex);
+	SetProfile(Id);
 }
 
 void FApexEngineSynthCore::SetProfile(int32 Index)
 {
-	ProfileIndex = (Index >= 0 && Index < ApexEngineProfiles::Num) ? Index : 0;
+	WantedProfile = (Index >= 0 && Index < ApexEngineProfiles::Num) ? Index : 0;
+	if (!bPrimed) { Select(WantedProfile); }
+}
+
+void FApexEngineSynthCore::Select(int32 Id)
+{
+	ProfileIndex = Id;
 	Prof = &ApexEngineProfiles::Get(ProfileIndex);
 	// Fixed per-cylinder imbalance pattern (zero mean) so each engine has a stable "lope" signature.
 	ApexDsp::FRng PatternRng;
@@ -87,13 +277,101 @@ void FApexEngineSynthCore::SetProfile(int32 Index)
 	Cyl = 0;
 }
 
-void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngineTargets& Tg, uint32 ShiftCount, uint32 PopCount, uint32 BovCount)
+void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngineTargets& Input, uint32 ShiftCount, uint32 PopCount, uint32 BovCount)
+{
+	if (NumFrames <= 0) { return; }
+	auto Safe = [](float V, float Max) { return FMath::IsFinite(V) ? FMath::Clamp(V, 0.f, Max) : 0.f; };
+	FApexEngineTargets Tg = Input;
+	Tg.Gain = Safe(Input.Gain, 4.f);
+	if (Tg.Gain < 1e-4f && S.Gain < 1e-4f)
+	{
+		if (bPrimed) { FMemory::Memzero(History, sizeof(History)); }
+		bPrimed = false;
+		SubFrame = 0;
+		FMemory::Memzero(Out, sizeof(float) * NumFrames);
+		return;
+	}
+	Tg.Rpm01 = Safe(Input.Rpm01, 1.05f);
+	Tg.Pitch = FMath::Max(0.3f, Safe(Input.Pitch, 1.5f));
+	Tg.Load = Safe(Input.Load, 1.f);
+	Tg.Spool = Safe(Input.Spool, 1.f);
+	Tg.Nitro = Safe(Input.Nitro, 1.f);
+	Tg.Shock = Safe(Input.Shock, 1.f);
+	Tg.Perfect = Safe(Input.Perfect, 1.f);
+	Tg.Skid = Safe(Input.Skid, 1.f);
+	Tg.Road = Safe(Input.Road, 1.f);
+	Tg.Wind = Safe(Input.Wind, 2.f);
+	Tg.Scrape = Safe(Input.Scrape, 1.f);
+	Tg.JetMix = Safe(Input.JetMix, 1.f);
+
+	if (Stride == 1)
+	{
+		RenderBlock(Out, NumFrames, Tg, ShiftCount, PopCount, BovCount);
+		return;
+	}
+
+	// Four-point cubic reconstruction. Keep the two-sample latency even for odd-sized blocks.
+	float Buffer[128];
+	int32 Available = 0, Cursor = 0;
+	for (int32 I = 0; I < NumFrames; ++I)
+	{
+		if (SubFrame == 0)
+		{
+			if (Cursor == Available)
+			{
+				Available = FMath::Min(128, (NumFrames - I + Stride - 1) / Stride);
+				RenderBlock(Buffer, Available, Tg, ShiftCount, PopCount, BovCount);
+				Cursor = 0;
+			}
+			History[0] = History[1];
+			History[1] = History[2];
+			History[2] = History[3];
+			History[3] = Buffer[Cursor++];
+		}
+		const float T = (float)SubFrame / (float)Stride;
+		const float D = History[2] - History[1];
+		const float A = 0.5f * (History[2] - History[0]) - D;
+		const float B = D - 0.5f * (History[3] - History[1]);
+		Out[I] = EngineHeadroom(History[1] + T * (D + (1.f - T) * FMath::Lerp(A, B, T)));
+		if (++SubFrame == Stride) { SubFrame = 0; }
+	}
+}
+
+void FApexEngineSynthCore::RenderBlock(float* Out, int32 NumFrames, const FApexEngineTargets& Tg, uint32 ShiftCount, uint32 PopCount, uint32 BovCount)
+{
+	// Fade the previous model right down before clearing its resonators, even on a 64-frame callback.
+	const float FadeStep = 1.f / (0.006f * SR);
+	if (bPrimed && (ProfileIndex != WantedProfile || bLegacy != Tg.bOld))
+	{
+		const int32 N = FMath::Min(NumFrames, (int32)(SwitchGain / FadeStep) + 2);
+		RenderVoice(Out, N, Tg, SeenShift, SeenPop, SeenBov);
+		for (int32 I = 0; I < N; ++I)
+		{
+			SwitchGain = FMath::Max(0.f, SwitchGain - FadeStep);
+			Out[I] *= SwitchGain;
+		}
+		if (SwitchGain > 0.f && N == NumFrames) { return; }
+		bPrimed = false;
+		Out += N;
+		NumFrames -= N;
+	}
+	if (!bPrimed)
+	{
+		ResetVoice();
+		bLegacy = Tg.bOld;
+	}
+	RenderVoice(Out, NumFrames, Tg, ShiftCount, PopCount, BovCount);
+	// The selection may have changed back while the old voice was fading.
+	for (int32 I = 0; I < NumFrames && SwitchGain < 1.f; ++I)
+	{
+		SwitchGain = FMath::Min(1.f, SwitchGain + FadeStep);
+		Out[I] *= SwitchGain;
+	}
+}
+
+void FApexEngineSynthCore::RenderVoice(float* Out, int32 NumFrames, const FApexEngineTargets& Tg, uint32 ShiftCount, uint32 PopCount, uint32 BovCount)
 {
 	using namespace ApexDsp;
-	if (!Prof)
-	{
-		SetProfile(ProfileIndex);
-	}
 	if (!bPrimed)
 	{
 		S = Tg;
@@ -102,18 +380,6 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 		SeenPop = PopCount;
 		SeenBov = BovCount;
 		bPrimed = true;
-	}
-
-	// Fully silent (culled AI car, or muted): skip all DSP.
-	if (Tg.Gain < 1e-4f && S.Gain < 1e-4f)
-	{
-		S = Tg;
-		S.Gain = 0.f;
-		SeenShift = ShiftCount;
-		SeenPop = PopCount;
-		SeenBov = BovCount;
-		FMemory::Memzero(Out, sizeof(float) * NumFrames);
-		return;
 	}
 
 	const FApexEngineProfile& P = *Prof;
@@ -125,6 +391,11 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 		if (!bElectric)
 		{
 			ShiftEnv = 1.f;
+			if (!bLegacy)
+			{
+				PhClunk = 0.f;
+				ShiftDecay = FMath::Exp(-1.f / ((P.NumGears == 7 ? 0.061f : 0.088f) * SR));
+			}
 			ClunkEnv = 1.f;
 		}
 	}
@@ -133,7 +404,9 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 		SeenPop = PopCount;
 		if (P.Pops > 0.05f)
 		{
-			PopsRemaining = 2 + (int32)(Rng.NextU32() % (uint32)(2 + (int32)(4.f * P.Pops)));
+			PopsRemaining = bLegacy
+				? 2 + (int32)(Rng.NextU32() % (uint32)(2 + (int32)(4.f * P.Pops)))
+				: 1 + (Rng.Unit() < 0.56f * P.Pops ? 1 : 0);
 			PopTimer = (0.015f + 0.05f * Rng.Unit()) * SR;
 		}
 	}
@@ -163,21 +436,40 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 
 		// --- control rate ---
 		const float Rpm = P.IdleRpm + (P.RedlineRpm - P.IdleRpm) * S.Rpm01;
-		const float LoadEff = FMath::Clamp(S.Load * 0.85f + S.Nitro * 0.4f, 0.f, 1.f) * (1.f - 0.85f * ShiftEnv);
+		const float Ignition = bLegacy ? ShiftEnv : Cut;
+		const float LoadEff = FMath::Clamp(S.Load * 0.85f + S.Nitro * 0.4f, 0.f, 1.f) * (1.f - 0.85f * Ignition);
+		float Trim = 1.f;
+		if (!bLegacy)
+		{
+			MotorVoice.Control(ProfileIndex, S, LoadEff, SR, BlockEnd - Index);
+			const FManifold& M = GManifolds[ProfileIndex];
+			Trim = S.Rpm01 < 0.24f ? FMath::Lerp(M.IdleGain, M.LowGain, S.Rpm01 / 0.24f)
+				: FMath::Lerp(M.LowGain, M.HighGain, FMath::Min((S.Rpm01 - 0.24f) * 1.92f, 1.f));
+			// Compensate the thunder exhaust's low-speed cancellation and the flat-plane
+			// eight's dip as the firing order moves above the muffler resonance.
+			if (ProfileIndex == ApexEngineProfiles::V12Thunder)
+			{
+				Trim *= 1.f + 0.42f * LoadEff * FMath::Max(0.f, 1.f - S.Rpm01 * 3.8f);
+			}
+			else if (ProfileIndex == ApexEngineProfiles::RaceV8)
+			{
+				Trim *= 1.f + 0.13f * FMath::Max(0.f, 1.f - FMath::Abs(S.Rpm01 - 0.54f) * 5.f);
+			}
+		}
 		const float Ff = FMath::Max(Rpm / 60.f * P.FiringOrder, 8.f) * S.Pitch;
 		const float IncF = Ff * InvSR;
 		const float PW = P.PulseWidth * (1.f - 0.25f * LoadEff);
 		const float LpA = OnePoleCoef(FMath::Min(P.Bright + P.BrightLoad * LoadEff + 1800.f * S.Rpm01, 14000.f) * S.Pitch, SR);
 		const float Drive = 0.5f + 0.35f * P.Drive * (0.5f + LoadEff);
-		// Revs make it louder and more direct: past the exhaust formants the raw pulse takes over (the redline scream).
-		const float EngLevel = (0.38f + 0.62f * LoadEff) * P.Level * (1.f - 0.45f * ShiftEnv) * (0.72f + 0.5f * S.Rpm01) * (1.f - 0.1f * S.Nitro);
+		// Both models share the same rev and load envelope.
+		const float EngLevel = (0.38f + 0.62f * LoadEff) * P.Level * (1.f - 0.45f * Ignition) * (0.72f + 0.5f * S.Rpm01) * (1.f - 0.1f * S.Nitro);
 		const float DirectLevel = 0.35f + 0.5f * S.Rpm01 * S.Rpm01;
 		const float IncTurbo = (1200.f + 3800.f * S.Spool) * S.Pitch * InvSR;
 		const float WhineLevel = P.TurboWhine * S.Spool * S.Spool * 0.035f + S.Nitro * 0.015f;
 		const float HissLevel = P.TurboWhine * S.Spool * 0.02f + S.Nitro * 0.05f;
 		const float IncSuper = Rpm / 60.f * 26.f * S.Pitch * InvSR;
 		const float SuperLevel = P.SuperWhine * (0.25f + 0.75f * LoadEff) * S.Rpm01 * 0.045f;
-		if (!bElectric)
+		if (bLegacy && !bElectric)
 		{
 			Form1.Set(P.Formant1 * (0.85f + 0.35f * S.Rpm01) * S.Pitch, P.FormantQ, SR);
 			Form2.Set(P.Formant2 * (0.9f + 0.25f * S.Rpm01) * S.Pitch, P.FormantQ * 1.3f, SR);
@@ -212,7 +504,7 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 		// Blow-off: a hiss band sweeping down as the valve closes.
 		if (BovEnv > 0.001f)
 		{
-			BovSweep *= 0.985f;
+			BovSweep *= bLegacy ? 0.985f : FMath::Exp(-8.f * (BlockEnd - Index) * InvSR);
 			BovSvf.Set(900.f + 2600.f * BovSweep, 1.6f, SR);
 		}
 		if (S.Nitro > 0.001f)
@@ -236,7 +528,7 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 		for (; Index < BlockEnd; ++Index)
 		{
 			// --- parameter smoothing ---
-			S.Rpm01 += KRpm * (Tg.Rpm01 - S.Rpm01);
+			S.Rpm01 += (!bLegacy && ShiftEnv > 0.18f ? KShiftRpm : KRpm) * (Tg.Rpm01 - S.Rpm01);
 			S.Load += KLoad * (Tg.Load - S.Load);
 			S.Nitro += KSlow * (Tg.Nitro - S.Nitro);
 			S.Perfect += KSlow * (Tg.Perfect - S.Perfect);
@@ -246,10 +538,15 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 			S.Wind += KSlow * (Tg.Wind - S.Wind);
 			S.Road += KSlow * (Tg.Road - S.Road);
 			S.Scrape += KFast * (Tg.Scrape - S.Scrape);
-			S.Gain += KGain * (Tg.Gain - S.Gain);
+			S.Gain += (Tg.Gain == 0.f ? KCut : KGain) * (Tg.Gain - S.Gain);
 			S.Pitch += KPitch * (Tg.Pitch - S.Pitch);
 			S.JetMix += KSlow * (Tg.JetMix - S.JetMix);
 			ShiftEnv *= ShiftDecay;
+			if (!bLegacy)
+			{
+				Cut += KCut * (ShiftEnv - Cut);
+				Crack += KCrack * (PopEnv - Crack);
+			}
 			BovEnv *= BovDecay;
 			PopEnv *= PopDecay;
 			ClunkEnv *= ClunkDecay;
@@ -260,7 +557,18 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 
 			// --- engine core ---
 			float EngOut = 0.f;
-			if (!bElectric)
+			if (!bLegacy)
+			{
+				const float Afterfire = Crack * P.Pops * (0.6f + 1.35f * Noise);
+				const float Voice = bElectric ? MotorVoice.Motor(Noise, LoadEff, S.Rpm01)
+					: MotorVoice.Fire(P, Noise, LoadEff, Cut, Afterfire, Rng);
+				EngOut = Voice * EngLevel * Trim;
+				if (ClunkEnv > 0.001f)
+				{
+					EngOut += Sine(PhClunk, (69.f + 54.f * ClunkEnv) * InvSR) * ClunkEnv * Cut * 0.19f;
+				}
+			}
+			else if (!bElectric)
 			{
 				const float PhPrev = PhF;
 				const float Pl = Pulse(PhF, IncF, PW);
@@ -297,14 +605,26 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 
 			// --- forced induction ---
 			HissLp += 0.3f * (Noise - HissLp);
-			const float Hiss = (Noise - HissLp) * HissLevel;
-			const float Whine = Sine(PhTurbo, IncTurbo) * WhineLevel;
-			const float Super = (Sine(PhSuper, IncSuper) + 0.4f * Sine(PhSuper2, IncSuper * 2.f)) * SuperLevel;
+			const float Hiss = (Noise - HissLp) * HissLevel * (bLegacy ? 1.f : 0.46f);
+			const float Whine = bLegacy || WhineLevel > 0.f
+				? Sine(PhTurbo, bLegacy ? IncTurbo : IncTurbo * 0.57f) * WhineLevel * (bLegacy ? 1.f : 0.36f) : 0.f;
+			float Super = 0.f;
+			if (bLegacy)
+			{
+				Super = (Sine(PhSuper, IncSuper) + 0.4f * Sine(PhSuper2, IncSuper * 2.f)) * SuperLevel;
+			}
+			else if (SuperLevel > 0.f)
+			{
+				// Belt drive and a quieter second lobe. Let the blower stand out on the supercharged V8.
+				const float Belt = Sine(PhSuper, IncSuper * 0.48f);
+				const float Lobe = Sine(PhSuper2, IncSuper * 0.96f);
+				Super = (Belt + 0.26f * Lobe) * SuperLevel * (ProfileIndex == ApexEngineProfiles::SuperV8 ? 1.55f : 0.68f);
+			}
 			float Bov = 0.f;
 			if (BovEnv > 0.001f)
 			{
-				const float Flutter = P.BovFlutter > 0.01f ? 1.f - P.BovFlutter * 0.8f * (0.5f + 0.5f * Sine(PhFlutter, 21.f * InvSR)) : 1.f;
-				Bov = BovSvf.BandPass(Noise) * BovEnv * P.Bov * 0.55f * Flutter;
+				const float Flutter = P.BovFlutter > 0.01f ? 1.f - P.BovFlutter * 0.8f * (0.5f + 0.5f * Sine(PhFlutter, (bLegacy ? 21.f : 9.f + 18.f * BovSweep) * InvSR)) : 1.f;
+				Bov = BovSvf.BandPass(Noise) * BovEnv * P.Bov * 0.55f * Flutter * (bLegacy ? 1.f : FMath::Min(1.f, (1.f - BovEnv) * 60.f));
 			}
 
 			// --- overrun pops ---
@@ -313,13 +633,23 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 				PopTimer -= 1.f;
 				if (PopTimer <= 0.f)
 				{
-					PopEnv = 0.6f + 0.4f * Rng.Unit();
+					PopEnv = bLegacy ? 0.6f + 0.4f * Rng.Unit() : (0.54f + 0.65f * Rng.Unit()) * (PopsRemaining > 1 ? 1.f : 0.71f);
+					if (!bLegacy)
+					{
+						PopPitch = (97.f + 106.f * Rng.Unit()) * S.Pitch;
+						PopPhase = 0.f;
+					}
 					--PopsRemaining;
-					PopTimer = (0.035f + 0.08f * Rng.Unit()) * SR;
+					PopTimer = (bLegacy ? 0.035f + 0.08f * Rng.Unit() : 0.07f + 0.21f * Rng.Unit()) * SR;
 				}
 			}
 			PopLp += PopA * (Noise - PopLp);
-			const float Pop = PopLp * PopEnv * 2.4f * P.Pops;
+			float Pop = bLegacy ? PopLp * PopEnv * 2.4f * P.Pops : 0.f;
+			if (!bLegacy && Crack > 0.0001f)
+			{
+				const float Knock = Sine(PopPhase, PopPitch * (1.f + Crack) * InvSR);
+				Pop = (PopLp * 1.4f + Knock * 0.62f) * Crack * P.Pops;
+			}
 
 			// --- nitro jet rush ---
 			float Nit = 0.f;
@@ -374,8 +704,19 @@ void FApexEngineSynthCore::Render(float* Out, int32 NumFrames, const FApexEngine
 
 			Nit *= S.JetMix;
 			const float Mix = EngOut + Whine + Hiss + Super + Bov + Pop + Nit + Squeal + Road + Wind + Scrape;
-			OutDc += 0.0008f * (Mix - OutDc);   // ~6 Hz DC blocker (saturation of asymmetric pulses makes DC)
-			Out[Index] = SoftClip((Mix - OutDc) * S.Gain * 0.9f);
+			OutDc += (bLegacy ? 0.0008f : 68.f * InvSR) * (Mix - OutDc);   // remove DC from asymmetric firing strokes
+			const float Sample = SoftClip((Mix - OutDc) * S.Gain * 0.9f);
+			if (bLegacy)
+			{
+				Out[Index] = Sample;
+			}
+			else
+			{
+				// The final soft knee can reintroduce a small bias. Track it before the gain ramp
+				// so a mute takes the DC blocker's tail all the way to zero too.
+				OutputBias += 43.f * InvSR * (Sample / FMath::Max(S.Gain, 0.0001f) - OutputBias);
+				Out[Index] = EngineHeadroom(Sample - S.Gain * OutputBias);
+			}
 		}
 	}
 }
@@ -470,6 +811,9 @@ UApexEngineAudioComponent::UApexEngineAudioComponent(const FObjectInitializer& O
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = true;
+	// Keep the renderer alive long enough to ramp down during pause, then use the silent fast path.
+	PrimaryComponentTick.bTickEvenWhenPaused = true;
+	bIsUISound = true;
 	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 	// Started explicitly once we know whether this is the player car (SetupFromSpec runs after BeginPlay).
 	bAutoActivate = false;
@@ -504,6 +848,7 @@ void UApexEngineAudioComponent::EndPlay(const EEndPlayReason::Type EndPlayReason
 	{
 		UE_LOG(LogApexAudio, Display, TEXT("ApexAudio: engine stop %s (%s)"), *ProfileCarId.ToString(), bConfiguredAsPlayer ? TEXT("player") : TEXT("AI"));
 	}
+	AtGain.store(0.f, std::memory_order_relaxed);
 	Stop();
 	bConfigured = false;
 	Super::EndPlay(EndPlayReason);
@@ -513,6 +858,7 @@ void UApexEngineAudioComponent::ConfigureAndStart(bool bPlayer)
 {
 	if (bConfigured)
 	{
+		AtGain.store(0.f, std::memory_order_relaxed);
 		Stop();
 	}
 
@@ -574,6 +920,9 @@ void UApexEngineAudioComponent::UpdateProfile()
 	Profile = PickProfile(Spec.Id, Spec.Class, Spec.BodyStyle);
 	AtProfile.store(Profile, std::memory_order_relaxed);
 	Gear = 0;
+	ShiftCutTimer = BlipTimer = LimiterTimer = LiftWindow = AfterfireCooldown = 0.f;
+	Spool = PrevNitro = AirRevBlend = 0.f;
+	LastRpm01 = 0.f;
 	// Showroom: a fresh car on the turntable gets a rev blip.
 	if (Vehicle->IsPreviewMode() && (bChanged || PreviewRevTimer < 0.f))
 	{
@@ -602,6 +951,11 @@ void UApexEngineAudioComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 	if (!bConfigured || bPlayer != bConfiguredAsPlayer)
 	{
 		ConfigureAndStart(bPlayer);
+	}
+	if (UGameplayStatics::IsGamePaused(this))
+	{
+		AtGain.store(0.f, std::memory_order_relaxed);
+		return;
 	}
 	UpdateProfile();
 	PushParams(FMath::Clamp(DeltaTime, 0.0001f, 0.1f));
@@ -646,16 +1000,23 @@ void UApexEngineAudioComponent::OnBodyHit(UPrimitiveComponent* HitComp, AActor* 
 
 int32 UApexEngineAudioComponent::GetAIRank() const
 {
-	// Hysteresis: an audible car only counts rivals that are clearly (15%) closer, so two cars at similar range
-	// don't flap in and out of the cap.
+	// Apply the same 15% preference to both sides of the comparison. Break ties in
+	// registration order so a pack on the grid cannot all claim the first slot.
 	const float MyDistance = bAudible ? LastListenerDistance * 0.85f : LastListenerDistance;
 	int32 Rank = 0;
+	bool bBeforeMe = true;
 	const UWorld* World = GetWorld();
 	for (const UApexEngineAudioComponent* Other : AIEngineRegistry())
 	{
-		if (Other && Other != this && Other->GetWorld() == World && Other->LastListenerDistance >= 0.f && Other->LastListenerDistance < MyDistance)
+		if (Other == this)
 		{
-			++Rank;
+			bBeforeMe = false;
+			continue;
+		}
+		if (Other && Other->GetWorld() == World && Other->LastListenerDistance >= 0.f)
+		{
+			const float Distance = Other->LastListenerDistance * (Other->bAudible ? 0.85f : 1.f);
+			if (bBeforeMe ? Distance <= MyDistance : Distance < MyDistance) { ++Rank; }
 		}
 	}
 	return Rank;
@@ -674,68 +1035,64 @@ float UApexEngineAudioComponent::ComputeGearRpm(float S, float Throttle, bool bG
 		return FMath::Clamp(0.03f + S / GTopGearSpan, 0.03f, 1.02f) * (0.96f + 0.04f * Throttle);
 	}
 
-	Gear = FMath::Clamp(Gear, 0, N - 1);
-	while (Gear < N - 1 && S > GearTop(Gear) * 0.97f)
+	const int32 Previous = FMath::Clamp(Gear, 0, N - 1);
+	Gear = Previous;
+	ShiftCutTimer = FMath::Max(0.f, ShiftCutTimer - DeltaTime);
+	BlipTimer = FMath::Max(0.f, BlipTimer - DeltaTime);
+	while (Gear < N - 1 && S > GearTop(Gear) * 0.975f) { ++Gear; }
+	while (Gear > 0 && S < GearTop(Gear - 1) * 0.79f) { --Gear; }
+
+	if (Gear != Previous)
 	{
-		++Gear;
-		if (Throttle > 0.3f && bGrounded && !bWrecked)
+		BlipTimer = ShiftCutTimer = 0.f;
+		if (bGrounded && !bWrecked && Gear == Previous + 1 && Throttle > 0.25f)
 		{
-			++ShiftCount; // audible upshift: ignition cut + clunk (+ blow-off on turbo cars)
-			ShiftCutTimer = 0.12f;
+			++ShiftCount;
+			ShiftDuration = N == 7 ? 0.092f : (N == 5 ? 0.166f : 0.128f);
+			ShiftCutTimer = ShiftDuration;
+			ShiftFrom = LastRpm01;
 			if (P.Bov > 0.f && Spool > 0.5f)
 			{
 				++BovCount;
-				Spool *= 0.5f;
+				Spool *= 0.57f;
 			}
 		}
-	}
-	// (0.62 let the revs sag to half before changing down, so the engine lugged through every corner in fifth.)
-	while (Gear > 0 && S < GearTop(Gear - 1) * 0.78f)
-	{
-		--Gear;
-		if (Throttle < 0.3f && bGrounded && !bWrecked && S > 0.08f)
+		else if (bGrounded && !bWrecked && Gear < Previous && Throttle < 0.35f && S > 0.08f)
 		{
-			BlipTimer = 0.2f;  // rev-matched downshift
-			if (P.Pops > 0.5f)
-			{
-				++PopCount;
-			}
+			BlipTimer = 0.19f;
 		}
 	}
 
-	constexpr float Idle = 0.08f;
 	float Rpm = S / GearTop(Gear);
-	if (S < 0.03f)
+	if (Gear == 0)
 	{
-		Rpm = Idle + 0.8f * Throttle;   // revving at a standstill (countdown!)
+		// Free rev on the grid, dip as the clutch bites, then hook up with the wheels.
+		const float Bite = FMath::Clamp(Rpm * 4.5f, 0.f, 1.f);
+		const float Slip = 0.41f + 0.44f * (1.f - Bite) + 0.21f * FMath::Min(Rpm, 0.6f);
+		Rpm = FMath::Max(Rpm, Throttle * Slip);
 	}
-	else if (Gear == 0)
+	Rpm *= 0.975f + 0.025f * Throttle;
+	if (ShiftCutTimer > 0.f)
 	{
-		// Launch: the clutch bites and holds the revs until first gear catches up with the road speed.
-		Rpm = FMath::Max(Rpm, Idle + 0.6f * Throttle);
+		const float U = 1.f - ShiftCutTimer / ShiftDuration;
+		const float Drop = FMath::Clamp(U * 1.38f, 0.f, 1.f);
+		Rpm = FMath::Lerp(ShiftFrom, Rpm, Drop * Drop * (3.f - 2.f * Drop)) - 0.043f * FMath::Sin(PI * U);
 	}
-	Rpm = FMath::Max(Rpm, Idle);
-	Rpm *= 0.94f + 0.06f * Throttle;   // off-throttle the note sags
-
 	if (BlipTimer > 0.f)
 	{
-		BlipTimer -= DeltaTime;
-		const float U = 1.f - FMath::Max(BlipTimer, 0.f) / 0.2f;
-		Rpm = FMath::Min(Rpm + 0.2f * FMath::Sin(PI * U), 1.f);
+		Rpm += 0.125f * FMath::Sin(PI * BlipTimer / 0.19f);
 	}
 
-	// Rev limiter: bounce off the cut when pinned at the top.
+	// Cut torque in PushParams and let the revs recover between cuts.
 	if (Rpm >= 0.995f && Throttle > 0.6f)
 	{
-		LimiterTimer += DeltaTime;
-		if (FMath::Fmod(LimiterTimer, 0.09f) < 0.045f)
-		{
-			Rpm = 0.93f;
-		}
+		LimiterTimer = FMath::Fmod(LimiterTimer + DeltaTime, 0.137f);
+		Rpm = 1.f - 0.047f * FMath::Sin(PI * LimiterTimer / 0.137f);
 	}
 	else
 	{
 		LimiterTimer = 0.f;
+		Rpm = FMath::Min(Rpm, 1.f);
 	}
 	return Rpm;
 }
@@ -770,14 +1127,13 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 
 	// --- gearbox ---
 	float RpmTarget = ComputeGearRpm(S, Throttle, bGrounded, bWrecked, DeltaTime);
-	ShiftCutTimer = FMath::Max(0.f, ShiftCutTimer - DeltaTime);
 
 	// Free-revving in the air: the engine screams.
 	AirRevBlend = FMath::FInterpTo(AirRevBlend, bAirborne ? 1.f : 0.f, DeltaTime, bAirborne ? 4.f : 10.f);
 	RpmTarget = FMath::Lerp(RpmTarget, 0.5f + 0.48f * Throttle, AirRevBlend);
 
-	// Respect the vehicle's own RPM signal a little (it may encode wheelspin, boost pads, etc.).
-	if (!bPreview)
+	// The vehicle has its own six-speed tach. Blend in its wheelspin only when traction breaks.
+	if (!bPreview && (bAirborne || V->IsDrifting()))
 	{
 		RpmTarget = FMath::Lerp(RpmTarget, FMath::Clamp(V->GetEngineRPM01(), 0.f, 1.f), FMath::Clamp(VehicleRpmBlend, 0.f, 1.f));
 	}
@@ -788,27 +1144,37 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 	LastRpm01 = RpmTarget;
 
 	// Overrun crackle on a sharp lift at high revs.
-	if (PrevThrottle > 0.6f && Throttle < 0.15f && RpmTarget > 0.45f && !bWrecked)
+	LiftWindow = Throttle > 0.6f ? 0.18f : FMath::Max(0.f, LiftWindow - DeltaTime);
+	AfterfireCooldown = FMath::Max(0.f, AfterfireCooldown - DeltaTime);
+	if (LiftWindow > 0.f && Throttle < 0.15f && RpmTarget > 0.45f && !bWrecked)
 	{
-		++PopCount;
+		LiftWindow = 0.f;
+		if (P.Pops > 0.f && AfterfireCooldown <= 0.f)
+		{
+			++PopCount;
+			AfterfireCooldown = 0.55f;
+		}
 		if (P.Bov > 0.f && Spool > 0.45f)
 		{
 			++BovCount;
 			Spool *= 0.3f;
 		}
 	}
-	PrevThrottle = Throttle;
 
 	// --- turbo spool ---
 	const float NitroTarget = bWrecked ? 0.f : NitroTierIntensity(Tier);
-	if (PrevNitro > 0.f && NitroTarget <= 0.f && !bWrecked)
+	if (PrevNitro > 0.f && NitroTarget <= 0.f && !bWrecked && P.Pops > 0.f && AfterfireCooldown <= 0.f)
 	{
+		AfterfireCooldown = 0.55f;
 		++PopCount;   // the unburnt charge pops in the exhaust when the boost cuts
 	}
 	PrevNitro = NitroTarget;
 	const float SpoolTarget = P.TurboWhine > 0.f && !bWrecked ? FMath::Clamp(Throttle * FMath::Clamp(RpmTarget * 1.4f - 0.25f, 0.f, 1.f) + NitroTarget * 0.25f, 0.f, 1.f) : 0.f;
 	Spool = FMath::FInterpTo(Spool, SpoolTarget, DeltaTime, SpoolTarget > Spool ? 2.2f : 5.f);
-	const float Load = FMath::Clamp(Throttle * (ShiftCutTimer > 0.f ? 0.2f : 1.f) + 0.3f * NitroTarget, 0.f, 1.f);
+	const float Blip = 0.68f * FMath::Sin(PI * BlipTimer / 0.19f);
+	const float Clutch = ShiftCutTimer > 0.f ? 1.f - 0.88f * FMath::Min(1.f, ShiftCutTimer / (0.45f * ShiftDuration)) : 1.f;
+	const float Spark = LimiterTimer > 0.f && LimiterTimer < 0.058f ? 0.04f : 1.f;
+	const float Load = FMath::Clamp(FMath::Max(Throttle, Blip) + 0.3f * NitroTarget, 0.f, 1.f) * Clutch * Spark;
 
 	// --- tyres / wind / road / scrape ---
 	float SkidTarget = 0.f;
@@ -864,7 +1230,7 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 			PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
 			CachedCameraManager = PCM;
 		}
-		bool bNowAudible = true;
+		bool bNowAudible = PCM != nullptr;
 		if (PCM)
 		{
 			const float Dist = FVector::Dist(PCM->GetCameraLocation(), GetComponentLocation());
@@ -876,8 +1242,23 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 			LastListenerDistance = Dist;
 			const float Vc = SmoothedClosingSpeed * DopplerScale;
 			PitchTarget = FMath::Clamp(GSpeedOfSoundCms / FMath::Max(GSpeedOfSoundCms - Vc, 1000.f), 0.75f, 1.35f);
-			bNowAudible = Dist <= AIInnerRadius + AIFalloffDistance * 1.05f && GetAIRank() < MaxAudibleAIEngines;
-			const float A = FMath::Clamp((Dist - AIInnerRadius) / AIFalloffDistance, 0.f, 1.f);
+			const int32 Rank = GetAIRank();
+			bNowAudible = Dist <= AIInnerRadius + AIFalloffDistance * 1.05f && Rank < MaxAudibleAIEngines;
+			// Keep space for the player. A fast crossing gets a brief lift before distance takes over.
+			const float Pass = FMath::Clamp(FMath::Abs(SmoothedClosingSpeed) / 3800.f, 0.f, 1.f);
+			GainTarget *= (0.18f + 0.075f * Pass) / (1.f + 0.55f * Rank);
+			if (bNowAudible)
+			{
+				const AApexVehicle* LocalCar = Cast<AApexVehicle>(UGameplayStatics::GetPlayerPawn(this, 0));
+				if (const UApexEngineAudioComponent* LocalEngine = LocalCar ? LocalCar->GetEngineAudio() : nullptr)
+				{
+					// Follow the player's engine envelope through lifts, rev matches and shifts.
+					const float LocalLoad = LocalEngine->AtLoad.load(std::memory_order_relaxed);
+					const float LocalRev = LocalEngine->LastRpm01;
+					GainTarget *= FMath::Clamp((0.32f + 0.68f * LocalLoad) * (0.54f + 0.5f * LocalRev), 0.12f, 1.f);
+				}
+			}
+			const float A = FMath::Clamp((Dist - AIInnerRadius) / FMath::Max(AIFalloffDistance, 1.f), 0.f, 1.f);
 			CaptureGain = FMath::Pow(10.f, -55.f * A / 20.f);
 		}
 		if (bNowAudible != bAudible && ApexAudio::IsVerbose())
@@ -895,7 +1276,8 @@ void UApexEngineAudioComponent::PushParams(float DeltaTime)
 	const float Dilation = UGameplayStatics::GetGlobalTimeDilation(this);
 	PitchTarget *= FMath::Lerp(0.55f, 1.f, FMath::Clamp(Dilation, 0.f, 1.f));
 
-	AtRpm.store(FMath::Clamp(RpmTarget, 0.03f, 1.05f), std::memory_order_relaxed);
+	AtEngineOld.store(CVarApexEngineOld.GetValueOnGameThread() != 0, std::memory_order_relaxed);
+	AtRpm.store(FMath::Clamp(RpmTarget, 0.f, 1.05f), std::memory_order_relaxed);
 	AtLoad.store(bWrecked ? 0.f : Load, std::memory_order_relaxed);
 	AtNitro.store(NitroTarget, std::memory_order_relaxed);
 	AtJetMix.store(JetBlend, std::memory_order_relaxed);
@@ -923,7 +1305,7 @@ bool UApexEngineAudioComponent::Init(int32& SampleRate)
 	NumChannels = 1;
 	SampleRateI = FMath::Max(SampleRate, 8000);
 	Core.SetProfile(AtProfile.load(std::memory_order_relaxed));
-	Core.Init((float)SampleRateI, 0xC0FFEEu ^ (uint32)(UPTRINT)this);
+	Core.Init((float)SampleRateI, 0xC0FFEEu ^ (uint32)(UPTRINT)this, !bCaptureAsPlayer.load(std::memory_order_relaxed));
 	return true;
 }
 
@@ -935,6 +1317,7 @@ int32 UApexEngineAudioComponent::OnGenerateAudio(float* OutAudio, int32 NumSampl
 		Core.SetProfile(WantProfile);
 	}
 	FApexEngineTargets Tg;
+	Tg.bOld = AtEngineOld.load(std::memory_order_relaxed);
 	Tg.Rpm01 = AtRpm.load(std::memory_order_relaxed);
 	Tg.Load = AtLoad.load(std::memory_order_relaxed);
 	Tg.Nitro = AtNitro.load(std::memory_order_relaxed);

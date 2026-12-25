@@ -4136,6 +4136,17 @@ bool AApexTrack::IsJumpAhead(float Distance, float LookAhead) const
 	return false;
 }
 
+float AApexTrack::GetDistanceToGap(float Distance) const
+{
+	const float D = WrapMain(Distance);
+	float Best = TNumericLimits<float>::Max();
+	for (const FVector2D& Z : GapZones)
+	{
+		Best = FMath::Min(Best, WrapMain((float)Z.X - D));
+	}
+	return Best;
+}
+
 TArray<float> AApexTrack::GetTrafficLaneOffsets() const
 {
 	if (TrafficLanes.Num() > 0)

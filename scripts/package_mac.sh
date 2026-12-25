@@ -80,7 +80,7 @@ fi
 # UE only holds an App Nap opt-out while cooking, so set LSAppNapIsDisabled in the bundle and re-sign it with
 # its existing identity, identifier, entitlements and flags (editing Info.plist invalidates the signature, and
 # a sandboxed app with a broken signature does not launch).
-# Two more keys the engine's template gets wrong for a game on a Retina Mac:
+# (Bluetooth and USB are added to the entitlements below, for gamepads.) Two more keys the engine's template gets wrong for a game on a Retina Mac:
 #   NSHighResolutionCapable  the template says NO: macOS then gives the app a screen of points (1496x967 instead of
 #                            2992x1934) and enlarges the finished picture two times, HUD and menus included.
 #   GCSupportsGameMode       in full screen macOS turns on Game Mode: the game goes first on the processor and the GPU.
@@ -91,7 +91,16 @@ if [[ -f "$ARCHIVED_APP/Contents/Info.plist" ]]; then
   plutil -replace GCSupportsGameMode -bool YES "$ARCHIVED_APP/Contents/Info.plist"
   # An ad hoc or unsigned app has no Authority line (codesign -dvv fails on an unsigned one): sign ad hoc ("-").
   SIGN_ID="$(codesign -dvv "$ARCHIVED_APP" 2>&1 | sed -n 's/^Authority=//p' | head -1 || true)"
-  codesign --force --sign "${SIGN_ID:--}" --preserve-metadata=identifier,entitlements,flags,runtime "$ARCHIVED_APP"
+  # The engine's sandbox entitlements leave out Bluetooth and USB: macOS then hides every gamepad from the game.
+  ENTITLEMENTS="$(mktemp -t nitro_rift_entitlements)"
+  codesign -d --entitlements - --xml "$ARCHIVED_APP" > "$ENTITLEMENTS" 2>/dev/null || true
+  [[ -s "$ENTITLEMENTS" ]] || plutil -create xml1 "$ENTITLEMENTS"
+  for KEY in com.apple.security.device.bluetooth com.apple.security.device.usb; do
+    /usr/libexec/PlistBuddy -c "Delete :$KEY" "$ENTITLEMENTS" >/dev/null 2>&1 || true
+    /usr/libexec/PlistBuddy -c "Add :$KEY bool true" "$ENTITLEMENTS"
+  done
+  codesign --force --sign "${SIGN_ID:--}" --entitlements "$ENTITLEMENTS" --preserve-metadata=identifier,flags,runtime "$ARCHIVED_APP"
+  rm -f "$ENTITLEMENTS"
   codesign --verify --strict "$ARCHIVED_APP"
 fi
 

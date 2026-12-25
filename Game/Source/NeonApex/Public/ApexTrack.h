@@ -166,6 +166,8 @@ public:
 	const FApexTrackTheme& GetTheme() const;
 	// markers the race/FX systems read
 	bool IsJumpAhead(float Distance, float LookAhead) const;
+	/** cm from here to the lip of the next gap in the road (main road); very large without one. */
+	float GetDistanceToGap(float Distance) const;
 	// Lanes are sized from the narrowest road width (about +-230 / +-690 cm on the harbor).
 	// CONTRACT-REQUEST: traffic should not spawn or cruise through jump zones (ramps, gaps, landings): it should
 	// check IsJumpAhead(D, len) / IsInJumpGap(D) before placing a car. The contract has no explicit hook for this.

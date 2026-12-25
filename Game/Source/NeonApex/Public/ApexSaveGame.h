@@ -37,4 +37,5 @@ public:
 	UPROPERTY() int32 TotalXP = 0;
 	UPROPERTY() float MasterVolume = 1.f;
 	UPROPERTY() float MusicVolume = 0.8f;
+	UPROPERTY() bool bRumble = true;
 };

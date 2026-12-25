@@ -15,17 +15,28 @@ Design: [docs/GDD.md](docs/GDD.md). Code architecture and system contracts: [doc
 
 ## Controls
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Throttle | W / Up | RT |
-| Brake / reverse | S / Down | LT |
-| Steer | A D / Left Right | Left stick |
-| Drift (handbrake) | Space | RB / A |
-| Nitro | Shift / N | LB / X |
-| Air roll | Q / E (or A/D with Space held) | Right stick X |
-| Respawn | R | Y |
-| Camera (near, far, hood) | C | B |
-| Pause | Esc / P | Start |
+| Action | Keyboard | Xbox pad | PS5 pad |
+|---|---|---|---|
+| Throttle | W / Up | RT | R2 |
+| Brake / reverse | S / Down | LT | L2 |
+| Steer | A D / Left Right | Left stick | Left stick |
+| Drift (handbrake) | Space | RB / A | R1 / Cross |
+| Nitro | Shift / N | LB / X | L1 / Square |
+| Barrel roll in the air | Q / E (or A/D with Space held) | Right stick X | Right stick X |
+| Flat spin in the air | A D, pressed again after take-off | Left stick | Left stick |
+| Respawn | R | Y | Triangle |
+| Camera (near, far, hood) | C | B | Circle |
+| Pause | Esc / P | Start | Options |
+
+Gamepads rumble (Settings > CONTROLLER RUMBLE). On a DualSense the triggers push back too: R2 firms up with speed, stiffens
+under nitro, knocks at each gear change and goes slack in the air; L2 is a firm pedal that hammers like anti-lock brakes. The
+light bar wears the car's colour, burns with the nitro and flashes red in a wreck. The code is `UpdateRumble` and
+`UpdateTriggers` in `ApexPlayerController.cpp`, and `ApexPadMac.cpp`; `apex.Pad.Rumble 2` logs what is sent. The packaged app needs the
+Bluetooth and USB entitlements that `scripts/package_mac.sh` adds, or macOS hides every gamepad from it.
+
+A wreck costs 2.0 s, always, and the car starts again from a standstill where it was hit (a wreck right before a jump restarts
+after the landing, because there is no room left for a run-up). Nothing can hit it until it is
+back at 140 km/h (3 to 9 s), no rival takes the player out for 12 s, and a restart just before a gap gets the push it needs to clear it.
 
 Nitro has three tiers. Hold it for a normal boost. Release it, then tap again while the bar pulses, for a
 **Perfect** boost. Fire it with a full bar for a **Shockwave**, which knocks nearby cars aside.

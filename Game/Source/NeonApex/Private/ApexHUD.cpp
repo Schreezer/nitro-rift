@@ -1,4 +1,5 @@
 #include "ApexHUD.h"
+#include "ApexInputConfig.h"
 #include "ApexVehicle.h"
 #include "ApexTrack.h"
 #include "ApexRaceGameMode.h"
@@ -2385,8 +2386,8 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "ROLL IN THE AIR") },
 	};
 	const FLine& L = Lines[HintNow];
-	const FText& K1 = bHintPad ? L.Pad : L.Key;
-	const FText& K2 = bHintPad ? L.Pad2 : L.Key2;
+	const FText K1 = bHintPad ? ApexPad::Label(L.Pad) : L.Key;
+	const FText K2 = bHintPad ? ApexPad::Label(L.Pad2) : L.Key2;
 	const bool bDone = HintDoneAge >= 0.f;
 	const float A = Saturate(HintAge / 0.18f) * (bDone ? Saturate((0.9f - HintDoneAge) / 0.25f) : 1.f);
 	const float PadX = Sx(20), Gap = Sx(10), Cap = Sy(28), CapPad = Sx(11);

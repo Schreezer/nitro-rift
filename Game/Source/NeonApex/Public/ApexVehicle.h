@@ -177,6 +177,8 @@ public:
 	bool IsWrecked() const { return bWrecked; }
 	bool IsGhosted() const { return bGhosted; }
 	float GetEngineRPM01() const { return EngineRPM01; }
+	/** World time of the last touch of a wall (scraping refreshes it). */
+	float GetLastWallTouchTime() const { return LastWallTouchTime; }
 	/** Raw throttle input (also while input is disabled, so the race can detect a perfect start). */
 	float GetThrottle() const { return ThrottleInput; }
 	/** Smoothed steering actually applied, -1..1. */
@@ -563,6 +565,9 @@ private:
 	bool bWrecked = false;
 	float WreckTimer = 0.f;
 	float PreWreckSpeedKmh = 0.f;
+	float RunUpTimer = 0.f;         // s left in which a car put back on the road is helped up to speed for a jump
+	void UpdateRunUp(const FApexDriveFrame& F);
+	FVector WreckSpot = FVector::ZeroVector;   // where it was hit: it drives on from there
 	bool bGhosted = false;
 	float GhostTimer = 0.f;         // > 0 counts down to auto-unghost; <= 0 = manual
 	float RespawnCooldown = 0.f;

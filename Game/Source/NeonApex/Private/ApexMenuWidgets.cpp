@@ -1,4 +1,5 @@
 #include "ApexMenuWidgets.h"
+#include "ApexInputConfig.h"
 #include "ApexUIStyle.h"
 #include "ApexVideo.h"
 #include "ApexCatalog.h"
@@ -481,7 +482,7 @@ public:
 					.Padding(FMargin(9.f, 0.f))
 					[
 						SNew(STextBlock)
-						.Text_Lambda([H]() { return GLastInputWasPad ? H.Pad : H.Key; })
+						.Text_Lambda([H]() { return GLastInputWasPad ? ApexPad::Label(H.Pad) : H.Key; })
 						.Font(ApexUI::FontEx(EApexFont::Bold, 12, 60))
 						.ColorAndOpacity(SC(ApexUI::White))
 					]
@@ -2485,7 +2486,7 @@ public:
 		SLATE_ARGUMENT(SApexMenuRoot*, Root)
 	SLATE_END_ARGS()
 
-	enum ERow { RowVolume = 0, RowMusic = 1, RowQuality = 2, RowDetail = 3, RowBlur = 4, RowRate = 5, RowFullscreen = 6, RowBack = 7, NumRows = 8 };
+	enum ERow { RowVolume = 0, RowMusic = 1, RowQuality = 2, RowDetail = 3, RowBlur = 4, RowRate = 5, RowFullscreen = 6, RowRumble = 7, RowBack = 8, NumRows = 9 };
 
 	void Construct(const FArguments& InArgs)
 	{
@@ -2526,6 +2527,16 @@ public:
 			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
 			[
 				MakeChip(LOCTEXT("Off", "OFF"), [this]() { return !bMotionBlur; }, [this]() { SetSelected(RowBlur, false); SetMotionBlur(false); })
+			];
+
+		TSharedRef<SHorizontalBox> RumbleChips = SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(LOCTEXT("On", "ON"), [this]() { return bRumble; }, [this]() { SetSelected(RowRumble, false); SetRumble(true); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(4.f, 0.f))
+			[
+				MakeChip(LOCTEXT("Off", "OFF"), [this]() { return !bRumble; }, [this]() { SetSelected(RowRumble, false); SetRumble(false); })
 			];
 
 		TSharedRef<SHorizontalBox> RateChips = SNew(SHorizontalBox)
@@ -2674,8 +2685,26 @@ public:
 							],
 							64.f, 700.f)
 					]
+					// Gamepad vibration
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 6.f))
+					[
+						MakeRow(RowRumble,
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+							[
+								SNew(STextBlock)
+								.Text(LOCTEXT("Rumble", "CONTROLLER RUMBLE"))
+								.Font(ApexUI::FontEx(EApexFont::Bold, 18, 120))
+								.ColorAndOpacity_Lambda([this]() { return RowText(RowRumble); })
+							]
+							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+							[
+								RumbleChips
+							],
+							64.f, 700.f)
+					]
 					// Back
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 18.f, 0.f, 0.f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 8.f, 0.f, 0.f))
 					[
 						MakeRow(RowBack,
 							SNew(STextBlock)
@@ -2698,6 +2727,7 @@ public:
 		Quality = ApexVideo::GetQuality();
 		Detail = int32(ApexVideo::GetMode());
 		bMotionBlur = ApexVideo::MotionBlur() > 0.01f;
+		bRumble = !GI || GI->IsRumbleOn();
 		bCapped = ApexVideo::IsFrameRateCapped();
 		// The window's real mode: a -windowed launch (or a mode the saved settings did not get to apply) can differ
 		// from the saved setting, and the chips should show what is on screen.
@@ -2729,6 +2759,7 @@ public:
 			case RowBlur:       SetMotionBlur(!bMotionBlur); break;
 			case RowRate:       SetCapped(!bCapped); break;
 			case RowFullscreen: SetFullscreen(!bFullscreen); break;
+			case RowRumble:     SetRumble(!bRumble); break;
 			default: break;
 			}
 			return true;
@@ -2758,6 +2789,10 @@ public:
 			else if (Selected == RowBlur)
 			{
 				SetMotionBlur(!bMotionBlur);
+			}
+			else if (Selected == RowRumble)
+			{
+				SetRumble(!bRumble);
 			}
 			else
 			{
@@ -2905,6 +2940,20 @@ private:
 		Root->PlayConfirmSound();
 	}
 
+	void SetRumble(bool bOn)
+	{
+		if (bOn == bRumble)
+		{
+			return;
+		}
+		bRumble = bOn;
+		if (UApexGameInstance* GI = Root->GetGameInstance())
+		{
+			GI->SetRumbleOn(bOn);
+		}
+		Root->PlayConfirmSound();
+	}
+
 	void SetCapped(bool bOn)
 	{
 		if (bOn == bCapped)
@@ -2960,6 +3009,7 @@ private:
 	int32 Quality = 2;
 	int32 Detail = 2;
 	bool bMotionBlur = false;
+	bool bRumble = true;
 	bool bCapped = true;
 	bool bFullscreen = true;
 	FText VolumeTexts[NumVolumes];

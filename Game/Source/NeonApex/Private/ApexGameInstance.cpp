@@ -714,6 +714,20 @@ void UApexGameInstance::SetMasterVolume(float V)
 	}
 }
 
+bool UApexGameInstance::IsRumbleOn() const
+{
+	return !Save || Save->bRumble;
+}
+
+void UApexGameInstance::SetRumbleOn(bool bOn)
+{
+	if (Save && Save->bRumble != bOn)
+	{
+		Save->bRumble = bOn;
+		SaveProgress();
+	}
+}
+
 float UApexGameInstance::GetMusicVolume() const
 {
 	return Save ? Save->MusicVolume : 1.f;

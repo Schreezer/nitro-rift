@@ -1,9 +1,8 @@
 // NITRO RIFT - procedural car audio (system 2: FX & audio).
 //
 // A USynthComponent that renders one car on the audio thread, layered like a sampled arcade engine:
-//   exhaust: a band-limited pulse train at the firing frequency with per-cylinder amplitude imbalance (V8 burble,
-//            flat-plane scream), two exhaust formants, half-order sub, mechanical harmonics and firing-synced rasp,
-//            load-dependent saturation and low-pass; an electric motor voice for the EV;
+//   engine: timed combustion strokes, bank imbalance, collector reflections, muffler, intake and exhaust flow,
+//           or an electric motor with reduction gear and cooling air. apex.Audio.EngineOld selects the legacy synth.
 //   forced induction: turbo whine + hiss with spool, blow-off with compressor flutter, supercharger whine;
 //   gearbox: per-profile gear count and ratio spacing, ignition-cut "brap" on upshift, rev-matched downshift blips,
 //            rev limiter, overrun crackle pops;
@@ -80,22 +79,54 @@ struct FApexEngineTargets
 	float Gain = 0.f;
 	float Pitch = 1.f;
 	float JetMix = 1.f;    // level of the nitro jet layer alone (the sample layer turns it down when it plays its own)
+	bool bOld = false;
+};
+
+/** Pressure waves in the collector and the inlet, plus the motor / reduction gear on the EV. */
+struct FApexMotorVoice
+{
+	void Control(int32 Id, const FApexEngineTargets& S, float Load, float SR, int32 Frames);
+	float Fire(const FApexEngineProfile& P, float Noise, float Load, float Cut, float Crack, ApexDsp::FRng& Rng);
+	float Motor(float Noise, float Load, float Speed);
+
+	// One return from the open end and a shorter tap from the expansion chamber.
+	static constexpr int32 PipeSize = 2048;
+	float Pipe[PipeSize] = {};
+	int32 Head = 0, Cylinder = 0;
+	float Travel = 0.f, Tap = 0.f, Phase = 1.f, Step = 0.f, Span = 1.f, Offset = 0.f;
+	float Charge = 1.f, Width = 1.f, Drift = 0.f, Rev = 0.f;
+	float Mean = 0.f, Flushing = 0.f, Flow = 0.f, ReturnLp = 0.f, OutLp = 0.f;
+	float KMean = 0.f, KPipe = 0.f, KFlow = 0.f, KOutlet = 0.f, NoiseGain = 0.f;
+	float Rotor[4] = {};
+	ApexDsp::FSvf Can, Throat, Inlet, Air;
+	int32 Voice = 0;
 };
 
 /** One car's synth. Offline-renderable: Init, SetProfile, then Render blocks. */
 struct FApexEngineSynthCore
 {
-	void Init(float InSampleRate, uint32 Seed);
+	void Init(float InSampleRate, uint32 Seed, bool bRival = false);
 	void SetProfile(int32 Index);
 	/** Mono. Event counters: each increment fires one gear shift / overrun-pop burst / blow-off. */
 	void Render(float* Out, int32 NumFrames, const FApexEngineTargets& Tg, uint32 ShiftCount, uint32 PopCount, uint32 BovCount);
-	int32 GetProfile() const { return ProfileIndex; }
+	int32 GetProfile() const { return WantedProfile; }
 
 private:
+	void ResetVoice();
+	void Select(int32 Id);
+	void RenderBlock(float* Out, int32 NumFrames, const FApexEngineTargets& Tg, uint32 ShiftCount, uint32 PopCount, uint32 BovCount);
+	void RenderVoice(float* Out, int32 NumFrames, const FApexEngineTargets& Tg, uint32 ShiftCount, uint32 PopCount, uint32 BovCount);
+	int32 Stride = 1, SubFrame = 0;
+	float History[4] = {};
+	FApexMotorVoice MotorVoice;
+	int32 WantedProfile = 0;
+	float SwitchGain = 1.f, Cut = 0.f, Crack = 0.f, KCut = 0.f, KCrack = 0.f, KShiftRpm = 0.f;
+	bool bLegacy = false;
 	const FApexEngineProfile* Prof = nullptr;
 	int32 ProfileIndex = 0;
 	float SR = 48000.f;
 	float KRpm = 0.f, KLoad = 0.f, KSlow = 0.f, KFast = 0.f, KGain = 0.f, KPitch = 0.f;
+	float PopPitch = 0.f, PopPhase = 0.f, OutputBias = 0.f;
 	float ShiftDecay = 0.f, BovDecay = 0.f, PopDecay = 0.f;
 	FApexEngineTargets S;   // smoothed
 	float PhF = 0.f, PhSub = 0.f, PhM1 = 0.f, PhM2 = 0.f, PhTurbo = 0.f, PhSuper = 0.f, PhSuper2 = 0.f, PhSqTone = 0.f, PhSqLfo = 0.f, PhGust = 0.f, PhFlutter = 0.f, PhRing = 0.f, PhRing2 = 0.f, PhGrowl = 0.f, PhThrob = 0.f, ShockCrackle = 0.f, ShockLp = 0.f;
@@ -175,7 +206,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Engine")
 	float DopplerScale = 1.6f;
 
-	/** How much of AApexVehicle::GetEngineRPM01() is blended into the gearbox model (0..1). */
+	/** How much of AApexVehicle::GetEngineRPM01() is blended in during a drift or jump (0..1). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apex|Engine")
 	float VehicleRpmBlend = 0.1f;
 
@@ -205,7 +236,6 @@ private:
 	FName ProfileCarId;
 	int32 Profile = 0;
 	int32 Gear = 0;
-	float PrevThrottle = 0.f;
 	float PrevNitro = 0.f;
 	float AirRevBlend = 0.f;
 	float LastListenerDistance = -1.f;
@@ -214,6 +244,10 @@ private:
 	float ShiftCutTimer = 0.f;
 	float BlipTimer = 0.f;
 	float LimiterTimer = 0.f;
+	float ShiftDuration = 0.f;
+	float ShiftFrom = 0.f;
+	float LiftWindow = 0.f;
+	float AfterfireCooldown = 0.f;
 	float PreviewRevTimer = -1.f;
 	float ScrapeLevel = 0.f;
 	float ScrapeHoldTimer = 0.f;
@@ -242,6 +276,7 @@ private:
 	std::atomic<float> AtGain{ 0.f };
 	std::atomic<float> AtPitch{ 1.f };
 	std::atomic<float> AtCaptureGain{ 1.f };
+	std::atomic<bool> AtEngineOld{ false };
 	std::atomic<int32> AtProfile{ 0 };
 	std::atomic<uint32> AtShiftCount{ 0 };
 	std::atomic<uint32> AtPopCount{ 0 };

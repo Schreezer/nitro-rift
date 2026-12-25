@@ -1,18 +1,31 @@
 #include "ApexPlayerController.h"
 
 #include "ApexInputConfig.h"
+#include "ApexEngineAudioComponent.h"
+#include "ApexGameInstance.h"
+#include "ApexPadMac.h"
 #include "ApexVehicle.h"
 #include "ApexHUD.h"
 #include "ApexRaceGameMode.h"
 #include "ApexRaceGameState.h"
 
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
+#include "InputKeyEventArgs.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
+
+namespace
+{
+	TAutoConsoleVariable<int32> CVarRumble(TEXT("apex.Pad.Rumble"), 1,
+		TEXT("Gamepad vibration and trigger resistance. 0: off. 1: while a gamepad is in use (and the setting is on). 2: always, and logged (tests)."));
+}
 
 AApexPlayerController::AApexPlayerController()
 {
@@ -173,6 +186,7 @@ bool AApexPlayerController::GetButton(const UInputAction* Action) const
 void AApexPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime); // processes input
+	UpdateRumble();
 
 	if (!Vehicle || !InputConfig || IsPaused())
 	{
@@ -199,6 +213,193 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
 	Vehicle->SetHandbrake(bHandbrake);
 	Vehicle->SetNitroHeld(bNitro);
 	Vehicle->SetAirRoll(Roll);
+}
+
+bool AApexPlayerController::InputKey(const FInputKeyEventArgs& Params)
+{
+	if (!Params.Key.IsGamepadKey())
+	{
+		bPadInHand = bPadInHand && Params.Key.IsMouseButton();
+	}
+	else if (!Params.Key.IsAnalog() || FMath::Abs(Params.AmountDepressed) > 0.3f)   // resting sticks drift
+	{
+		bPadInHand = true;
+	}
+	return Super::InputKey(Params);
+}
+
+void AApexPlayerController::UpdateForceFeedback(IInputInterface* InputInterface, const int32 ControllerId)
+{
+	auto Mix = [](float& Out, float V) { Out = FMath::Clamp(FMath::Max(Out, V), 0.f, 1.f); };
+	Mix(ForceFeedbackValues.LeftLarge, RumbleLeftLow);
+	Mix(ForceFeedbackValues.RightLarge, RumbleRightLow);
+	Mix(ForceFeedbackValues.LeftSmall, RumbleLeftHigh);
+	Mix(ForceFeedbackValues.RightSmall, RumbleRightHigh);
+	Super::UpdateForceFeedback(InputInterface, ControllerId);
+}
+
+void AApexPlayerController::UpdateRumble()
+{
+	RumbleLeftLow = RumbleRightLow = RumbleLeftHigh = RumbleRightHigh = 0.f;
+	const UApexGameInstance* GI = UApexGameInstance::Get(this);
+	const int32 Mode = CVarRumble.GetValueOnGameThread();
+	if (!Vehicle || IsPaused() || Vehicle->IsPreviewMode() || Mode == 0 || (GI && !GI->IsRumbleOn()) || (!bPadInHand && Mode < 2))
+	{
+		RumbleKickL = RumbleKickR = RumbleNitroKick = 0.f;
+		RumbleVelocity = Vehicle ? Vehicle->GetVelocity() : FVector::ZeroVector;
+		RumbleLocation = Vehicle ? Vehicle->GetActorLocation() : FVector::ZeroVector;
+		ApexPadMac::Release();
+		return;
+	}
+
+	// The hands live on the real clock: a crash in slow motion still hits at once.
+	const float Dt = FMath::Clamp((float)FApp::GetDeltaTime(), 0.001f, 0.1f);
+	const FVector V = Vehicle->GetVelocity();
+	const FVector Loc = Vehicle->GetActorLocation();
+	const bool bWrecked = Vehicle->IsWrecked();
+	const bool bMoved = FVector::DistSquared(Loc, RumbleLocation) > FMath::Square(FMath::Max((float)V.Size(), (float)RumbleVelocity.Size()) * Dt * 2.f + 300.f);   // put back on the road
+	const float Speed01 = FMath::Clamp((float)V.Size() / 8000.f, 0.f, 1.f);
+
+	// Knocks: any change of speed that neither engine, brakes nor grip could make. A hit on the left door is felt in the left grip.
+	const FVector Dv = V - RumbleVelocity;
+	const float Knock = FMath::Clamp(((float)Dv.Size() - 260.f) / 1700.f, 0.f, 1.f);
+	if (!bMoved && !bWrecked && !bRumbleWasWrecked && Knock > 0.f)
+	{
+		const float Side = (float)FVector::DotProduct(Dv.GetSafeNormal(), Vehicle->GetActorRightVector());   // + pushed to the right: hit from the left
+		const float Kick = 0.3f + 0.7f * Knock;
+		RumbleKickL = FMath::Max(RumbleKickL, Kick * FMath::Clamp(1.f + Side, 0.25f, 1.f));
+		RumbleKickR = FMath::Max(RumbleKickR, Kick * FMath::Clamp(1.f - Side, 0.25f, 1.f));
+	}
+	if (bWrecked && !bRumbleWasWrecked)
+	{
+		RumbleKickL = RumbleKickR = 1.6f;   // over full: it holds for a moment before it dies away
+	}
+	bRumbleWasWrecked = bWrecked;
+	RumbleVelocity = V;
+	RumbleLocation = Loc;
+
+	// Nitro: a kick as it lights, then a steady push that grows with the tier. The shockwave throbs.
+	const EApexNitroTier Tier = Vehicle->GetNitroTier();
+	if ((uint8)Tier > RumbleTier)
+	{
+		RumbleNitroKick = Tier == EApexNitroTier::Shockwave ? 1.f : (Tier == EApexNitroTier::Perfect ? 0.75f : 0.5f);
+	}
+	RumbleTier = (uint8)Tier;
+	RumbleClock = FMath::Fmod(RumbleClock + Dt, 100.f);
+	float Push = 0.f;
+	switch (Tier)
+	{
+	case EApexNitroTier::Normal:    Push = 0.16f; break;
+	case EApexNitroTier::Perfect:   Push = 0.26f; break;
+	case EApexNitroTier::Shockwave: Push = 0.38f + 0.12f * FMath::Sin(RumbleClock * UE_TWO_PI * 7.f); break;
+	default: break;
+	}
+
+	// Tyres and road: a slide buzzes, a wall grinds, the road itself is only just there at speed.
+	const bool bGrounded = !bWrecked && Vehicle->GetNumWheelsOnGround() > 0;
+	float Buzz = bGrounded ? 0.05f * Speed01 : 0.f;
+	if (bGrounded && Vehicle->IsDrifting())
+	{
+		Buzz = FMath::Max(Buzz, 0.14f + 0.2f * FMath::Clamp(Vehicle->GetDriftAngle() / 40.f, 0.f, 1.f));
+	}
+	if (!bWrecked && Speed01 > 0.1f && GetWorld()->GetTimeSeconds() - Vehicle->GetLastWallTouchTime() < 0.12f)
+	{
+		Buzz = FMath::Max(Buzz, 0.35f);
+	}
+
+	RumbleLeftLow = FMath::Clamp(FMath::Max3(RumbleKickL, RumbleNitroKick, Push), 0.f, 1.f);
+	RumbleRightLow = FMath::Clamp(FMath::Max3(RumbleKickR, RumbleNitroKick, Push), 0.f, 1.f);
+	RumbleLeftHigh = FMath::Clamp(FMath::Max(Buzz, RumbleKickL * 0.6f), 0.f, 1.f);
+	RumbleRightHigh = FMath::Clamp(FMath::Max(Buzz, RumbleKickR * 0.6f), 0.f, 1.f);
+	const float Die = FMath::Exp(-Dt / 0.16f);
+	RumbleKickL = RumbleKickL * Die > 0.03f ? RumbleKickL * Die : 0.f;
+	RumbleKickR = RumbleKickR * Die > 0.03f ? RumbleKickR * Die : 0.f;
+	RumbleNitroKick = RumbleNitroKick * Die > 0.03f ? RumbleNitroKick * Die : 0.f;
+	UpdateTriggers(Dt);
+
+	if (Mode >= 2 && ((RumbleLogTime -= Dt) <= 0.f || Knock > 0.f))
+	{
+		RumbleLogTime = 0.25f;
+		UE_LOG(LogApex, Log, TEXT("ApexRumble: left %.2f/%.2f right %.2f/%.2f | dv %.0f cm/s, nitro %d, drift %d, wreck %d, wheels %d, put back %d"),
+			RumbleLeftLow, RumbleLeftHigh, RumbleRightLow, RumbleRightHigh, Dv.Size(), (int32)Tier, Vehicle->IsDrifting() ? 1 : 0, bWrecked ? 1 : 0, Vehicle->GetNumWheelsOnGround(), bMoved ? 1 : 0);
+	}
+}
+
+void AApexPlayerController::UpdateTriggers(float Dt)
+{
+	using namespace ApexPadMac;
+	const float SpeedKmh = FMath::Abs(Vehicle->GetForwardSpeedKmh());
+	const float Speed01 = FMath::Clamp(SpeedKmh / 300.f, 0.f, 1.f);
+	const EApexNitroTier Tier = Vehicle->GetNitroTier();
+	const bool bWrecked = Vehicle->IsWrecked();
+	const bool bLoose = bWrecked || Vehicle->GetNumWheelsOnGround() == 0;   // in the air the pedals have nothing to push against
+
+	const UApexEngineAudioComponent* Engine = Vehicle->GetEngineAudio();
+	const int32 Gear = Engine ? Engine->GetGear() : 0;
+	TriggerShift = FMath::Max(TriggerShift - Dt, 0.f);
+	if (Gear > TriggerGear && TriggerGear >= 0 && Vehicle->GetThrottle() > 0.3f)
+	{
+		TriggerShift = 0.08f;
+	}
+	TriggerGear = Gear;
+
+	// R2, the throttle: a light spring that firms up with speed, never so stiff that three laps flat out hurt.
+	FTrigger Gas, Pedal;
+	if (!bLoose)
+	{
+		Gas = { ETrigger::Slope, 0.10f, 0.18f + 0.24f * Speed01 };
+		switch (Tier)
+		{
+		case EApexNitroTier::Normal:    Gas = { ETrigger::Slope, 0.35f, 0.65f }; break;
+		case EApexNitroTier::Perfect:   Gas = { ETrigger::Slope, 0.45f, 0.85f }; break;
+		case EApexNitroTier::Shockwave: Gas = { ETrigger::Slope, 0.60f, 1.f }; break;
+		default:
+			if (TriggerShift > 0.f)
+			{
+				Gas = { ETrigger::Shake, 0.85f, 0.10f };     // one or two hard knocks: the next gear is in
+			}
+			else if (Vehicle->IsDrifting())
+			{
+				Gas = { ETrigger::Shake, 0.18f + 0.2f * FMath::Clamp(Vehicle->GetDriftAngle() / 40.f, 0.f, 1.f), 0.22f };   // the tyres spin
+			}
+			break;
+		}
+		// L2, the brake: a firm pedal; stood on at speed, the anti-lock hammers back.
+		Pedal = { ETrigger::Slope, 0.30f, 0.80f };
+		if (GetAxis(InputConfig ? InputConfig->Brake : nullptr) > 0.7f && Vehicle->GetForwardSpeedKmh() > 70.f)
+		{
+			Pedal = { ETrigger::Shake, 0.6f, 0.07f };
+		}
+	}
+
+	// The light bar wears the car's colour. A full nitro bar breathes, burning nitro takes over, a wreck flashes red.
+	FLinearColor Light = Vehicle->GetAccentGlow();
+	const float Top = FMath::Max(FMath::Max3(Light.R, Light.G, Light.B), 0.001f);
+	Light = Light / Top;
+	if (bWrecked)
+	{
+		Light = FMath::Fmod(RumbleClock, 0.24f) < 0.12f ? FLinearColor(1.f, 0.f, 0.f) : FLinearColor(0.05f, 0.f, 0.f);
+	}
+	else if (Tier != EApexNitroTier::Off)
+	{
+		const float Flicker = 0.8f + 0.2f * FMath::Sin(RumbleClock * UE_TWO_PI * 6.f);
+		Light = (Tier == EApexNitroTier::Shockwave ? FLinearColor(1.f, 0.15f, 0.9f) : (Tier == EApexNitroTier::Perfect ? FLinearColor(0.45f, 0.3f, 1.f) : FLinearColor(0.f, 0.55f, 1.f))) * Flicker;
+	}
+	else if (Vehicle->GetNitroAmount() >= 0.99f)
+	{
+		Light = Light * (0.6f + 0.4f * FMath::Sin(RumbleClock * UE_TWO_PI));
+	}
+	else
+	{
+		Light = Light * 0.5f;
+	}
+	Set(Pedal, Gas, Light);
+}
+
+void AApexPlayerController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	ApexPadMac::Release();   // no stiff triggers in the menus, and none left behind when the game quits
+	Super::EndPlay(Reason);
 }
 
 void AApexPlayerController::OnRespawnPressed(const FInputActionValue& Value)

@@ -26,6 +26,8 @@ public class NeonApex : ModuleRules
 			PrivateIncludePathModuleNames.Add("MetalRHI");
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "MetalCPP");
 			PublicWeakFrameworks.Add("MetalFX");
+			// ApexPadMac.cpp: the DualSense trigger motors and light bar.
+			PublicFrameworks.Add("GameController");
 		}
 	}
 }

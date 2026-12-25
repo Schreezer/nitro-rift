@@ -50,3 +50,12 @@ private:
 
 	bool bBuilt = false;
 };
+
+/** The gamepad in the player's hands: button names as printed on it. */
+namespace ApexPad
+{
+	/** True once a DualSense or DualShock has been the last pad used. */
+	NEONAPEX_API bool IsPlayStation();
+	/** The button named by its Xbox label ("A", "RT", "LB" ...) as this pad calls it ("CROSS", "R2", "L1" ...). Other texts come back unchanged. */
+	NEONAPEX_API FText Label(const FText& XboxLabel);
+}

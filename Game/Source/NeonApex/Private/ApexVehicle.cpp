@@ -164,8 +164,22 @@ namespace ApexVeh
 	constexpr float ProximityRefresh = 0.5f;
 
 	// wreck / respawn
-	constexpr float WreckDuration = 1.8f;
+	// Out for the same time every time, and back where it happened. The player's wreck runs on the real clock (its first 0.6 s are in
+	// slow motion): 2.0 s from the hit to driving. A rival's 1.6 s of race time is the same loss against the field.
+	constexpr float WreckRealSeconds = 2.0f;
+	constexpr float WreckDuration = 1.6f;
+	// Nothing can hit it while it gets away from a standstill in the middle of the road: 3 s, and on until it is up to speed.
+	constexpr float WreckGhostDuration = 3.f;
+	constexpr float WreckGhostSpeed = 140.f * ApexConst::KmhToCms;
+	constexpr float WreckGhostMax = 9.f;          // s after the hit, however slow it still is
+	constexpr float WreckMercy = 12.f;            // s after the hit in which no rival takes the player out again
+	constexpr float WreckRestartLateral = 400.f;  // cm off the centre line, at most: clear of whatever wrecked it
 	constexpr float GhostDuration = 1.5f;
+	// A car put back on the road just before a gap is too slow to clear it: it gets the missing push, on the throttle only.
+	constexpr float RunUpSeconds = 12.f;
+	constexpr float RunUpReach = 16000.f;         // cm before the lip
+	constexpr float RunUpLipSpeed = 165.f * ApexConst::KmhToCms;   // clears the longest gap (70 m) with room to spare
+	constexpr float RunUpMaxAccel = 3500.f;       // cm/s2
 	// Trouble never lasts: whatever state the car is in, at whatever speed, it is driving again within 2-3 s.
 	constexpr float RightAfter = 0.3f;            // s on the roof or side before it is flipped back on to its wheels
 	constexpr float RightingMax = 1.15f;          // s the flip may take
@@ -1727,8 +1741,10 @@ void AApexVehicle::Wreck(AActor* InstigatorActor)
 	LastWreckTime = GetWorld()->GetTimeSeconds();
 	bRighting = false;
 	DownTime = TroubleTime = 0.f;
-	WreckTimer = ApexVeh::WreckDuration;
-	PreWreckSpeedKmh = GetSpeedKmh();
+	WreckTimer = bIsPlayer ? ApexVeh::WreckRealSeconds : ApexVeh::WreckDuration;
+	PreWreckSpeedKmh = FMath::Max(GetSpeedKmh(), (float)PreHitVelocity.Size() * ApexConst::CmsToKmh);
+	const AApexTrack* WreckTrack = GetTrack();
+	WreckSpot = bHasLastGood && (!WreckTrack || bOffTrackNow || WreckTrack->IsOffTrack(GetActorLocation())) ? LastGoodLocation : GetActorLocation();
 	NitroTier = EApexNitroTier::Off;
 	ShockwaveTimer = 0.f;
 	BoostPadTimer = 0.f;
@@ -1815,9 +1831,9 @@ void AApexVehicle::RequestRespawn()
 bool AApexVehicle::ComputeRespawnTransform(FTransform& OutT)
 {
 	AApexTrack* Track = GetTrack();
-	// Where the car is, while it is still over the road (a wreck that slid on down the road keeps that ground); otherwise where it
-	// last drove properly.
-	const FVector From = bHasLastGood && (!Track || bOffTrackNow || Track->IsOffTrack(GetActorLocation())) ? LastGoodLocation : GetActorLocation();
+	// A wreck goes back to where it was hit, however far the shell slid. A reset: where the car is, while it is still over the road;
+	// otherwise where it last drove properly.
+	const FVector From = bWrecked ? WreckSpot : bHasLastGood && (!Track || bOffTrackNow || Track->IsOffTrack(GetActorLocation())) ? LastGoodLocation : GetActorLocation();
 	if (Track)
 	{
 		float Dist = Track->GetDistanceAlongTrack(From);
@@ -1829,11 +1845,14 @@ bool AApexVehicle::ComputeRespawnTransform(FTransform& OutT)
 			Dist = FMath::Fmod(Dist + 3000.f, FMath::Max(LapLen, 1.f));
 		}
 		OutT = Track->GetRespawnTransform(Dist);
-		// In a gap between whoever is there: the centre, or 3.5 m to either side of it.
-		const FVector Centre = OutT.GetLocation(), Right = OutT.GetRotation().GetRightVector();
+		// In a gap between whoever is there: the centre, or 3.5 m to either side of it (a wreck: round the line it was on).
+		const FVector Right = OutT.GetRotation().GetRightVector();
+		const float Line = bWrecked ? FMath::Clamp((float)FVector::DotProduct(From - OutT.GetLocation(), Right), -ApexVeh::WreckRestartLateral, ApexVeh::WreckRestartLateral) : 0.f;
+		const FVector Centre = OutT.GetLocation() + Right * Line;
 		float BestRoom = -1.f;
 		for (const float Side : { 0.f, 350.f, -350.f })
 		{
+			if (FMath::Abs(Line + Side) > ApexVeh::WreckRestartLateral) { continue; }
 			const FVector At = Centre + Right * Side;
 			float Room = 1500.f;
 			for (const FApexProximityEntry& E : Proximity)
@@ -1892,6 +1911,7 @@ void AApexVehicle::RespawnNow(float SpeedKmh)
 		T.SetRotation(R.Quaternion());
 	}
 
+	const float Ghost = bWrecked ? ApexVeh::WreckGhostDuration : ApexVeh::GhostDuration;
 	bWrecked = false;
 	WreckTimer = 0.f;
 	RestoreCameraAfterWreck();
@@ -1908,8 +1928,9 @@ void AApexVehicle::RespawnNow(float SpeedKmh)
 	}
 
 	SetGhosted(true);
-	GhostTimer = ApexVeh::GhostDuration;
+	GhostTimer = Ghost;
 	RespawnCooldown = 1.0f;
+	RunUpTimer = ApexVeh::RunUpSeconds;
 	OnRespawned.Broadcast();
 }
 
@@ -2084,6 +2105,7 @@ void AApexVehicle::Tick(float DeltaSeconds)
 
 	UpdateProximity(F);
 	UpdateAutoRespawn(F);
+	UpdateRunUp(F);
 	UpdateVisuals(F);
 	UpdateCamera(F);
 	UpdateEngineRPM(F);
@@ -3538,6 +3560,30 @@ void AApexVehicle::UpdateAutoRespawn(const FApexDriveFrame& F)
 	else if (AirTime > 8.f) { Recover(TEXT("in the air")); }
 }
 
+void AApexVehicle::UpdateRunUp(const FApexDriveFrame& F)
+{
+	using namespace ApexVeh;
+	if (RunUpTimer <= 0.f)
+	{
+		return;
+	}
+	RunUpTimer = bIsAirborne && AirTime > 0.3f ? 0.f : RunUpTimer - F.Dt;
+	const float Along = (float)FVector::DotProduct(F.Vel, F.Fwd);
+	const AApexTrack* Track = GetTrack();
+	if (!Track || !bInputEnabled || bWrecked || NumWheelsOnGround < 2 || ThrottleInput < 0.3f || Along >= RunUpLipSpeed)
+	{
+		return;
+	}
+	const float D = Track->GetDistanceAlongTrack(F.Loc);
+	const float ToLip = Track->GetDistanceToGap(D);
+	// Pointing down the road, in the last stretch before the lip: the acceleration that gets there at the speed it takes.
+	if (ToLip < RunUpReach && FVector::DotProduct(F.Fwd, Track->GetTransformAtDistance(D).GetRotation().GetForwardVector()) > 0.9f)
+	{
+		const float Need = (RunUpLipSpeed * RunUpLipSpeed - Along * FMath::Abs(Along)) / (2.f * FMath::Max(ToLip, 500.f));
+		Body->AddForce(F.Fwd * FMath::Clamp(Need, 0.f, RunUpMaxAccel), NAME_None, true);
+	}
+}
+
 void AApexVehicle::UpdateRighting(const FApexDriveFrame& F)
 {
 	using namespace ApexVeh;
@@ -3640,13 +3686,21 @@ float AApexVehicle::TimeToGround(const FApexDriveFrame& F) const
 
 void AApexVehicle::UpdateWreck(const FApexDriveFrame& F)
 {
-	WreckTimer -= F.Dt;
+	WreckTimer -= bIsPlayer ? FMath::Min((float)FApp::GetDeltaTime(), 0.1f) : F.Dt;   // real time for the player: the slow motion is part of it
 	UpdateWreckCamera(F);
 	for (FApexWheelState& Wh : Wheels) { Wh.bSkidding = false; }
 	if (WreckTimer <= 0.f)
 	{
-		// rolling restart: half the speed we had, at least 90 km/h
-		RespawnNow(FMath::Max(PreWreckSpeedKmh * 0.5f, 90.f));
+		// standing start where it was hit
+		const FVector Shell = GetActorLocation();
+		RespawnNow(0.f);
+		if (ApexVeh::AirLogOn())
+		{
+			const AApexTrack* Track = GetTrack();
+			UE_LOG(LogApex, Log, TEXT("ApexWreck: '%s'%s back after %.2f s of race time, hit at %.0f m, shell at %.0f m, restarts at %.0f m, %.0f of %.0f km/h"), *RacerName.ToString(),
+				bIsPlayer ? TEXT(" (player)") : TEXT(""), GetWorld()->GetTimeSeconds() - LastWreckTime, Track ? Track->GetDistanceAlongTrack(WreckSpot) / 100.f : 0.f,
+				Track ? Track->GetDistanceAlongTrack(Shell) / 100.f : 0.f, Track ? Track->GetDistanceAlongTrack(GetActorLocation()) / 100.f : 0.f, GetSpeedKmh(), PreWreckSpeedKmh);
+		}
 	}
 }
 
@@ -3672,7 +3726,9 @@ void AApexVehicle::UpdateGhost(const FApexDriveFrame& F)
 					break;
 				}
 			}
-			if (bBlocked)
+			// (not after a plain reset: LastWreckTime is that of the last wreck)
+			const bool bGettingAway = GetWorld()->GetTimeSeconds() - LastWreckTime < ApexVeh::WreckGhostMax && F.Speed < ApexVeh::WreckGhostSpeed;
+			if (bBlocked || bGettingAway)
 			{
 				GhostTimer = 0.2f;
 			}
@@ -4508,7 +4564,7 @@ void AApexVehicle::HandleVehicleHit(AApexVehicle* Other, const FHitResult& Hit)
 	// slam that was meant or to a proper ram, never to somebody leaning on the door in a corner.
 	const float Closing = OurClosing + TheirClosing;
 	const bool bIntoTail = FMath::Abs(FVector::DotProduct(Other->GetActorForwardVector().GetSafeNormal2D(), D)) > 0.8f;
-	float NeedClosing = Other->bIsPlayer ? (GetWorld()->GetTimeSeconds() - Other->LastWreckTime < 25.f ? 2400.f : (bSlamming ? 650.f : 1300.f)) : (bIsPlayer ? (bIntoTail ? TakedownRear : TakedownSide) : 1150.f);
+	float NeedClosing = Other->bIsPlayer ? (GetWorld()->GetTimeSeconds() - Other->LastWreckTime < ApexVeh::WreckMercy ? 1.e9f : GetWorld()->GetTimeSeconds() - Other->LastWreckTime < 25.f ? 2400.f : (bSlamming ? 650.f : 1300.f)) : (bIsPlayer ? (bIntoTail ? TakedownRear : TakedownSide) : 1150.f);
 	if (bIsPlayer)
 	{
 		NeedClosing *= NitroTier != EApexNitroTier::Off ? 0.75f : 1.f;

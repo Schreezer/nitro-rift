@@ -108,6 +108,9 @@ public:
 	/** Music level, 0..1, multiplied by the master volume. */
 	UFUNCTION(BlueprintCallable) float GetMusicVolume() const;
 	UFUNCTION(BlueprintCallable) void SetMusicVolume(float V);
+	/** Gamepad vibration. */
+	bool IsRumbleOn() const;
+	void SetRumbleOn(bool bOn);
 
 	void SaveProgress();
 	/** One-line summary of the save (credits, cars, selection, setup, XP) for test logs. */

@@ -32,6 +32,8 @@ protected:
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void OnUnPossess() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+	virtual void UpdateForceFeedback(IInputInterface* InputInterface, const int32 ControllerId) override;
 
 private:
 	void EnsureInputConfig();
@@ -45,4 +47,21 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UApexInputConfig> InputConfig;
 	UPROPERTY(Transient) TObjectPtr<AApexVehicle> Vehicle;
 	bool bMappingAdded = false;
+
+	/** Works out this frame's vibration from what the car is doing. Left and right are the two grips. */
+	void UpdateRumble();
+	/** The resistance of L2 and R2 and the light bar of a DualSense. */
+	void UpdateTriggers(float Dt);
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	int32 TriggerGear = -1;
+	float TriggerShift = 0.f;           // s left of the knock of a gear change
+	bool bPadInHand = false;            // the last input came from a gamepad: a pad lying on the desk stays quiet
+	bool bRumbleWasWrecked = false;
+	float RumbleKickL = 0.f, RumbleKickR = 0.f;   // knocks, dying away
+	float RumbleNitroKick = 0.f;
+	float RumbleClock = 0.f, RumbleLogTime = 0.f;
+	uint8 RumbleTier = 0;
+	FVector RumbleVelocity = FVector::ZeroVector;
+	FVector RumbleLocation = FVector::ZeroVector;
+	float RumbleLeftLow = 0.f, RumbleRightLow = 0.f, RumbleLeftHigh = 0.f, RumbleRightHigh = 0.f;
 };
