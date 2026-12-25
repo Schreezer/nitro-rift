@@ -138,8 +138,6 @@ public:
 	/** Harbor: HasGroup(environment_city). Canyon: HasGroup(environment_props) or HasGroup(environment_city). */
 	static bool CanBuild(const FApexWorldContext& Ctx);
 	FApexCityStats Build(FApexWorldContext& Ctx);
-	/** Harbor at night: a neutral haze in place of the theme's violet fog (apex.City.NightAir). World null = every world. */
-	static void ApplyNightAir(UWorld* World);
 	/** Best landmark site: scores a 100 m grid over the terrain bounds + 1 km by how much of the lap looks at it.
 	 *  Returns FVector::ZeroVector when nothing qualifies (the start line itself can never qualify). Z = ground,
 	 *  or water level when the site is in water. */
@@ -415,6 +413,13 @@ private:
 	TArray<FSphere> Crowns;            // street tree crowns: a sign's light inside one is turned down (SoftenLightsInTrees)
 	static FLinearColor StreetGlow(int32 ColorIndex);
 	void BuildQuays();
+	/** Container port on the bay's far shore, in sight of the rooftop jump: cranes, ships, stacks, yard gantries, masts. */
+	void BuildPort();
+	/** Container stacks on free ground near the quays (they replace the scenery's untextured yards). */
+	void BuildStackYards();
+	/** Vending machines, stalls, bikes, vans and people on the pavement, every 6 to 9 m between the shopfronts and the barrier. */
+	void PlacePavementLife(const TArray<FRunPt>& Pts, const TArray<float>& Arc, float A0, float A1, ApexCity::EZone Zone, int32 TreesFrom, int32 TreesTo);
+	TArray<FBox2D> PortBerths;   // water and quay edge the port uses: no jetty or barge there
 	void SoftenLightsInTrees();
 	TArray<FVector2D> LampSpots;       // frontage street lamps and sidewalk utility poles (2D), so other poles keep off them
 	// overhead stats for the build log
@@ -430,6 +435,7 @@ private:
 	int32 StatScaffolds = 0;
 	int32 StatRoadworks = 0;
 	int32 StatHedges = 0;
+	int32 StatPave = 0;
 	int32 StatSocketSteam = 0;         // steam anchors from SteamVFX sockets of placed street meshes
 	int32 StatSocketDust = 0;          // ... and from DustVFX sockets (roadworks digs)
 	TMap<const UStaticMesh*, TArray<FVfxPoint>> VfxSocketCache;   // local steam/dust socket points per mesh

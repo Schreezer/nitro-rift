@@ -1,5 +1,5 @@
 """Lining of the harbor's bay tunnel: walls and ceiling of one 25 m bay (light rib to light rib), with the tunnel's own light
-baked in: the track's neon lines and ribs plus a row of white luminaires under the cable tray.
+baked in: the track's white ceiling strips, sodium ribs and the guide line at the kerb, plus a row of white luminaires under the cable tray.
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python Game/SourceArt/HarborTunnel/build_tunnel.py
 
@@ -19,7 +19,8 @@ os.makedirs(TMP, exist_ok=True)
 os.makedirs(os.path.join(HERE, "meshes"), exist_ok=True)
 HW, H, BAY = 10.0, 7.6, 25.0
 SAMPLES = int(os.environ.get("TUNNEL_SAMPLES", "128"))
-PINK, CYAN, WHITE = (1.0, 0.07, 0.55), (0.05, 0.75, 1.0), (1.0, 0.86, 0.66)
+CYAN, WHITE = (0.05, 0.75, 1.0), (1.0, 0.86, 0.66)
+STRIP, SODIUM = (1.0, 0.93, 0.82), (1.0, 0.50, 0.16)      # ApexTrack.cpp: TunnelStripMID, TunnelRibMID
 sc = None
 mats = {}
 
@@ -129,17 +130,15 @@ def tunnel_light():
     """What the track itself lights the tunnel with (seen only by the light, never by the camera)."""
     x0, x1 = -2 * BAY, 3 * BAY
     cx, L = (x0 + x1) / 2, x1 - x0
-    p, c = glow("pink", PINK, 9.0), glow("cyan", CYAN, 9.0)
+    w, o, c = glow("strip", STRIP, 6.0), glow("sodium", SODIUM, 7.0), glow("cyan", CYAN, 3.0)
     for s in (-1, 1):
-        box((cx, s * (HW - 0.12), 0.365), (L, 0.02, 0.13), p, hide=True)
-        box((cx, s * (HW - 0.12), 3.87), (L, 0.02, 0.14), p, hide=True)
-        box((cx, s * (HW - 0.12), 7.55), (L, 0.02, 0.09), c, hide=True)
-        box((cx, s * 4.2, H - 0.03), (L, 0.5, 0.02), c, hide=True)
-    box((cx, 0, H - 0.03), (L, 0.2, 0.02), p, hide=True)
+        box((cx, s * (HW - 0.12), 0.365), (L, 0.02, 0.13), c, hide=True)          # the guide line at the kerb
+        box((cx, s * 4.2, H - 0.03), (L, 0.5, 0.02), w, hide=True)
+    box((cx, 0, H - 0.03), (L, 0.2, 0.02), o, hide=True)
     for k in range(-2, 4):
         for s in (-1, 1):
-            box((k * BAY, s * (HW - 0.12), H / 2), (0.4, 0.18, H), p, hide=True)
-        box((k * BAY, 0, H - 0.1), (0.4, 2 * HW, 0.18), p, hide=True)
+            box((k * BAY, s * (HW - 0.12), H / 2), (0.16, 0.18, H), o, hide=True)
+        box((k * BAY, 0, H - 0.1), (0.16, 2 * HW, 0.18), o, hide=True)
     # road and far wall, for the bounce
     box((cx, 0, -0.1), (L, 2 * HW, 0.2), paint("road", (0.05, 0.05, 0.055)), hide=True)
     box((cx, -HW - 0.2, H / 2), (L, 0.4, H), paint("far", (0.3, 0.31, 0.32)), hide=True)
@@ -392,4 +391,4 @@ print("TUN DONE")
 import subprocess
 if "atlas" in only or len(only) == 4:
     f = [os.path.join(TMP, n + ".png") for n in ("wall_A", "wall_B", "ceiling")]
-    subprocess.check_call(["magick", *f, "-append", "-depth", "8", os.path.join(HERE, "T_City_TunnelLiner.png")])
+    subprocess.check_call(["magick", *f, "-append", "+repage", "-depth", "8", os.path.join(HERE, "T_City_TunnelLiner.png")])

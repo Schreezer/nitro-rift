@@ -2,6 +2,7 @@
 #include "ApexTypes.h"
 #include "ApexDirector.h"
 #include "ApexMenuWidgets.h"
+#include "ApexCarGround.h"
 #include "ApexVehicle.h"
 #include "ApexVehicleFXComponent.h"
 #include "ApexCatalog.h"
@@ -540,6 +541,15 @@ void AApexMenuGameMode::StyleShowroomCar(AApexVehicle* Car) const
 		FX->UnderglowCandela = 14.f;
 		FX->HeadlightCandela = 450.f;
 	}
+	// One car, close up and standing still: the full wheels and body. The screen-size rule showed a tyre with 28 sides here.
+	if (Car)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
+		for (UStaticMeshComponent* M : Meshes)
+		{
+			if (M) { M->SetForcedLodModel(1); }
+		}
+	}
 }
 
 void AApexMenuGameMode::MeasureCar(AApexVehicle* Car)
@@ -557,7 +567,7 @@ void AApexMenuGameMode::MeasureCar(AApexVehicle* Car)
 	TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
 	for (UStaticMeshComponent* M : Meshes)
 	{
-		if (!M || !M->GetStaticMesh() || !M->IsVisible() || M->bHiddenInGame || M->IsA<UInstancedStaticMeshComponent>())
+		if (!M || !M->GetStaticMesh() || !M->IsVisible() || M->bHiddenInGame || M->IsA<UInstancedStaticMeshComponent>() || M->GetName().StartsWith(TEXT("FX_")))
 		{
 			continue;
 		}
@@ -592,28 +602,12 @@ void AApexMenuGameMode::GroundCar(AApexVehicle* Car) const
 	{
 		return;
 	}
-	// Sit the lowest visible mesh (usually the tyres) exactly on the disc, whatever the pivot.
-	TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
-	float MinZ = TNumericLimits<float>::Max();
-	bool bAny = false;
-	for (UStaticMeshComponent* M : Meshes)
-	{
-		if (!M || !M->GetStaticMesh() || !M->IsVisible() || M->IsA<UInstancedStaticMeshComponent>())
-		{
-			continue;
-		}
-		M->UpdateBounds();
-		const FBox Box = M->Bounds.GetBox();
-		if (Box.IsValid)
-		{
-			MinZ = FMath::Min(MinZ, float(Box.Min.Z));
-			bAny = true;
-		}
-	}
-	if (bAny)
-	{
-		Car->AddActorWorldOffset(FVector(0.f, 0.f, DiscTopZ + 0.5f - MinZ), false, nullptr, ETeleportType::TeleportPhysics);
-	}
+	// The tyres press a few millimetres into the disc: a contact patch, not a point.
+	const float Below = ApexCarStance::TyreBottom(Car, -Car->GetGroundLocalZ());
+	FVector P = Car->GetActorLocation();
+	UE_LOG(LogApex, Log, TEXT("ApexShowroom: %s stands %.2f cm lower"), *Car->RacerName.ToString(), P.Z - (DiscTopZ - 0.35f + Below));
+	P.Z = DiscTopZ - 0.35f + Below;
+	Car->SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 // -------------------------------------------------------------------------------------------------

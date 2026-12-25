@@ -9,6 +9,7 @@
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
 #include "ApexTrackPieces.h"
+#include "ApexStartLights.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -1031,6 +1032,28 @@ void FApexSetPieceBuilder::FloodMast(const FVector2D& P, float Height, const FVe
 		}
 	}
 	Light(Head + A3 * 700.f - Up * (Height * 0.45f), LightColor, 6000.f, 3800.f);
+}
+
+void FApexSetPieceBuilder::StartGantry(const FTransform& X)
+{
+	FApexSetPieceOpts O;
+	O.bCollision = true;
+	UStaticMesh* Rig = NamedMesh(FName(TEXT("SM_City_StartLights")));
+	if (!Rig || !Named(FName(TEXT("SM_City_StartGantry")), X, O))
+	{
+		Piece(EApexPiece::StartGantry, X, O);
+		return;
+	}
+	if (UWorld* W = World())
+	{
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FTransform At(X.GetRotation(), X.TransformPosition(FVector(0.f, 0.f, 550.f)));   // hangers reach the truss at 8.25 m
+		if (AApexStartLights* L = W->SpawnActor<AApexStartLights>(AApexStartLights::StaticClass(), At, P))
+		{
+			L->Configure(Rig);
+		}
+	}
 }
 
 void FApexSetPieceBuilder::GrandstandModule(const FFrame& Mid, float Side, float Setback, int32 Index)

@@ -86,6 +86,7 @@ struct NEONAPEX_API FApexTrackTheme
 	float FogHeightFalloff = 0.2f;
 	float FogStartDistance = 2000.f;
 	float VolumetricFogExtinction = 1.f;
+	FColor VolumetricFogAlbedo = FColor(255, 225, 200);
 	bool bVolumetricClouds = false;
 
 	// Post

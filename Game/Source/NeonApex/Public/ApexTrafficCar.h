@@ -43,6 +43,8 @@ public:
 	void PlaceOnTrack(float Distance, float LaneOffset, float CruiseKmh);
 	/** Park out of the world: hidden, no collision, no tick. */
 	void Deactivate();
+	/** The number plate this car carries (0..31, M_Apex_Traffic): a new one every time it is dressed, so neighbours differ. */
+	int32 PlateCell = 0;
 
 	/** Takedown: switch to simulated physics, launch with Impulse (velocity change, cm/s) plus lift and spin, despawn after 4 s. */
 	UFUNCTION(BlueprintCallable, Category = "Traffic") void Smash(AActor* By, FVector Impulse);
@@ -72,6 +74,9 @@ public:
 	/** Manager-driven traffic behaviour. */
 	void SetTargetLane(float Lane) { TargetLane = Lane; }
 	void SetSpeedLimitCms(float Limit) { SpeedLimit = Limit; }
+	/** A racer sat on our bumper for a moment (AApexTrafficManager): foot down until it is past or gone. */
+	void Press(float Seconds) { Pressed = FMath::Clamp(Pressed + Seconds, 0.f, 4.f); }
+	bool IsHurrying() const { return Pressed > 1.f; }
 
 	/** km/h of closing speed needed to smash this car from a hit (trucks are tougher). */
 	UPROPERTY(EditAnywhere, Category = "Traffic") float SmashClosingKmh = 30.f;
@@ -147,6 +152,7 @@ private:
 	float CruiseSpeed = 3000.f; // cm/s
 	float CurrentSpeed = 3000.f;
 	float SpeedLimit = 1.e6f;
+	float Pressed = 0.f;       // seconds
 	float DespawnTimer = 0.f;
 	float ShoveTimer = 0.f;     // > 0: speed and lane are the shove's, not the driver's
 	float ShoveSpeed = 0.f;     // cm/s along the lane

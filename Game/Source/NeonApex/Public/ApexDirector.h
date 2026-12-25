@@ -127,7 +127,8 @@ private:
 	float PerfWindowStartM = -1.f;
 	bool bPerfStarted = false;
 	bool bPerfSummaryLogged = false;
-	TArray<float> PerfAllGpuMs;                  // GPU + upscaler, whole run
+	TArray<float> PerfAllGpuMs;
+	TMap<int32, int32> PerfLines;   // lines shaded -> frames                  // GPU + upscaler, whole run
 	float PerfIgnoreUntil = 0.f;                 // no samples while a dump or a screenshot is in flight
 	void TickPerf(float RealDt);
 	void LogPerfSummary();

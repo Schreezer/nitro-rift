@@ -405,6 +405,7 @@ void AApexScenery::CreateMaterials(const FApexTrackTheme& T)
 	if (UMaterialInterface* Desert = TerrainRegistry ? TerrainRegistry->GetSlotMaterial(FName(TEXT("M_Canyon_Terrain")), NAME_None) : nullptr)
 	{
 		GroundMat = Desert;
+		DayTrimMat = MakePaintMat(FLinearColor(0.42f, 0.40f, 0.37f), 0.f, 0.6f);
 		return;
 	}
 	// Neon Harbor: wet asphalt, paving and bay lines (apex_harbor_look.py) instead of the glowing grid.
@@ -728,6 +729,49 @@ float AApexScenery::CanyonRim(float Dist)
 	return 1.f;
 }
 
+float AApexScenery::WashAt(const FVector2D& XY) const
+{
+	// The beds follow the zero lines of two slow sums of sines: long meanders about 700 m apart, that fork and join, and a set
+	// of side runnels half their width. Distance to a line = value / gradient.
+	auto Line = [&XY](float K, float Px, float Py)
+	{
+		auto F = [K, Px, Py](double X, double Y)
+		{
+			const float A = (float)X * K + Px;
+			const float B = (float)Y * K + Py;
+			return FMath::Sin(A + 1.7f * FMath::Sin(B * 0.71f + 0.7f) + 0.45f * FMath::Sin(B * 2.9f + 0.6f * A)) + 0.9f * FMath::Sin(B * 1.13f + 1.4f * FMath::Sin(A * 0.83f + 2.2f) + 0.35f * FMath::Sin(A * 3.3f + 1.f)) - 0.12f;
+		};
+		const float V = F(XY.X, XY.Y);
+		const float Dx = (F(XY.X + 300.0, XY.Y) - V) / 300.f;
+		const float Dy = (F(XY.X, XY.Y + 300.0) - V) / 300.f;
+		return FMath::Abs(V) / FMath::Max(FMath::Sqrt(Dx * Dx + Dy * Dy), 0.35f * K);
+	};
+	using namespace ApexSceneryTuning;
+	const float Main = Line(0.00009f, 0.4f, 1.9f);
+	const float Side = Line(0.00019f, 3.1f, 0.3f);
+	const float W = FMath::Max(1.f - Main / 4500.f, 0.72f * (1.f - Side / 2600.f));
+	// Not under the roads, not through the town, not on the rim.
+	const float Dist = CoarseDistAt(XY);
+	const float Road = Smooth01((Dist - 2500.f) / 7000.f) * (1.f - Smooth01((Dist - 17000.f) / 9000.f) * (InsideLoop(XY) ? 0.f : 1.f));
+	const float Tx = (float)FMath::Max(FMath::Max(-19000.0 - XY.X, XY.X - 33000.0), 0.0);
+	const float Ty = (float)FMath::Max(FMath::Abs(XY.Y) - 11500.0, 0.0);
+	return FMath::Clamp(W, 0.f, 1.f) * Road * Smooth01(FMath::Max(Tx, Ty) / 6000.f);
+}
+
+float AApexScenery::WashOnGround(const FVector2D& XY) const
+{
+	if (Washes.Num() != TerrainNX * TerrainNY || TerrainNX < 2)
+	{
+		return 0.f;
+	}
+	const float FX = FMath::Clamp((float)((XY.X - TerrainOrigin.X) / TerrainSpacing), 0.f, (float)TerrainNX - 1.001f);
+	const float FY = FMath::Clamp((float)((XY.Y - TerrainOrigin.Y) / TerrainSpacing), 0.f, (float)TerrainNY - 1.001f);
+	const int32 X0 = FMath::FloorToInt(FX);
+	const int32 Y0 = FMath::FloorToInt(FY);
+	const float* W = &Washes[Y0 * TerrainNX + X0];
+	return FMath::Lerp(FMath::Lerp(W[0], W[1], FX - X0), FMath::Lerp(W[TerrainNX], W[TerrainNX + 1], FX - X0), FY - Y0);
+}
+
 float AApexScenery::NaturalHeight(const FVector2D& XY) const
 {
 	using namespace ApexSceneryTuning;
@@ -754,7 +798,10 @@ float AApexScenery::NaturalHeight(const FVector2D& XY) const
 			T = CanyonRim(Dist + Meander);
 		}
 		const float Calm = 0.35f + 0.65f * Smooth01((Dist - 2000.f) / 15000.f);   // calmer next to the road
-		return FMath::Lerp(Base, FMath::Max(Base, Wall), T) + Noise * Calm * Fade;
+		// Dry washes: a flat bed 3 m down between banks some 12 m wide, and the shallow swale that leads to it.
+		const float Wash = WashAt(XY);
+		const float Cut = 300.f * Smooth01((Wash - 0.45f) / 0.28f) + 130.f * Wash;
+		return FMath::Lerp(Base, FMath::Max(Base, Wall), T) + Noise * Calm * Fade - Cut * Fade * (1.f - T);
 	}
 
 	float H = G + Noise * Fade;
@@ -888,11 +935,20 @@ void AApexScenery::BuildTerrain()
 		return;
 	}
 	Heights.SetNumUninitialized(TerrainNX * TerrainNY);
+	Washes.Reset();
+	if (Layout->bTerrainFollowsRoad)
+	{
+		Washes.SetNumZeroed(TerrainNX * TerrainNY);
+	}
 	ParallelFor(TerrainNY, [this](int32 Y)
 	{
 		for (int32 X = 0; X < TerrainNX; ++X)
 		{
 			const FVector2D XY = TerrainOrigin + FVector2D(X * TerrainSpacing, Y * TerrainSpacing);
+			if (Washes.Num() > 0)
+			{
+				Washes[Y * TerrainNX + X] = WashAt(XY);
+			}
 			Heights[Y * TerrainNX + X] = TerrainHeight(XY);
 		}
 	});
@@ -948,7 +1004,9 @@ void AApexScenery::BuildTerrain()
 					}
 					// Canyon: alpha = 1 next to a road, 0 from 30 m out (M_Canyon_TerrainMaster's gravel shoulder).
 					const float NearRoad = bCanyon ? 1.f - FMath::Clamp((CoarseDistAt(FVector2D(P.X, P.Y)) - 1200.f) / 3000.f, 0.f, 1.f) : 1.f;
-					B.AddVertex(P, N, FVector2D(P.X / 1000.0, P.Y / 1000.0), FLinearColor(Tint, Tint, Tint, NearRoad), FVector(1.f, 0.f, DX).GetSafeNormal());
+					// Canyon: red = the washes (WashAt).
+					const FLinearColor Vc = bCanyon ? FLinearColor(Washes[Y * TerrainNX + X], Tint, Tint, NearRoad) : FLinearColor(Tint, Tint, Tint, NearRoad);
+					B.AddVertex(P, N, FVector2D(P.X / 1000.0, P.Y / 1000.0), Vc, FVector(1.f, 0.f, DX).GetSafeNormal());
 				}
 			}
 			for (int32 Y = 0; Y < Y1 - TY; ++Y)
@@ -1228,7 +1286,7 @@ void AApexScenery::BuildGroundRing()
 	const float G = Layout->GroundZ;
 	const float Z1 = bCanyon ? G + CanyonWallHeight + 4000.f : G - 50.f;
 	const float Z2 = bCanyon ? G + 25000.f : G - 50.f;
-	const FLinearColor C(1.f, 1.f, 1.f, bCanyon ? 0.f : 1.f);
+	const FLinearColor C(bCanyon ? 0.f : 1.f, 1.f, 1.f, bCanyon ? 0.f : 1.f);
 	auto V = [this](int32 X, int32 Y) -> FVector
 	{
 		return FVector(TerrainOrigin.X + X * TerrainSpacing, TerrainOrigin.Y + Y * TerrainSpacing, Heights[Y * TerrainNX + X]);
@@ -1318,8 +1376,8 @@ void AApexScenery::BuildWater()
 		}
 	}
 
-	// Quay walls: 10 m concrete blocks on the land side of every water edge (they hide the seabed ramp), with a
-	// neon strip along the edge. Skipped where a road crosses or where the other side is water too.
+	// Quay walls: 10 m concrete blocks on the land side of every water edge (they hide the seabed ramp).
+	// Skipped where a road crosses or where the other side is water too.
 	const float TopZ = Layout->GroundZ + 40.f;
 	const float BotZ = Layout->SeabedZ - 100.f;
 	const FVector Up = FVector::UpVector;
@@ -1348,10 +1406,6 @@ void AApexScenery::BuildWater()
 					continue;
 				}
 				AddBox(ConcreteMat, To3(Land, (TopZ + BotZ) * 0.5f), To3(Along), Up, FVector(SegLen + 2.f, QuayWidth, TopZ - BotZ), true);
-				if (GlowMats.Num() > 0)
-				{
-					AddBox(GlowMats[0], To3(M + Normal[E] * 25.f, TopZ + 6.f), To3(Along), Up, FVector(SegLen, 30.f, 14.f), false, false);
-				}
 				FApexSceneryQuaySpot Q;
 				Q.P = M;
 				Q.LandNormal = Normal[E];
@@ -2519,6 +2573,117 @@ void AApexScenery::BuildHarbor(const AApexTrack* Track)
 	}
 }
 
+void AApexScenery::LayOutTown(UStaticMesh* House)
+{
+	UApexAssetRegistry* Registry = UApexAssetRegistry::Get(this);
+	UStaticMesh* Trailer = Registry ? Registry->GetMesh(FName(TEXT("SM_Canyon_Outpost_Trailer"))) : nullptr;
+	UStaticMesh* Store = Registry ? Registry->GetMesh(FName(TEXT("SM_Canyon_Town_AdobeStore"))) : nullptr;
+	constexpr float X0 = -12000.f;       // FApexCanyonKit::Trampled
+	constexpr float X1 = 27500.f;
+	FApexDrawKey HouseKey;
+	FApexDrawKey TrailerKey;
+	struct FSpot { FVector2D P; float R; };
+	TArray<FSpot> Taken;
+	int32 Lifted = 0;
+	for (TPair<FApexDrawKey, TArray<FApexInstanceDesc>>& It : WorldSink)
+	{
+		UStaticMesh* M = It.Key.Mesh;
+		const bool bBack = M && (M == House || M == Trailer || M == Store);
+		if (M == House) { HouseKey = It.Key; }
+		if (M && M == Trailer) { TrailerKey = It.Key; }
+		const float Reach = M ? (float)M->GetBoundingBox().GetExtent().Size2D() : 0.f;
+		for (int32 I = It.Value.Num() - 1; I >= 0; --I)
+		{
+			const FVector L = It.Value[I].Xform.GetLocation();
+			if (L.X < X0 - 9000.f || L.X > X1 + 9000.f || FMath::Abs(L.Y) > 13000.f)
+			{
+				continue;
+			}
+			if (bBack && FMath::Abs(L.Y) > 3300.f)
+			{
+				It.Value.RemoveAtSwap(I);
+				++Lifted;
+			}
+			else if (Reach > 170.f && Reach < 4000.f && !It.Key.Group.ToString().Contains(TEXT("flora")))
+			{
+				const FVector C = It.Value[I].Xform.TransformPosition(M->GetBoundingBox().GetCenter());
+				Taken.Add({ FVector2D(C.X, C.Y), Reach * (float)It.Value[I].Xform.GetScale3D().GetMax() });
+			}
+		}
+	}
+	if (!HouseKey.Mesh)
+	{
+		return;
+	}
+	// Four rows a side: two face each lane (3950 and 8300 cm out), backs to a shared alley of yards. Later rows have more gaps.
+	struct FRow { float Y; float Toward; float Vacant; };
+	static const FRow Rows[] = { { 4830.f, -1.f, 0.10f }, { 7420.f, 1.f, 0.16f }, { 9180.f, -1.f, 0.34f } };
+	// Limewash, clay, ochre, faded blue: factors on the ochre plaster (ApexCityProfiles.cpp).
+	static const FLinearColor Washing[] = { FLinearColor(1.f, 1.f, 1.f), FLinearColor(1.12f, 1.3f, 1.65f), FLinearColor(0.86f, 0.62f, 0.52f), FLinearColor(1.05f, 0.86f, 0.62f),
+		FLinearColor(1.f, 0.95f, 0.9f), FLinearColor(0.80f, 1.f, 1.3f), FLinearColor(0.76f, 0.70f, 0.66f), FLinearColor(1.1f, 1.12f, 1.2f) };
+	FRandomStream R(0x70A1);
+	int32 Built = 0;
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		for (int32 K = 0; K < (int32)UE_ARRAY_COUNT(Rows); ++K)
+		{
+			const FRow& Row = Rows[K];
+			for (float X = X0 - 1800.f + R.FRandRange(0.f, 900.f); X < X1 + 1800.f; X += R.FRandRange(1560.f, 2150.f))
+			{
+				const float Cross = (FMath::Frac((X + (Side > 0 ? 1200.f : 5600.f)) / 9300.f) - 0.5f) * 9300.f;
+				if (FMath::Abs(Cross) < 1080.f || R.FRand() < Row.Vacant)
+				{
+					continue;
+				}
+				const bool bTrailer = TrailerKey.Mesh && R.FRand() < 0.13f;
+				const FApexDrawKey& Key = bTrailer ? TrailerKey : HouseKey;
+				const FBox Box = Key.Mesh->GetBoundingBox();
+				const FVector2D C(X, Side * (Row.Y + R.FRandRange(-70.f, 130.f) * -Row.Toward));
+				const float Yaw = ApexWorldMath::YawForLocalY(FVector2D(0.f, Side * Row.Toward)) + R.FRandRange(-3.f, 3.f);
+				const FVector2D Ax(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)));
+				const FVector2D Ay(-Ax.Y, Ax.X);
+				const FVector Ext = Box.GetExtent();
+				bool bFree = RoadClearance(C, 3000.f) > 1500.f && !InFlightEnvelope(FVector(C.X, C.Y, GetGroundHeight(C) + 500.f), 900.f);
+				for (int32 T = 0; T < Taken.Num() && bFree; ++T)
+				{
+					bFree = FVector2D::Distance(Taken[T].P, C) > Taken[T].R * 0.85f + 660.f;
+				}
+				float GMin = TNumericLimits<float>::Max();
+				float GMax = -TNumericLimits<float>::Max();
+				for (int32 I = -2; I <= 2; ++I)
+				{
+					for (int32 J = -1; J <= 1; ++J)
+					{
+						const float G = GetGroundHeight(C + Ax * (Ext.X * I * 0.5) + Ay * (Ext.Y * J));
+						GMin = FMath::Min(GMin, G);
+						GMax = FMath::Max(GMax, G);
+					}
+				}
+				if (!bFree || GMax - GMin > 170.f)
+				{
+					continue;
+				}
+				const FRotator Rot(0.f, Yaw, 0.f);
+				FApexInstanceDesc D;
+				D.Xform = FTransform(Rot, FVector(C.X, C.Y, FMath::Max(GMin, GMax - 45.f) - 6.f) - Rot.RotateVector(FVector(Box.GetCenter().X, Box.GetCenter().Y, 0.f)));
+				if (!bTrailer)
+				{
+					const FLinearColor Wash = Washing[(Built * 5 + 3) % UE_ARRAY_COUNT(Washing)];
+					D.CD[0] = Wash.R;
+					D.CD[1] = Wash.G;
+					D.CD[2] = Wash.B;
+				}
+				D.CD[ApexWorldCD::Variant] = R.FRand();
+				WorldSink.FindOrAdd(Key).Add(D);
+				Taken.Add({ C, (float)Ext.Size2D() * 0.9f });
+				TryOccupy(C, 500.f);
+				++Built;
+			}
+		}
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexScenery: town: %d scattered houses lifted, %d built along the lanes."), Lifted, Built);
+}
+
 /** The desert town after the city generator placed it: every third adobe house stays, the others become its two sisters (one mesh
  *  forty times over is what made the town read as copies), and soil is banked against every adobe wall down to the real ground. */
 void AApexScenery::DressTown(TArray<FTransform>& OutHouses)
@@ -2540,6 +2705,7 @@ void AApexScenery::DressTown(TArray<FTransform>& OutHouses)
 	{
 		return;
 	}
+	LayOutTown(Meshes[0]);
 	struct FMove { FApexDrawKey Key; FApexInstanceDesc Inst; };
 	TArray<FMove> Moves;
 	TArray<TPair<int32, FTransform>> Placed;
@@ -2591,7 +2757,7 @@ void AApexScenery::DressTown(TArray<FTransform>& OutHouses)
 	// Soil banked against the walls: a ring round every solid block, high at the plaster, running out on the terrain. World
 	// projected like the terrain itself, so there is no seam.
 	FApexMeshBuilder B;
-	const FLinearColor Vc(1.f, 1.f, 1.f, 0.f);
+	const FLinearColor Vc(0.f, 1.f, 1.f, 0.f);
 	for (const TPair<int32, FTransform>& H : Placed)
 	{
 		const TArray<FRect>& Plan = Plans[H.Key];
@@ -2749,7 +2915,7 @@ void AApexScenery::BuildCanyon(const AApexTrack* Track)
 	};
 	FApexCanyonKitResult KitResult;
 	{
-		FApexCanyonKit CanyonKit(MakeWorldContext(Track), Ravines, WallThickness);
+		FApexCanyonKit CanyonKit(MakeWorldContext(Track), Ravines, WallThickness, [this](const FVector2D& P) { return WashOnGround(P); });
 		TArray<FTransform> TownHouses;
 		DressTown(TownHouses);
 		KitResult = CanyonKit.Build(ShadesStart, TownHouses);
@@ -3304,6 +3470,18 @@ void AApexScenery::ConfigureWorldComponent(UStaticMeshComponent* C, const FApexD
 	}
 	// Billboard screens: only the invented ads (some imported ad textures carry real brand names).
 	ApexSignage::ApplyApprovedAds(C);
+	// By day the neon tubes along the grandstand roofs are off: pale painted trim.
+	if (DayTrimMat && Key.Mesh->GetName().StartsWith(TEXT("SM_Roadside_Grandstand_")))
+	{
+		const TArray<FName> Slots = C->GetMaterialSlotNames();
+		for (int32 I = 0; I < Slots.Num(); ++I)
+		{
+			if (Slots[I].ToString().Contains(TEXT("Neon")))
+			{
+				C->SetMaterial(I, DayTrimMat);
+			}
+		}
+	}
 }
 
 UStaticMeshComponent* AApexScenery::AddMovable(const FApexDrawKey& Key, const FTransform& Xform)
@@ -3348,7 +3526,9 @@ void AApexScenery::FlushWorldSink()
 			continue;
 		}
 		// HISM (per-cluster culling + LOD) only pays off for many instances of a non-Nanite mesh with real LODs.
-		const bool bHism = !Key.Mesh->HasValidNaniteData() && Key.Mesh->GetNumLODs() >= 2 && Insts.Num() > HismMinInstances;
+		// So it does for a few pieces of rock 40 m and more across, spread over the whole map: a plain ISM draws them all at one LOD.
+		const bool bBigRock = Key.Mesh->GetNumLODs() >= 3 && Insts.Num() > 2 && (Key.Group == TEXT("environment_canyon_cliffs") || Key.Group == TEXT("environment_canyon_mesas"));
+		const bool bHism = !Key.Mesh->HasValidNaniteData() && Key.Mesh->GetNumLODs() >= 2 && (Insts.Num() > HismMinInstances || bBigRock);
 		UInstancedStaticMeshComponent* C = bHism
 			? NewObject<UHierarchicalInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UHierarchicalInstancedStaticMeshComponent::StaticClass(), FName(TEXT("WorldHISM"))))
 			: NewObject<UInstancedStaticMeshComponent>(this, MakeUniqueObjectName(this, UInstancedStaticMeshComponent::StaticClass(), FName(TEXT("WorldISM"))));
@@ -3362,6 +3542,10 @@ void AApexScenery::FlushWorldSink()
 		if (Key.CullDistance > 0.f)
 		{
 			C->SetCullDistances(FMath::RoundToInt(Key.CullDistance * 0.9f), FMath::RoundToInt(Key.CullDistance));
+		}
+		if (Key.Mesh->GetName().StartsWith(TEXT("SM_Canyon_Decal_Verge")))
+		{
+			C->SetTranslucentSortPriority(5);   // sand lies on the painted lines and the road ribbon's own edge, not under them
 		}
 		C->SetupAttachment(Root);
 		C->RegisterComponent();
@@ -3445,51 +3629,4 @@ void AApexScenery::AddCylinder(int32 MatId, const FVector& Center, const FVector
 {
 	const bool bGlow = MatId >= IApexProceduralKit::GlowPrimary && MatId <= IApexProceduralKit::Lamp;
 	AddCylinder(KitMaterial(MatId), Center, Axis, Diameter, Length, bCollision, !bGlow);
-}
-
-void AApexScenery::AddCraneRow()
-{
-	if (Layout && QuaySpots.Num() > 0)
-	{
-		BuildCraneRow();
-	}
-}
-
-void AApexScenery::AddContainerYardsNearQuays()
-{
-	// The container-yard half of BuildHarbor's district pass, for when the city generator replaces the fill:
-	// yards on a jittered 56 m grid within 140 m of a quay, never on a road, in the water or on claimed ground.
-	using namespace ApexSceneryTuning;
-	if (!Layout || QuaySpots.Num() == 0 || ContainerMats.Num() == 0)
-	{
-		return;
-	}
-	const float Step = 5600.f;
-	int32 Placed = 0;
-	const int32 MaxYards = FMath::Max(4, FMath::RoundToInt(60.f * ApexWorldFlags::GetWorldDensity()));
-	for (float Y = (float)TerrainBounds.Min.Y + 4000.f; Y < TerrainBounds.Max.Y - 4000.f && Placed < MaxYards; Y += Step)
-	{
-		for (float X = (float)TerrainBounds.Min.X + 4000.f; X < TerrainBounds.Max.X - 4000.f && Placed < MaxYards; X += Step)
-		{
-			const FVector2D C(X + Rng.FRandRange(-1500.f, 1500.f), Y + Rng.FRandRange(-1500.f, 1500.f));
-			if (WaterEdgeDistance(C) > 14000.f || InWater(C, 2500.f) || IsOccupied(C) || Rng.FRand() > 0.7f)
-			{
-				continue;
-			}
-			int32 Nearest = INDEX_NONE;
-			const float Clear = RoadClearanceNearest(C, 12000.f, &Nearest);
-			const FVector2D Along = (Nearest != INDEX_NONE && Clear < 12000.f) ? RoadPoints[Nearest].Fwd2D : FVector2D(1.f, 0.f);
-			const int32 Rows = Rng.RandRange(2, 4);
-			const int32 Cols = Rng.RandRange(3, 5);
-			const float HX = Cols * 1350.f * 0.5f + 400.f;
-			const float HY = Rows * 290.f * 0.5f + 700.f;
-			if (!FootprintClear(C, Along, HX, HY, 1200.f) || InWater(C, FMath::Max(HX, HY)) ||
-				InFlightEnvelope(FVector(C.X, C.Y, GetGroundHeight(C)), FMath::Max(HX, HY)) || !TryOccupy(C, FMath::Sqrt(HX * HX + HY * HY)))
-			{
-				continue;
-			}
-			AddContainerYard(C, Along, Rows, Cols);
-			++Placed;
-		}
-	}
 }

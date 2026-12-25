@@ -102,21 +102,31 @@ void ApexMenu::InjectKey(const FKey& Key, bool bDown)
 static EApexMenuScreen GActiveScreen = EApexMenuScreen::Count;
 
 // A pointer left lying on the window must not take the selection from the keyboard when a screen changes under it.
-static FVector2f GPointerSeen = FVector2f(-1.f, -1.f);
+// Nor a knock against the desk: it takes the hand of somebody who means it to wake it up.
+static FVector2f GPointerSeen = FVector2f::ZeroVector;
+static bool GPointerKnown = false;     // where it lies has been noted
+static bool GPointerCounts = false;    // test scripts: the next hover is meant
+static constexpr float PointerWake = 14.f;   // desktop points
 
 void ApexMenu::PointerRests(bool bRests)
 {
-	GPointerSeen = bRests && FSlateApplication::IsInitialized() ? FVector2f(FSlateApplication::Get().GetCursorPos()) : FVector2f(-1.f, -1.f);
+	GPointerCounts = !bRests;
+	GPointerKnown = bRests && FSlateApplication::IsInitialized();
+	GPointerSeen = GPointerKnown ? FVector2f(FSlateApplication::Get().GetCursorPos()) : FVector2f::ZeroVector;
 }
 
 bool ApexMenu::PointerMoved()
 {
 	const FVector2f At(FSlateApplication::Get().GetCursorPos());
-	if (GPointerSeen.X >= 0.f && FVector2f::Distance(At, GPointerSeen) < 2.f)
+	if (!GPointerCounts && (!GPointerKnown || FVector2f::Distance(At, GPointerSeen) < PointerWake))
 	{
+		GPointerSeen = GPointerKnown ? GPointerSeen : At;
+		GPointerKnown = true;
 		return false;
 	}
 	GPointerSeen = At;
+	GPointerKnown = true;
+	GPointerCounts = false;
 	return true;
 }
 
@@ -419,6 +429,7 @@ namespace
 
 	void NoteInput(const FKey& Key)
 	{
+		ApexMenu::PointerRests();     // the keys have it: the pointer has to be moved again to take over
 		GLastInputWasPad = Key.IsGamepadKey();
 	}
 	void NoteInput(const FNavigationEvent& Event)
@@ -426,6 +437,7 @@ namespace
 		if (Event.GetNavigationGenesis() == ENavigationGenesis::Controller)
 		{
 			GLastInputWasPad = true;
+			ApexMenu::PointerRests();
 		}
 	}
 
@@ -4056,6 +4068,22 @@ void SApexResultsScreen::RefreshResultTexts()
 	NearMissText = FText::AsNumber(Result.NearMisses);
 	StuntsText = FText::AsNumber(Result.Stunts);
 	BankText = FText::Format(LOCTEXT("BankFmt", "BANK  {0}"), ApexUI::FormatCredits(TotalCredits));
+	if (GI)
+	{
+		// What all this is for: the next car, and how far off it is.
+		const FApexCarSpec* Next = nullptr;
+		const TArray<FApexCarSpec>& Cars = ApexCatalog::GetCars();
+		for (int32 i = 0; i < Cars.Num(); ++i)
+		{
+			if (!GI->IsCarOwned(i) && (!Next || Cars[i].Price < Next->Price)) { Next = &Cars[i]; }
+		}
+		if (Next)
+		{
+			BankText = TotalCredits >= Next->Price
+				? FText::Format(LOCTEXT("BankCanBuy", "{0} IS YOURS TO BUY"), Next->DisplayName)
+				: FText::Format(LOCTEXT("BankToNext", "{0} TO GO: {1}"), ApexUI::FormatCredits(Next->Price - TotalCredits), Next->DisplayName);
+		}
+	}
 	BreakdownText = FText::GetEmpty();
 	if (Rewards)
 	{

@@ -98,6 +98,11 @@ public:
 	 * uses; a later lookup loads them again). For a track change, before the map load that collects.
 	 */
 	void ReleaseLoaded();
+	/**
+	 * Starts loading what a race on this track used last time, in the background, while the menu shows the track. The list is written
+	 * after every race start (Saved/ApexPreload_<track>.txt); without one nothing happens. Asking for another track drops the first.
+	 */
+	void Preload(FName TrackId);
 	bool IsAvailable() const;                       // JSON parsed, schema >= 2
 	bool HasGroup(FName GroupSlug) const;
 	const FApexAssetEntry* Find(FName AssetName) const;
@@ -119,6 +124,10 @@ public:
 	UStaticMesh* SwapRemade(const UStaticMesh* Mesh, bool bRemade) const;
 
 private:
+	void OnMapLoaded(UWorld* World);
+	TSharedPtr<struct FStreamableHandle> PreloadHandle;
+	FName PreloadedTrack;
+
 	TMap<TWeakObjectPtr<UStaticMeshComponent>, TWeakObjectPtr<UMaterialInstanceDynamic>> CarPaint;   // the component holds the material
 
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UObject>> Loaded;

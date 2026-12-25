@@ -206,6 +206,12 @@ namespace ApexSetPiecesCanyon
 		O.bCollision = true;
 		O.bDrivable = true;
 		B.Named(FName(TEXT("SM_SP_BreakBillboard_LaunchRamp")), B.DeckOnRoad(0, DR - 1600.f, DR, KLat, 542.f), O);
+		{
+			// Its deck: welded chequer plate with painted arrows (the kit's was one stretched strip under neon tubes).
+			FApexSetPieceOpts D;
+			D.Tint = FLinearColor::Black;   // no lamp light of its own
+			B.Named(FName(TEXT("SM_City_KickDeck")), B.DeckOnRoad(0, DR - 1600.f, DR, KLat, 542.f), D);
+		}
 		// The AI (and -ApexAutoplay) lines up on the ramp: the gag is every car going through the panel.
 		B.Track->AddRampLine(DR - 1600.f, DR + 300.f, KLat);
 		// Launch governor over the lip, for its heading clamp: the ramp's outer edge is 8 cm inside the left wall, and cars
@@ -300,6 +306,27 @@ namespace ApexSetPiecesCanyon
 		O.bShadow = bShadow;
 		O.bLumen = false;
 		return B.Named(FName(Name), FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(Front), 0.f), To3(P, B.Ground(P) - Sink)), O);
+	}
+
+	/** A mooring rope: a thin tube in the wire material, which widens and fades it with distance (a 5 cm box broke into dots). */
+	void Mooring(FB& B, const FVector& From, const FVector& To)
+	{
+		UStaticMesh* Tube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+		UMaterialInterface* Mat = B.Registry ? B.Registry->GetSlotMaterial(FName(TEXT("M_Canyon_Cable")), NAME_None) : nullptr;
+		if (!Tube || !Mat || !B.Sink)
+		{
+			return;
+		}
+		FApexDrawKey K;
+		K.Mesh = Tube;
+		K.Material0 = Mat;
+		K.Layer = EApexWorldLayer::SetPiece;
+		K.bShadow = false;
+		K.bLumen = false;
+		FApexInstanceDesc I;
+		const FVector D = To - From;
+		I.Xform = FTransform(FRotationMatrix::MakeFromZ(D).ToQuat(), (From + To) * 0.5, FVector(0.031, 0.031, D.Size() / 100.0));
+		B.Sink->Add(K, I);
 	}
 
 	inline FVector2D Turned(const FVector2D& V, float Deg)
@@ -409,7 +436,7 @@ namespace ApexSetPiecesCanyon
 			O.bShadow = false;
 			if (B.Named(FName(Balloons[k]), FTransform(FRotator(1.5f * (k - 1), 47.f * k, 1.2f), To3(P, G + Moor[k].Z)), O))
 			{
-				B.Beam(SPM::Dark, To3(P + F.Fwd2D * 900.f, G), To3(P, G + Moor[k].Z + 20.f), 5.f);
+				Mooring(B, To3(P + F.Fwd2D * 900.f, G), To3(P, G + Moor[k].Z + 20.f));
 				++NumPieces;
 			}
 		}
@@ -486,9 +513,7 @@ namespace ApexSetPiecesCanyon
 		}
 		if (ApexWorldFlags::UseImportedStartGantry(B.Track))
 		{
-			FApexSetPieceOpts O;
-			O.bCollision = true;
-			B.Piece(EApexPiece::StartGantry, FTransform(FRotator(0.f, YawX(F0.Fwd2D), 0.f), F0.Loc), O);
+			B.StartGantry(FTransform(FRotator(0.f, YawX(F0.Fwd2D), 0.f), F0.Loc));
 		}
 
 		// Three grandstands on the mesa side (right, the infield), standing crowd along the fence in front.
@@ -633,8 +658,8 @@ namespace ApexSetPiecesCanyon
 		B.HoloRing(RingC, FL.Fwd2D, 1.f, 0.f, 0.f, &RingTint, SPM::GlowPrimary);
 		B.Light(RingC, RingTint, 5000.f, 4000.f);
 
-		// Crowds and fences on both ravine rims.
-		const float RimD[2] = { DLip - 1600.f, DLip + Gap + 1600.f };
+		// Crowds and fences on both ravine rims, back on the level: the ground falls away within 25 m of the edge.
+		const float RimD[2] = { DLip - 4100.f, DLip + Gap + 4100.f };
 		for (int32 e = 0; e < 2; ++e)
 		{
 			const FFrame Fr = B.MainFrame(RimD[e]);
@@ -949,7 +974,7 @@ namespace ApexSetPiecesCanyon
 		}
 
 		// Crowd on the mesa top flanking the run-up, behind fences, plus two screens facing the approach.
-		const FFrame FC = B.MainFrame(DLip - 2500.f);
+		const FFrame FC = B.MainFrame(DLip - 4300.f);
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			const FVector2D Front = FC.At2D(S * (FC.HalfWidth + B.Wall + 500.f));

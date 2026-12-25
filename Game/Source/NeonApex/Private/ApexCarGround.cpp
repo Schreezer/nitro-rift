@@ -1,6 +1,7 @@
 #include "ApexCarGround.h"
 
 #include "ApexCatalog.h"
+#include "ApexTrack.h"
 #include "ApexTrafficCar.h"
 #include "ApexTypes.h"
 #include "ApexVehicle.h"
@@ -12,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "DynamicRHI.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -27,9 +29,9 @@
 namespace
 {
 	const TCHAR* GBeamMaterial = TEXT("/Game/NeonApex/Materials/Car/M_Apex_HeadlightPool.M_Apex_HeadlightPool");
-	const TCHAR* GCarGroundMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_CarGround.M_Apex_CarGround");
+	const TCHAR* GCarGroundMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_CarContact.M_Apex_CarContact");
 
-	const FName GBoxX(TEXT("BoxX")), GBoxY(TEXT("BoxY")), GOffsetX(TEXT("OffsetX"));
+	const FName GBoxX(TEXT("BoxX")), GBoxY(TEXT("BoxY")), GBoxZ(TEXT("BoxZ")), GOffsetX(TEXT("OffsetX")), GOffsetZ(TEXT("OffsetZ"));
 	const FName GHalfL(TEXT("HalfL")), GHalfW(TEXT("HalfW"));
 	const FName GFrontX(TEXT("FrontX")), GRearX(TEXT("RearX")), GFrontY(TEXT("FrontY")), GRearY(TEXT("RearY")), GTyreHalfW(TEXT("TyreHalfW"));
 	const FName GHeight(TEXT("Height")), GContact(TEXT("TyreContact"));
@@ -40,20 +42,21 @@ namespace
 	constexpr float DecalMarginSide = 130.f;
 	constexpr float DecalMarginFront = 110.f;
 	constexpr float DecalMarginRear = 430.f;    // room for the tail-light streak
-	constexpr float DecalHalfDepth = 45.f;
+	constexpr float BoxHalfHeight = 42.f, BoxTop = 22.f;   // top above the road: every road bump, but under the doors
 	constexpr float BeamLength = 3600.f, BeamHalfWidth = 900.f, BeamHalfDepth = 130.f;   // the material fades with height inside it
 
 	TAutoConsoleVariable<float> CVarBeam(TEXT("apex.Car.HeadlightPool"), 1.f,
 		TEXT("Brightness of the player's headlight pool on the road at night (decal, no light pass). 0 = off."));
 
 	TAutoConsoleVariable<int32> CVarCarGround(TEXT("apex.Car.GroundDecal"), 1,
-		TEXT("1 = contact shadow / underglow rim / tail streak decal under every car. 0 hides them (A/B)."));
+		TEXT("1 = contact shadow, mirror image, tail streaks and underglow on the road under every car. 0 hides them (A/B)."));
 }
 
 void FApexCarGroundDecal::Create(AActor* Owner, const FApexCarFootprint& InFootprint, bool bPlayer)
 {
 	Destroy();
-	if (!Owner || !Owner->GetRootComponent() || !ApexAssets::HasAuthoredMaterial(GCarGroundMaterial))
+	UStaticMesh* Cube = ApexAssets::LoadMesh(ApexConst::CubeMesh);
+	if (!Owner || !Owner->GetRootComponent() || !Cube || !ApexAssets::HasAuthoredMaterial(GCarGroundMaterial))
 	{
 		return;
 	}
@@ -63,12 +66,6 @@ void FApexCarGroundDecal::Create(AActor* Owner, const FApexCarFootprint& InFootp
 	{
 		return;
 	}
-	const float BoxX = Footprint.HalfLength + 0.5f * (DecalMarginFront + DecalMarginRear);
-	const float BoxY = Footprint.HalfWidth + DecalMarginSide;
-	const float OffsetX = 0.5f * (DecalMarginFront - DecalMarginRear);
-	MID->SetScalarParameterValue(GBoxX, BoxX);
-	MID->SetScalarParameterValue(GBoxY, BoxY);
-	MID->SetScalarParameterValue(GOffsetX, OffsetX);
 	MID->SetScalarParameterValue(GHalfL, Footprint.HalfLength);
 	MID->SetScalarParameterValue(GHalfW, Footprint.HalfWidth);
 	MID->SetScalarParameterValue(GFrontX, Footprint.FrontAxleX - Footprint.CentreX);
@@ -76,20 +73,31 @@ void FApexCarGroundDecal::Create(AActor* Owner, const FApexCarFootprint& InFootp
 	MID->SetScalarParameterValue(GFrontY, Footprint.FrontTrackY);
 	MID->SetScalarParameterValue(GRearY, Footprint.RearTrackY);
 	MID->SetScalarParameterValue(GTyreHalfW, Footprint.TyreHalfWidth);
+	MID->SetScalarParameterValue(TEXT("BodyZ"), Footprint.BodyHeight);
+	MID->SetScalarParameterValue(TEXT("LampY"), Footprint.LampY > 0.f ? Footprint.LampY : 0.72f * Footprint.HalfWidth);
+	MID->SetScalarParameterValue(TEXT("LampHalf"), Footprint.LampHalfY);
+	MID->SetScalarParameterValue(TEXT("LampZ"), Footprint.LampZ);
+	const AApexTrack* Track = AApexTrack::Get(Owner);
+	MID->SetScalarParameterValue(TEXT("Day"), Track && !Track->GetTheme().bNight ? 1.f : 0.f);
 
-	Decal = NewObject<UDecalComponent>(Owner, MakeUniqueObjectName(Owner, UDecalComponent::StaticClass(), TEXT("FX_CarGround")));
+	Decal = NewObject<UStaticMeshComponent>(Owner, MakeUniqueObjectName(Owner, UStaticMeshComponent::StaticClass(), TEXT("FX_CarGround")));
+	Decal->SetMobility(EComponentMobility::Movable);
+	Decal->SetStaticMesh(Cube);
+	Decal->SetMaterial(0, MID);
+	Decal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Decal->SetGenerateOverlapEvents(false);
+	Decal->SetCanEverAffectNavigation(false);
+	Decal->SetCastShadow(false);
+	Decal->bReceivesDecals = false;
+	Decal->TranslucencySortPriority = bPlayer ? -40 : -50;    // under smoke, spray and glass
+	Decal->SetCullDistance(26000.f);
 	Decal->SetupAttachment(Owner->GetRootComponent());
 	Decal->SetUsingAbsoluteLocation(true);
 	Decal->SetUsingAbsoluteRotation(true);
 	Decal->SetUsingAbsoluteScale(true);
-	Decal->DecalSize = FVector(DecalHalfDepth, BoxY, BoxX);   // X = projection depth, Y = across the car, Z = along it
-	Decal->SetFadeScreenSize(0.012f);
-	Decal->SortOrder = bPlayer ? 60 : 50;                     // over the road's own decals (paint, skids, puddles)
-	Decal->SetDecalMaterial(MID);
 	Decal->RegisterComponent();
 	Owner->AddInstanceComponent(Decal);
-	LastHeight = LastGlow = LastTail = -1.f;
-	LastGrow = 0.f;
+	LastHeight = LastGlow = LastTail = LastGrow = LastRear = -1.f;
 	LastContact = FVector4f(-1.f, -1.f, -1.f, -1.f);
 	LastColor = FLinearColor(-1.f, -1.f, -1.f);
 	bShown = true;
@@ -101,6 +109,12 @@ void FApexCarGroundDecal::Destroy()
 	{
 		Decal->DestroyComponent();
 	}
+	for (const TWeakObjectPtr<UPrimitiveComponent>& C : ShadowOff)
+	{
+		if (C.IsValid()) { C->SetCastShadow(true); }
+	}
+	ShadowOff.Reset();
+	bLeftOut = false;
 	Decal = nullptr;
 	MID = nullptr;
 	if (IsValid(Beam))
@@ -169,12 +183,43 @@ void FApexCarGroundDecal::UpdateBeam(const FApexCarGroundState& S, const FVector
 	}
 }
 
+void FApexCarGroundDecal::FollowLens()
+{
+	AActor* Owner = Decal->GetOwner();
+	const APlayerController* PC = Owner && Owner->GetWorld() ? Owner->GetWorld()->GetFirstPlayerController() : nullptr;
+	const bool bOut = PC && PC->HiddenActors.Contains(Owner);
+	if (bOut == bLeftOut)
+	{
+		return;
+	}
+	bLeftOut = bOut;
+	if (bOut)
+	{
+		TInlineComponentArray<UPrimitiveComponent*> Parts(Owner);
+		for (UPrimitiveComponent* C : Parts)
+		{
+			if (C && C->CastShadow && C->IsVisible())
+			{
+				C->SetCastShadow(false);
+				ShadowOff.Add(C);
+			}
+		}
+		return;
+	}
+	for (const TWeakObjectPtr<UPrimitiveComponent>& C : ShadowOff)
+	{
+		if (C.IsValid()) { C->SetCastShadow(true); }
+	}
+	ShadowOff.Reset();
+}
+
 void FApexCarGroundDecal::Update(const FApexCarGroundState& S)
 {
 	if (!Decal || !MID)
 	{
 		return;
 	}
+	FollowLens();
 	const bool bShow = S.bVisible && S.HeightCm < 900.f && CVarCarGround.GetValueOnGameThread() != 0;
 	if (bShow != bShown)
 	{
@@ -188,22 +233,25 @@ void FApexCarGroundDecal::Update(const FApexCarGroundState& S)
 	{
 		return;
 	}
-	// In the air the shadow spreads (GROUND_HLSL "soft"): past the standard box it was cut off along a straight line on the road
-	// under every thrown car. The box grows with it, and gets deeper, because the road is no longer flat under all of it.
+	// In the air the shadow spreads, and the box grows with it. Behind the car it reaches as far as the lamps' mirror image does:
+	// seen from a camera 2 m up, a lamp a metre high shines on the road a third of the way back to the viewer.
 	const float Up = FMath::Clamp(S.HeightCm / 320.f, 0.f, 1.f);
-	const float Reach = FMath::Lerp(40.f, 190.f, Up) * FMath::Lerp(1.35f, 1.15f, Up);
-	const float Grow = FMath::RoundToFloat(FMath::Max(0.f, Reach * 1.5f - DecalMarginFront) / 10.f) * 10.f;
-	const float OffsetX = 0.5f * (DecalMarginFront - DecalMarginRear);
-	if (Grow != LastGrow)
+	const float Grow = FMath::RoundToFloat(FMath::Lerp(0.f, 260.f, Up) / 10.f) * 10.f;
+	const float Rear = FMath::RoundToFloat(FMath::Clamp(0.40f * S.ViewDistance, DecalMarginRear, 2000.f) / 40.f) * 40.f;
+	if (Grow != LastGrow || Rear != LastRear)
 	{
 		LastGrow = Grow;
-		const float BoxX = Footprint.HalfLength + 0.5f * (DecalMarginFront + DecalMarginRear) + Grow;
-		const float BoxY = Footprint.HalfWidth + DecalMarginSide + Grow;
-		MID->SetScalarParameterValue(GBoxX, BoxX);
-		MID->SetScalarParameterValue(GBoxY, BoxY);
-		Decal->DecalSize = FVector(DecalHalfDepth + 0.35f * Grow, BoxY, BoxX);
+		LastRear = Rear;
+		BoxHalf = FVector(Footprint.HalfLength + 0.5f * (DecalMarginFront + Rear) + Grow, Footprint.HalfWidth + DecalMarginSide + Grow, BoxHalfHeight + 0.35f * Grow);
+		BoxOffset = FVector(0.5f * (DecalMarginFront - Rear), 0.f, BoxTop + 0.3f * Grow - BoxHalf.Z);      // the road may curve up out of the box's plane under a flying car
+		MID->SetScalarParameterValue(GBoxX, BoxHalf.X);
+		MID->SetScalarParameterValue(GBoxY, BoxHalf.Y);
+		MID->SetScalarParameterValue(GBoxZ, BoxHalf.Z);
+		MID->SetScalarParameterValue(GOffsetX, BoxOffset.X);
+		MID->SetScalarParameterValue(GOffsetZ, BoxOffset.Z);
 	}
-	Decal->SetWorldLocationAndRotation(S.GroundPoint + Fwd * OffsetX, FRotationMatrix::MakeFromXZ(-N, Fwd).ToQuat());
+	const FQuat Rot = FRotationMatrix::MakeFromXZ(Fwd, N).ToQuat();
+	Decal->SetWorldTransform(FTransform(Rot, S.GroundPoint + Rot.RotateVector(BoxOffset), BoxHalf / 50.0));
 
 	if (FMath::Abs(S.HeightCm - LastHeight) > 0.5f)
 	{
@@ -233,6 +281,33 @@ void FApexCarGroundDecal::Update(const FApexCarGroundState& S)
 		LastTail = S.TailStrength;
 		MID->SetScalarParameterValue(GTailStrength, S.TailStrength);
 	}
+}
+
+float ApexCarStance::TyreBottom(const AActor* Car, float Fallback)
+{
+	if (!Car)
+	{
+		return Fallback;
+	}
+	const FVector Up = Car->GetActorUpVector(), Origin = Car->GetActorLocation();
+	float Low = -1.f;
+	TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
+	for (const UStaticMeshComponent* M : Meshes)
+	{
+		if (!M || !M->GetStaticMesh() || !M->IsRegistered() || !M->IsVisible() || M->IsA<UInstancedStaticMeshComponent>() || !M->GetStaticMesh()->GetName().Contains(TEXT("Wheel")))
+		{
+			continue;
+		}
+		// Wheel meshes: axle = Y, pivot at the hub, round. Their own box, which does not turn, gives the radius.
+		const FBox B = M->GetStaticMesh()->GetBoundingBox();
+		const FTransform& X = M->GetComponentTransform();
+		const FVector S = X.GetScale3D().GetAbs();
+		const float R = 0.25f * (float)((B.GetSize().X * S.X) + (B.GetSize().Z * S.Z));
+		const float AN = FMath::Abs((float)FVector::DotProduct(X.GetRotation().GetRightVector(), Up));
+		const FVector Hub = X.TransformPosition(FVector(0.0, B.GetCenter().Y, 0.0));
+		Low = FMath::Max(Low, R * FMath::Sqrt(FMath::Max(0.f, 1.f - AN * AN)) + 0.2f * (float)(B.GetSize().Y * S.Y) * AN - (float)FVector::DotProduct(Hub - Origin, Up));
+	}
+	return Low > 0.f ? Low : Fallback;
 }
 
 // =====================================================================================================

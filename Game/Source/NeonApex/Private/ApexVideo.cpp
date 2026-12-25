@@ -1,6 +1,7 @@
 #include "ApexVideo.h"
 #include "ApexTypes.h"
 #include "ApexMacWindow.h"
+#include "ApexThreads.h"
 #include "ApexUpscaler.h"
 #include "ApexEnvironment.h"
 #include "UObject/UObjectIterator.h"
@@ -394,6 +395,7 @@ void UApexVideoSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		return;
 	}
 	ApexMacWindow::InstallFullScreenGuard();
+	ApexThreads::Startup();
 	if (!HasCommandLineWindow())   // scripted runs neither leave the marker nor use it up
 	{
 		GLog->AddOutputDevice(&GMetalFailureWatch);
@@ -418,11 +420,13 @@ void UApexVideoSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	GConfig->GetInt(GSection, GFullscreenKey, Wanted, GGameUserSettingsIni);
 	bEnterFullscreen = Wanted != 0 && !GIsEditor && !HasCommandLineWindow();
 	const TCHAR* Cmd = FCommandLine::Get();
-	if ((FParse::Param(Cmd, TEXT("ApexPerfLog")) || FCString::Stristr(Cmd, TEXT("ApexPerfAB="))) && !FParse::Param(Cmd, TEXT("ApexPerfCapped")))
+	const bool bCapped = FParse::Param(Cmd, TEXT("ApexPerfCapped"));
+	if (bCapped || FParse::Param(Cmd, TEXT("ApexPerfLog")) || FCString::Stristr(Cmd, TEXT("ApexPerfAB=")))
 	{
-		// Measuring runs go as fast as they can, whatever the player chose. Console priority, so nothing is saved.
-		IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"))->Set(0, ECVF_SetByConsole);
-		IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->Set(0, ECVF_SetByConsole);
+		// Measuring runs go as fast as they can, or with -ApexPerfCapped the way the game ships (vsync, 60), whatever the settings
+		// file says. Console priority, so nothing is saved.
+		IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"))->Set(bCapped ? 1 : 0, ECVF_SetByConsole);
+		IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->Set(bCapped ? 60 : 0, ECVF_SetByConsole);
 	}
 	FParse::Value(Cmd, TEXT("ApexVideoCsv="), CsvPath);
 	FString CycleFile;
@@ -430,6 +434,7 @@ void UApexVideoSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		UE_LOG(LogApex, Warning, TEXT("ApexVideoCycle: nothing in %s"), *CycleFile);
 	}
+	FParse::Value(Cmd, TEXT("ApexVideoToggle="), ToggleName);
 	bPresentAB = FParse::Param(Cmd, TEXT("ApexPresentAB"));
 	bPresentLog = bPresentAB || FParse::Param(Cmd, TEXT("ApexPresentLog"));
 	if (bPresentLog)
@@ -500,21 +505,33 @@ void UApexVideoSubsystem::Deinitialize()
 
 void UApexVideoSubsystem::Migrate()
 {
+	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (!Settings || GIsEditor || HasCommandLineWindow())
+	{
+		return;   // a test run with its own window must not use up the player's one-time migration
+	}
 	int32 Version = 0;
 	GConfig->GetInt(GSection, TEXT("Version"), Version, GGameUserSettingsIni);
-	if (Version >= GVideoVersion || GIsEditor)
+	if (!Settings->IsVSyncEnabled())
+	{
+		// The menu has no switch for it, and FRAME RATE turns it on either way: a file without vsync was left by something else
+		// (a measuring run, an old build). Whatever frame rate it holds is not a choice either.
+		UE_LOG(LogApex, Display, TEXT("ApexVideo: the settings file (version %d) had vsync off and a %.0f fps limit: back to vsync and 60"), Version, Settings->GetFrameRateLimit());
+		Settings->SetVSyncEnabled(true);
+		Settings->SetFrameRateLimit(60.f);
+		Settings->ApplyNonResolutionSettings();
+		SaveForWindowedStart(Settings);
+	}
+	if (Version >= GVideoVersion)
 	{
 		return;
 	}
 	// Before version 1 the window was sized in desktop points and the 3D view was 67% of that: soft on any Retina
 	// display. Give those files the new picture once. The window mode and the quality preset stay the player's.
-	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
-	if (!Settings || HasCommandLineWindow())
-	{
-		return;   // a test run with its own window must not use up the player's one-time migration
-	}
-	// What was last on screen: the saved mode is always "window" from version 3 on (see SaveForWindowedStart).
-	const bool bWindowed = Settings->GetLastConfirmedFullscreenMode() == EWindowMode::Windowed;
+	// What was last on screen: the saved mode is always "window" from version 3 on (see SaveForWindowedStart). A file without our
+	// section was never written by the settings menu: the only thing that leaves "window" in it is a scripted run or the
+	// editor, so it is not the player's wish.
+	const bool bWindowed = Version > 0 && Settings->GetLastConfirmedFullscreenMode() == EWindowMode::Windowed;
 	UE_LOG(LogApex, Display, TEXT("ApexVideo: migrating video settings %d -> %d (was %dx%d, 3D scale %.0f%%, textures %d/%d, %s)"), Version, GVideoVersion,
 		Settings->GetScreenResolution().X, Settings->GetScreenResolution().Y, Settings->GetResolutionScaleNormalized() * 100.f, Settings->GetTextureQuality(), Scalability::GetQualityLevels().TextureQuality, bWindowed ? TEXT("windowed") : TEXT("full screen"));
 	if (Version < 1)
@@ -532,10 +549,6 @@ void UApexVideoSubsystem::Migrate()
 			// As SetQuality does: the old High preset meant 4x anisotropy and an 800 MB pool. (Looked at on its own: a file
 			// with any one group different has no overall level.)
 			Settings->SetTextureQuality(3);
-		}
-		if (bWindowed)
-		{
-			ApexVideo::SetFullscreen(false);   // the old window size was in points
 		}
 		SaveInt(TEXT("Mode"), int32(EApexVideoMode::Sharp));
 	}
@@ -580,6 +593,21 @@ float UApexVideoSubsystem::MostRenderLines(const FIntPoint& Size) const
 	}
 	const ApexVideo::FModeSpec& M = ApexVideo::Spec(GMode);
 	return FMath::Max(Full, FMath::Min(float(M.MostLines), OutputLinesFor(M, Size) * 0.8f));
+}
+
+void UApexVideoSubsystem::Levels(const FIntPoint& Size, TArray<float, TInlineAllocator<8>>& Out) const
+{
+	float Floor = 0.f;
+	const float Full = FullRenderLines(Size, Floor);
+	const float Most = MostRenderLines(Size);
+	Out.Reset();
+	for (const float L : { Floor, 0.5f * (Floor + Full), Full, 0.5f * (Full + Most), Most })
+	{
+		if (Out.Num() == 0 || L > Out.Last() + 8.f)
+		{
+			Out.Add(L);
+		}
+	}
 }
 
 void UApexVideoSubsystem::SetPercentages(const FIntPoint& Size)
@@ -637,10 +665,36 @@ void UApexVideoSubsystem::Tick(float DeltaTime)
 		MinimumPictureTime = Minimum;
 		ApexMacWindow::SetMinimumPictureTime(Minimum);
 	}
+	ApexThreads::Tick();
+	TickToggle();
 	TickDynamicResolution(FApp::GetDeltaTime());
 	if (GCycle.Variants.Num() > 0)
 	{
 		GCycle.Tick(GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr);
+	}
+}
+
+void UApexVideoSubsystem::TickToggle()
+{
+	if (ToggleName.IsEmpty())
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	if (Now < ToggleNext)
+	{
+		return;
+	}
+	ToggleNext = Now + 6.0;
+	FString Name = ToggleName, On = TEXT("1"), Off = TEXT("0"), Values;
+	if (ToggleName.Split(TEXT(":"), &Name, &Values))
+	{
+		Values.Split(TEXT("/"), &Off, &On);
+	}
+	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
+	{
+		ToggleValue = ToggleValue == 1 ? 0 : 1;
+		Var->Set(ToggleValue == 1 ? *On : *Off, ECVF_SetByConsole);
 	}
 }
 
@@ -652,9 +706,9 @@ void UApexVideoSubsystem::TickLog(float RealDt, float RawGpuMs)
 		ApexVideo::CurrentSizes(R, O);
 		if (CsvRows.Num() == 0)
 		{
-			CsvRows.Add(TEXT("time,frame_ms,gpu_ms,lines,fast,slow,metalfx_ms"));
+			CsvRows.Add(TEXT("time,frame_ms,gpu_ms,lines,fast,slow,metalfx_ms,mach_s,toggle"));
 		}
-		CsvRows.Add(FString::Printf(TEXT("%.4f,%.3f,%.3f,%d,%.2f,%.2f,%.3f"), FPlatformTime::Seconds() - GStartTime, RealDt * 1000.f, RawGpuMs, R.Y, FastMs, SlowMs, ApexUpscaler::LastGpuMs()));
+		CsvRows.Add(FString::Printf(TEXT("%.4f,%.3f,%.3f,%d,%.2f,%.2f,%.3f,%.4f,%d"), FPlatformTime::Seconds() - GStartTime, RealDt * 1000.f, RawGpuMs, R.Y, FastMs, SlowMs, ApexUpscaler::LastGpuMs(), FPlatformTime::Seconds(), ToggleValue));
 	}
 	if (bPresentLog)
 	{
@@ -719,13 +773,14 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 		}
 		return;
 	}
-	// Scene targets never shrink, and growing them (and MetalFX with them) costs a hitch: take the largest size once, in the
-	// first frames of a race, while the screen is still being set up.
+	// Scene targets never shrink, and growing them (and MetalFX with them) costs a hitch. The post-process chain makes some 50
+	// textures for every other size as well. So the picture only ever has one of five sizes, each is drawn once in the first frames
+	// of a race, under the loading cover, and the pool keeps their textures (r.RenderTargetPoolMin, DefaultEngine.ini).
 	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	if (World && World != PrimedWorld.Get())
 	{
 		PrimedWorld = World;
-		PrimeFrames = World->GetMapName().Contains(TEXT("Race")) ? 4 : 0;
+		PrimeFrames = World->GetMapName().Contains(TEXT("Race")) ? 14 : 0;
 	}
 	if (PrimeFrames > 0)
 	{
@@ -733,7 +788,11 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 		float Low = 0.f;
 		if (Now.Y >= 16)
 		{
-			LinesScale = --PrimeFrames > 0 ? MostRenderLines(Now) / FullRenderLines(Now, Low) : 1.f;
+			TArray<float, TInlineAllocator<8>> L;
+			Levels(Now, L);
+			// The largest first (4 frames), then two frames each on the way down.
+			const int32 Level = L.Num() - 1 - FMath::Max(0, (13 - --PrimeFrames) / 2 - 1);
+			LinesScale = PrimeFrames > 0 && L.IsValidIndex(Level) ? L[Level] / FullRenderLines(Now, Low) : 1.f;
 			SinceStep = 0.f;
 			Apply();
 		}
@@ -754,7 +813,8 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	SlowMs = SlowMs <= 0.f ? Ms : FMath::Lerp(SlowMs, Ms, 0.05f);
 	// How fast the GPU is clocked now. MetalFX does the same work every frame, so its time against its own best tells: at a
 	// capped 60 a light scene reads 14 ms on a GPU that has slowed down, and only this shows that it would take 10.
-	const float UpMs = ApexUpscaler::LastGpuMs();
+	// (Two thirds of its time go with the picture it makes, the rest with the picture it gets: 2.9 ms from 1040 lines, 3.45 from 1300.)
+	const float UpMs = ApexUpscaler::LastGpuMs() / (0.65f + 0.35f * LinesScale * LinesScale);
 	if (UpMs > 0.3f && UpMs < 12.f)
 	{
 		UpscaleMs = UpscaleMs <= 0.f ? UpMs : FMath::Lerp(UpscaleMs, UpMs, 0.05f);
@@ -797,8 +857,24 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	const float Lines = FMath::Max(Full * LinesScale, Floor);
 	const float Megapixels = Lines * Lines * Aspect * 1e-6f;
 	const float MinStep = Full * 0.04f;
-	auto Step = [&](float NewLines, const TCHAR* Why)
+	TArray<float, TInlineAllocator<8>> Sizes;
+	Levels(Size, Sizes);
+	// The largest of the five sizes that is not over what was asked for, and at least one away from the present one.
+	auto Snap = [&](float Wanted, bool bUp)
 	{
+		float Best = bUp ? Lines : Sizes[0];
+		for (const float L : Sizes)
+		{
+			if (L <= Wanted + 1.f && (bUp ? L > Lines + 1.f : L < Lines - 1.f))
+			{
+				Best = L;
+			}
+		}
+		return Best;
+	};
+	auto Step = [&](float Asked, const TCHAR* Why)
+	{
+		const float NewLines = Snap(Asked, Asked > Lines);
 		if (CVarDynamicResLog.GetValueOnGameThread() != 0)
 		{
 			UE_LOG(LogApex, Display, TEXT("ApexVideo: 3D %.0f -> %.0f lines (%s, gpu %.1f / %.1f ms at %.0f%% speed (MetalFX %.2f, best %.2f), %d late, frame %.1f ms)"), Lines, NewLines, Why, FastMs, SlowMs, 100.f / Slowed, UpscaleMs, BestUpscaleMs, NumLate, FrameMs);
@@ -836,8 +912,12 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 		return;
 	}
 
-	const bool bMissing = NumLate >= 5 ? FastMs > 14.f : NumLate >= 2 && FastMs > 15.f && Steady > HeavyMs;
-	if (((OverFrames >= 20 && Steady > HeavyMs) || bMissing) && Lines > Floor + 1.f)
+	// Fewer pixels only help when the pixels are what takes the time: frames missed with a light scene on a slowed-down GPU are a
+	// busy processor or another program.
+	const bool bMissing = Steady > HeavyMs && (NumLate >= 5 ? FastMs > 14.f : NumLate >= 2 && FastMs > 15.f);
+	// Full to the brim but on time is not a reason either: the picture used to sit at 880 lines for minutes, with nothing gained.
+	const bool bFull = OverFrames >= 20 && Steady > (NumLate > 0 ? HeavyMs : 14.8f);
+	if ((bFull || bMissing) && Lines > Floor + 1.f)
 	{
 		const float Want = Megapixels - FMath::Max(FastMs - AimMs, 0.f) / MsPerMegapixel;
 		// Half way down first, unless frames are being lost in a row: the reading above is mostly the clock.
@@ -853,7 +933,7 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	{
 		const float Most = MostRenderLines(Size);
 		const float Fits = FMath::Min(Most, LinesAt(Cost, 12.2f));
-		RichTime = LateBits == 0 && Fits > Full + MinStep * 1.5f ? RichTime + RealDt : 0.f;
+		RichTime = LateBits == 0 && Snap(Fits, true) > Lines + 1.f ? RichTime + RealDt : 0.f;
 		if (RichTime > RichDelay)
 		{
 			SinceUp = 0.f;
@@ -867,7 +947,7 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 		// Up only as far as the predicted cost allows, and never for less than a visible step.
 		const float Room = Megapixels + FMath::Max(RoomMs - FMath::Max(SlowMs, FastMs), 12.2f - Cost) / MsPerMegapixel;
 		const float Fits = FMath::Min(Full, FMath::Sqrt(FMath::Max(Room, 0.1f) * 1e6f / Aspect));
-		const bool bRoom = Fits >= FMath::Min(Lines + MinStep, Full) && LateBits == 0;
+		const bool bRoom = Snap(Fits, true) > Lines + 1.f && LateBits == 0;
 		RoomTime = bRoom ? RoomTime + RealDt : 0.f;
 		if (RoomTime > FMath::Max(1.5f, SinceUp < 60.f ? RetryDelay * 0.5f : 1.5f))
 		{

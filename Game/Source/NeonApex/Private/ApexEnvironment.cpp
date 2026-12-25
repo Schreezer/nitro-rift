@@ -81,7 +81,7 @@ namespace ApexEnvLocal
 	} GLightingHooks;
 
 	constexpr float CubemapSkyLightIntensity = 3.5f;
-	constexpr int32 NumWarmSkyCaptures = 3;           // day dome: captures during the pre-race shot, while the sky streams in
+	constexpr int32 NumWarmSkyCaptures = 1;           // day dome: one more capture under the loading cover, once the sky has streamed in (each is a 90 ms frame)
 
 	TAutoConsoleVariable<int32> CVarMoonShadows(
 		TEXT("apex.World.MoonShadows"), 0,
@@ -364,7 +364,9 @@ void AApexEnvironment::ApplyLightingPath()
 		S.bOverride_DynamicGlobalIlluminationMethod = true;
 		S.DynamicGlobalIlluminationMethod = bLumen ? EDynamicGlobalIlluminationMethod::Lumen : EDynamicGlobalIlluminationMethod::None;
 		S.bOverride_ReflectionMethod = true;
-		S.ReflectionMethod = bLumen ? EReflectionMethod::Lumen : EReflectionMethod::ScreenSpace;
+		// By day nothing stands in water and the paint reads the sky from the captured dome: side by side the ray march changed no pixel
+		// worth its 0.3 ms. The low sun on the asphalt is the sun's own highlight and stays.
+		S.ReflectionMethod = bLumen ? EReflectionMethod::Lumen : (Applied.bNight ? EReflectionMethod::ScreenSpace : EReflectionMethod::None);
 		S.bOverride_ScreenSpaceReflectionIntensity = true;
 		S.ScreenSpaceReflectionIntensity = 100.f;
 		S.bOverride_ScreenSpaceReflectionQuality = true;
@@ -431,7 +433,7 @@ void AApexEnvironment::FreezeSkyIn(float Seconds)
 				if (bDayDome && SkyCaptureTries < NumWarmSkyCaptures)
 				{
 					++SkyCaptureTries;
-					FreezeSkyIn(0.4f * (float)SkyCaptureTries);
+					FreezeSkyIn(0.15f * (float)SkyCaptureTries);
 				}
 				else
 				{
@@ -545,7 +547,7 @@ void AApexEnvironment::ApplyFog(const FApexTrackTheme& T)
 	// A theme with extinction 0 has no froxel fog at all (Solar Canyon: clear golden-hour air, and its GPU pass is saved).
 	HeightFog->SetVolumetricFog(T.VolumetricFogExtinction > 0.f && (!T.bNight || CVarNightVolumetricFog.GetValueOnGameThread() != 0));
 	HeightFog->SetVolumetricFogScatteringDistribution(T.bNight ? 0.4f : 0.7f);
-	HeightFog->SetVolumetricFogAlbedo(T.bNight ? FColor(200, 205, 255) : FColor(255, 225, 200));
+	HeightFog->SetVolumetricFogAlbedo(T.VolumetricFogAlbedo);
 	HeightFog->SetVolumetricFogExtinctionScale(T.VolumetricFogExtinction);
 	HeightFog->SetVolumetricFogDistance(T.bNight ? NightVolumetricFogDistance : 14000.f);
 	HeightFog->SetVolumetricFogStartDistance(0.f);    // UE-API-CHECK: setter added in 5.x

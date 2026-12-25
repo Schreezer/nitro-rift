@@ -176,6 +176,8 @@ void AApexTrafficCar::Configure(EApexTrafficVariant InVariant, const FLinearColo
 		CargoMID->SetVectorParameterValue(ApexConst::ParamColor, Pale);
 	}
 	ApplyLayout();
+	static int32 NextPlate = 0;
+	PlateCell = NextPlate++ % 32;
 	ApplyImportedLook(Paint);
 
 	FApexCarFootprint Foot;
@@ -188,6 +190,11 @@ void AApexTrafficCar::Configure(EApexTrafficVariant InVariant, const FLinearColo
 		Foot.FrontTrackY = FMath::Abs(ImportHubs[0].Y);
 		Foot.RearTrackY = FMath::Abs(ImportHubs[2].Y);
 		Foot.TyreHalfWidth = Variant == EApexTrafficVariant::Truck ? 15.f : 11.f;
+		// Where the sheets of SourceArt/TrafficCars have the tail lamps.
+		Foot.BodyHeight = ImportMesh->GetBoundingBox().Max.Z;
+		Foot.LampZ = Variant == EApexTrafficVariant::Truck ? 62.f : Variant == EApexTrafficVariant::Van ? 105.f : 82.f;
+		Foot.LampY = 0.84f * Foot.HalfWidth;
+		Foot.LampHalfY = 6.f;
 	}
 	else if (Wheels.Num() == 4 && Wheels[0] && Wheels[2])
 	{
@@ -338,6 +345,7 @@ void AApexTrafficCar::SetImportedWrecked(bool bWrecked)
 	}
 	if (UMaterialInstanceDynamic* Sheet = Cast<UMaterialInstanceDynamic>(ImportBody->GetMaterial(0)))
 	{
+		Sheet->SetScalarParameterValue(FName(TEXT("PlateCell")), (float)PlateCell);
 		Sheet->SetScalarParameterValue(FName(TEXT("LampGain")), bWrecked ? 0.f : (bNight ? 14.f : 3.f));   // lamps out in a wreck
 	}
 	ImportBody->SetRelativeLocation(FVector(0.f, 0.f, -HalfExtent.Z));   // mesh pivot is on the ground
@@ -414,6 +422,8 @@ void AApexTrafficCar::UpdateGround()
 			S.bVisible = false;
 		}
 	}
+	const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	S.ViewDistance = PCM ? (float)FVector::Dist(PCM->GetCameraLocation(), T.GetLocation()) : 800.f;
 	GroundDecal.Update(S);
 
 	if (ApexGroundLog::IsOn() && bActive && !bSmashed)
@@ -421,7 +431,6 @@ void AApexTrafficCar::UpdateGround()
 		ApexGroundLog::FCarSample C;
 		C.Car = this;
 		// Within 160 m of the camera the wheels are traced on to the real surface; beyond it the car follows the road line.
-		const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
 		C.Kind = PCM && FVector::DistSquared(PCM->GetCameraLocation(), T.GetLocation()) < FMath::Square(15500.f) ? TEXT("traffic") : TEXT("traffic>160m");
 		C.SpeedKmh = CurrentSpeed * ApexConst::CmsToKmh;
 		C.bGrounded = true;
@@ -600,6 +609,7 @@ void AApexTrafficCar::PlaceOnTrack(float InDistance, float LaneOffset, float Cru
 	Lateral = TargetLane = LaneOffset;
 	CruiseSpeed = CurrentSpeed = FMath::Max(CruiseKmh, 20.f) * ApexConst::KmhToCms;
 	SpeedLimit = 1.e6f;
+	Pressed = 0.f;
 	ShoveTimer = ShoveLateral = 0.f;
 	bSmashed = false;
 	SetImportedWrecked(false);
@@ -719,7 +729,7 @@ void AApexTrafficCar::Tick(float DeltaSeconds)
 	{
 		// Ramps are for racers: civilians pull over to the edge lane and stop short of the run-up.
 		const float Stop = FMath::Sqrt(2.f * 320.f * FMath::Max(ToRamp - 400.f, 0.f));
-		CurrentSpeed = FMath::Min(FMath::FInterpTo(CurrentSpeed, FMath::Min(CruiseSpeed, SpeedLimit), Dt, 1.2f), Stop);
+		CurrentSpeed = FMath::Min(FMath::FInterpTo(CurrentSpeed, FMath::Min(CruiseSpeed * (IsHurrying() ? 1.8f : 1.f), SpeedLimit), Dt, 1.2f), Stop);
 	}
 	Distance = FMath::Fmod(Distance + CurrentSpeed * Dt, L);
 	if (Distance < 0.f)

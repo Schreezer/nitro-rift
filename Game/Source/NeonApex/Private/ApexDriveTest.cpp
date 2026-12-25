@@ -61,6 +61,7 @@ namespace ApexDriveTest
 		FString SeqName;
 		int32 SeqLeft = 0, SeqIndex = 0;
 		uint32 Frame = 0;
+		uint64 ShotFrame = 0;     // one screenshot request a frame: a second one would replace the first
 
 		void Load()
 		{
@@ -129,7 +130,7 @@ namespace ApexDriveTest
 			float Delay[64] = {};            // demanded steer, one per tick, read back Reaction seconds late
 			float PlanDelay[64] = {};
 			int32 Head = 0;
-			float Acc = 0.f, KeyAge = 1.f, Decide = 0.f, Dodge = 0.f, DodgeWant = 0.f, HandTimer = 0.f, DriftRest = 0.f, NitroOff = 0.f;
+			float Acc = 0.f, KeyAge = 1.f, Decide = 0.f, DodgeWant = 1.e6f, HandTimer = 0.f, DriftRest = 0.f, NitroOff = 0.f;
 			int32 Key = 0;
 			bool bBrake = false, bBoost = false;
 			float T = 0.f, Slow = 0.f, Air = 0.f, Metres = 0.f, FinishedFor = 0.f, WorstLat = 0.f;
@@ -154,7 +155,7 @@ namespace ApexDriveTest
 			if (H.Decide <= 0.f)
 			{
 				H.Decide = 0.25f + 0.2f * Miss;
-				H.DodgeWant = 0.f;
+				H.DodgeWant = 1.e6f;
 				float Nearest = V * (1.1f + 0.6f * H.Skill) + 800.f;
 				auto Look = [&](const AActor* A)
 				{
@@ -167,22 +168,26 @@ namespace ApexDriveTest
 						const float Room = Track.GetWidthAtDistance(D) * 0.5f - 250.f;
 						float Side = L.Y >= 0.0 ? -1.f : 1.f;
 						if (FMath::Abs(Theirs + Side * 330.f) > Room) { Side = -Side; }
-						H.DodgeWant = Theirs + Side * 330.f - Lat;
+						H.DodgeWant = Theirs + Side * 330.f;
 					}
 				};
 				for (TActorIterator<AApexVehicle> It(Car.GetWorld()); It; ++It) { if (*It != &Car && !It->IsWrecked()) { Look(*It); } }
 				for (TActorIterator<AApexTrafficCar> It(Car.GetWorld()); It; ++It) { if (It->IsActiveTraffic() && !It->IsSmashed()) { Look(*It); } }
 			}
-			H.Dodge = FMath::FInterpTo(H.Dodge, H.DodgeWant, Dt, 5.f);
 
-			const float Ahead = FMath::Clamp(900.f + V * 0.5f, 1100.f, 5200.f);
-			const float Half = Track.GetWidthAtDistance(Wrap(D + Ahead)) * 0.5f;
-			float Line = Track.GetRacingLineOffset(Wrap(D + Ahead)) * (0.35f + 0.5f * H.Skill) + Noise(0.55f, 1.f) * (120.f + 190.f * Miss);
-			if (FMath::Abs(H.Dodge) > 30.f) { Line = Lat + H.Dodge; }
-			Line = FMath::Clamp(Line, -(Half - 220.f), Half - 220.f);
-			const FVector Local = X.InverseTransformPositionNoScale(Track.GetTransformAtDistance(Wrap(D + Ahead), Line).GetLocation());
-			const float Alpha = FMath::Atan2((float)Local.Y, (float)Local.X);
-			const float Rate = V * 2.f * FMath::Sin(Alpha) / FMath::Max((float)Local.Size2D(), 400.f);
+			// Steers by where the car is going and where it is on the road, and leads the bend a little; the wander is a person's.
+			const float Lead = Wrap(D + V * 0.3f);
+			const float Half = Track.GetWidthAtDistance(Lead) * 0.5f;
+			float Line = Track.GetRacingLineOffset(Wrap(D + V * 0.7f)) * (0.35f + 0.5f * H.Skill) + Noise(0.55f, 1.f) * (120.f + 190.f * Miss);
+			const bool bDodge = FMath::Abs(H.DodgeWant) < 1.e5f;
+			if (bDodge) { Line = H.DodgeWant; }
+			Line = FMath::Clamp(Line, -(Half - 250.f), Half - 250.f);
+			const FVector RoadRight = Track.GetTransformAtDistance(D).GetRotation().GetRightVector().GetSafeNormal2D();
+			const float Across = (float)FVector::DotProduct(Car.GetVelocity(), RoadRight);
+			const FApexTrackRoad& Road = Track.GetRoad(0);
+			const float Bend = Road.Samples[FMath::FloorToInt(Lead / Road.Spacing) % Road.Samples.Num()].Curvature;
+			const float Quick = bDodge ? 2.1f : 1.5f;      // 1/s, how fast it goes for the line
+			const float Rate = V * Bend + ((Line - Lat) * Quick * Quick - Across * 1.9f * Quick) / V;
 			float Want = FMath::Clamp(Rate / FMath::Max(Car.GetMaxYawRateRad(), 0.05f) * (1.f + 0.2f * Noise(0.9f, 4.f) * Miss), -1.f, 1.f);
 
 			// The speed that still makes the corners ahead, as judged by eye.
@@ -200,10 +205,12 @@ namespace ApexDriveTest
 				const float Along = Fork->GetDistanceAlongSplineAtSplineInputKey(Key);
 				if (Along > 100.f && Along < Fork->GetSplineLength() - 300.f && FVector::Dist2D(Fork->GetLocationAtSplineInputKey(Key, ESplineCoordinateSpace::World), X.GetLocation()) < 1500.f)
 				{
+					const float Ahead = FMath::Clamp(900.f + V * 0.5f, 1100.f, 5200.f);
 					const FVector L = X.InverseTransformPositionNoScale(Fork->GetLocationAtDistanceAlongSpline(Along + Ahead, ESplineCoordinateSpace::World));
 					Want = FMath::Clamp(V * 2.f * FMath::Sin(FMath::Atan2((float)L.Y, (float)L.X)) / FMath::Max((float)L.Size2D(), 400.f) / FMath::Max(Car.GetMaxYawRateRad(), 0.05f), -1.f, 1.f);
 				}
 			}
+			if (Car.IsAirborne() && H.Skill > 0.45f) { Want = 0.f; }     // (a beginner keeps steering in the air)
 			H.Head = (H.Head + 1) % 64;
 			H.Delay[H.Head] = Want;
 			H.PlanDelay[H.Head] = Plan;
@@ -222,7 +229,7 @@ namespace ApexDriveTest
 			H.bBrake = V > Plan + (H.bBrake ? -60.f : 420.f);
 			H.DriftRest -= Dt;
 			H.HandTimer -= Dt;
-			if (H.DriftRest <= 0.f && !Car.IsDrifting() && FMath::Abs(Want) > 0.65f && V > 3200.f && V > Plan * 0.93f)
+			if (H.DriftRest <= 0.f && !Car.IsDrifting() && FMath::Abs(Want) > 0.65f && Want * Bend > 0.f && FMath::Abs(Bend) * V > 0.45f * Car.GetMaxYawRateRad() && V > 3200.f && V > Plan * 0.93f)
 			{
 				H.DriftRest = 3.f;
 				if (H.Rand.FRand() < 0.6f) { H.HandTimer = 0.28f; }
@@ -253,9 +260,9 @@ namespace ApexDriveTest
 		{
 			const FApexDriveStats& S = Car.Stats;
 			const FHuman& H = Human;
-			UE_LOG(LogApex, Display, TEXT("ApexHuman: %s skill %.2f: %.1f s, %.0f m, mean %.0f km/h | wrecks %d resets %d flips %d | wall hits %d (hard %d), below 60 km/h %.1f s, off road %.1f s | drifts %d for %.1f s, near misses %d, takedowns %d, tow %.1f s, air %.1f s, walls cost %.0f km/h, steps round %d | nitro burnt %.1f s, bar gained %.2f"),
+			UE_LOG(LogApex, Display, TEXT("ApexHuman: %s skill %.2f: %.1f s, %.0f m, mean %.0f km/h | wrecks %d resets %d flips %d | wall hits %d (hard %d), below 60 km/h %.1f s, off road %.1f s | drifts %d for %.1f s, near misses %d, takedowns %d, smashes %d, bumps %d, tow %.1f s, air %.1f s, walls cost %.0f km/h, steps round %d | nitro burnt %.1f s, bar gained %.2f"),
 				What, H.Skill, H.T, H.Metres, H.Metres / FMath::Max(H.T, 0.1f) * 3.6f, S.Wrecks, S.Resets, S.Rightings, S.WallHits, S.HardWallHits, H.Slow, S.OffTime,
-				S.Drifts, S.DriftTime, S.NearMisses, S.Takedowns, S.DraftTime, H.Air, S.WallSpeedLost * ApexConst::CmsToKmh, S.Snags, S.NitroTime, S.NitroGained);
+				S.Drifts, S.DriftTime, S.NearMisses, S.Takedowns, S.Smashes, S.Bumps, S.DraftTime, H.Air, S.WallSpeedLost * ApexConst::CmsToKmh, S.Snags, S.NitroTime, S.NitroGained);
 		}
 
 		// ------------------------------------------------------------------------------------------- torture
@@ -438,6 +445,7 @@ namespace ApexDriveTest
 			}
 			else if (Cmd == TEXT("shot"))
 			{
+				ShotFrame = GFrameCounter;
 				FScreenshotRequest::RequestScreenshot(Prefix + TEXT("_") + (W.IsValidIndex(1) ? W[1] : TEXT("shot")), true, false);
 			}
 			else if (Cmd == TEXT("seq"))
@@ -604,7 +612,7 @@ namespace ApexDriveTest
 				Car.GetBody()->SetPhysicsLinearVelocity(FVector(N.X, N.Y, V.Z));
 			}
 		}
-		if (SeqLeft > 0)
+		if (SeqLeft > 0 && ShotFrame != GFrameCounter)
 		{
 			--SeqLeft;
 			FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("%s_%s_%03d"), *Prefix, *SeqName, SeqIndex++), true, false);

@@ -113,6 +113,7 @@ public:
 
 	/** Lens position and up axis for Camera-aligned particles; set it before Tick. */
 	void SetView(const FVector& Eye, const FVector& Up) { ViewEye = Eye; ViewUp = Up; }
+	void SetNearFade(float Cm) { NearFadeCm = Cm; }
 
 	/** Streaks and flashes: how fast the lens itself moves, and how many picture lines 1 cm covers at 1 cm distance. */
 	void SetLens(const FVector& EyeVelocity, float LinesPerRadian) { ViewVel = EyeVelocity; ViewLines = LinesPerRadian; }
@@ -154,6 +155,7 @@ private:
 	bool bOpacityFromCustomData = false;
 	int32 CustomFloats = 4;
 	FVector ViewEye = FVector::ZeroVector;
+	float NearFadeCm = 0.f;                    // > 0: nothing is drawn nearer to the lens than a quarter of this, all of it beyond (SetNearFade)
 	FVector ViewUp = FVector::UpVector;
 	FVector ViewVel = FVector::ZeroVector;
 	float ViewLines = 800.f;

@@ -80,8 +80,11 @@ private:
 	void SetPercentages(const FIntPoint& Size);
 	void TickDynamicResolution(float RealDt);
 	void TickLog(float RealDt, float RawGpuMs);
+	void TickToggle();
 	float FullRenderLines(const FIntPoint& Size, float& OutFloor) const;
 	float MostRenderLines(const FIntPoint& Size) const;
+	/** The sizes dynamic resolution may use, smallest first. */
+	void Levels(const FIntPoint& Size, TArray<float, TInlineAllocator<8>>& Out) const;
 
 	bool bReady = false;
 	bool bEnterFullscreen = false; // the player plays full screen; asked for once the game is drawing
@@ -108,6 +111,11 @@ private:
 	float RichDelay = 3.f;
 	TWeakObjectPtr<const UWorld> PrimedWorld;
 	int32 PrimeFrames = 0;
+
+	// -ApexVideoToggle=<cvar>[:<a>/<b>]: a and b (0 and 1) in turn, 6 s each, marked in the CSV (for hitches, which -ApexPerfAB does not see)
+	FString ToggleName;
+	double ToggleNext = 0.0;
+	int32 ToggleValue = -1;
 
 	// -ApexVideoCsv=<file>, -ApexPresentLog
 	TArray<FString> CsvRows;

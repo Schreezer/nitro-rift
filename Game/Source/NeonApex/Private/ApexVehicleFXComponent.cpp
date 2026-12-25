@@ -7,6 +7,8 @@
 #include "ApexVideo.h"
 #include "ApexWheelMotion.h"
 #include "ApexTrack.h"
+#include "ApexTrafficCar.h"
+#include "ApexWorldLife.h"
 #include "EngineUtils.h"
 #include "UObject/UObjectIterator.h"
 #include "Camera/CameraComponent.h"
@@ -67,6 +69,10 @@ namespace
 	const FName GParamLen(TEXT("Len"));
 	const FName GParamWide(TEXT("Wide"));
 	const FName GParamPipe(TEXT("Pipe"));
+	const FName GParamBow(TEXT("Bow"));
+	const FName GParamDusty(TEXT("Dusty"));
+	const FName GParamLampPos(TEXT("LampPos"));
+	const FName GParamLampColor(TEXT("LampColor"));
 	const FName GParamAmount(TEXT("Amount"));
 	const FName GParamCarPos(TEXT("CarPos"));
 	const FName GParamCarFwd(TEXT("CarFwd"));
@@ -100,6 +106,7 @@ namespace
 	const FName GParamTint(TEXT("Tint"));
 	const FName GParamRampRow(TEXT("RampRow"));
 	const FLinearColor GTrailColor(1.0f, 0.04f, 0.03f);
+	const TCHAR* GRoadMarkMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_RoadMark.M_Apex_RoadMark");
 	const TCHAR* GSmokeCardMaterial = TEXT("/Game/NeonApex/Materials/World/M_Apex_SmokeCard.M_Apex_SmokeCard");
 	const FName GParamKeyView(TEXT("KeyView"));
 	const FName GParamKeyColor(TEXT("KeyColor"));
@@ -108,12 +115,14 @@ namespace
 	TAutoConsoleVariable<float> CVarNightReflections(TEXT("apex.Car.NightReflections"), 1.f,
 		TEXT("Night tracks: strength of the city reflection on car paint, glass and rims (0 = off)."));
 	TAutoConsoleVariable<int32> CVarForceNitro(TEXT("apex.Car.ForceNitro"), 0,
-		TEXT("1 = every racer's nitro flames stay lit (visual only, for shots and perf A/B)."));
+		TEXT("1, 2, 3: every racer's nitro flames stay lit as Normal, Perfect, Shockwave (visual only, for shots and perf A/B)."));
 
 	TAutoConsoleVariable<int32> CVarSmoke(TEXT("apex.FX.Smoke"), 1,
 		TEXT("Tyre smoke. 0: none. 1: from slipping tyres. 2: the player's rear tyres smoke all the time (shots and perf A/B)."));
 	TAutoConsoleVariable<int32> CVarFXTest(TEXT("apex.FX.Test"), 0,
 		TEXT("Player car, for shots and perf A/B. 1: grinds sparks all the time. 2: one shock front after another. 3: the respawn sweep on repeat."));
+	TAutoConsoleVariable<int32> CVarRoadMarks(TEXT("apex.FX.RoadMarks"), 1,
+		TEXT("1: rubber and gouges on the road. 0: hidden (perf A/B)."));
 	TAutoConsoleVariable<int32> CVarSpeedPass(TEXT("apex.FX.SpeedPass"), 1,
 		TEXT("1: speed and nitro smear the outer edge of the picture. 0: that pass is off."));
 
@@ -173,15 +182,17 @@ namespace
 		}
 	}
 
-	/** Jet of a 5 cm pipe: length in cm, and width against the pipe. Each tier is plainly more than the one before. */
+	/** Flame of a 5 cm pipe: length in cm, and width against the pipe. Each tier is plainly more than the one before. */
 	float JetLength(EApexNitroTier Tier)
 	{
-		return Tier == EApexNitroTier::Shockwave ? 390.f : (Tier == EApexNitroTier::Perfect ? 290.f : 205.f);
+		return Tier == EApexNitroTier::Shockwave ? 430.f : (Tier == EApexNitroTier::Perfect ? 305.f : 205.f);
 	}
 	float JetWidth(EApexNitroTier Tier)
 	{
-		return Tier == EApexNitroTier::Shockwave ? 1.16f : (Tier == EApexNitroTier::Perfect ? 1.08f : 1.f);
+		return Tier == EApexNitroTier::Shockwave ? 1.28f : (Tier == EApexNitroTier::Perfect ? 1.12f : 1.f);
 	}
+	// The box across the flame, in pipe radii: as wide as this tier swells and whips and no wider. Every pixel of it is marched.
+	float JetBox(EApexNitroTier Tier) { return Tier == EApexNitroTier::Shockwave ? 8.4f : Tier == EApexNitroTier::Perfect ? 7.4f : 6.4f; }
 
 	void DisableCollisionAndShadows(UPrimitiveComponent* C)
 	{
@@ -438,10 +449,15 @@ void UApexVehicleFXComponent::Build()
 	bSmokeCards = ApexAssets::HasAuthoredMaterial(GSmokeCardMaterial);
 	UMaterialInstanceDynamic* SmokeMat = bSmokeCards ? UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GSmokeCardMaterial), this) : nullptr;
 	bSmokeLit = false;   // the sun and the kind of track are read when the first puff shows
-	// Skids are flat quads: the smoke material's sphere (fresnel) alpha is ~0 at the grazing chase-cam angle, so
-	// switch it to the UV disc shape (apex_setup.py: Plane/quad meshes set UVFalloff = 1).
+	// Rubber and gouges: quads just above the road that scale the light it already has. The smoke material cannot do it: its soft fade
+	// against what is behind it leaves nothing of a card 2.5 cm over the road.
+	const bool bRoadMarks = ApexAssets::HasAuthoredMaterial(GRoadMarkMaterial);
 	UMaterialInterface* SkidMat = nullptr;
-	if (bSmokeMat)
+	if (bRoadMarks)
+	{
+		SkidMat = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GRoadMarkMaterial), this);
+	}
+	else if (bSmokeMat)
 	{
 		UMaterialInstanceDynamic* SkidMID = UMaterialInstanceDynamic::Create(SmokeBase, this);
 		if (SkidMID)
@@ -465,7 +481,7 @@ void UApexVehicleFXComponent::Build()
 	FlamePool  = bSparkCards && ApexAssets::HasAuthoredMaterial(GJetMaterialPath) ? nullptr
 		: bSpeedFXMaterial ? MakePool(Sphere, MakeSpeedFXMID(4.f, 3.6f), bPlayer ? 96 : 32, true, TEXT("FX_Flames"))
 		: MakePool(Sphere, EmberMID, bPlayer ? 128 : 48, false, TEXT("FX_Flames"));
-	SmokePool  = SmokeMat ? MakePool(Plane, SmokeMat, bPlayer ? 150 : 48, true, TEXT("FX_Smoke"), 6) : nullptr;
+	SmokePool  = SmokeMat ? MakePool(Plane, SmokeMat, bPlayer ? 170 : 48, true, TEXT("FX_Smoke"), 6) : nullptr;
 	SparkPool  = bSparkCards ? MakePool(Plane, UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GSparkMaterial), this), bPlayer ? 240 : 96, true, TEXT("FX_Sparks"))
 		: MakePool(Cube, SparkMID, bPlayer ? 160 : 64, false, TEXT("FX_Sparks"));
 	{
@@ -487,7 +503,8 @@ void UApexVehicleFXComponent::Build()
 		if (GlassPool) { GlassPool->SetModelledDebris(); }
 	}
 	StreakPool = MakePool(bSpeedFXMaterial ? Sphere : Cube, StreakMID, bPlayer ? 72 : 32, bSpeedFXMaterial, TEXT("FX_Streaks")); // AI: shockwave rings only
-	SkidPool   = MakePool(Plane,  SkidMat,   bPlayer ? 480 : 160, bSmokeMat, TEXT("FX_Skids"));
+	SkidPool   = MakePool(Plane,  SkidMat,   bPlayer ? 480 : 160, bRoadMarks || bSmokeMat, TEXT("FX_Skids"), bRoadMarks ? 6 : 4);
+	if (SkidPool && SkidPool->GetISM()) { SkidPool->GetISM()->SetTranslucentSortPriority(-30); }   // under smoke, spray and flames
 
 	// ---- lights ----
 	auto SetupLight = [Owner, Root](ULocalLightComponent* L, const FVector& Loc, const FRotator& Rot, float Radius)
@@ -527,11 +544,14 @@ void UApexVehicleFXComponent::Build()
 	// (one AI headlight measured 8 ms of GPU at the canyon). AI cars get local lights only at night, and fade
 	// them out with distance there.
 	bool bNightTrack = true;
+	Track.Reset();
+	StreetLights.Reset();
 	if (UWorld* World = GetWorld())
 	{
 		TActorIterator<AApexTrack> TrackIt(World);
 		if (TrackIt)
 		{
+			Track = *TrackIt;
 			bNightTrack = TrackIt->GetTheme().bNight;
 		}
 	}
@@ -548,6 +568,7 @@ void UApexVehicleFXComponent::Build()
 		UMaterialInterface* TrailMat = bSpeedFXMaterial ? static_cast<UMaterialInterface*>(MakeSpeedFXMID(bPlayer ? 9.f : 14.f, 1.2f))
 			: static_cast<UMaterialInterface*>(ApexAssets::MakeGlow(this, FLinearColor::White, 18.f));
 		TrailPool = MakePool(bSpeedFXMaterial ? Sphere : Cube, TrailMat, bPlayer ? 48 : 44, bSpeedFXMaterial, TEXT("FX_Trails"));
+		if (TrailPool && !bPlayer) { TrailPool->SetNearFade(3200.f); }   // up close a rival's light trail is a red beam across the picture
 		const float TailZ = BottomZ + HalfH * 0.95f;
 		TrailLocal[0] = FVector(-HalfL + 4.f, -HalfW * 0.62f, TailZ);
 		TrailLocal[1] = FVector(-HalfL + 4.f, HalfW * 0.62f, TailZ);
@@ -682,6 +703,28 @@ void UApexVehicleFXComponent::Build()
 			Foot.FrontTrackY = FMath::Abs(BuiltImport->Hub[0].Y);
 			Foot.RearTrackY = FMath::Abs(BuiltImport->Hub[2].Y);
 			Foot.TyreHalfWidth = 0.25f * (BuiltImport->WheelWidth[0] + BuiltImport->WheelWidth[2]);
+			Foot.BodyHeight = BuiltImport->Height;
+			// The rear lamps as one bar per side, for their streaks on a wet road.
+			float YLo = 1.e4f, YHi = 0.f, ZSum = 0.f;
+			int32 NumLamps = 0;
+			for (const TArray<FVector>* Lamps : { &BuiltImport->Taillights, &BuiltImport->Brakelights })
+			{
+				for (const FVector& P : *Lamps)
+				{
+					YLo = FMath::Min(YLo, FMath::Abs((float)P.Y));
+					YHi = FMath::Max(YHi, FMath::Abs((float)P.Y));
+					ZSum += (float)P.Z;
+					++NumLamps;
+				}
+			}
+			if (NumLamps > 0)
+			{
+				YHi = FMath::Clamp(YHi, 0.45f * Foot.HalfWidth, 0.85f * Foot.HalfWidth);
+				YLo = FMath::Clamp(YLo, 0.12f * Foot.HalfWidth, YHi);
+				Foot.LampY = 0.5f * (YLo + YHi);
+				Foot.LampHalfY = 0.5f * (YHi - YLo) + 4.f;
+				Foot.LampZ = FMath::Clamp(ZSum / NumLamps, 45.f, 110.f);
+			}
 		}
 		else
 		{
@@ -780,23 +823,49 @@ void UApexVehicleFXComponent::Build()
 	LastJetIgnite = -1.f;
 	if (bJets)
 	{
-		// One jet per modelled tip (AI: the two outermost): a volume in a box along the exhaust axis, the same flame from any
-		// angle, and a soft glow on the pipe mouth.
+		// Pipes that sit side by side burn as one flame: four of them in a row used to read as four neon rods.
 		UMaterialInterface* JetBase = ApexAssets::LoadMaterial(GJetMaterialPath);
-		if (bPlayer || NumExhausts <= 2)
+		TArray<TArray<int32, TInlineAllocator<MaxExhausts>>, TInlineAllocator<4>> Groups;
+		for (int32 e = 0; e < NumExhausts; ++e)
 		{
-			for (int32 e = 0; e < NumExhausts; ++e) { JetExhaust.Add(e); }
-		}
-		else
-		{
-			int32 Lo = 0, Hi = 0;
-			for (int32 e = 1; e < NumExhausts; ++e)
+			TArray<int32, TInlineAllocator<MaxExhausts>> Merged;
+			Merged.Add(e);
+			for (int32 g = Groups.Num() - 1; g >= 0; --g)
 			{
-				if (ExhaustLocal[e].Y < ExhaustLocal[Lo].Y) { Lo = e; }
-				if (ExhaustLocal[e].Y > ExhaustLocal[Hi].Y) { Hi = e; }
+				if (Groups[g].ContainsByPredicate([&](int32 o) { return FVector::Dist(ExhaustLocal[o], ExhaustLocal[e]) < 19.f; }))
+				{
+					Merged.Append(Groups[g]);
+					Groups.RemoveAt(g);
+				}
 			}
-			JetExhaust.Add(Lo);
-			if (Hi != Lo) { JetExhaust.Add(Hi); }
+			Groups.Add(Merged);
+		}
+		for (const auto& G : Groups)
+		{
+			FJetGroup J;
+			J.Mouth = J.Dir = FVector::ZeroVector;
+			J.Radius = 0.f;
+			J.Pipes = G.Num();
+			int32 Ends[2] = { G[0], G[0] };
+			for (int32 e : G)
+			{
+				J.Mouth += ExhaustLocal[e] / (double)G.Num();
+				J.Dir += ExhaustDirLocal[e];
+				J.Radius += ExhaustRadius[e] / (float)G.Num();
+				for (int32 o : G)
+				{
+					if (FVector::DistSquared(ExhaustLocal[e], ExhaustLocal[o]) > FVector::DistSquared(ExhaustLocal[Ends[0]], ExhaustLocal[Ends[1]])) { Ends[0] = e; Ends[1] = o; }
+				}
+			}
+			J.Dir = J.Dir.GetSafeNormal(UE_SMALL_NUMBER, FVector(-1.f, 0.f, 0.f));
+			J.bStack = J.Dir.Z > 0.5f;
+			J.bSide = !J.bStack && FMath::Abs(J.Dir.Y) > 0.3f;
+			FVector Row = ExhaustLocal[Ends[0]] - ExhaustLocal[Ends[1]];
+			Row -= J.Dir * FVector::DotProduct(Row, J.Dir);
+			J.HalfSpan = 0.5f * (float)Row.Size();
+			J.Row = J.HalfSpan > 1.f ? Row.GetSafeNormal() : FVector::CrossProduct(FVector::UpVector, J.Dir).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+			J.Pitch = J.Pipes > 1 ? FMath::Max(2.f * J.HalfSpan / (float)(J.Pipes - 1), 1.f) : 10.f;
+			JetGroups.Add(J);
 		}
 		// The same brightness on the picture by day (locked exposure 1.5 stops lower); by day the flame also has to cover the sunlit road.
 		const float JetIntensity = bNightTrack ? 6.5f : 21.f;
@@ -816,13 +885,16 @@ void UApexVehicleFXComponent::Build()
 				JetRoad->SetVisibility(false);
 			}
 		}
-		for (int32 k = 0; k < JetExhaust.Num(); ++k)
+		for (int32 k = 0; k < JetGroups.Num(); ++k)
 		{
 			UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(JetBase, this);
 			M->SetScalarParameterValue(GParamSeed, 0.37f * (float)k + 0.11f);
 			M->SetScalarParameterValue(GParamIntensity, JetIntensity);
 			M->SetScalarParameterValue(GParamCover, bNightTrack ? 0.35f : 0.75f);
 			M->SetScalarParameterValue(TEXT("Steps"), bPlayer ? 6.f : 4.f);
+			M->SetScalarParameterValue(TEXT("Span"), JetGroups[k].HalfSpan);
+			M->SetScalarParameterValue(TEXT("Pitch"), JetGroups[k].Pitch);
+			M->SetScalarParameterValue(TEXT("Count"), (float)JetGroups[k].Pipes);
 			JetMIDs.Add(M);
 			UStaticMeshComponent* Card = MakeMeshPart(Cube, M, TEXT("FX_NitroJet"));
 			UStaticMeshComponent* Flare = JetFlareMID ? MakeMeshPart(Plane, JetFlareMID, TEXT("FX_NitroFlare")) : nullptr;
@@ -1016,7 +1088,7 @@ void UApexVehicleFXComponent::Build()
 		if (UStaticMesh* WallMesh = ApexAssets::LoadMesh(GShockWallMesh))
 		{
 			ShockMID = UMaterialInstanceDynamic::Create(ApexAssets::LoadMaterial(GShockMaterial), this);
-			ShockMID->SetVectorParameterValue(TEXT("Dust"), bNightTrack ? FLinearColor(0.16f, 0.17f, 0.21f) : FLinearColor(2.6f, 2.1f, 1.7f));
+			ShockMID->SetVectorParameterValue(TEXT("Dust"), bNightTrack ? FLinearColor(0.16f, 0.17f, 0.20f) : FLinearColor(2.4f, 2.15f, 1.9f));
 			ShockWall = MakeMeshPart(WallMesh, ShockMID, TEXT("FX_ShockWall"));
 			if (ShockWall)
 			{
@@ -1088,7 +1160,7 @@ void UApexVehicleFXComponent::Teardown()
 	JetMIDs.Reset();
 	JetShape.Reset();
 	JetFlareMID = nullptr;
-	JetExhaust.Reset();
+	JetGroups.Reset();
 	DestroyAll(FlameCones);
 	DestroyAll(FlameCores);
 	DestroyAll(ShockDiamonds);
@@ -1101,6 +1173,8 @@ void UApexVehicleFXComponent::Teardown()
 	if (IsValid(JetRoad)) { JetRoad->DestroyComponent(); }
 	JetRoad = nullptr;
 	JetRoadMID = nullptr;
+	JetSplitFor = -1.f;
+	JetSteps = 0;
 	if (IsValid(ShockWall)) { ShockWall->DestroyComponent(); }
 	ShockWall = nullptr;
 	ShockMID = nullptr;
@@ -1250,7 +1324,7 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		}
 		else if (bWasAirborne)
 		{
-			OnLanded(MaxAirTime);
+			if (!bJumped) { OnLanded(MaxAirTime); }      // put on the road by a respawn: nothing fell
 			MaxAirTime = 0.f;
 		}
 		if (F.Tier != PrevTier)
@@ -1300,7 +1374,7 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 			ScrapeLocal = FVector(-HalfL * 0.7f, HalfW, BottomZ + 20.f);
 			ScrapeNormalLocal = FVector::RightVector;
 		}
-		else if (Test == 2 && ShockLife <= 0.f) { FireShock(1750.f, 0.36f, 1.f, 1.f); }
+		else if (Test == 2 && ShockLife <= 0.f) { FireShock(1750.f, 0.42f, 1.f, 1.f); }
 		else if (Test == 3 && SweepAge < 0.f) { StartSweep(); }
 	}
 	UpdateShock(Dt);
@@ -1315,6 +1389,7 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 		if (bBuiltAsPlayer)
 		{
 			UpdateStreaks(Dt);
+			UpdateCivilWrecks(Dt);
 		}
 	}
 	if (bBuiltAsPlayer)
@@ -1338,7 +1413,12 @@ void UApexVehicleFXComponent::TickComponent(float DeltaTime, ELevelTick TickType
 	for (UApexParticlePool* Pool : PanelPools) { if (Pool) { Pool->Tick(Dt, Park); } }
 	if (GlassPool)  { GlassPool->Tick(Dt, Park); }
 	if (StreakPool) { StreakPool->Tick(Dt, Park); }
-	if (SkidPool)   { SkidPool->Tick(Dt, Park); }
+	if (SkidPool)
+	{
+		SkidPool->Tick(Dt, Park);
+		// Nothing to multiply, nothing to draw: parked marks do not open the pass.
+		if (UInstancedStaticMeshComponent* Marks = SkidPool->GetISM()) { Marks->SetVisibility(SkidPool->GetNumAlive() > 0 && CVarRoadMarks.GetValueOnGameThread() != 0); }
+	}
 	if (TrailPool)  { TrailPool->Tick(Dt, Park); }
 }
 
@@ -1346,6 +1426,8 @@ void UApexVehicleFXComponent::GatherFrameState(float Dt)
 {
 	AActor* Owner = GetOwner();
 	F.ActorXf = Owner->GetActorTransform();
+	bJumped = FVector::DistSquared(F.ActorXf.GetLocation(), LastLocation) > FMath::Square(600.f + 3.f * (float)Owner->GetVelocity().Size() * Dt);
+	LastLocation = F.ActorXf.GetLocation();
 	const USceneComponent* Shell = Vehicle->GetLeanRoot();
 	F.LeanXf = Shell ? Shell->GetRelativeTransform() : FTransform::Identity;
 	F.Location = F.ActorXf.GetLocation();
@@ -1374,7 +1456,7 @@ void UApexVehicleFXComponent::GatherFrameState(float Dt)
 			F.bBurning = true;
 			// -ApexFXForceTiers: step Normal -> Perfect -> Shockwave every 4 s.
 			static const bool bTiers = FParse::Param(FCommandLine::Get(), TEXT("ApexFXForceTiers"));
-			F.Tier = bTiers ? (EApexNitroTier)(1 + ((int32)(Time / 4.f)) % 3) : (F.Tier == EApexNitroTier::Off ? EApexNitroTier::Normal : F.Tier);
+			F.Tier = bTiers ? (EApexNitroTier)(1 + ((int32)(Time / 4.f)) % 3) : (F.Tier == EApexNitroTier::Off ? (EApexNitroTier)FMath::Clamp(CVarForceNitro.GetValueOnGameThread(), 1, 3) : F.Tier);
 		}
 	}
 
@@ -1428,16 +1510,8 @@ void UApexVehicleFXComponent::UpdateLights(float Dt)
 		F.bDrifting);
 	BrakeLevel = FMath::FInterpTo(BrakeLevel, bBraking ? 1.f : 0.f, Dt, bBraking ? 20.f : 6.f);
 
-	// Wreck: lights stutter. Ghost: lights blink with the ghost flash.
-	float Flicker = 1.f;
-	if (F.bWrecked)
-	{
-		Flicker = Rand.FRand() < 0.45f ? 0.05f : 0.6f;
-	}
-	else if (F.bGhosted)
-	{
-		Flicker = FMath::Sin(Time * 2.f * PI * 10.f) > 0.f ? 1.f : 0.2f;
-	}
+	// Wreck: lights stutter. (A car just put back on the road has steady lamps: its rim sweep says enough.)
+	const float Flicker = !F.bWrecked ? 1.f : (Rand.FRand() < 0.45f ? 0.05f : 0.6f);
 
 	if (BrakeMID)
 	{
@@ -1510,20 +1584,22 @@ void UApexVehicleFXComponent::UpdateLights(float Dt)
 			NextDipCheck = Time + 0.1f;
 			HeadDipTarget = 1.f;
 			BeamReachTarget = 3400.f;
-			for (TActorIterator<AApexVehicle> It(GetWorld()); It; ++It)
+			auto Consider = [this](const AActor* Other)
 			{
-				const FVector Rel = It->GetActorLocation() - F.Location;
+				const FVector Rel = Other->GetActorLocation() - F.Location;
 				const float Ahead = (float)FVector::DotProduct(Rel, F.Fwd);
-				if (*It == Vehicle || Ahead < 250.f || Ahead > 4100.f || FMath::Abs(FVector::DotProduct(Rel, F.Right)) > 260.f + 0.35f * Ahead)
+				if (Other == Vehicle || Ahead < 250.f || Ahead > 4100.f || FMath::Abs(FVector::DotProduct(Rel, F.Right)) > 260.f + 0.35f * Ahead)
 				{
-					continue;
+					return;
 				}
 				HeadDipTarget = FMath::Min(HeadDipTarget, FMath::Clamp(FMath::Square((Ahead - 460.f) / 3600.f), 0.08f, 1.f));
 				if (FMath::Abs(FVector::DotProduct(Rel, F.Right)) < 160.f + 0.05f * Ahead)
 				{
 					BeamReachTarget = FMath::Min(BeamReachTarget, Ahead - 420.f);   // the pool on the road stops at its bumper
 				}
-			}
+			};
+			for (TActorIterator<AApexVehicle> It(GetWorld()); It; ++It) { Consider(*It); }
+			for (TActorIterator<AApexTrafficCar> It(GetWorld()); It; ++It) { if (It->IsActiveTraffic()) { Consider(*It); } }
 		}
 		HeadDip = FMath::FInterpTo(HeadDip, HeadDipTarget, Dt, 5.f);
 		BeamReach = FMath::FInterpTo(BeamReach, BeamReachTarget, Dt, 8.f);
@@ -1672,17 +1748,23 @@ void UApexVehicleFXComponent::UpdateGround(float Dt)
 	S.TailStrength = bLightsOut || F.bPreview ? 0.f : (bNightTrackFX ? 1.f : 0.f) * HeightFade * Spread * FMath::Lerp(GroundTailIdle, GroundTailBrake, BrakeLevel);
 	S.BeamStrength = bBuiltAsPlayer && bNightTrackFX && !F.bPreview && !bLightsOut ? BeamFlicker * HeightFade : 0.f;
 	S.BeamReach = BeamReach;
+	const APlayerCameraManager* PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	S.ViewDistance = PCM ? (float)FVector::Dist(PCM->GetCameraLocation(), F.Location) : 800.f;
 	GroundDecal.Update(S);
 }
 
 void UApexVehicleFXComponent::UpdateJets(float Dt)
 {
 	// Beyond their draw distance the jets of other cars are not even moved.
-	const bool bLit = F.bBurning && !F.bPreview && (bBuiltAsPlayer || F.ListenerDistance < AIDetailDistance * 1.5f);
+	const bool bInRange = !F.bPreview && (bBuiltAsPlayer || F.ListenerDistance < AIDetailDistance * 1.5f);
+	const bool bLit = F.bBurning && bInRange;
+	JetPop = bLit ? 0.f : FMath::Max(0.f, JetPop - Dt / 0.11f);
+	const bool bPop = JetPop > 0.f && bInRange && JetIgnite < 0.3f;
 	// Lights in ~0.08 s with a small overshoot from the ring / FOV kick, dies back into the pipe in ~0.15 s.
 	JetIgnite = FMath::FInterpConstantTo(JetIgnite, bLit ? 1.f : 0.f, Dt, bLit ? 12.f : 7.f);
 	JetKick = bLit && F.Tier != LastJetTier ? 1.f : JetKick * FMath::Exp(-5.f * Dt);
-	const bool bShow = JetIgnite > 0.01f;
+	const float Fire = bPop ? FMath::Min(JetPop * 1.6f, 1.f) : JetIgnite;
+	const bool bShow = Fire > 0.01f;
 	if (bShow != bJetsVisible)
 	{
 		for (UStaticMeshComponent* C : JetCards) { if (C) { C->SetVisibility(bShow); } }
@@ -1694,24 +1776,39 @@ void UApexVehicleFXComponent::UpdateJets(float Dt)
 		LastJetTier = EApexNitroTier::Off;
 		return;
 	}
-	if (bLit && F.Tier != LastJetTier)
+	const bool bNewLook = bLit ? F.Tier != LastJetTier : (bPop && LastJetTier != EApexNitroTier::Off) || (bPop && JetReach != 70.f);
+	if (bNewLook)
 	{
-		// Normal: nitro blue. Perfect: half as long again, violet-blue, hotter, six crisp diamonds. Shockwave: twice as long as Normal,
-		// magenta, the whitest core and eight diamonds.
-		const bool bPerfect = F.Tier == EApexNitroTier::Perfect, bShockTier = F.Tier == EApexNitroTier::Shockwave;
-		const FLinearColor Edge = bPlasma ? GetFlameColor(F.Tier, false) : bShockTier ? FLinearColor(0.55f, 0.05f, 1.f) : bPerfect ? FLinearColor(0.10f, 0.10f, 1.f) : FLinearColor(0.03f, 0.30f, 1.f);
-		const FLinearColor Core = GetFlameColor(F.Tier, true);
-		const FLinearColor Tip = bPlasma ? Edge * 0.8f : bShockTier ? FLinearColor(1.f, 0.04f, 0.45f) : bPerfect ? FLinearColor(0.45f, 0.05f, 1.f) : FLinearColor(0.10f, 0.08f, 1.f);
+		// Normal: a short blue flame. Perfect: half as long again, wider, violet, licking purple. Shockwave: twice Normal, a magenta blast that
+		// swells to three times its pipes, reddens and rips itself apart. Lifting off: an orange lick no longer than an arm.
+		const bool bPerfect = bLit && F.Tier == EApexNitroTier::Perfect, bShockTier = bLit && F.Tier == EApexNitroTier::Shockwave;
+		FLinearColor Edge = bShockTier ? FLinearColor(0.70f, 0.04f, 1.f) : bPerfect ? FLinearColor(0.10f, 0.10f, 1.f) : FLinearColor(0.02f, 0.22f, 1.f);
+		FLinearColor Tip = bShockTier ? FLinearColor(1.f, 0.05f, 0.10f) : bPerfect ? FLinearColor(0.60f, 0.02f, 0.70f) : FLinearColor(0.12f, 0.05f, 0.95f);
+		FLinearColor Core = bShockTier ? FLinearColor(1.f, 0.90f, 0.98f) : bPerfect ? FLinearColor(0.88f, 0.92f, 1.f) : FLinearColor(0.75f, 0.92f, 1.f);
+		if (bPlasma && bLit)
+		{
+			// The car's own ice blue at the pipe, but the tiers turn as plainly as on the others.
+			Edge = FMath::Lerp(PlasmaTint, Edge, bShockTier ? 0.75f : bPerfect ? 0.6f : 0.f);
+			Tip = bShockTier || bPerfect ? Tip : FLinearColor(0.02f, 0.16f, 1.f);
+		}
+		if (!bLit)
+		{
+			Edge = FLinearColor(1.f, 0.24f, 0.03f);
+			Tip = FLinearColor(1.f, 0.07f, 0.01f);
+			Core = FLinearColor(1.f, 0.85f, 0.55f);
+		}
 		for (UMaterialInstanceDynamic* M : JetMIDs)
 		{
 			if (!M) { continue; }
 			M->SetVectorParameterValue(GParamJetCore, Core);
 			M->SetVectorParameterValue(GParamJetEdge, Edge);
 			M->SetVectorParameterValue(GParamJetTip, Tip);
-			M->SetScalarParameterValue(GParamDiamonds, (bShockTier ? 8.f : bPerfect ? 6.f : 4.f) + (bPlasma ? 2.f : 0.f));
-			M->SetScalarParameterValue(GParamDiamondStrength, bShockTier ? 1.1f : bPerfect ? 1.1f : 0.6f);
-			M->SetScalarParameterValue(GParamBodyGain, bShockTier ? 1.5f : bPerfect ? 1.25f : 1.f);
-			M->SetScalarParameterValue(GParamCoreGain, bShockTier ? 2.2f : bPerfect ? 1.6f : 1.4f);
+			M->SetScalarParameterValue(GParamDiamonds, bShockTier ? 4.f : bPerfect ? 3.f : 2.f);
+			M->SetScalarParameterValue(GParamDiamondStrength, bShockTier ? 1.3f : bPerfect ? 1.1f : 0.7f);
+			M->SetScalarParameterValue(GParamBodyGain, bShockTier ? 1.6f : bPerfect ? 1.2f : 0.9f);
+			M->SetScalarParameterValue(GParamCoreGain, !bLit ? 0.8f : bShockTier ? 2.2f : bPerfect ? 1.8f : 1.5f);
+			M->SetScalarParameterValue(TEXT("Swell"), bShockTier ? 2.8f : bPerfect ? 2.f : 1.3f);
+			M->SetScalarParameterValue(TEXT("Whip"), bShockTier ? 1.5f : bPerfect ? 1.f : 0.6f);
 		}
 		for (UMaterialInstanceDynamic* M : { JetFlareMID.Get(), JetRoadMID.Get() })
 		{
@@ -1719,61 +1816,69 @@ void UApexVehicleFXComponent::UpdateJets(float Dt)
 			M->SetVectorParameterValue(GParamJetCore, Core);
 			M->SetVectorParameterValue(GParamJetEdge, Edge);
 		}
-		if (LastJetTier == EApexNitroTier::Off) { JetReach = JetLength(F.Tier); JetGirth = JetWidth(F.Tier); }
-		LastJetTier = F.Tier;
+		if (!bLit) { JetReach = 70.f; JetGirth = 1.f; }
+		else if (LastJetTier == EApexNitroTier::Off) { JetReach = JetLength(F.Tier); JetGirth = JetWidth(F.Tier); }
+		LastJetTier = bLit ? F.Tier : EApexNitroTier::Off;
 	}
-	if (FMath::Abs(JetIgnite - LastJetIgnite) > 0.02f || (JetIgnite >= 1.f && LastJetIgnite < 1.f))
+	if (FMath::Abs(Fire - LastJetIgnite) > 0.02f || (Fire >= 1.f && LastJetIgnite < 1.f))
 	{
-		for (UMaterialInstanceDynamic* M : JetMIDs) { if (M) { M->SetScalarParameterValue(GParamIgnite, JetIgnite); } }
-		if (JetFlareMID) { JetFlareMID->SetScalarParameterValue(GParamIgnite, JetIgnite); }
-		LastJetIgnite = JetIgnite;
+		for (UMaterialInstanceDynamic* M : JetMIDs) { if (M) { M->SetScalarParameterValue(GParamIgnite, Fire); } }
+		if (JetFlareMID) { JetFlareMID->SetScalarParameterValue(GParamIgnite, Fire); }
+		LastJetIgnite = Fire;
 	}
 	if (bLit)
 	{
 		JetReach = FMath::FInterpTo(JetReach, JetLength(F.Tier), Dt, 9.f);
 		JetGirth = FMath::FInterpTo(JetGirth, JetWidth(F.Tier), Dt, 9.f);
 	}
-	APlayerCameraManager* PCM = CachedCameraManager.Get();
-	if (!PCM)
-	{
-		PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
-		CachedCameraManager = PCM;
-	}
-	const FVector Eye = PCM ? PCM->GetCameraLocation() : F.Location - F.Fwd * 600.f + F.Up * 200.f;
+	FVector Eye, EyeVel;
+	FRotator EyeRot;
+	float EyeFov;
+	if (!GetLens(Eye, EyeRot, EyeFov, EyeVel)) { Eye = F.Location - F.Fwd * 600.f + F.Up * 200.f; }
 	const float SpeedK = 0.75f + 0.3f * FMath::Clamp(F.SpeedFrac, 0.f, 1.2f);
-	// Many small pipes side by side add up: each a little thinner.
-	const float WidthK = JetExhaust.Num() > 2 ? 0.92f : 1.f;
-	// Side pipes: the slipstream bends the jet back along the flank. Straight out, a pair of them reads as wings.
-	const float Sweep = 1.9f * FMath::Clamp(F.SpeedFrac * 2.f, 0.f, 1.f);
-	auto JetDir = [&](int32 e)
+	const float Wind = FMath::Clamp(F.SpeedFrac * 2.f, 0.f, 1.f);
+	// Straight line from the mouth to the end of the flame. Side pipes: the slipstream bends it back along the flank (straight out, a pair of
+	// them reads as wings). Stacks: it leaves as steeply as the pipe points, clears the wing, and only then is bent level (Bow in the material).
+	auto JetDir = [&](const FJetGroup& J)
 	{
-		const FVector D = ExhaustDirWorld(e);
-		const bool bStack = ExhaustDirLocal[e].Z > 0.5f;
-		// Stacks too: pointing up they would stand in front of the road, so at speed they are laid down along the deck.
-		const FVector Bent = bStack ? D - F.Up * (FVector::DotProduct(D, F.Up) * 0.45f * Sweep) : D;
-		return FMath::Abs(ExhaustDirLocal[e].Y) > 0.3f || bStack ? (Bent - F.Fwd * Sweep).GetSafeNormal(UE_SMALL_NUMBER, D) : D;
+		const FVector D = F.ActorXf.TransformVectorNoScale(F.LeanXf.TransformVectorNoScale(J.Dir));
+		if (J.bSide) { return (D - F.Fwd * (3.6f * Wind)).GetSafeNormal(UE_SMALL_NUMBER, D); }
+		if (J.bStack) { return FMath::Lerp(D, F.Up * 0.41f - F.Fwd * 0.91f, Wind).GetSafeNormal(UE_SMALL_NUMBER, D); }
+		return D;
 	};
-	FVector RoadFrom = FVector::ZeroVector, RoadDir = FVector::ZeroVector;
-	float RoadLen = 0.f;
-	for (int32 k = 0; k < JetExhaust.Num() && k < JetCards.Num(); ++k)
+	const int32 Steps = bBuiltAsPlayer ? 6 : F.ListenerDistance < 3500.f ? 4 : 3;
+	if (Steps != JetSteps)
 	{
-		const int32 e = JetExhaust[k];
-		const float R = ExhaustRadius[e];
-		const float SizeK = FMath::Sqrt(R / 5.f);
-		const FVector Tip = ExhaustWorld(e);
-		const FVector Dir = JetDir(e);
-		const float Flick = 1.f + 0.05f * Noise1D(Time * 17.f, 3.1f * (float)k) + 0.03f * Noise1D(Time * 41.f, 3.1f * (float)k + 9.f);
-		// A spear when it lights (longer for a moment), then a steady roar.
-		const float Shape = JetReach * SizeK * SpeedK * (0.2f + 0.8f * JetIgnite) * (1.f + 0.3f * JetKick) * (bPlasma ? 1.1f : 1.f);
+		JetSteps = Steps;
+		for (UMaterialInstanceDynamic* M : JetMIDs) { if (M) { M->SetScalarParameterValue(TEXT("Steps"), (float)Steps); } }
+	}
+	FVector RoadFrom = FVector::ZeroVector, RoadDir = FVector::ZeroVector;
+	float RoadLen = 0.f, Light = 0.f, PipeMinY = MAX_flt, PipeMaxY = -MAX_flt;
+	for (int32 k = 0; k < JetGroups.Num() && k < JetCards.Num(); ++k)
+	{
+		const FJetGroup& J = JetGroups[k];
+		const FVector Tip = F.ActorXf.TransformPosition(F.LeanXf.TransformPosition(J.Mouth));
+		const FVector Row = F.ActorXf.TransformVectorNoScale(F.LeanXf.TransformVectorNoScale(J.Row));
+		const FVector Dir = JetDir(J);
+		// Burns unevenly: quick flares, and now and then it gutters to two thirds and catches again. Each pack on its own.
+		const float Seed = 3.1f * (float)k;
+		const float Gutter = SmoothStepF(0.25f, 0.6f, Noise1D(Time * 7.3f, Seed + 5.f));
+		const float Flick = (1.f + 0.17f * Noise1D(Time * 19.f, Seed) + 0.10f * Noise1D(Time * 43.f, Seed + 9.f)) * (1.f - 0.3f * Gutter);
+		// A spear when it lights (longer for a moment), then the roar.
+		const float Shape = JetReach * FMath::Sqrt(J.Radius / 5.f) * (J.Pipes > 1 ? 1.12f : 1.f) * SpeedK * (0.2f + 0.8f * Fire) * (1.f + 0.3f * JetKick) * (J.bStack ? 0.36f : J.bSide ? 0.68f : 1.f);
 		const float Len = Shape * Flick;
-		const float Pipe = R * WidthK * JetGirth * (1.f + 0.2f * JetKick) * (bPlasma ? 0.85f : 1.f);
-		const float Wide = Pipe * 4.2f;
+		const float Pipe = J.Radius * JetGirth * (1.f + 0.2f * JetKick) * (bPlasma ? 0.9f : 1.f);
+		const float Wide = Pipe * JetBox(LastJetTier);
 		RoadFrom += Tip;
 		RoadDir += Dir;
-		RoadLen = Len;
+		RoadLen = FMath::Max(RoadLen, Len);
+		PipeMinY = FMath::Min(PipeMinY, (float)J.Mouth.Y - J.HalfSpan);
+		PipeMaxY = FMath::Max(PipeMaxY, (float)J.Mouth.Y + J.HalfSpan);
+		Light = FMath::Max(Light, Flick);
 		if (UStaticMeshComponent* Card = JetCards[k])
 		{
-			Card->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Dir, F.Up).ToQuat(), Tip + Dir * (Len * 0.5f - 2.f), FVector(Len * 0.01f, Wide * 0.01f, Wide * 0.01f)));
+			const FVector Across = (Row - Dir * FVector::DotProduct(Row, Dir)).GetSafeNormal(UE_SMALL_NUMBER, F.Right);
+			Card->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXY(Dir, Across).ToQuat(), Tip + Dir * (Len * 0.5f - 2.f), FVector(Len * 0.01f, (Wide + 2.f * J.HalfSpan) * 0.01f, Wide * 0.01f)));
 			if (UMaterialInstanceDynamic* M = JetMIDs[k])
 			{
 				// The flicker is in the scale of the box alone; the material hears only of a real change of shape.
@@ -1785,44 +1890,53 @@ void UApexVehicleFXComponent::UpdateJets(float Dt)
 					M->SetScalarParameterValue(GParamLen, Shape);
 					M->SetScalarParameterValue(GParamWide, Wide);
 					M->SetScalarParameterValue(GParamPipe, Pipe);
+					// The box's Z runs down or up depending on which way the row of pipes was listed.
+					const float Up = FVector::DotProduct(FVector::CrossProduct(Dir, Across), F.Up) > 0.f ? 1.f : -1.f;
+					if (J.bStack) { M->SetScalarParameterValue(GParamBow, Up * 0.11f * Shape * Wind); }
 				}
 			}
 		}
 		if (UStaticMeshComponent* Flare = JetFlares[k])
 		{
 			const FVector ToEyeTip = (Eye - Tip).GetSafeNormal(UE_SMALL_NUMBER, F.Up);
-			const float Dia = R * (bPlasma ? 6.0f : 6.5f) * WidthK * (0.75f + 0.25f * JetGirth) * Flick;
-			Flare->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZX(ToEyeTip, F.Up).ToQuat(), Tip + Dir * (R * 0.9f) + ToEyeTip * (R * 0.8f),
-				FVector(Dia * 0.01f, Dia * 0.01f, 1.f)));
+			const float Dia = J.Radius * 11.f * (0.7f + 0.3f * JetGirth) * Flick;
+			Flare->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZY(ToEyeTip, Row).ToQuat(), Tip + Dir * (J.Radius * 0.6f) + ToEyeTip * (J.Radius * 0.8f),
+				FVector(Dia * 0.01f, (Dia + 2.f * J.HalfSpan) * 0.01f, 1.f)));
 		}
 	}
-	if (JetRoad && JetRoadMID && JetCards.Num() > 0)
+	// The light of the pack on the asphalt under it, gone when the car leaves the ground, and too small to see on a far rival.
+	const float Near = (1.f - SmoothStepF(15.f, 140.f, GroundHeight)) * Fire * (bBuiltAsPlayer ? 1.f : 1.f - SmoothStepF(3000.f, 4500.f, F.ListenerDistance));
+	if (JetRoad) { JetRoad->SetVisibility(Near > 0.02f); }
+	if (JetRoad && JetRoadMID && JetCards.Num() > 0 && Near > 0.02f)
 	{
-		// The light of the pack on the asphalt under it, gone when the car leaves the ground.
-		const float Near = (1.f - SmoothStepF(15.f, 140.f, GroundHeight)) * JetIgnite;
-		JetRoad->SetVisibility(Near > 0.02f);
 		const FVector N = GroundUnderNormal;
 		const FVector Mean = RoadFrom / (float)JetCards.Num();
 		const FVector Along = (RoadDir - N * FVector::DotProduct(RoadDir, N)).GetSafeNormal(UE_SMALL_NUMBER, -F.Fwd);
 		const float High = (float)FVector::DotProduct(Mean - GroundUnderCar, N);
 		const FVector Foot = Mean - N * (High - 1.5f);
-		const float Long = RoadLen * 1.25f, Broad = 150.f + 2.f * FMath::Abs((float)ExhaustLocal[JetExhaust[0]].Y);
+		const float RoadHalf = 0.5f * (PipeMaxY - PipeMinY);     // a single pipe lights the road under itself only
+		const float Long = RoadLen * 1.25f, Broad = 170.f + 2.f * RoadHalf;
 		JetRoad->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Along, N).ToQuat(), Foot + Along * (Long * 0.5f - 20.f), FVector(Long * 0.01f, Broad * 0.01f, 1.f)));
-		JetRoadMID->SetScalarParameterValue(GParamIntensity, 0.32f * JetGirth * (1.f - 0.8f * SmoothStepF(50.f, 100.f, High)));
-		JetRoadMID->SetScalarParameterValue(GParamIgnite, Near);
+		JetRoadMID->SetScalarParameterValue(GParamIntensity, 0.36f * JetGirth * Light * (1.f - 0.8f * SmoothStepF(50.f, 100.f, High)));
+		JetRoadMID->SetScalarParameterValue(GParamIgnite, Near * Near * Near);     // never ahead of the flame it comes from
+		if (RoadHalf != JetSplitFor)
+		{
+			JetSplitFor = RoadHalf;
+			JetRoadMID->SetScalarParameterValue(TEXT("Split"), RoadHalf > 60.f ? 2.f * RoadHalf / Broad : 0.f);      // side pipes: one pool of light under each
+		}
 	}
 
-	// A few hot flecks torn off the jet.
-	if (bLit && bSparkCards && SparkPool && F.bNear && NumExhausts > 0)
+	// A few hot flecks torn off the flame.
+	if (bLit && bSparkCards && SparkPool && F.bNear && JetGroups.Num() > 0)
 	{
-		FlameAccum += (bBuiltAsPlayer ? 0.5f : 0.15f) * FlameEmberRate * JetGirth * Dt;
+		FlameAccum += (bBuiltAsPlayer ? 0.4f : 0.12f) * FlameEmberRate * JetGirth * Dt;
 		while (FlameAccum >= 1.f)
 		{
 			FlameAccum -= 1.f;
-			const int32 Ex = (FlameExhaustToggle++) % NumExhausts;
-			const FVector Dir = JetDir(Ex);
-			EmitSpark(ExhaustWorld(Ex) + Dir * Rand.FRandRange(40.f, 130.f), F.Velocity * 0.86f + Dir * Rand.FRandRange(100.f, 500.f) + Rand.GetUnitVector() * 150.f,
-				Rand.FRandRange(0.10f, 0.24f), Rand.FRandRange(0.2f, 0.6f), 0.4f, 1.55f);
+			const FJetGroup& J = JetGroups[(FlameExhaustToggle++) % JetGroups.Num()];
+			const FVector Dir = JetDir(J);
+			EmitSpark(F.ActorXf.TransformPosition(F.LeanXf.TransformPosition(J.Mouth + J.Row * (J.HalfSpan * Rand.FRandRange(-1.f, 1.f)))) + Dir * Rand.FRandRange(60.f, 160.f),
+				F.Velocity * 0.95f + Dir * Rand.FRandRange(50.f, 300.f) + Rand.GetUnitVector() * 150.f, Rand.FRandRange(0.08f, 0.17f), Rand.FRandRange(0.6f, 0.9f), 0.35f, 0.6f);
 		}
 	}
 }
@@ -2006,13 +2120,18 @@ void UApexVehicleFXComponent::UpdateExhaustPops(float Dt)
 	if (bPlasma || F.bPreview || F.bWrecked || F.bBurning || NumExhausts == 0)
 	{
 		PopsRemaining = 0;
-		PrevThrottle = F.Throttle;
 		return;
 	}
 	// Lift-off at high revs: a short crackle of pops (unburnt fuel lighting off in the hot pipes).
 	const float Rpm = Vehicle->GetEngineRPM01();
-	if (PrevThrottle > 0.6f && F.Throttle < 0.25f && Rpm > 0.55f && F.ForwardKmh > 50.f && !F.bAirborne)
+	// (A trigger or a stick takes a few frames to let go: from wide open to shut within a third of a second.)
+	if (F.Throttle > 0.6f)
 	{
+		ThrottleHeld = Time;
+	}
+	if (F.Throttle < 0.25f && Time - ThrottleHeld < 0.35f && Rpm > 0.45f && F.ForwardKmh > 50.f && !F.bAirborne)
+	{
+		ThrottleHeld = -10.f;
 		PopsRemaining = Rand.RandRange(2, bBuiltAsPlayer ? 6 : 3);
 		NextPopTime = Time + Rand.FRandRange(0.03f, 0.08f);
 	}
@@ -2020,7 +2139,6 @@ void UApexVehicleFXComponent::UpdateExhaustPops(float Dt)
 	{
 		PopsRemaining = 0;
 	}
-	PrevThrottle = F.Throttle;
 	if (PopsRemaining > 0 && Time >= NextPopTime)
 	{
 		--PopsRemaining;
@@ -2045,9 +2163,9 @@ void UApexVehicleFXComponent::SpawnExhaustPop(int32 Exhaust)
 	const float SizeK = FMath::Sqrt(ExhaustRadius[FMath::Clamp(Exhaust, 0, NumExhausts - 1)] / 5.f);
 	if (bSparkCards)
 	{
-		// A crack of orange fire at the lip.
-		EmitFlash(Tip + Dir * (6.f * SizeK), Rand.FRandRange(34.f, 52.f) * SizeK, 1.2f);
-		EmitFlash(Tip + Dir * (20.f * SizeK), Rand.FRandRange(20.f, 34.f) * SizeK, 0.8f);
+		// A crack of orange fire at the lip: the nitro flame itself, short and dirty, for three or four frames.
+		JetPop = Rand.FRandRange(0.7f, 1.f);
+		EmitFlash(Tip + Dir * (4.f * SizeK), Rand.FRandRange(26.f, 40.f) * SizeK, 1.f);
 	}
 	else if (FlamePool)
 	{
@@ -2093,9 +2211,10 @@ void UApexVehicleFXComponent::UpdateExhaustLightAndShimmer(float Dt)
 		if (bFlame)
 		{
 			const float Flick = 0.7f + 0.3f * (0.5f + 0.5f * Noise1D(Time * 31.f, 21.f)) + 0.15f * Noise1D(Time * 57.f, 22.f);
-			// Side pipes: the flames are out by the sills, so a pool of light between them must stay faint.
+			// Side pipes: the flames are out by the sills, and a pool of light between them behind the bumper came from nothing.
+			// The jets' own card lights the asphalt under them.
 			const bool bSidePipes = NumExhausts > 0 && FMath::Abs(ExhaustLocal[0].Y) > HalfW * 0.75f;
-			I = (bSidePipes ? 12.f : 24.f) * TierBoost(F.Tier) * Flick;
+			I = bSidePipes ? 0.f : 24.f * TierBoost(F.Tier) * Flick;
 			C = GetFlameColor(F.Tier, false);
 		}
 		I += 60.f * PopFlash * PopFlash;
@@ -2171,7 +2290,7 @@ void UApexVehicleFXComponent::SpawnFlameBurst(int32 Count, float SpeedScale)
 		{
 			const int32 Ex = k % NumExhausts;
 			EmitSpark(ExhaustWorld(Ex), F.Velocity * 0.95f + ExhaustDirWorld(Ex) * Rand.FRandRange(500.f, 1500.f) * SpeedScale + Rand.GetUnitVector() * 260.f,
-				Rand.FRandRange(0.12f, 0.3f), Rand.FRandRange(0.3f, 0.8f), 0.45f, 1.55f);
+				Rand.FRandRange(0.08f, 0.2f), Rand.FRandRange(0.6f, 0.95f), 0.4f, 0.6f);
 		}
 		return;
 	}
@@ -2217,7 +2336,15 @@ void UApexVehicleFXComponent::UpdateTires(float Dt)
 	const UApexWheelMotionComponent* Motion = Vehicle->GetWheelMotion();
 	const float Side = (float)FVector::DotProduct(F.Velocity, F.Right);
 	const float Lod = bBuiltAsPlayer ? 1.f : 0.45f * (1.f - SmoothStepF(3500.f, AIDetailDistance, F.ListenerDistance));
+	if (Time >= NextSurfaceCheck)
+	{
+		NextSurfaceCheck = Time + 0.12f;
+		bOffRoad = !bNightTrackFX && Track.IsValid() && F.bNear && Track->IsOffTrack(F.Location);
+	}
 	const int32 SmokeMode = CVarSmoke.GetValueOnGameThread();
+	// The longer the slide, the hotter the tread and the bigger the cloud.
+	const bool bSliding = Vehicle->IsWheelSkidding(2) || Vehicle->IsWheelSkidding(3) || (SmokeMode == 2 && bBuiltAsPlayer);
+	DriftTime = bSliding ? FMath::Min(DriftTime + Dt, 3.f) : FMath::Max(0.f, DriftTime - 2.f * Dt);
 	if (SmokePool && bNightCity && SmokeMode != 0 && F.bNear && F.SpeedKmh > 70.f)
 	{
 		// Wet city streets: a low mist off the rear tyres and a few drops that catch the lamps. Thicker the faster it goes, never a wall.
@@ -2229,9 +2356,9 @@ void UApexVehicleFXComponent::UpdateTires(float Dt)
 			const int32 W = 2 + (Rand.FRand() < 0.5f ? 1 : 0);
 			const FVector P = Vehicle->GetWheelContactPoint(W) - F.Fwd * Rand.FRandRange(12.f, 40.f) + F.Up * Rand.FRandRange(4.f, 14.f) - F.Velocity * (Dt * Rand.FRand());
 			const FVector Throw = F.Velocity * Rand.FRandRange(0.70f, 0.90f) + F.Up * Rand.FRandRange(60.f, 260.f) + F.Right * ((W == 2 ? -1.f : 1.f) * Rand.FRandRange(-20.f, 170.f));
-			if (bSparkCards && SparkPool && Rand.FRand() < 0.4f)
+			if (bSparkCards && SparkPool && Rand.FRand() < 0.25f)
 			{
-				EmitSpark(P, Throw + F.Up * 120.f, Rand.FRandRange(0.12f, 0.28f), Rand.FRandRange(0.f, 0.2f), 0.2f, 1.55f);
+				EmitSpark(P, Throw + F.Up * 120.f, Rand.FRandRange(0.12f, 0.28f), Rand.FRandRange(0.f, 0.08f), 0.2f, 1.55f);
 			}
 			else
 			{
@@ -2245,7 +2372,7 @@ void UApexVehicleFXComponent::UpdateTires(float Dt)
 		if (!Vehicle->IsWheelSkidding(i) && !bForced)
 		{
 			bSkidActive[i] = false;
-			SmokeAccum[i] = 0.f;
+			SmokeAccum[i] = 1.f;
 			continue;
 		}
 		const float Spin = Motion && i < Motion->Num() ? Motion->Get(i).Slip : 0.f;
@@ -2254,32 +2381,32 @@ void UApexVehicleFXComponent::UpdateTires(float Dt)
 		const float Intensity = FMath::Clamp(0.35f + 0.65f * Work, 0.f, 1.f);
 		const FVector Contact = Vehicle->GetWheelContactPoint(i);
 
-		// --- smoke: torn off the back of the contact patch, thrown the way the tread runs, left hanging low over the road ---
+		// --- smoke: one sheet torn off the back of the contact patch. A piece for every stretch of road, spread along this frame's travel, each
+		// next to the one before it; it is dragged along by the car, swells, rolls outwards and is left hanging. ---
 		if (SmokePool && SmokeMode != 0 && F.bNear && Work > 0.04f && Lod > 0.05f)
 		{
-			// At speed the same smoke is laid along more road: more, wider and thinner puffs, or the trail falls apart into balls.
+			const float Build = 0.40f + 0.60f * FMath::Clamp(DriftTime / 1.1f, 0.f, 1.f);       // a long slide fills the road behind the car
+			const float Front = i < 2 ? 0.25f : 1.f;
+			const float Long = SmoothStepF(1.f, 2.8f, DriftTime);
+			// Never fewer than a standing burn-out needs, never more than the pool can keep alive.
+			const float PerSecond = FMath::Clamp(F.SpeedCms / 48.f, 40.f, 80.f);
+			SmokeAccum[i] = FMath::Min(SmokeAccum[i] + PerSecond * Front * Lod * FMath::Lerp(0.5f, 1.f, Work) * Dt, 6.f);
+			const int32 Pieces = FMath::FloorToInt(SmokeAccum[i]);
+			SmokeAccum[i] -= (float)Pieces;
+			const FVector Outward = F.Right * (i & 1 ? 1.f : -1.f);
 			const float Fast = FMath::Clamp((F.SpeedCms - 800.f) / 3000.f, 0.f, 1.f);
-			SmokeAccum[i] += SmokeRatePerWheel * (1.f + 1.3f * Fast) * Lod * FMath::Lerp(0.35f, 1.f, Work) * Dt;
-			while (SmokeAccum[i] >= 1.f)
+			for (int32 k = 0; k < Pieces; ++k)
 			{
-				SmokeAccum[i] -= 1.f;
-				const FVector P = Contact - F.Fwd * Rand.FRandRange(10.f, 45.f) + F.Right * Rand.FRandRange(-14.f, 14.f) + F.Up * Rand.FRandRange(8.f, 22.f)
-					- F.Velocity * (Dt * Rand.FRand());   // spread along this frame's travel: no beads at speed
-				const FVector V = F.Velocity * Rand.FRandRange(0.22f, 0.36f) - F.Fwd * FMath::Clamp(Spin, -300.f, 900.f) * 0.32f
-					+ F.Right * Rand.FRandRange(-70.f, 70.f) + F.Up * Rand.FRandRange(15.f, 60.f);
-				if (Rand.FRand() < 0.5f * Fast)
-				{
-					// At speed the trail is behind the lens at once. What shows is the smoke that is dragged along round the tyre.
-					FLinearColor Curl = GSmokeColor;
-					Curl.A = 0.42f * Work;
-					SpawnPuff(P, F.Velocity * Rand.FRandRange(0.72f, 0.93f) + F.Up * Rand.FRandRange(20.f, 120.f) + F.Right * Rand.FRandRange(-90.f, 90.f),
-						Rand.FRandRange(0.16f, 0.32f), 26.f, Rand.FRandRange(80.f, 130.f), Curl, 60.f, 2.4f, 0.15f);
-					continue;
-				}
-				FLinearColor C = GSmokeColor;
-				C.A = FMath::Lerp(0.16f, bNightTrackFX ? 0.62f : 0.48f, Work) * (1.f - 0.4f * Fast);
-				SpawnPuff(P, V, Rand.FRandRange(0.65f, 1.15f) * FMath::Lerp(0.7f, 1.f, Work) * (1.f - 0.15f * Fast), Rand.FRandRange(45.f, 65.f) * (1.f + 1.1f * Fast),
-					Rand.FRandRange(200.f, 320.f) * FMath::Lerp(0.65f, 1.f, Work), C, 38.f, 1.7f);
+				const float Back = Dt * ((float)k + Rand.FRand()) / (float)Pieces;
+				// One rear piece in four rolls in under the car: the two tyres leave one sheet, not two trails with a slot between them.
+				const float Inward = i >= 2 && Rand.FRand() < 0.27f ? Rand.FRandRange(25.f, 80.f) : 0.f;
+				const FVector P = Contact - F.Fwd * Rand.FRandRange(6.f, 30.f) + F.Right * Rand.FRandRange(-9.f, 9.f) - Outward * Inward + F.Up * 12.f;
+				const FVector V = F.Velocity * (1.f - Rand.FRandRange(0.10f, 0.26f) - 0.25f * (1.f - Fast)) - F.Fwd * (FMath::Clamp(Spin, -300.f, 900.f) * 0.25f)
+					+ Outward * Rand.FRandRange(-20.f, 190.f) + F.Up * Rand.FRandRange(20.f, 90.f + 70.f * Build + 70.f * Long);
+				FLinearColor C = bOffRoad ? GDustColor : GSmokeColor;
+				C.A = FMath::Lerp(0.18f, 0.68f, Work) * Build * (i < 2 ? 0.6f : 1.f);
+				SpawnPuff(P - (F.Velocity - V) * Back, V, Rand.FRandRange(0.50f, 0.95f) * FMath::Lerp(0.8f, 1.f, Work), 52.f,
+					Rand.FRandRange(240.f, 390.f) * (0.7f + 0.3f * Build + 0.25f * Long) * FMath::Lerp(0.7f, 1.f, Work) * (i < 2 ? 0.7f : 1.f), C, 30.f, 1.6f, 0.08f, SmokeSheet[i]++ + i * 211);
 			}
 		}
 
@@ -2302,15 +2429,15 @@ void UApexVehicleFXComponent::UpdateTires(float Dt)
 			if (Len >= 55.f)
 			{
 				const FVector Dir = Delta / Len;
-				const FVector GroundUp = F.Up; // car up approximates the road normal
+				const FVector GroundUp = GroundHeight < 200.f ? GroundUnderNormal : F.Up;
 				FApexParticleSpawn S;
 				S.Location = (Contact + SkidLast[i]) * 0.5f + GroundUp * 2.5f;
 				S.Life = bBuiltAsPlayer ? SkidMarkLife : SkidMarkLife * 0.55f;
 				S.Size0 = S.Size1 = SkidMarkWidth;
-				S.Aspect = (Len + 4.f) / SkidMarkWidth; // tiny overlap hides seams
+				S.Aspect = Len * 1.07f / SkidMarkWidth;          // the ends fade into each other (RoadMark)
 				S.Align = EApexParticleAlign::Fixed;
 				S.Rotation = FRotationMatrix::MakeFromXZ(Dir, GroundUp).ToQuat();
-				S.Color = FLinearColor(0.01f, 0.01f, 0.012f, 0.75f * FMath::Max(Intensity, 0.5f));
+				S.Color = FLinearColor(0.01f, 0.01f, 0.012f, 0.80f * FMath::Max(Intensity, 0.4f));
 				S.FadeIn = 0.f;
 				S.FadeOut = 0.25f;
 				SkidPool->Spawn(S);
@@ -2387,19 +2514,17 @@ void UApexVehicleFXComponent::SetupSmokeLight(UMaterialInstanceDynamic* MID)
 		}
 		// What a pale matt surface would send back under this sun, and under the open sky beside it.
 		const float White = FMath::Max(Best, 1.f) / PI;
-		Key = SunColor * (0.42f * White);
-		Ambient = FLinearColor(0.095f, 0.10f, 0.125f) * White;
+		// (Smoke is white: a low sun warms it, it does not turn it to sand.)
+		const float SunLum = SunColor.GetLuminance();
+		Key = FMath::Lerp(SunColor, FLinearColor(SunLum, SunLum, SunLum), 0.72f) * (0.44f * White);
+		Ambient = FLinearColor(0.115f, 0.125f, 0.155f) * White;
 	}
 	MID->SetVectorParameterValue(GParamKeyColor, Key);
 	MID->SetVectorParameterValue(GParamAmbientColor, Ambient);
 }
 
-void UApexVehicleFXComponent::UpdateSmokeView()
+bool UApexVehicleFXComponent::GetLens(FVector& OutEye, FRotator& OutRot, float& OutFov, FVector& OutVel)
 {
-	if (!SmokePool || SmokePool->GetNumAlive() == 0)
-	{
-		return;
-	}
 	APlayerCameraManager* PCM = CachedCameraManager.Get();
 	if (!PCM)
 	{
@@ -2408,44 +2533,136 @@ void UApexVehicleFXComponent::UpdateSmokeView()
 	}
 	if (!PCM)
 	{
+		return false;
+	}
+	OutEye = PCM->GetCameraLocation();
+	OutRot = PCM->GetCameraRotation();
+	OutFov = PCM->GetFOVAngle();
+	OutVel = FVector::ZeroVector;
+	if (const AActor* Watched = PCM->GetViewTarget())
+	{
+		OutVel = Watched->GetVelocity();
+		// The manager still holds the picture before this one. On the frame a car is put back on the road that lens is hundreds of metres
+		// off, and sparks sized for that distance were drawn as sheets of light as big as the car.
+		const AApexVehicle* Car = Cast<AApexVehicle>(Watched);
+		const UCameraComponent* Cam = Car ? Car->GetCamera() : nullptr;
+		if (Cam && FVector::DistSquared(OutEye, Watched->GetActorLocation()) > FMath::Square(4000.f))
+		{
+			OutEye = Cam->GetComponentLocation();
+			OutRot = Cam->GetComponentRotation();
+		}
+	}
+	return true;
+}
+
+void UApexVehicleFXComponent::SampleStreetLight(float Dt)
+{
+	if (Time >= NextStreetSample)
+	{
+		NextStreetSample = Time + 0.1f;
+		if (StreetLights.Num() == 0)
+		{
+			if (TActorIterator<AApexWorldLife> Life(GetWorld()); Life)
+			{
+				TInlineComponentArray<UPointLightComponent*> Found(*Life);
+				for (UPointLightComponent* L : Found) { StreetLights.Add(L); }
+			}
+		}
+		// What the lamps near the car put on something pale half a metre over the road.
+		const FVector At = F.Location - F.Fwd * 150.f;
+		FVector Dir = FVector(0.1f, 0.05f, 0.6f);
+		FLinearColor Sum(0.34f, 0.34f, 0.37f);
+		for (const TWeakObjectPtr<UPointLightComponent>& W : StreetLights)
+		{
+			const UPointLightComponent* L = W.Get();
+			if (!L || !L->IsVisible() || L->Intensity <= 0.f) { continue; }
+			const FVector To = L->GetComponentLocation() - At;
+			const float D2 = (float)To.SizeSquared(), R2 = FMath::Square(L->AttenuationRadius);
+			if (D2 >= R2) { continue; }
+			const float E = L->Intensity * 1.0e4f / FMath::Max(D2, 9.0e4f) * FMath::Square(1.f - FMath::Square(D2 / R2)) * 0.22f;
+			Sum += L->GetLightColor() * E;
+			Dir += To.GetSafeNormal() * E;
+		}
+		// Bright under a lamp, never a lantern itself; a coloured sign tints it and does not dye it.
+		const float Lum = Sum.GetLuminance();
+		Sum = FMath::Lerp(Sum, FLinearColor(Lum, Lum, Lum), 0.45f) * (FMath::Min(Lum, 0.85f) / FMath::Max(Lum, 0.01f));
+		Sum.A = 0.f;
+		StreetKeyGoal = Sum;
+		StreetDirGoal = Dir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	}
+	const float K = 1.f - FMath::Exp(-14.f * Dt);
+	StreetKey = FMath::Lerp(StreetKey, StreetKeyGoal, K);
+	StreetDir = FMath::Lerp(StreetDir, StreetDirGoal, K).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+}
+
+void UApexVehicleFXComponent::UpdateSmokeView()
+{
+	FVector Eye, EyeVel;
+	FRotator EyeRot;
+	float EyeFov;
+	if (!SmokePool || SmokePool->GetNumAlive() == 0 || !GetLens(Eye, EyeRot, EyeFov, EyeVel))
+	{
 		return;
 	}
-	const FRotationMatrix View(PCM->GetCameraRotation());
-	SmokePool->SetView(PCM->GetCameraLocation(), View.GetUnitAxis(EAxis::Z));
-	if (UMaterialInstanceDynamic* MID = SmokePool->GetMID())
+	const FRotationMatrix View(EyeRot);
+	SmokePool->SetView(Eye, View.GetUnitAxis(EAxis::Z));
+	UMaterialInstanceDynamic* MID = SmokePool->GetMID();
+	if (!MID)
 	{
-		if (!bSmokeLit)
-		{
-			SetupSmokeLight(MID);
-			bSmokeLit = true;
-		}
-		MID->SetVectorParameterValue(GParamKeyView, FLinearColor((float)FVector::DotProduct(SmokeKeyDir, View.GetUnitAxis(EAxis::Y)),
-			(float)FVector::DotProduct(SmokeKeyDir, View.GetUnitAxis(EAxis::Z)), -(float)FVector::DotProduct(SmokeKeyDir, View.GetUnitAxis(EAxis::X)), 0.f));
+		return;
 	}
+	if (!bSmokeLit)
+	{
+		SetupSmokeLight(MID);
+		bSmokeLit = true;
+	}
+	if (bNightCity && (bBuiltAsPlayer || F.ListenerDistance < 4000.f))
+	{
+		SampleStreetLight(GetWorld()->GetDeltaSeconds());
+		SmokeKeyDir = StreetDir;
+		MID->SetVectorParameterValue(GParamKeyColor, StreetKey);
+	}
+	MID->SetVectorParameterValue(GParamKeyView, FLinearColor((float)FVector::DotProduct(SmokeKeyDir, View.GetUnitAxis(EAxis::Y)),
+		(float)FVector::DotProduct(SmokeKeyDir, View.GetUnitAxis(EAxis::Z)), -(float)FVector::DotProduct(SmokeKeyDir, View.GetUnitAxis(EAxis::X)), 0.f));
+	// The tail lamps glow in the smoke that rolls past them, the nitro flame far more.
+	const FVector Lamp = F.Location - F.Fwd * (HalfL + 12.f) + F.Up * (BottomZ + HalfH * 0.8f);
+	FLinearColor Glow = F.bWrecked ? FLinearColor::Black : GTailColor * (bNightTrackFX ? 0.20f + 0.45f * BrakeLevel : 0.1f + 0.35f * BrakeLevel);
+	if (F.bBurning) { Glow += GetFlameColor(F.Tier, false) * (JetIgnite * (bNightTrackFX ? 0.9f : 3.f)); }
+	Glow.A = 0.f;
+	MID->SetVectorParameterValue(GParamLampPos, FLinearColor((float)Lamp.X, (float)Lamp.Y, (float)Lamp.Z, 0.f));
+	MID->SetVectorParameterValue(GParamLampColor, Glow);
 }
 
 void UApexVehicleFXComponent::UpdateSparkView()
 {
-	if (!SparkPool || SparkPool->GetNumAlive() == 0)
+	FVector Eye, EyeVel;
+	FRotator EyeRot;
+	float EyeFov;
+	bool bPanels = TrailPool && TrailPool->GetNumAlive() > 0;
+	for (const UApexParticlePool* Pool : PanelPools) { bPanels |= Pool && Pool->GetNumAlive() > 0; }
+	if (bPanels && GetLens(Eye, EyeRot, EyeFov, EyeVel))
 	{
-		return;
+		if (TrailPool) { TrailPool->SetView(Eye, FRotationMatrix(EyeRot).GetUnitAxis(EAxis::Z)); }
+		for (UApexParticlePool* Pool : PanelPools) { if (Pool) { Pool->SetView(Eye, FRotationMatrix(EyeRot).GetUnitAxis(EAxis::Z)); } }
 	}
-	APlayerCameraManager* PCM = CachedCameraManager.Get();
-	if (!PCM)
+	if (SparkPool && SparkPool->GetNumAlive() > 0 && GetLens(Eye, EyeRot, EyeFov, EyeVel))
 	{
-		PCM = UGameplayStatics::GetPlayerCameraManager(this, 0);
-		CachedCameraManager = PCM;
-	}
-	if (PCM)
-	{
-		const AActor* Watched = PCM->GetViewTarget();
-		SparkPool->SetView(PCM->GetCameraLocation(), FRotationMatrix(PCM->GetCameraRotation()).GetUnitAxis(EAxis::Z));
+		SparkPool->SetView(Eye, FRotationMatrix(EyeRot).GetUnitAxis(EAxis::Z));
 		// Lines of the 1040-line picture (16:10) per unit of slope.
-		SparkPool->SetLens(Watched ? Watched->GetVelocity() : FVector::ZeroVector, 520.f * 1.6f / FMath::Tan(FMath::DegreesToRadians(PCM->GetFOVAngle() * 0.5f)));
+		SparkPool->SetLens(EyeVel, 520.f * 1.6f / FMath::Tan(FMath::DegreesToRadians(EyeFov * 0.5f)));
 	}
 }
 
-void UApexVehicleFXComponent::SpawnPuff(const FVector& Loc, const FVector& Vel, float Life, float Size0, float Size1, const FLinearColor& Color, float Rise, float Drag, float FadeIn)
+FLinearColor UApexVehicleFXComponent::DustTint(const FVector& At) const
+{
+	if (bNightTrackFX)
+	{
+		return FLinearColor(0.72f, 0.75f, 0.82f);      // spray off a wet street
+	}
+	return Track.IsValid() && Track->IsOffTrack(At) ? GDustColor : FLinearColor(0.74f, 0.71f, 0.67f);
+}
+
+void UApexVehicleFXComponent::SpawnPuff(const FVector& Loc, const FVector& Vel, float Life, float Size0, float Size1, const FLinearColor& Color, float Rise, float Drag, float FadeIn, int32 Sheet)
 {
 	if (!SmokePool)
 	{
@@ -2455,16 +2672,17 @@ void UApexVehicleFXComponent::SpawnPuff(const FVector& Loc, const FVector& Vel, 
 	S.Location = Loc;
 	S.Velocity = Vel;
 	S.Life = Life;
-	S.Size0 = Size0 * 1.35f;      // the puff fills about three quarters of its card
-	S.Size1 = Size1 * 1.35f;
+	S.Size0 = Size0;
+	S.Size1 = Size1;
 	S.Color = Color;
 	S.GravityZ = Rise;
 	S.Drag = Drag;
 	S.GroundZ = F.GroundZ > -1.0e8f ? F.GroundZ + 6.f : -1.0e9f;
 	S.Align = EApexParticleAlign::Camera;
-	S.RollRad = Rand.FRandRange(0.f, 2.f * PI);
-	S.SpinDegPerSec = Rand.FRandRange(-28.f, 28.f);
-	S.Variant = (SmokeVariant++) & 3;
+	// Pieces of a sheet lie nearly the same way round, or their billows would not run on from one to the next.
+	S.RollRad = Sheet >= 0 ? Rand.FRandRange(-0.5f, 0.5f) : Rand.FRandRange(0.f, 2.f * PI);
+	S.SpinDegPerSec = Rand.FRandRange(-24.f, 24.f);
+	S.Variant = (Sheet >= 0 ? Sheet : (SmokeVariant += 7)) & 1023;
 	S.FadeIn = FadeIn;
 	S.FadeOut = 0.6f;
 	SmokePool->Spawn(S);
@@ -2491,7 +2709,11 @@ void UApexVehicleFXComponent::WarmUpEffects(bool bOn)
 	if (ShockWall) { ShockWall->SetVisibility(false); }
 	SetOverlay(nullptr, true);
 	if (DamageMID) { DamageMID->SetScalarParameterValue(GParamAmount, 1.f); }
-	if (HeatShimmer) { HeatShimmer->SetVisibility(false); }
+	if (HeatShimmer)
+	{
+		if (HeatShimmer->IsVisible()) { HeatShimmer->SetRelativeTransform(ShimmerHome); }
+		HeatShimmer->SetVisibility(false);
+	}
 	bJetsVisible = false;
 	LastJetIgnite = -1.f;
 	LastShimmer = -1.f;
@@ -2530,7 +2752,7 @@ void UApexVehicleFXComponent::TickWarmUp()
 	for (UStaticMeshComponent* C : JetFlares) { Show(C, true); }
 	if (JetRoadMID) { JetRoadMID->SetScalarParameterValue(GParamIgnite, 0.f); }
 	Show(JetRoad, true);
-	if (ShockMID) { ShockMID->SetScalarParameterValue(GParamAmount, 0.f); }
+	if (ShockMID) { ShockMID->SetScalarParameterValue(GParamAmount, 0.f); ShockMID->SetScalarParameterValue(GParamDusty, 0.f); }
 	Show(ShockWall, true);
 	if (BodyPart && DamageMID && SweepMID && !BodyPart->GetOverlayMaterial())
 	{
@@ -2544,7 +2766,9 @@ void UApexVehicleFXComponent::TickWarmUp()
 	if (HeatShimmer && ShimmerMID)
 	{
 		ShimmerMID->SetScalarParameterValue(GParamShimmerAmount, 0.f);
-		Show(HeatShimmer, false);
+		// The distortion pass builds its pipeline only for a quad that is really drawn: up with the rest, back behind the pipes after.
+		if (!HeatShimmer->IsVisible()) { ShimmerHome = HeatShimmer->GetRelativeTransform(); }
+		Show(HeatShimmer, true);
 	}
 }
 
@@ -2841,8 +3065,8 @@ void UApexVehicleFXComponent::FireShock(float RadiusTo, float Life, float Streng
 		ShockRot = FRotationMatrix::MakeFromZX(Up, F.Fwd).ToQuat();
 		const FLinearColor C = GetFlameColor(F.Tier == EApexNitroTier::Off ? EApexNitroTier::Perfect : F.Tier, false);
 		ShockMID->SetVectorParameterValue(GParamTint, FMath::Lerp(C, FLinearColor::White, 0.55f));
-		ShockMID->SetScalarParameterValue(TEXT("Glow"), (bNightTrackFX ? 1.3f : 3.4f) * Strength);
-		ShockMID->SetScalarParameterValue(TEXT("Veil"), bRoad ? 0.22f * Strength : 0.f);
+		ShockMID->SetScalarParameterValue(TEXT("Glow"), (bNightTrackFX ? 0.7f : 2.f) * Strength);
+		ShockMID->SetScalarParameterValue(TEXT("Veil"), bRoad ? 0.10f * Strength : 0.f);
 	}
 	if (!bRoad || Spray <= 0.f)
 	{
@@ -2856,20 +3080,20 @@ void UApexVehicleFXComponent::FireShock(float RadiusTo, float Life, float Streng
 	{
 		const float A = ((float)k + Rand.FRand()) / (float)Puffs * 2.f * PI;
 		const FVector Dir = F.Fwd * FMath::Cos(A) + Right * FMath::Sin(A);
-		FLinearColor C = bNightTrackFX ? FLinearColor(0.72f, 0.76f, 0.86f) : GDustColor;
-		C.A = (0.24f - 0.16f * FMath::Clamp((FMath::Cos(A) - 0.35f) * 2.f, 0.f, 1.f)) * Strength;
-		SpawnPuff(Foot + Dir * Rand.FRandRange(130.f, 260.f), F.Velocity * 0.97f + Dir * Rand.FRandRange(1500.f, 3600.f) + Up * Rand.FRandRange(60.f, 260.f),
-			Rand.FRandRange(0.26f, 0.38f), 70.f, Rand.FRandRange(190.f, 340.f), C, 0.f, 2.2f, 0.12f);
+		FLinearColor C = DustTint(F.Location);
+		C.A = (0.30f - 0.20f * FMath::Clamp((FMath::Cos(A) - 0.35f) * 2.f, 0.f, 1.f)) * Strength;
+		SpawnPuff(Foot + Dir * Rand.FRandRange(130.f, 260.f), F.Velocity * 0.97f + Dir * Rand.FRandRange(1200.f, 3000.f) + Up * Rand.FRandRange(20.f, 160.f),
+			Rand.FRandRange(0.30f, 0.55f), 70.f, Rand.FRandRange(220.f, 380.f), C, 0.f, 2.6f, 0.12f, SmokeVariant);
 	}
 	if (bSparkCards && SparkPool && bNightTrackFX)
 	{
 		// Water drops in the light of the blast.
-		for (int32 k = 0; k < FMath::RoundToInt((bBuiltAsPlayer ? 54.f : 16.f) * Spray); ++k)
+		for (int32 k = 0; k < FMath::RoundToInt((bBuiltAsPlayer ? 16.f : 6.f) * Spray); ++k)
 		{
 			const float A = Rand.FRandRange(0.f, 2.f * PI);
 			const FVector Dir = F.Fwd * FMath::Cos(A) + Right * FMath::Sin(A);
 			EmitSpark(Foot + Dir * Rand.FRandRange(150.f, 320.f), F.Velocity * 0.97f + Dir * Rand.FRandRange(1200.f, 3000.f) + Up * Rand.FRandRange(200.f, 750.f),
-				Rand.FRandRange(0.2f, 0.36f), Rand.FRandRange(0.3f, 0.7f), 0.5f, 1.55f);
+				Rand.FRandRange(0.2f, 0.36f), Rand.FRandRange(0.f, 0.12f), 0.22f, 1.55f);
 		}
 	}
 }
@@ -2888,13 +3112,14 @@ void UApexVehicleFXComponent::UpdateShock(float Dt)
 		ShockWall->SetVisibility(false);
 		return;
 	}
-	// Runs out from the car with the car's own speed, fast at first; the wave stands up, then lies down as it dies.
+	// Runs out from the car with the car's own speed, fast at first. The lens is there for three frames; the dust it lifted stays low behind it.
 	const float R = FMath::Lerp(120.f, ShockRadius, 1.f - FMath::Pow(1.f - U, 1.9f));
-	const float H = (90.f + 110.f * FMath::Sin(FMath::Sqrt(U) * PI)) * (0.6f + 0.4f * ShockStrength);
+	const float H = (70.f + 90.f * FMath::Sin(FMath::Sqrt(U) * PI)) * (0.6f + 0.4f * ShockStrength);
 	const FVector Foot = GroundHeight < 250.f ? GroundUnderCar : F.Location + F.Up * BottomZ;
 	ShockWall->SetWorldTransform(FTransform(ShockRot, Foot, FVector(R * 0.01f, R * 0.01f, H * 0.01f)));
 	ShockWall->SetVisibility(true);
-	ShockMID->SetScalarParameterValue(GParamAmount, FMath::Pow(1.f - U, 1.2f) * SmoothStepF(0.f, 0.12f, U) * (0.4f + 0.6f * ShockStrength));
+	ShockMID->SetScalarParameterValue(GParamAmount, (1.f - SmoothStepF(0.035f, 0.06f, ShockAge)) * (0.4f + 0.6f * ShockStrength));
+	ShockMID->SetScalarParameterValue(GParamDusty, SmoothStepF(0.f, 0.15f, U) * FMath::Square(1.f - U));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3083,6 +3308,10 @@ void UApexVehicleFXComponent::ThrowPart(int32 Slot, UStaticMesh* Mesh, const FTr
 
 void UApexVehicleFXComponent::UpdateThrown(float Dt)
 {
+	FVector Eye, EyeVel;
+	FRotator EyeRot;
+	float EyeFov;
+	const bool bLens = (Thrown[0].Age >= 0.f || Thrown[1].Age >= 0.f) && GetLens(Eye, EyeRot, EyeFov, EyeVel);
 	for (int32 k = 0; k < 2 && k < ThrownParts.Num(); ++k)
 	{
 		FThrown& T = Thrown[k];
@@ -3171,6 +3400,9 @@ void UApexVehicleFXComponent::UpdateThrown(float Dt)
 		}
 		const float Turn = (float)T.Spin.Size();
 		if (Turn > 0.01f) { T.Rot = (FQuat(T.Spin / Turn, Turn * Dt) * T.Rot).GetNormalized(); }
+		// A bumper that sails past the lens covered half the picture for a few frames: within a few metres it is left out.
+		const FVector Past = bLens ? FMath::ClosestPointOnSegment(Eye, T.Pos, T.Pos + (T.Vel - EyeVel) * 0.05f) : FVector::ZeroVector;
+		C->SetVisibility(!bLens || FVector::DistSquared(Eye, Past) > FMath::Square(340.f));
 		C->SetWorldLocationAndRotation(T.Pos, T.Rot);
 	}
 }
@@ -3200,12 +3432,23 @@ void UApexVehicleFXComponent::UpdateWreckTrail(float Dt)
 	if (!bDrag)
 	{
 		for (bool& b : bGouge) { b = false; }
+		bDragLine = false;
 		return;
 	}
 	const float Str = FMath::Clamp(F.SpeedKmh / 160.f, 0.25f, 1.f);
 	const FVector N = GroundUnderNormal;
 	int32 Touching = 0;
-	FVector Points[9];
+	FVector Points[10];
+	if (RoadDragTime > 0.f && GroundHeight < 400.f)
+	{
+		// Where the physics says it touches: the corner that carries the car as it rolls over.
+		FVector P = F.ActorXf.TransformPosition(DragLocal);
+		P -= N * ((float)FVector::DotProduct(P - GroundUnderCar, N) - 2.6f);
+		if (!bDragLine) { DragLast = P; bDragLine = true; }
+		else if (FVector::DistSquared(P, DragLast) > FMath::Square(45.f)) { SpawnGouge(DragLast, P, N, Rand.FRandRange(10.f, 18.f)); DragLast = P; }
+		Points[Touching++] = P;
+	}
+	else { bDragLine = false; }
 	if (bHub) { Points[Touching++] = Hub - N * (HubGap - 2.6f); }
 	for (int32 i = 0; i < 8; ++i)
 	{
@@ -3222,26 +3465,8 @@ void UApexVehicleFXComponent::UpdateWreckTrail(float Dt)
 			continue;
 		}
 		Points[Touching++] = P;
-		if (SkidPool && bGouge[i])
-		{
-			const FVector D = P - GougeLast[i];
-			const float Len = (float)D.Size();
-			if (Len < 45.f) { continue; }
-			if (Len < 700.f)
-			{
-				FApexParticleSpawn S;
-				S.Location = (P + GougeLast[i]) * 0.5f;
-				S.Life = 7.f;
-				S.Size0 = S.Size1 = Rand.FRandRange(4.f, 10.f);
-				S.Aspect = (Len + 3.f) / S.Size0;
-				S.Align = EApexParticleAlign::Fixed;
-				S.Rotation = FRotationMatrix::MakeFromXZ(D / Len, N).ToQuat();
-				S.Color = bNightTrackFX ? FLinearColor(0.10f, 0.10f, 0.11f, 0.55f) : FLinearColor(1.1f, 1.f, 0.92f, 0.5f);
-				S.FadeIn = 0.f;
-				S.FadeOut = 0.3f;
-				SkidPool->Spawn(S);
-			}
-		}
+		if (bGouge[i] && FVector::DistSquared(P, GougeLast[i]) < FMath::Square(45.f)) { continue; }
+		if (bGouge[i]) { SpawnGouge(GougeLast[i], P, N, Rand.FRandRange(9.f, 22.f)); }
 		GougeLast[i] = P;
 		bGouge[i] = true;
 	}
@@ -3263,10 +3488,129 @@ void UApexVehicleFXComponent::UpdateWreckTrail(float Dt)
 	if (DragFlash <= 0.f)
 	{
 		DragFlash = Rand.FRandRange(0.04f, 0.12f);
-		EmitFlash(Points[Rand.RandRange(0, Touching - 1)] + N * 4.f, Rand.FRandRange(18.f, 38.f) * Str);
-		FLinearColor C = bNightTrackFX ? FLinearColor(0.5f, 0.5f, 0.54f) : GDustColor;
-		C.A = 0.2f * Str;
+		EmitFlash(Points[Rand.RandRange(0, Touching - 1)] + N * 4.f, Rand.FRandRange(14.f, 28.f) * Str);
+		FLinearColor C = DustTint(F.Location);
+		C.A = 0.3f * Str;
 		SpawnPuff(Points[Rand.RandRange(0, Touching - 1)] + N * 14.f, F.Velocity * 0.3f + N * 40.f, Rand.FRandRange(0.5f, 0.9f), 40.f, Rand.FRandRange(150.f, 230.f), C, 25.f, 1.8f, 0.1f);
+	}
+}
+
+void UApexVehicleFXComponent::SpawnGouge(const FVector& From, const FVector& To, const FVector& Normal, float Width)
+{
+	const FVector D = To - From;
+	const float Len = (float)D.Size();
+	if (!SkidPool || Len < 1.f || Len > 700.f || !(bBuiltAsPlayer || F.bNear)) { return; }
+	FApexParticleSpawn S;
+	S.Location = (To + From) * 0.5f;
+	S.Life = 9.f;
+	S.Size0 = S.Size1 = Width;
+	S.Aspect = Len * 1.07f / Width;
+	S.Align = EApexParticleAlign::Fixed;
+	S.Rotation = FRotationMatrix::MakeFromXZ(D / Len, Normal).ToQuat();
+	S.Color = FLinearColor(0.4f, 0.4f, 0.4f, Rand.FRandRange(0.7f, 1.f));
+	S.Variant = 1;
+	S.FadeIn = 0.f;
+	S.FadeOut = 0.3f;
+	SkidPool->Spawn(S);
+}
+
+void UApexVehicleFXComponent::UpdateCivilWrecks(float Dt)
+{
+	// Civilian cars have no effects of their own: the player's pools draw for the nearest few that slide along the road as wrecks.
+	if (Time >= NextWreckScan)
+	{
+		NextWreckScan = Time + 0.2f;
+		for (TActorIterator<AApexTrafficCar> It(GetWorld()); It && CivilWrecks.Num() < 4; ++It)
+		{
+			const AApexTrafficCar* Car = *It;
+			if (Car->IsActiveTraffic() && Car->IsSmashed() && FVector::DistSquared(Car->GetActorLocation(), F.Location) < FMath::Square(6000.f)
+				&& !CivilWrecks.ContainsByPredicate([Car](const FCivilWreck& W) { return W.Car == Car; }))
+			{
+				CivilWrecks.AddDefaulted_GetRef().Car = *It;
+			}
+		}
+	}
+	for (int32 w = CivilWrecks.Num() - 1; w >= 0; --w)
+	{
+		FCivilWreck& W = CivilWrecks[w];
+		const AApexTrafficCar* Car = W.Car.Get();
+		if (!Car || !Car->IsActiveTraffic() || !Car->IsSmashed() || FVector::DistSquared(Car->GetActorLocation(), F.Location) > FMath::Square(9000.f))
+		{
+			CivilWrecks.RemoveAtSwap(w);
+			continue;
+		}
+		const FTransform& Xf = Car->GetActorTransform();
+		const FVector Vel = Car->GetVelocity();
+		const float Speed = (float)Vel.Size();
+		if (Speed < 350.f) { continue; }
+		W.NextTrace -= Dt;
+		if (W.NextTrace <= 0.f)
+		{
+			W.NextTrace = 0.05f;
+			FHitResult Hit;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(ApexCivilWreck), false, Car);
+			Q.AddIgnoredActor(GetOwner());
+			W.bGround = GetWorld()->LineTraceSingleByChannel(Hit, Xf.GetLocation() + FVector(0.f, 0.f, 60.f), Xf.GetLocation() - FVector(0.f, 0.f, 500.f), ECC_Visibility, Q) && Hit.ImpactNormal.Z > 0.5f;
+			W.Ground = Hit.ImpactPoint;
+			W.Normal = Hit.ImpactNormal;
+		}
+		if (!W.bGround) { continue; }
+		// The lowest corners of its box, when they are down on the road and the wheels are not carrying it.
+		const FVector Half = Car->GetHalfExtent();
+		FVector Touch[4];
+		int32 Num = 0;
+		for (int32 c = 0; c < 8 && Num < 4; ++c)
+		{
+			const FVector P = Xf.TransformPosition(FVector(c & 1 ? Half.X : -Half.X, c & 2 ? Half.Y : -Half.Y, c & 4 ? Half.Z : -Half.Z) * 0.92f);
+			const float Gap = (float)FVector::DotProduct(P - W.Ground, W.Normal);
+			if (Gap < 22.f && Gap > -60.f) { Touch[Num++] = P - W.Normal * (Gap - 2.f); }
+		}
+		const bool bOnWheels = Xf.GetUnitAxis(EAxis::Z).Z > 0.85f;
+		if (bOnWheels && SmokePool)
+		{
+			// Still on its tyres but shoved sideways: they scrub, and the slide leaves the same sheet of smoke ours does.
+			const FVector Right = Xf.GetUnitAxis(EAxis::Y);
+			const float Scrub = SmoothStepF(250.f, 1100.f, FMath::Abs((float)FVector::DotProduct(Vel, Right)));
+			W.Smoke += FMath::Clamp(Speed / 60.f, 16.f, 44.f) * Scrub * Dt;
+			while (W.Smoke >= 1.f)
+			{
+				W.Smoke -= 1.f;
+				const int32 Corner = Rand.RandRange(0, 3);
+				const FVector Side = Xf.GetLocation() + Xf.GetUnitAxis(EAxis::X) * (Corner & 1 ? Half.X * 0.62f : -Half.X * 0.62f) + Right * (Corner & 2 ? Half.Y * 0.85f : -Half.Y * 0.85f);
+				const FVector P = Side - W.Normal * ((float)FVector::DotProduct(Side - W.Ground, W.Normal) - 12.f);
+				FLinearColor C = GSmokeColor;
+				C.A = 0.55f * Scrub;
+				SpawnPuff(P - Vel * (Dt * Rand.FRand()), Vel * Rand.FRandRange(0.55f, 0.8f) + W.Normal * Rand.FRandRange(20.f, 110.f) + Rand.GetUnitVector() * 50.f,
+					Rand.FRandRange(0.6f, 1.05f), 50.f, Rand.FRandRange(230.f, 360.f), C, 25.f, 1.7f, 0.08f, SmokeSheet[0]++ + 640);
+			}
+		}
+		if (Num == 0) { W.bLine = false; continue; }
+		if (!W.bLine) { W.Last = Touch[0]; W.bLine = true; }
+		else if (!bOnWheels && FVector::DistSquared(Touch[0], W.Last) > FMath::Square(55.f)) { SpawnGouge(W.Last, Touch[0], W.Normal, Rand.FRandRange(10.f, 22.f)); W.Last = Touch[0]; }
+		const float Str = FMath::Clamp(Speed / 3500.f, 0.2f, 1.f) * (bOnWheels ? 0.25f : 1.f);
+		if (SparkPool)
+		{
+			W.Accum += 170.f * Str * Dt;
+			const int32 Count = FMath::Min(FMath::FloorToInt(W.Accum), FMath::FloorToInt(SparkBudget));
+			W.Accum -= (float)FMath::FloorToInt(W.Accum);
+			SparkBudget -= (float)FMath::Max(Count, 0);
+			for (int32 k = 0; k < Count; ++k)
+			{
+				const float Fan = Rand.FRand();
+				EmitSpark(Touch[Rand.RandRange(0, Num - 1)] - Vel * (Dt * Rand.FRand()) + Rand.GetUnitVector() * 6.f,
+					Vel * Rand.FRandRange(0.25f, 0.8f) + W.Normal * (30.f + 380.f * Fan * Fan) + Rand.GetUnitVector() * 170.f, Rand.FRandRange(0.2f, 0.55f), Rand.FRandRange(0.7f, 1.f));
+			}
+		}
+		W.Dust += FMath::Clamp(Speed / 120.f, 8.f, 26.f) * (bOnWheels ? 0.5f : 1.f) * Dt;
+		while (W.Dust >= 1.f)
+		{
+			W.Dust -= 1.f;
+			const FVector P = Touch[Rand.RandRange(0, Num - 1)];
+			FLinearColor C = DustTint(P);
+			C.A = 0.42f * FMath::Clamp(Speed / 2500.f, 0.3f, 1.f);
+			SpawnPuff(P + W.Normal * 16.f - Vel * (Dt * Rand.FRand()), Vel * Rand.FRandRange(0.35f, 0.6f) + W.Normal * Rand.FRandRange(20.f, 110.f) + Rand.GetUnitVector() * 60.f,
+				Rand.FRandRange(0.6f, 1.1f), 45.f, Rand.FRandRange(200.f, 330.f), C, 25.f, 1.8f, 0.08f, SmokeSheet[0]++ + 640);
+		}
 	}
 }
 
@@ -3337,10 +3681,10 @@ void UApexVehicleFXComponent::UpdateTrails(float Dt)
 	}
 	// Player: thin and short (the trail runs back under the lens, so its near end reads wide); AI: the classic long
 	// red ribbons seen from behind.
-	const float Width = bBuiltAsPlayer ? 2.6f : 6.f;
+	const float Width = bBuiltAsPlayer ? 2.6f : 4.5f;
 	const float MinSeg = bBuiltAsPlayer ? 35.f : 70.f;
 	FLinearColor C = FMath::Lerp(GTrailColor, FLinearColor(1.f, 0.25f, 0.2f), BrakeLevel * 0.4f);
-	C.A = Intensity * (bBuiltAsPlayer ? 0.10f : 0.35f);   // a hint: at full strength two red rails run from the bumper to the lens
+	C.A = Intensity * (bBuiltAsPlayer ? 0.10f : 0.24f);   // a hint: at full strength two red rails run from the bumper to the lens
 	for (int32 t = 0; t < NumTrails; ++t)
 	{
 		const FVector Delta = Now[t] - TrailLast[t];
@@ -3406,7 +3750,7 @@ void UApexVehicleFXComponent::UpdateScrape(float Dt)
 	if (Count > 0 && DragFlash <= 0.f)
 	{
 		DragFlash = Rand.FRandRange(0.03f, 0.10f);
-		EmitFlash(P + N * 4.f + Rand.GetUnitVector() * 8.f, Rand.FRandRange(16.f, 34.f) * Kick);
+		EmitFlash(P + N * 4.f + Rand.GetUnitVector() * 8.f, Rand.FRandRange(14.f, 26.f) * Kick);
 	}
 	if (bBuiltAsPlayer)
 	{
@@ -3521,8 +3865,7 @@ void UApexVehicleFXComponent::SpawnSparks(const FVector& Location, const FVector
 		EmitSpark(Location + Out * 4.f, Along * Rand.FRandRange(0.3f, 0.8f) + Out * (120.f + 900.f * Fast * Fast) * (0.5f + 0.6f * Str) + F.Up * 130.f,
 			Rand.FRandRange(0.25f, 0.75f), Rand.FRandRange(0.7f, 1.f));
 	}
-	EmitFlash(Location + N * 5.f, 30.f + 45.f * Str);
-	if (Str > 0.5f) { EmitFlash(Location + N * 5.f + Rand.GetUnitVector() * 18.f, 26.f + 25.f * Str); }
+	EmitFlash(Location + N * 4.f, 16.f + 20.f * Str);
 }
 
 void UApexVehicleFXComponent::SpawnDebris(int32 Count, const FVector& Origin, float Speed)
@@ -3531,10 +3874,14 @@ void UApexVehicleFXComponent::SpawnDebris(int32 Count, const FVector& Origin, fl
 	{
 		return;
 	}
-	auto Throw = [&](FApexParticleSpawn& S, float Lift)
+	const FVector Aside = FVector::CrossProduct(FVector::UpVector, F.SpeedCms > 300.f ? F.Velocity : F.Fwd).GetSafeNormal(UE_SMALL_NUMBER, F.Right);
+	auto Throw = [&](FApexParticleSpawn& S, float Lift, float Slow)
 	{
-		S.Location = Origin + Rand.GetUnitVector() * 45.f;
-		S.Velocity = F.Velocity * Rand.FRandRange(0.45f, 0.8f) + Rand.GetUnitVector() * Speed * Rand.FRandRange(0.3f, 1.f) + FVector(0.f, 0.f, Rand.FRandRange(0.4f, 1.f) * Lift);
+		// Out to one side or the other: whatever falls back past the lens passes it with a car's width to spare.
+		const float Sign = Rand.FRand() < 0.5f ? -1.f : 1.f;
+		S.Location = Origin + Rand.GetUnitVector() * 45.f + Aside * (Sign * HalfW * 0.7f);
+		S.Velocity = F.Velocity * Rand.FRandRange(Slow, 0.92f) + Rand.GetUnitVector() * Speed * Rand.FRandRange(0.1f, 0.5f)
+			+ Aside * (Sign * (Speed * Rand.FRandRange(0.45f, 1.f) + F.SpeedCms * 0.05f)) + FVector(0.f, 0.f, Rand.FRandRange(0.4f, 1.f) * Lift);
 		S.GravityZ = -1300.f;
 		S.Align = EApexParticleAlign::Tumble;
 		S.Rotation = FQuat(Rand.GetUnitVector(), Rand.FRandRange(0.f, 2.f * PI));
@@ -3547,10 +3894,10 @@ void UApexVehicleFXComponent::SpawnDebris(int32 Count, const FVector& Origin, fl
 	for (int32 k = 0; k < Count; ++k)
 	{
 		FApexParticleSpawn S;
-		Throw(S, 620.f);
+		Throw(S, 560.f, 0.72f);
 		const float Small = Rand.FRand();
 		S.Life = Rand.FRandRange(2.2f, 3.6f);
-		S.Size0 = S.Size1 = FMath::Lerp(9.f, 62.f, Small * Small);      // mostly scraps, now and then half a wing
+		S.Size0 = S.Size1 = FMath::Lerp(7.f, 40.f, Small * Small);      // mostly scraps, now and then a piece of a door skin
 		S.SpinDegPerSec *= FMath::Lerp(1.5f, 0.6f, Small);
 		S.Drag = 0.6f;
 		S.Bounce = 0.32f;
@@ -3559,7 +3906,7 @@ void UApexVehicleFXComponent::SpawnDebris(int32 Count, const FVector& Origin, fl
 	for (int32 k = 0; GlassPool && k < Count * 3; ++k)
 	{
 		FApexParticleSpawn S;
-		Throw(S, 420.f);
+		Throw(S, 420.f, 0.5f);
 		S.Life = Rand.FRandRange(0.9f, 2.f);
 		S.Size0 = S.Size1 = Rand.FRandRange(0.7f, 1.7f);
 		S.Drag = 0.9f;
@@ -3577,7 +3924,7 @@ void UApexVehicleFXComponent::TriggerShockwaveFX()
 	}
 	LastShockwaveFXTime = Now;
 	ShockFlash = 1.f;
-	FireShock(1750.f, 0.36f, 1.f, 1.f);
+	FireShock(1750.f, 0.42f, 1.f, 1.f);
 	SpawnFlameBurst(bBuiltAsPlayer ? 18 : 8, 1.6f);
 
 	if (bBuiltAsPlayer)
@@ -3665,28 +4012,36 @@ void UApexVehicleFXComponent::OnLanded(float AirTime)
 		return;
 	}
 	const float Sev = FMath::Clamp((AirTime - 0.3f) / 1.4f, 0.f, 1.f);
-	const float GroundZ = F.GroundZ > -1.0e8f ? F.GroundZ : F.Location.Z + BottomZ;
 
-	if (SmokePool && (bBuiltAsPlayer || F.bNear))
+	// Where the tyres hit: a low skirt of dust, pushed outwards, that the car drives out of. After a big drop the floor grounds and leaves a short
+	// shower of fine sparks behind the axles. Nothing stands in front of the car.
+	for (int32 i = 0; i < 4; ++i)
 	{
-		const int32 Count = bBuiltAsPlayer ? FMath::RoundToInt(8.f + 12.f * Sev) : FMath::RoundToInt(4.f + 5.f * Sev);
-		for (int32 k = 0; k < Count; ++k)
+		const FVector P = Vehicle->GetWheelContactPoint(i);
+		if (FVector::DistSquared(P, F.Location) > FMath::Square(HalfL * 1.6f)) { continue; }
+		const FVector Outward = F.Right * (i & 1 ? 1.f : -1.f);
+		FLinearColor C = DustTint(P);
+		const int32 Puffs = SmokePool && (bBuiltAsPlayer || F.bNear) ? FMath::RoundToInt((bBuiltAsPlayer ? 5.f : 2.f) + 4.f * Sev) : 0;
+		for (int32 k = 0; k < Puffs; ++k)
 		{
-			const float A = Rand.FRandRange(0.f, 2.f * PI);
-			const FVector Dir = F.Fwd * FMath::Cos(A) + F.Right * FMath::Sin(A);
-			FVector P = F.Location + Dir * Rand.FRandRange(80.f, HalfL);
-			P.Z = GroundZ + 25.f;
-			FLinearColor C = bNightTrackFX ? GSmokeColor : GDustColor;
-			C.A = 0.45f;
-			SpawnPuff(P, Dir * Rand.FRandRange(250.f, 650.f) * (0.6f + Sev) + F.Up * Rand.FRandRange(30.f, 120.f) + F.Velocity * 0.3f,
-				Rand.FRandRange(0.7f, 1.2f), 80.f, Rand.FRandRange(260.f, 420.f) * (0.7f + 0.3f * Sev), C, 20.f, 2.8f, 0.06f);
+			C.A = Rand.FRandRange(0.30f, 0.50f) * (0.5f + 0.5f * Sev);
+			SpawnPuff(P + F.Fwd * Rand.FRandRange(-30.f, 20.f) + F.Up * 12.f,
+				F.Velocity * Rand.FRandRange(0.70f, 0.88f) + Outward * Rand.FRandRange(60.f, 420.f) * (0.6f + 0.4f * Sev) + F.Up * Rand.FRandRange(10.f, 90.f),
+				Rand.FRandRange(0.45f, 0.85f), 40.f, Rand.FRandRange(190.f, 330.f) * (0.7f + 0.3f * Sev), C, 20.f, 2.2f, 0.06f, SmokeSheet[i]++ + i * 211);
 		}
-	}
-	if (Sev > 0.45f)
-	{
-		// Bottoming out: sparks from under the chassis.
-		SpawnSparks(FVector(F.Location.X, F.Location.Y, GroundZ + 5.f), F.Up, Sev);
-		SpawnSparks(F.Location + F.Fwd * HalfL * 0.6f + F.Up * BottomZ, F.Up, Sev * 0.7f);
+		if (Sev > 0.35f && SparkPool && (bBuiltAsPlayer || F.bNear))
+		{
+			const FVector Skid = P + Outward * -22.f + F.Up * 3.f;       // the edge of the floor beside the tyre
+			const int32 Count = FMath::Min(FMath::RoundToInt((bBuiltAsPlayer ? 16.f : 6.f) * Sev * (i < 2 ? 0.6f : 1.f)), FMath::FloorToInt(SparkBudget));
+			SparkBudget -= (float)Count;
+			for (int32 k = 0; k < Count; ++k)
+			{
+				const float Fan = Rand.FRand();
+				EmitSpark(Skid + F.Fwd * Rand.FRandRange(-60.f, 10.f), F.Velocity * Rand.FRandRange(0.45f, 0.85f) + F.Up * (20.f + 190.f * Fan * Fan) + Outward * Rand.FRandRange(-60.f, 260.f),
+					Rand.FRandRange(0.18f, 0.5f), Rand.FRandRange(0.7f, 1.f), 0.35f);
+			}
+			if (i >= 2) { EmitFlash(Skid, 12.f + 8.f * Sev); }
+		}
 	}
 	if (bBuiltAsPlayer)
 	{
@@ -3907,6 +4262,19 @@ void UApexVehicleFXComponent::HandleBodyHit(UPrimitiveComponent* HitComponent, A
 
 	if (bOffWheels && N.Z > 0.6f)
 	{
+		const FVector Local = F.ActorXf.InverseTransformPosition(FVector(Hit.ImpactPoint));
+		if (RoadDragTime <= 0.f || FVector::DistSquared(Local, DragLocal) > FMath::Square(60.f))
+		{
+			// Another corner digs in: a short gouge at once, then a line for as long as it drags.
+			bDragLine = false;
+			const FVector Dir = Tangential.GetSafeNormal();
+			if (!Dir.IsNearlyZero())
+			{
+				const FVector P = FVector(Hit.ImpactPoint) + N * 2.6f;
+				SpawnGouge(P - Dir * FMath::Clamp((float)Tangential.Size() * 0.05f, 60.f, 240.f), P, N, Rand.FRandRange(12.f, 22.f));
+			}
+		}
+		DragLocal = Local;
 		RoadDragTime = 0.12f;      // UpdateWreckTrail draws the sparks and gouges from the corners that touch
 		if (Dv > 420.f && F.bWrecked)
 		{
@@ -3914,8 +4282,8 @@ void UApexVehicleFXComponent::HandleBodyHit(UPrimitiveComponent* HitComponent, A
 			SpawnDebris(3, FVector(Hit.ImpactPoint) + N * 20.f, 420.f);
 			for (int32 k = 0; k < 4; ++k)
 			{
-				FLinearColor C = bNightTrackFX ? GSmokeColor : GDustColor;
-				C.A = 0.3f;
+				FLinearColor C = DustTint(F.Location);
+				C.A = 0.35f;
 				SpawnPuff(FVector(Hit.ImpactPoint) + N * 20.f, F.Velocity * 0.45f + Rand.GetUnitVector() * 260.f, Rand.FRandRange(0.5f, 0.9f), 60.f, Rand.FRandRange(200.f, 300.f), C, 25.f, 2.6f, 0.08f);
 			}
 		}

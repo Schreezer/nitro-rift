@@ -950,6 +950,30 @@ void AApexWorldLife::AddAirship(int32 PathIndex, float S0, float SpeedCms, FRand
 
 void AApexWorldLife::AddBalloon(int32 PathIndex, float S0, float SpeedCms, FRandomStream& Rng)
 {
+	// The moored balloons of the canyon camp, when the kit is there: patterned envelope, skirt, basket and lines in one mesh.
+	const int32 Pattern = Rng.RandRange(0, 2);
+	static const TCHAR* Kit[3] = { TEXT("SM_Canyon_Camp_Balloon_A"), TEXT("SM_Canyon_Camp_Balloon_B"), TEXT("SM_Canyon_Camp_Balloon_C") };
+	if (UStaticMesh* Mesh = !bHarbor && AssetRegistry ? AssetRegistry->GetMesh(FName(Kit[Pattern])) : nullptr)
+	{
+		const int32 Whole = NamedBatch(FName(*FString::Printf(TEXT("LifeBalloonKit%d"), Pattern)), Mesh, [] { return static_cast<UMaterialInterface*>(nullptr); });
+		if (Whole != INDEX_NONE)
+		{
+			ApexLife::FMover K;
+			K.Path = PathIndex;
+			K.S0 = S0;
+			K.SpeedCms = SpeedCms;
+			K.BobAmp = 500.f;
+			K.BobHz = 0.025f;
+			K.Phase = Rng.FRandRange(0.f, 2.f * UE_PI);
+			K.Kind = EApexFlightKind::Balloon;
+			K.PartStart = Parts.Num();
+			AddPart(Whole, FTransform(FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f), FVector::ZeroVector, FVector::OneVector));
+			K.PartCount = Parts.Num() - K.PartStart;
+			Movers.Add(K);
+			++NumFlights;
+			return;
+		}
+	}
 	static const TCHAR* Colors[4] = { TEXT("E8462A"), TEXT("F2B705"), TEXT("2E86DE"), TEXT("C2185B") };
 	const int32 ColorIndex = Rng.RandRange(0, 3);
 	const FLinearColor Color = ApexLifeMovers::Hex(Colors[ColorIndex]);

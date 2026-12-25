@@ -105,7 +105,8 @@ return saturate(a * Fade);
 
 CITY_HLSL = r"""
 float f = 0.06 + 0.94 * pow(1.0 - nvN, 4.0);
-return (City.Soft(nR, cP) * f * 0.35 + City.Soft(nR, cP) * (Color * 0.9 + 0.09)) * NightEnv;
+float3 lamps = float3(0.52, 0.48, 0.44) * (0.10 + 0.75 * smoothstep(0.05, 0.75, nR.z) + 0.35 * exp(-pow((nR.z + 0.25) / 0.18, 2.0)));   // as painted_metal
+return (City.Soft(nR, cP) * f * 0.35 + City.Soft(nR, cP) * (Color * 0.9 + 0.09) + lamps * (Color * 0.8 + 0.055 + 0.5 * f)) * NightEnv;
 """
 
 

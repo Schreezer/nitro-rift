@@ -33,6 +33,8 @@ struct FApexCarImport;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FApexScoreEventSignature, EApexScoreEvent, Event, float, Value);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FApexWreckedSignature, AActor*, ByWhom);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FApexRespawnedSignature);
+/** Somebody we took out: a rival (a takedown) or a civilian car (a smash: it costs speed and pays little). */
+DECLARE_MULTICAST_DELEGATE_TwoParams(FApexVictimSignature, AActor* /*Victim*/, bool /*bRival*/);
 
 /** Camera presets cycled by CycleCamera(). */
 UENUM(BlueprintType)
@@ -94,7 +96,7 @@ struct FApexRecentVictim
 /** What went wrong and right since the last reset of the counters: test runs and tuning. */
 struct FApexDriveStats
 {
-	int32 Wrecks = 0, Resets = 0, Rightings = 0, WallHits = 0, HardWallHits = 0, Snags = 0, NearMisses = 0, Takedowns = 0, Drifts = 0;
+	int32 Wrecks = 0, Resets = 0, Rightings = 0, WallHits = 0, HardWallHits = 0, Snags = 0, NearMisses = 0, Takedowns = 0, Smashes = 0, Bumps = 0, Drifts = 0;
 	float DriftTime = 0.f, NitroTime = 0.f, DownTime = 0.f, OffTime = 0.f, NitroGained = 0.f, DraftTime = 0.f, WallSpeedLost = 0.f;
 };
 
@@ -137,6 +139,12 @@ public:
 	FVector GetVelocityBeforeHit() const { return PreHitVelocity; }
 	/** A rival swinging its door at somebody on purpose: only then can a side hit wreck the player. */
 	void SetSlamming(bool b) { bSlamming = b; }
+	float LastWreckTime = -100.f;   // world seconds
+	/** Knocked off balance by a racer a moment ago: the next hit from anybody takes it out more easily. 0..1, fades. */
+	float GetStagger() const { return FMath::Clamp(StaggerTime / 5.f, 0.f, 1.f); }
+	/** The racer who last took this car out (null after it got its own back, or if it was a wall). */
+	AApexVehicle* GetGrudge() const { return Grudge.Get(); }
+	void SettleGrudge() { Grudge.Reset(); }
 	/** On its roof or side, being turned back on to its wheels, or off the road. */
 	bool IsInTrouble() const { return bWrecked || bRighting || DownTime > 0.1f || OffTrackTimer > 0.f; }
 	FApexDriveStats Stats;
@@ -250,6 +258,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Apex")
 	FApexRespawnedSignature OnRespawned;
+
+	FApexVictimSignature OnVictim;
 
 protected:
 	virtual void BeginPlay() override;
@@ -525,6 +535,7 @@ private:
 	float DriftNeutralTime = 0.f;
 	float DriftCooldown = 0.f;
 	float DriftRecoverTimer = 0.f;
+	float DriftCatch = 0.f;         // seconds left of catching the last slide, signed with its direction
 	float DriftSegmentScore = 0.f;
 	float DriftChainScore = 0.f;
 	int32 DriftChainCount = 0;
@@ -554,8 +565,6 @@ private:
 	float PreWreckSpeedKmh = 0.f;
 	bool bGhosted = false;
 	float GhostTimer = 0.f;         // > 0 counts down to auto-unghost; <= 0 = manual
-	float GhostFlashTimer = 0.f;
-	bool bGhostFlashVisible = true;
 	float RespawnCooldown = 0.f;
 	float StuckTimer = 0.f, OffTrackTimer = 0.f;
 	FVector StuckAnchor = FVector::ZeroVector;
@@ -565,6 +574,9 @@ private:
 	float RightingTime = 0.f;
 	bool bOffTrackNow = false;
 	bool bSlamming = false;
+	float StaggerTime = 0.f;
+	float GoTime = 0.f;             // world time the controls came on: the first seconds off the grid are for getting away
+	TWeakObjectPtr<AApexVehicle> Grudge;
 	float AirGuideTimer = 0.f;      // flights that would miss the road are bent back towards it
 	FVector AirGuide = FVector::ZeroVector;
 	float LastGoodSpeed = 0.f;      // cm/s at the last good position
@@ -584,6 +596,14 @@ private:
 	FVector WallN = FVector::RightVector;             // that wall's normal, towards the road
 	float LastTakedownTime = -100.f;
 	int32 TakedownCombo = 0;
+	/** The road under the car this frame, for the drift and wall help (player's car only). */
+	struct FRoadView { bool bValid = false; float Dist = 0.f, Lateral = 0.f, Half = 0.f, Curve = 0.f; FVector Fwd = FVector::ForwardVector, Right = FVector::RightVector; } RoadView;
+	void UpdateRoadView(const FApexDriveFrame& F);
+	float WallHelpSeen = 0.f;       // log: the most help given in the last half second
+	/** 0..1 how urgently a player who is not steering at the wall should be turned away from it, and to which side. */
+	float WallHelp(const FApexDriveFrame& F, float& OutSide) const;
+	TWeakObjectPtr<AActor> GlanceAt;
+	float GlanceTime = 0.f;
 	FApexRecentVictim RecentVictims[8];
 	int32 RecentVictimCursor = 0;
 

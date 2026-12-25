@@ -354,13 +354,13 @@ namespace ApexRoadDecalsLocal
 			}
 
 			// Frame: road frame at the centre, tilted to the crown slope under the piece, then yawed.
-			const FTransform Base = Track.GetRoadTransform(P.Road, D, P.Lat);
+			const FTransform Base = Track.GetSurfaceTransform(P.Road, D, P.Lat);
 			const FVector C = Base.GetLocation();
 			const FVector Fwd = Base.GetUnitAxis(EAxis::X);
 			const FVector Right = Base.GetUnitAxis(EAxis::Y);
 			const FVector Up = Base.GetUnitAxis(EAxis::Z);
-			const FVector PL = Track.GetRoadTransform(P.Road, D, P.Lat - 25.f).GetLocation();
-			const FVector PR = Track.GetRoadTransform(P.Road, D, P.Lat + 25.f).GetLocation();
+			const FVector PL = Track.GetSurfaceTransform(P.Road, D, P.Lat - 25.f).GetLocation();
+			const FVector PR = Track.GetSurfaceTransform(P.Road, D, P.Lat + 25.f).GetLocation();
 			const float Slope = (float)FVector::DotProduct(PR - PL, Up) / 50.f;
 			const FVector N = (Up - Right * Slope).GetSafeNormal();
 			const FQuat Frame = FRotationMatrix::MakeFromXZ(Fwd, N).ToQuat();
@@ -379,7 +379,7 @@ namespace ApexRoadDecalsLocal
 					const float DA = X * CosY - Y * SinY;   // along
 					const float DL = X * SinY + Y * CosY;   // across
 					const FVector OnPlane = C + Q.RotateVector(FVector(X, Y, 0.f));
-					const FVector OnRoad = Track.GetRoadTransform(P.Road, D + DA, P.Lat + DL).GetLocation();
+					const FVector OnRoad = Track.GetSurfaceTransform(P.Road, D + DA, P.Lat + DL).GetLocation();
 					Lift = FMath::Max(Lift, (float)FVector::DotProduct(OnRoad - OnPlane, N));
 				}
 			}

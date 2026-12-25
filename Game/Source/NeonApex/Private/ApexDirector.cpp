@@ -3,6 +3,7 @@
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
 #include "ApexRaceGameMode.h"
+#include "ApexCarGround.h"
 #include "ApexVehicle.h"
 #include "ApexAIDriverComponent.h"
 #include "Engine/World.h"
@@ -909,7 +910,6 @@ void AApexDirector::TickBeauty(float RealDt)
 			// Ride height: actor origin above the lowest point of the car's meshes (wheels at rest), measured upright.
 			const FTransform Saved = Car->GetActorTransform();
 			Car->SetActorRotation(FRotator::ZeroRotator, ETeleportType::TeleportPhysics);
-			float MinZ = TNumericLimits<float>::Max();
 			TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
 			for (UStaticMeshComponent* M : Meshes)
 			{
@@ -921,18 +921,14 @@ void AApexDirector::TickBeauty(float RealDt)
 					// Ignore FX helpers (exhaust smoke sphere, heat shimmer card) and anything taller than a car.
 					if (!M->GetName().StartsWith(TEXT("FX_")) && MB.GetSize().Z < 250.f)
 					{
-						MinZ = FMath::Min(MinZ, (float)MB.Min.Z);
 						GBeautyCar.LocalBox += MB.ShiftBy(-Car->GetActorLocation());
 					}
 				}
 			}
-			if (MinZ < TNumericLimits<float>::Max())
-			{
-				GBeautyCar.RideOffsetCm = FMath::Clamp((float)Car->GetActorLocation().Z - MinZ, 0.f, 150.f);
-			}
+			GBeautyCar.RideOffsetCm = FMath::Clamp(ApexCarStance::TyreBottom(Car, -Car->GetGroundLocalZ()) - 0.4f, 0.f, 150.f);
 			Car->SetActorTransform(Saved, false, nullptr, ETeleportType::TeleportPhysics);
 			GBeautyCar.Car = Car;
-			UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty car %s, ride offset %.0f cm"), *Car->GetName(), GBeautyCar.RideOffsetCm);
+			UE_LOG(LogApex, Display, TEXT("ApexDirector: beauty car %s, ride offset %.1f cm"), *Car->GetName(), GBeautyCar.RideOffsetCm);
 		}
 	}
 
@@ -1142,6 +1138,11 @@ void AApexDirector::TickPerf(float RealDt)
 	PerfRenderMs.Add(float(FPlatformTime::ToMilliseconds(GRenderThreadTime)));
 	PerfGpuMs.Add(GpuTotalMs);
 	PerfAllGpuMs.Add(GpuTotalMs);
+	{
+		FIntPoint RenderSize, OutputSize;
+		ApexVideo::CurrentSizes(RenderSize, OutputSize);
+		++PerfLines.FindOrAdd(RenderSize.Y);
+	}
 	TickSweep(RealDt);
 	TickPerfAB(RealDt, GpuTotalMs);
 	PerfWindow += RealDt;
@@ -1222,6 +1223,11 @@ void AApexDirector::LogPerfSummary()
 	auto Q = [](const TArray<float>& A, float F) { return A.Num() ? A[FMath::Min(A.Num() - 1, int32(A.Num() * F))] : 0.f; };
 	UE_LOG(LogApex, Display, TEXT("ApexPerf: SUMMARY gpu+upscaler p25 %.2f p50 %.2f p95 %.2f ms | frame p25 %.2f p50 %.2f p95 %.2f ms | 3D %dx%d -> %dx%d"),
 		Q(G, 0.25f), Q(G, 0.5f), Q(G, 0.95f), Q(V, 0.25f), Q(V, 0.5f), Q(V, 0.95f), RenderSize.X, RenderSize.Y, OutputSize.X, OutputSize.Y);
+	// How long the race was shaded at each size: with dynamic resolution the last size alone says little.
+	FString Sizes;
+	PerfLines.KeySort(TGreater<int32>());
+	for (const TPair<int32, int32>& L : PerfLines) { Sizes += FString::Printf(TEXT(" %d: %.0f%%"), L.Key, 100.f * L.Value / V.Num()); }
+	UE_LOG(LogApex, Display, TEXT("ApexPerf: SUMMARY lines shaded%s"), *Sizes);
 	if (bPerfAB)
 	{
 		LogPerfAB();

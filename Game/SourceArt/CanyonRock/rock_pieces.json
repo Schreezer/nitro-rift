@@ -1,0 +1,149 @@
+{
+ "CliffCorner_30_Concave": {
+  "mesa": false,
+  "size_cm": [
+   2613.3,
+   4222.2
+  ]
+ },
+ "CliffCorner_30_Convex": {
+  "mesa": false,
+  "size_cm": [
+   2403.8,
+   4188.8
+  ]
+ },
+ "CliffCorner_60_Concave": {
+  "mesa": false,
+  "size_cm": [
+   3869.9,
+   4526.8
+  ]
+ },
+ "CliffCorner_60_Convex": {
+  "mesa": false,
+  "size_cm": [
+   3869.9,
+   4235.0
+  ]
+ },
+ "Cliff_20m_P30_B": {
+  "mesa": false,
+  "size_cm": [
+   2100.0,
+   4362.6
+  ]
+ },
+ "Cliff_30m_P15_A": {
+  "mesa": false,
+  "size_cm": [
+   3100.0,
+   2400.4
+  ]
+ },
+ "Cliff_30m_P15_B": {
+  "mesa": false,
+  "size_cm": [
+   3100.0,
+   2702.2
+  ]
+ },
+ "Cliff_30m_P15toP30_A": {
+  "mesa": false,
+  "size_cm": [
+   3100.0,
+   3435.7
+  ]
+ },
+ "Cliff_40m_P30_A": {
+  "mesa": false,
+  "size_cm": [
+   4100.0,
+   4259.8
+  ]
+ },
+ "Cliff_40m_P30_C": {
+  "mesa": false,
+  "size_cm": [
+   4100.0,
+   4421.4
+  ]
+ },
+ "Cliff_40m_P30toP60_A": {
+  "mesa": false,
+  "size_cm": [
+   4100.0,
+   6209.5
+  ]
+ },
+ "Cliff_40m_P60_A": {
+  "mesa": false,
+  "size_cm": [
+   4100.0,
+   8101.6
+  ]
+ },
+ "Cliff_40m_P60_B": {
+  "mesa": false,
+  "size_cm": [
+   4100.0,
+   7924.0
+  ]
+ },
+ "Cliff_40m_P60_C": {
+  "mesa": false,
+  "size_cm": [
+   4100.0,
+   7816.3
+  ]
+ },
+ "Mesa_Anvil": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ },
+ "Mesa_Broken": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ },
+ "Mesa_Fin": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ },
+ "Mesa_Prow": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ },
+ "Mesa_Sentinel": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ },
+ "Mesa_Terrace": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ },
+ "Mesa_Twins": {
+  "mesa": true,
+  "size_cm": [
+   40000.0,
+   25000.0
+  ]
+ }
+}

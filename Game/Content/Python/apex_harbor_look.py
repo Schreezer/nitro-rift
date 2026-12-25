@@ -17,6 +17,13 @@ MI_W_<slot>, so an MI named MI_W_environment_city__M_ShopWall wins over MI_W_Sho
                           reaches each card, so the inside of a crown stays dark and only the rim catches a lamp; light
                           passes through leaves; mips keep the leaf coverage, so far crowns do not thin out.
 
+  M_Apex_HarborProp       everything built with SourceArt/HarborLine/harbor_kit.py (paddock, port, pavements, tunnel cut, ramp steel):
+                          paint and occlusion from vertex colour, prints from one atlas, and light worked out offline per vertex, so
+                          hundreds of lamps in a port cost no light at all. Custom data 0-3 = colour and strength of the light the
+                          piece stands in.
+  M_Apex_HarborDeck       the steel decks of the rooftop jump (SourceArt/HarborRoof/ramp_art.py) with a chequer-plate tile on top.
+  M_Apex_StartLamp        lenses of the start lights; AApexStartLights switches them.
+
   Surfaces: textured shop walls and frames, darker wet sidewalk and curb.
 
 Safe to re-run. Standalone: -run=pythonscript -script=<this file>.
@@ -158,6 +165,20 @@ if (Bld > 0.5 && LP.z > 1300.0)
 	float a = frac(Rnd * 13.73 + 0.21);
 	tube = a < 0.52 ? float3(0.006, 0.006, 0.007) : (a < 0.80 ? float3(1.0, 0.80, 0.56) * (0.10 * Strength * I3) : tube * 0.6);
 }
+// Bld = 1 + the distance in km at which the building's level without tubes takes over: they are dimmed out by then, not cut off.
+if (Bld > 1.0005)
+{
+	float gone = (Bld - 1.0) * 100000.0;
+	tube *= 1.0 - smoothstep(gone * 0.68, gone * 0.96, length(WP.xy - Cam.xy));
+}
+// Shop signs are channel letters: the face glows, the 10 cm returns are dark metal. With glowing sides a name seen along the
+// street was one bright smear. (Local normal from the position's derivatives; the face looks along Y.)
+if (Var > 6.5 && LP.z > 590.0 && LP.y < 30.0)
+{
+	float3 n = cross(ddx(LP), ddy(LP));
+	n /= max(length(n), 1e-6);
+	tube *= lerp(0.03, 1.0, smoothstep(0.35, 0.75, abs(n.y)));
+}
 if (Var > 6.5 && LP.x > 950.0 && LP.x < 990.0 && LP.y > 17.0 && LP.y < 123.0 && LP.z > 476.0 && LP.z < 764.0)
 {
 	// Two 4 cm plates (X 954..958 and 982..986) on a box: outward faces look along -X at 954 and +X at 986.
@@ -287,7 +308,7 @@ def build_city_neon(ctx, mat, w):
                    [("Color", w.vector("Color", AWM.CYAN)), ("Strength", w.scalar("EmissiveStrength", 25.0)),
                     ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3)),
                     ("Var", w.cd(AWM.CD_VARIANT)), ("Phase", w.cd(AWM.CD_PHASE)), ("Rnd", KIT.inst_rnd(w)), ("Time", w.time()), ("Bld", w.cd(AWM.CD_EXTRA)),
-                    ("LP", KIT.local_position(w)),
+                    ("LP", KIT.local_position(w)), ("WP", w.wp()), ("Cam", w.cam()),
                     ("Words", KIT.tex_object(w, "Words", ("T_City_BladeWords_E", "T_Env_FacadeNeon_E"), BLACK)),
                     ("WordStrength", w.scalar("WordStrength", 9.0)),
                     ("FlickerChance", w.scalar("FlickerChance", 0.0)),
@@ -386,7 +407,15 @@ SHOP_TEXTURES = (("T_City_ShopRooms_E", "TC_BC7", True, 0.0, "HarborShops", SHOP
                  ("T_City_SignLightbox_E", "TC_BC7", True, 0.0, "HarborSigns", SHOP_DIR),
                  ("T_City_SetFacade_BC", "TC_BC7", True, 0.0, "HarborSigns", SHOP_DIR),
                  ("T_City_SetFacade_E", "TC_BC7", True, 0.0, "HarborSigns", SHOP_DIR),
-                 ("T_City_TunnelLiner", "TC_BC7", True, 0.0, "HarborTunnel", SHOP_DIR))
+                 ("T_City_TunnelLiner", "TC_BC7", True, 0.0, "HarborTunnel", SHOP_DIR),
+                 ("T_City_PropArt", "TC_BC7", True, 0.0, "HarborLine", SHOP_DIR),
+                 ("T_City_RampDeck_BC", "TC_BC7", True, 0.0, "HarborRoof", SHOP_DIR),
+                 ("T_City_RampDeck_NRM", "TC_BC7", False, 0.0, "HarborRoof", SHOP_DIR),
+                 ("T_City_LandDeck_BC", "TC_BC7", True, 0.0, "HarborRoof", SHOP_DIR),
+                 ("T_City_KickDeck_BC", "TC_BC7", True, 0.0, "HarborRoof", SHOP_DIR),
+                 ("T_City_LandDeck_NRM", "TC_BC7", False, 0.0, "HarborRoof", SHOP_DIR),
+                 ("T_City_KickDeck_NRM", "TC_BC7", False, 0.0, "HarborRoof", SHOP_DIR),
+                 ("T_City_RampGrip", "TC_BC7", False, 0.0, "HarborRoof", SHOP_DIR))
 
 
 def import_source_textures(ctx, textures):
@@ -492,7 +521,131 @@ def build_quay_lit(ctx, mat, w):
                    3, col=1), "MP_EMISSIVE_COLOR")
 
 
+# UV1 = roughness (+2 = metal), glow. UV2 = light from the piece's own lamps (radiance over albedo), warmth. See harbor_kit.py.
+PROP_GRIME_UV_HLSL = r"""
+float3 a = abs(Nws);
+return (a.z > 0.6 ? WP.xy : (a.x > a.y ? WP.yz : WP.xz)) / 420.0;
+"""
+PROP_BASE_HLSL = r"""
+float3 paint = pow(max(VC.rgb, 0.0), 2.2);
+float3 c = Art.rgb * lerp(float3(1.0, 1.0, 1.0), paint, Art.a);
+float g = dot(Grime.rgb, float3(0.34, 0.33, 0.33)) / GrimeMean;
+c *= lerp(1.0, clamp(g, 0.55, 1.35), GrimeAmount);
+c *= lerp(0.35, 1.0, VC.a);
+return c * lerp(1.0, 0.72, saturate(Wet) * saturate(Nws.z));
+"""
+PROP_ROUGH_HLSL = r"""
+float r = UV1.x - 2.0 * step(1.5, UV1.x);
+float g = dot(Grime.rgb, float3(0.34, 0.33, 0.33)) / GrimeMean;
+r = r + (0.9 - g) * 0.18;
+return clamp(lerp(r, 0.13, saturate(Wet) * saturate(Nws.z * 1.4 - 0.4) * 0.8), 0.08, 1.0);
+"""
+PROP_EMIS_HLSL = r"""
+float3 tint = lerp(float3(0.92, 0.97, 1.0), float3(1.0, 0.70, 0.36), saturate(UV2.y));
+float3 own = Base * tint * (UV2.x * LampScale * (1.0 + 1.5 * I4));
+// The light the piece stands in: from above and from the open side, in slow pools over the ground.
+float pool = 0.72 + 0.28 * sin(WP.x * 0.0043 + 1.3) * sin(WP.y * 0.0037 + 0.4);
+// Variant 1 (the port's yards): a flood lamp every 26 m, bright under it and dim between, the same on boxes, trucks and ground.
+float2 cell = frac(WP.xy / 2600.0 + 0.25) - 0.5;
+float lampr = 1.0 + 11.0 * dot(cell, cell);
+pool = lerp(pool, 0.16 + 1.25 / (lampr * lampr), saturate(I4));
+float3 fill = Base * float3(I0, I1, I2) * (I3 * FillScale * pool * (0.34 + 0.66 * saturate(Nws.z * 0.55 + 0.45)) * VC.a);
+float3 paint = pow(max(VC.rgb, 0.0), 2.2);
+float3 glow = Art.rgb * lerp(float3(1.0, 1.0, 1.0), paint, Art.a) * (UV1.y * GlowScale);
+return own + fill + glow;
+"""
+
+
+def vertex_rgba(w):
+    """The vertex colour with its alpha (the node's first output has only rgb)."""
+    v = w.vcolor()
+    return w.custom("VertexRGBA", "return float4(C, A);", [("C", v), ("A", (v, "A"))], 4, col=6)
+
+
+def kit_uv(w, i):
+    """A data channel of the kit as it was written: the importer turns V over (v -> 1 - v)."""
+    return w.custom("KitUV%d" % i, "return float2(UV.x, 1.0 - UV.y);", [("UV", w.uv(i))], 2, col=6)
+
+
+def build_harbor_prop(ctx, mat, w):
+    AWM.configure_world(mat, shading="lit", nanite=False)
+    uv1, uv2, nws = kit_uv(w, 1), kit_uv(w, 2), w.vnormal()
+    vc = vertex_rgba(w)
+    art = w.tex("Art", ("T_City_PropArt",), w.uv(0), (1.0, 1.0, 1.0, 1.0))
+    guv = w.custom("GrimeUV", PROP_GRIME_UV_HLSL, [("WP", w.wp()), ("Nws", nws)], 2, col=5)
+    grime = w.tex("Grime", (AWM.CONC[0],), guv, (0.5, 0.5, 0.5, 1.0))
+    mean = w.scalar("GrimeMean", 0.27)
+    base = w.custom("PropBase", PROP_BASE_HLSL,
+                    [("VC", vc), ("Art", art), ("Grime", grime), ("GrimeMean", mean), ("GrimeAmount", w.scalar("GrimeAmount", 0.45)),
+                     ("Nws", nws), ("Wet", w.mpc("Wetness"))], 3)
+    w.out(base, "MP_BASE_COLOR")
+    w.out(w.custom("PropRough", PROP_ROUGH_HLSL, [("UV1", uv1), ("Grime", grime), ("GrimeMean", mean), ("Nws", nws), ("Wet", w.mpc("Wetness"))], 1), "MP_ROUGHNESS")
+    w.out(w.custom("PropMetal", "return step(1.5, UV1.x) * 0.85;", [("UV1", uv1)], 1), "MP_METALLIC")
+    w.out(w.custom("PropAO", "return VC.a;", [("VC", vc)], 1), "MP_AMBIENT_OCCLUSION")
+    w.out(w.custom("PropEmissive", PROP_EMIS_HLSL,
+                   [("Base", base), ("VC", vc), ("Art", art), ("UV1", uv1), ("UV2", uv2), ("Nws", nws), ("WP", w.wp()),
+                    ("LampScale", w.scalar("LampScale", 1.0)), ("FillScale", w.scalar("FillScale", 1.0)), ("GlowScale", w.scalar("GlowScale", 1.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3, 0.35)), ("I4", w.cd(4, 0.0))], 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+DECK_NORMAL_HLSL = r"""
+float2 a = NRM.xy * 2.0 - 1.0;
+float2 b = (Grip.xy * 2.0 - 1.0) * GripAmount * saturate(NRM.z * 2.2 - 0.6);   // worn plates have lost their pattern
+float2 n = a + b;
+return normalize(float3(n, 1.0));
+"""
+
+
+def build_harbor_deck(ctx, mat, w):
+    AWM.configure_world(mat, shading="lit", nanite=False)
+    uv = w.uv(0)
+    vc = vertex_rgba(w)
+    bc = w.tex("DeckBC", ("T_City_RampDeck_BC",), uv, (0.1, 0.1, 0.11, 1.0))
+    nrm = w.tex("DeckNRM", ("T_City_RampDeck_NRM",), uv, (0.5, 0.5, 0.6, 0.0))
+    guv = w.custom("GripUV", "return UV * Tiles.xy;", [("UV", uv), ("Tiles", w.vector("GripTiles", (40.0, 35.0, 0.0)))], 2, col=5)
+    grip = w.tex("Grip", ("T_City_RampGrip",), guv, (0.5, 0.5, 0.5, 1.0))
+    base = w.custom("DeckBase", "return BC.rgb * lerp(0.72, 1.18, Grip.z) * lerp(0.4, 1.0, VC.a) * lerp(1.0, 0.8, Wet);",
+                    [("BC", bc), ("Grip", grip), ("VC", vc), ("Wet", w.mpc("Wetness"))], 3)
+    w.out(base, "MP_BASE_COLOR")
+    w.out(w.custom("DeckRough", "float r = NRM.z + (0.5 - Grip.z) * 0.18; return clamp(lerp(r, 0.30, Wet * 0.45 * (1.0 - Grip.z * 0.6)), 0.12, 1.0);",
+                   [("NRM", nrm), ("Grip", grip), ("Wet", w.mpc("Wetness"))], 1), "MP_ROUGHNESS")
+    w.out(w.custom("DeckMetal", "return NRM.w * 0.8;", [("NRM", nrm)], 1), "MP_METALLIC")
+    w.out(w.custom("DeckNormal", DECK_NORMAL_HLSL, [("NRM", nrm), ("Grip", grip), ("GripAmount", w.scalar("GripAmount", 0.7))], 3), "MP_NORMAL")
+    w.out(w.custom("DeckEmissive",
+                   "float3 tint = lerp(float3(0.92, 0.97, 1.0), float3(1.0, 0.70, 0.36), saturate(UV2.y));\n"
+                   "return Base * (tint * UV2.x * LampScale + float3(I0, I1, I2) * I3 * VC.a);",
+                   [("Base", base), ("UV2", kit_uv(w, 2)), ("VC", vc), ("LampScale", w.scalar("LampScale", 1.0)),
+                    ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2)), ("I3", w.cd(3))], 3, col=1), "MP_EMISSIVE_COLOR")
+
+
+START_LAMP_HLSL = r"""
+// A lens full of LEDs: rows of dots close up, an even disc once a dot is thinner than a pixel. Off, it is dark tinted glass.
+float2 p = (UV - 0.5) * 2.0;
+float r = length(p);
+float2 g = p * 9.0;
+g.x += 0.5 * fmod(abs(floor(g.y)), 2.0);
+float2 c = frac(g) - 0.5;
+float fp = length(fwidth(p)) * 9.0;
+float dots = lerp(smoothstep(0.42, 0.18, length(c)) * 1.9, 0.75, saturate(fp * 1.6 - 0.3));
+float lens = smoothstep(1.0, 0.94, r);
+return Color * (Off + Lit * Strength * dots * lens);
+"""
+
+
+def build_start_lamp(ctx, mat, w):
+    AWM.configure_world(mat, shading="lit", nanite=False)
+    col = w.vector("Color", (1.0, 0.03, 0.02))
+    w.out(w.custom("LensBase", "return Color * 0.05 + 0.01;", [("Color", col)], 3), "MP_BASE_COLOR")
+    w.out(w.scalar("Roughness", 0.18), "MP_ROUGHNESS")
+    w.out(w.const(0.0, col=1), "MP_METALLIC")
+    w.out(w.custom("LensGlow", START_LAMP_HLSL, [("UV", w.uv(0)), ("Color", col), ("Lit", w.scalar("Lit", 0.0)), ("Off", w.scalar("Off", 0.02)),
+                                                 ("Strength", w.scalar("Strength", 5.0))], 3, col=1), "MP_EMISSIVE_COLOR")
+
+
 MASTERS = (
+    ("M_Apex_HarborProp", build_harbor_prop),
+    ("M_Apex_HarborDeck", build_harbor_deck),
+    ("M_Apex_StartLamp", build_start_lamp),
     ("M_Apex_QuayLit", build_quay_lit),
     ("M_Apex_TreeLeaf", build_tree_leaf),
     ("M_Apex_CityWindows", build_city_windows),
@@ -551,6 +704,17 @@ def specs():
           normal=1.0),
         k(n("M_ChainLink", "track_kit_roadside"), "track_kit_roadside", bc="T_ChainLink_BC", rough=0.45, metal=0.7, wet=0.0, masked=True,
           clip=0.5, net=(-1000.0, -1000.0, 1.0)),
+        AWM.mi(n("M_Harbor_Prop"), "M_Apex_HarborProp", None, None, None, None, CITY),
+        AWM.mi(n("M_City_RampDeck"), "M_Apex_HarborDeck", None, {"GripTiles": (40.0, 35.0, 0.0)},
+               {"DeckBC": "T_City_RampDeck_BC", "DeckNRM": "T_City_RampDeck_NRM"}, None, CITY),
+        AWM.mi(n("M_City_LandDeck"), "M_Apex_HarborDeck", None, {"GripTiles": (60.0, 40.0, 0.0)},
+               {"DeckBC": "T_City_LandDeck_BC", "DeckNRM": "T_City_LandDeck_NRM"}, None, CITY),
+        AWM.mi(n("M_City_KickDeck"), "M_Apex_HarborDeck", None, {"GripTiles": (40.0, 25.0, 0.0)},
+               {"DeckBC": "T_City_KickDeck_BC", "DeckNRM": "T_City_KickDeck_NRM"}, None, CITY),
+        AWM.mi(n("M_StartLamp_1"), "M_Apex_StartLamp", None, {"Color": (1.0, 0.004, 0.0)}, None, None, CITY),
+        AWM.mi(n("M_StartLamp_2"), "M_Apex_StartLamp", None, {"Color": (1.0, 0.004, 0.0)}, None, None, CITY),
+        AWM.mi(n("M_StartLamp_3"), "M_Apex_StartLamp", None, {"Color": (1.0, 0.004, 0.0)}, None, None, CITY),
+        AWM.mi(n("M_StartLamp_Go"), "M_Apex_StartLamp", None, {"Color": (0.02, 1.0, 0.13)}, None, None, CITY),
         AWM.mi("MI_W_HarborGround", "M_Apex_HarborGround", None, None, None, None, CITY),
     ]
 
@@ -563,7 +727,42 @@ LOD_RULES = (
     ("city", ("SM_Env_Shopfront_",), 500, ((0.45, 0.20), (0.16, 0.09))),
     ("street", ("SM_Street_",), 600, ((0.45, 0.10), (0.16, 0.045))),
     ("rooftops", ("SM_Roof_", "SM_Ovh_"), 700, ((0.45, 0.10), (0.16, 0.045))),
+    # 50-100 m pieces of the jump: as Nanite they came out as a crumpled fallback, with corners of it poking through the roof.
+    ("setpieces", ("SM_SP_Rooftop_",), 700, ((0.50, 0.24), (0.20, 0.10))),
 )
+
+
+# Hand-made chains of SourceArt pieces: (name prefixes, screen sizes). The engine's own guess switched a 6 m group at 8 m.
+LOD_SIZES = (
+    (tuple("SM_Env_Shopfront_" + k for k in "EFGHIJKL"), (1.0, 0.17)),
+    (("SM_City_STSCrane", "SM_City_PortShip"), (1.0, 0.50, 0.16)),
+    (("SM_City_JumpRamp", "SM_City_LandRamp"), (1.0, 0.45, 0.10)),
+    (("SM_City_PitRow", "SM_City_RTG", "SM_City_YardMast", "SM_City_Transporter", "SM_City_StartLights", "SM_City_TunnelGantry"), (1.0, 0.36, 0.09)),
+    (("SM_City_TrenchWall", "SM_City_TrenchCope", "SM_City_PortSlab", "SM_City_Apron", "SM_City_Stack"), (1.0, 0.30, 0.10)),
+    (("SM_City_Pave_", "SM_City_PitWall", "SM_City_TeamTent", "SM_City_MarshalPost", "SM_City_ServiceVan", "SM_City_BarrierRow", "SM_City_TyreStacks",
+      "SM_City_YardTruck"), (1.0, 0.34, 0.12)),
+)
+
+
+def set_lod_sizes():
+    sme = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
+    done = 0
+    for path in EAL.list_assets("/Game/NeonApex/Imported/environment/city/ground", recursive=True):
+        name = path.split(".")[-1]
+        want = next((sizes for prefixes, sizes in LOD_SIZES if name.startswith(prefixes)), None)
+        mesh = EAL.load_asset(path) if want else None
+        if not isinstance(mesh, unreal.StaticMesh) or mesh.get_num_lods() < 2:
+            continue
+        want = list(want[:mesh.get_num_lods()])
+        have = list(sme.get_lod_screen_sizes(mesh))
+        if len(have) == len(want) and all(abs(a - b) < 0.005 for a, b in zip(have, want)):
+            continue
+        if sme.set_lod_screen_sizes(mesh, want):
+            EAL.save_loaded_asset(mesh, only_if_is_dirty=False)
+            done += 1
+        else:
+            error("{}: LOD sizes not set".format(name))
+    log("LOD sizes set on {} meshes".format(done))
 
 
 def add_lods():
@@ -628,6 +827,7 @@ def main(ctx, awm, kit):
             error("{}: {}\n{}".format(spec["name"], exc, traceback.format_exc()))
     try:
         add_lods()
+        set_lod_sizes()
     except Exception as exc:  # noqa: BLE001
         error("LODs: {}\n{}".format(exc, traceback.format_exc()))
     log("harbor material instances: {}/{} saved, {} errors".format(made, len(todo), len(ERRORS)))

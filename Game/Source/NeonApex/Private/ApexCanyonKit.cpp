@@ -167,7 +167,6 @@ namespace ApexCanyonKitImpl
 	inline float YawOf(const FVector2D& D) { return FMath::RadiansToDegrees(FMath::Atan2((float)D.Y, (float)D.X)); }
 	inline FVector2D DirOf(float YawDeg) { const float R = FMath::DegreesToRadians(YawDeg); return FVector2D(FMath::Cos(R), FMath::Sin(R)); }
 	inline float NormDeg(float A) { return FRotator::NormalizeAxis(A); }
-	/** Heights snap to 4 m so the kit's geometry ledges (3/4, 7/8, 11/12 m) stay on the world strata band edges. */
 	inline float SnapDown4m(float Z) { return FMath::FloorToFloat(Z / 400.f) * 400.f; }
 
 	struct FObb
@@ -220,6 +219,7 @@ namespace ApexCanyonKitImpl
 		bool bCorner = false;
 		bool bMirror = false;      // drawn with X scale -1: a transition that steps the other way (cliffs MANIFEST, Chaining)
 		FBox Box = FBox(ForceInit);
+		TArray<UStaticMesh*, TInlineAllocator<4>> Looks;   // the mesh and its sisters: same sockets and end chimneys, other rock
 	};
 
 	/** A piece as met when walking along it forward (left-side walls) or end to start (right-side walls, yawed 180). */
@@ -262,6 +262,7 @@ struct FApexCanyonKit::FImpl
 	FApexWorldContext Ctx;
 	const TArray<FApexSceneryRavine>& Ravines;
 	float Wall = 45.f;
+	TFunction<float(const FVector2D&)> WashFn;
 	const AApexTrack* Track = nullptr;
 	IApexWorldQuery* Q = nullptr;
 	IApexInstanceSink* Sink = nullptr;
@@ -281,8 +282,8 @@ struct FApexCanyonKit::FImpl
 	const FCliffPiece* Convex60 = nullptr;
 	const FCliffPiece* Convex30 = nullptr;
 
-	FImpl(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWall)
-		: Ctx(InCtx), Ravines(InRavines), Wall(InWall), Track(InCtx.Track), Q(InCtx.Query), Sink(InCtx.Sink), Reg(InCtx.Registry)
+	FImpl(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWall, TFunction<float(const FVector2D&)> InWash)
+		: Ctx(InCtx), Ravines(InRavines), Wall(InWall), WashFn(MoveTemp(InWash)), Track(InCtx.Track), Q(InCtx.Query), Sink(InCtx.Sink), Reg(InCtx.Registry)
 	{
 	}
 
@@ -348,25 +349,27 @@ struct FApexCanyonKit::FImpl
 			const FObb O = ObbOf(B, A.X);
 			const FVector2D AY(-O.AX.Y, O.AX.X);
 			const bool bArch = A.Mesh->GetName().Contains(TEXT("Arch"));
-			const float BaseZ = (float)(A.X.GetLocation().Z + B.Min.Z * A.X.GetScale3D().Z);
-			// Gap: the base over the lowest ground inside the inner 70 % of the footprint (the rim is feathered talus). Cliff
-			// pieces are open behind: only their front half counts.
+			const bool bCliff = A.Group == GCliffs;
+			const float BaseZ = (float)(A.X.GetLocation().Z + (bCliff ? FMath::Max(B.Min.Z, -60.0) : B.Min.Z) * A.X.GetScale3D().Z);
+			const float BackZ = (float)(A.X.GetLocation().Z + B.Min.Z * A.X.GetScale3D().Z);   // a wall reaches further down behind
+			const FVector AxT = A.X.GetRotation().GetAxisX();
+			const float Rise = (float)(AxT.Z / FMath::Max((double)FVector2D(AxT.X, AxT.Y).Size(), 0.2));   // a row pitched along a slope
+			// Gap: the base over the lowest ground inside the inner 70 % of the footprint (the rim is feathered talus).
 			const bool bStem = A.Group == GFlora || A.Mesh->GetName().Contains(TEXT("Heliostat"));   // stands on its pivot
 			const float Sp = bStem ? 0.05f : 0.35f;
-			float GMin = TNumericLimits<float>::Max();
+			float Gap = -TNumericLimits<float>::Max();
 			for (int32 I = -2; I <= 2; ++I)
 			{
 				for (int32 J = -2; J <= 2; ++J)
 				{
 					const FVector2D P = (bStem ? To2(A.X.GetLocation()) : O.C) + O.AX * (O.Half.X * I * Sp) + AY * (O.Half.Y * J * Sp);
 					const bool bLeg = !bArch || FMath::Abs(J) == 2;
-					if (bLeg && !(A.Group == GCliffs && J < 0))
+					if (bLeg)
 					{
-						GMin = FMath::Min(GMin, Q->GroundHeight(P));
+						Gap = FMath::Max(Gap, (bCliff && J < 0 ? BackZ : BaseZ) + Rise * (float)FVector2D::DotProduct(P - To2(A.X.GetLocation()), O.AX) - Q->GroundHeight(P));
 					}
 				}
 			}
-			const float Gap = BaseZ - GMin;
 			R.Floating += Gap > 15.f ? 1 : 0;
 			if (Gap > R.WorstGap)
 			{
@@ -408,11 +411,19 @@ struct FApexCanyonKit::FImpl
 		}
 	}
 
+	TMap<const FCliffPiece*, int32> LookTurn;
+
+	/** The next of a piece's meshes, in turn: two neighbours in a wall are never the same rock. */
+	UStaticMesh* NextLook(const FCliffPiece* P)
+	{
+		return P->Looks.Num() > 1 ? P->Looks[LookTurn.FindOrAdd(P)++ % P->Looks.Num()] : P->Mesh;
+	}
+
 	void EmitCliff(const FPlaced& P, float Variant)
 	{
 		if (!P.Piece->bMirror)
 		{
-			Emit(P.Piece->Mesh, GCliffs, P.X, EApexWorldLayer::Near, true, true, 0.f, true, Variant);
+			Emit(NextLook(P.Piece), GCliffs, P.X, EApexWorldLayer::Near, true, true, 0.f, true, Variant);
 			return;
 		}
 		// Instances cannot flip their winding one by one: a mirrored piece is a component of its own.
@@ -627,6 +638,25 @@ struct FApexCanyonKit::FImpl
 		P.ProfStart = P0;
 		P.ProfEnd = P1;
 		P.bCorner = bCorner;
+		P.Looks.Add(M);
+		for (const TCHAR* Sister : { TEXT("_B"), TEXT("_C") })
+		{
+			// SM_..._P60_A has sisters _P60_B and _P60_C (Game/SourceArt/CanyonRock/rock/build_rock.py).
+			const FString N(Name);
+			UStaticMesh* S = N.EndsWith(TEXT("_A")) ? Mesh(*(N.LeftChop(2) + Sister)) : nullptr;
+			if (S)
+			{
+				P.Looks.Add(S);
+				P.Box += S->GetBoundingBox();
+			}
+		}
+		// The meshes run 5 m past their sockets, inside their neighbours, and their backs spread out at the foot: neither counts
+		// when a wall is fitted.
+		const double Past = bCorner ? 200.0 : 50.0;     // the toe of a convex corner swings out
+		P.Box.Min.X = FMath::Max(P.Box.Min.X, FMath::Min(S0.X, S1.X) - Past);
+		P.Box.Max.X = FMath::Min(P.Box.Max.X, FMath::Max(S0.X, S1.X) + Past);
+		P.Box.Min.Y = FMath::Max(P.Box.Min.Y, FMath::Min3(S0.Y, S1.Y, 0.0) - 1850.0);
+		P.Box.Min.Z = FMath::Max(P.Box.Min.Z, -60.0);
 		Pieces.Add(P);
 		return true;
 	}
@@ -933,7 +963,7 @@ struct FApexCanyonKit::FImpl
 			for (int32 K = 0; K <= 4; ++K)
 			{
 				const float Lx = FMath::Lerp(X0 + 150.f, X1 - 150.f, K / 4.f);
-				for (const float Ly : { 200.f, -100.f })
+				for (const float Ly : { 300.f, 100.f, -100.f })
 				{
 					const float G = Q->GroundHeight(To2(W.TransformPosition(FVector(Lx, Ly, 0.f))));
 					GToeMin = FMath::Min(GToeMin, G);
@@ -942,10 +972,10 @@ struct FApexCanyonKit::FImpl
 				GBackMin = FMath::Min(GBackMin, Q->GroundHeight(To2(W.TransformPosition(FVector(Lx, -1500.f, 0.f)))));
 			}
 			const float Height = (float)Best->Box.Max.Z;
-			float Z = SnapDown4m(GToeMin - 60.f);
-			if (Run.Num() > 0 && ZPrev <= GToeMin - 60.f && GToeMax - ZPrev < Height * 0.4f)
+			float Z = GToeMin - 60.f;
+			if (Run.Num() > 0 && ZPrev <= GToeMin - 60.f && GToeMax - ZPrev < Height * 0.12f)
 			{
-				Z = ZPrev;   // keep the run level while the ground allows
+				Z = ZPrev;   // keep the run level while the ground allows, but do not drown the talus
 			}
 			bool bOk = (GToeMax - Z) < Height * 0.6f && (Z - GBackMin) < 350.f;
 			if (!bOk)
@@ -1090,7 +1120,7 @@ struct FApexCanyonKit::FImpl
 					}
 				}
 			}
-			const float Z = FMath::Min(Zw, SnapDown4m(GMin - 60.f));
+			const float Z = FMath::Min(Zw, GMin - 60.f);
 			if (Zw - Z > (Pr == P60 ? 2100.f : (Pr == P30 ? 1300.f : 450.f)))
 			{
 				return 1;
@@ -1149,7 +1179,7 @@ struct FApexCanyonKit::FImpl
 		if (Options.Num() == 0)
 		{
 			const FCliffPiece* Ret = Straight[Pr][Pr == P30 && Straight[Pr][1] ? 1 : 0];
-			const float Lean = Pr == P60 ? 1328.f : (Pr == P30 ? 684.f : 345.f);   // lip setback, profiles.json
+			const float Lean = Pr == P60 ? 1340.f : (Pr == P30 ? 840.f : 460.f);   // lip setback (rocklib.py TAB ylip)
 			for (const float Turn : { 45.f, 36.f, 54.f })
 			{
 				for (int32 Num = 2; Num >= 1 && Ret; --Num)
@@ -1421,18 +1451,64 @@ struct FApexCanyonKit::FImpl
 					float Behind = TNumericLimits<float>::Max();
 					for (const float Lx : { -0.45f, 0.f, 0.45f })
 					{
-						Behind = FMath::Min(Behind, Q->GroundHeight(C + Ax * (Lx * Len) + Rv.Fwd * (End * 1900.f)));
+						// The scarp in the ground is one or two terrain cells wide: the plain is what lies behind it.
+						float Plain = -TNumericLimits<float>::Max();
+						for (const float Back : { 1500.f, 2200.f, 3000.f, 3800.f })
+						{
+							Plain = FMath::Max(Plain, Q->GroundHeight(C + Ax * (Lx * Len) + Rv.Fwd * (End * Back)));
+						}
+						Behind = FMath::Min(Behind, Plain);
 					}
-					// Top of the piece: under the lip near the road, about level with the desert elsewhere.
-					const float Top = Off < 0.f ? FMath::Min(Behind, Rv.RoadZ - 260.f) : FMath::Min(Behind + 120.f, Rv.RoadZ + 500.f);
-					const float Z = Top - 3050.f;
-					if (Z + 3000.f < Rv.FloorZ + 700.f)
+					// Top of the piece: just under the deck near the road, a little over the plain elsewhere, so that the wall hides the scarp.
+					const float Top = Off < 0.f ? FMath::Min(Behind + 60.f, Rv.RoadZ - 130.f) : FMath::Min(Behind + 120.f, Rv.RoadZ + 500.f);
+					if (Top - 50.f < Rv.FloorZ + 700.f)
 					{
 						continue;   // the ravine has run out
 					}
-					const FTransform X(FRotator(0.f, Yaw, 0.f), To3(C, Z) - FRotator(0.f, Yaw, 0.f).RotateVector((P->Start.GetLocation() + P->End.GetLocation()) * 0.5));
-					Emit(P->Mesh, GCliffs, X, EApexWorldLayer::Near, false, true, 90000.f, true, R.FRand());
+					// Stretched a little where the ravine is deeper than the piece is high: its foot stays in the ground.
+					float Toe = TNumericLimits<float>::Max();
+					for (const float Lx : { -0.45f, 0.f, 0.45f })
+					{
+						for (const float Ly : { -200.f, 100.f, 300.f })
+						{
+							Toe = FMath::Min(Toe, Q->GroundHeight(C + Ax * (Lx * Len) - Rv.Fwd * (End * Ly)));
+						}
+					}
+					const float Tall = FMath::Clamp((Top - Toe + 30.f) / 3050.f, 1.f, 1.3f);
+					const float Z = Top - 3050.f * Tall;
+					const FTransform X(FRotator(0.f, Yaw, 0.f), To3(C, Z) - FRotator(0.f, Yaw, 0.f).RotateVector((P->Start.GetLocation() + P->End.GetLocation()) * 0.5), FVector(1.f, 1.f, Tall));
+					Emit(NextLook(P), GCliffs, X, EApexWorldLayer::Near, false, true, 90000.f, true, R.FRand());
 					++NWall;
+				}
+				// A second, lower course behind the first: its flat top covers the scarp in the ground between the wall and the plain.
+				if (const FCliffPiece* Low = Straight[P15][0])
+				{
+					const float Len = (float)(Low->End.GetLocation().X - Low->Start.GetLocation().X);
+					for (float Lat = -Reach + R.FRandRange(0.f, 900.f); Lat < Reach; Lat += Len - 10.f)
+					{
+						const FVector2D C = Rv.Center + Rv.Fwd * (End * (Rv.HalfLength + 700.f)) + Ax * Lat;
+						float Plain = TNumericLimits<float>::Max();
+						for (const float Lx : { -0.45f, 0.f, 0.45f })
+						{
+							Plain = FMath::Min(Plain, Q->GroundHeight(C + Ax * (Lx * Len) + Rv.Fwd * (End * 2300.f)));
+						}
+						const float Top = FMath::Min(Plain + 25.f, Rv.RoadZ - 130.f + (FMath::Abs(Lat) > Rv.RoadHalfWidth + 800.f + Len * 0.5f ? 500.f : 0.f));
+						if (Top < Rv.FloorZ + 1500.f)
+						{
+							continue;
+						}
+						float Toe = TNumericLimits<float>::Max();
+						for (const float Lx : { -0.45f, 0.f, 0.45f })
+						{
+							for (const float Ly : { -900.f, -400.f, 100.f, 300.f })
+							{
+								Toe = FMath::Min(Toe, Q->GroundHeight(C + Ax * (Lx * Len) - Rv.Fwd * (End * Ly)));
+							}
+						}
+						const float Tall = FMath::Clamp((Top - Toe + 30.f) / 1530.f, 1.f, 1.9f);
+						Emit(NextLook(Low), GCliffs, FTransform(FRotator(0.f, Yaw, 0.f), To3(C, Top - 1530.f * Tall), FVector(1.f, 1.f, Tall)), EApexWorldLayer::Near, false, true, 90000.f, true, R.FRand());
+						++NWall;
+					}
 				}
 				// Rockfall and scree at the foot.
 				static const TCHAR* Falls[7] = { TEXT("SM_Canyon_Rockfall_01"), TEXT("SM_Canyon_Rockfall_02"), TEXT("SM_Canyon_Rockfall_03"), TEXT("SM_Canyon_Scree_01"),
@@ -2086,8 +2162,7 @@ struct FApexCanyonKit::FImpl
 				++Mid;
 			}
 		}
-		// Far band: on the ground ring outside the terrain, scaled up, LOD2 forced, the cheap far rock, no shadows.
-		UMaterialInterface* FarRock = StrataMaterial(Reg, true);
+		// Far band: on the ground ring outside the terrain, scaled up, LOD2 forced, no shadows.
 		const FBox2D TB = Q->GetTerrainBounds();
 		const FVector2D C = TB.GetCenter();
 		const FVector2D Half = TB.GetExtent();
@@ -2110,7 +2185,7 @@ struct FApexCanyonKit::FImpl
 				continue;
 			}
 			Emit(M, GMesas, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, GMin - 200.f), FVector(S * R.FRandRange(0.85f, 1.6f), S * R.FRandRange(0.8f, 1.25f), S * R.FRandRange(0.42f, 0.95f))), EApexWorldLayer::Far, false, false, 0.f, false, R.FRand(),
-				FarRock, 3);
+				nullptr, 3);
 			++Far;
 		}
 		Res.Mesas = Mid + Far;
@@ -2204,20 +2279,22 @@ struct FApexCanyonKit::FImpl
 						const float G1 = Q->GroundHeight(P + Ax * 900.f);
 						const float Slope = (G1 - G0) / 1800.f;
 						const float Pitch = FMath::RadiansToDegrees(FMath::Atan(Slope));
-						// Every post reaches the ground: the table sits on the lowest point along the row.
+						// Every post reaches the ground: the table sits on the lowest point under the whole of it, back posts included.
+						const FBox RowBox = Row->GetBoundingBox();
 						float Base = Q->GroundHeight(P);
-						for (int32 K = -2; K <= 2; ++K)
+						for (int32 K = -4; K <= 4; ++K)
 						{
 							for (int32 E = -1; E <= 1; ++E)
 							{
-								Base = FMath::Min(Base, Q->GroundHeight(P + Ax * (450.f * K) + Ay * (150.f * E)) - Slope * 450.f * K);
+								const float U = (float)RowBox.GetExtent().X * K / 4.f;
+								Base = FMath::Min(Base, Q->GroundHeight(P + Ax * U + Ay * ((float)RowBox.GetExtent().Y * 0.75f * E)) - Slope * U);
 							}
 						}
-						if (Q->GroundHeight(P) - Base > 70.f)
+						if (Q->GroundHeight(P) - Base > 45.f)
 						{
-							continue;   // a hump would swallow the lower panel edge
+							continue;   // too uneven: the panels' lower edge would drown
 						}
-						Emit(Row, GSolar, FTransform(FRotator(Pitch, RowYaw, 0.f), To3(P, Base - 10.f)),
+						Emit(Row, GSolar, FTransform(FRotator(Pitch, RowYaw, 0.f), To3(P, Base - (float)RowBox.Min.Z - 8.f)),
 							EApexWorldLayer::Mid, false, true, 90000.f, false, R.FRand());
 						++NRows;
 					}
@@ -2330,7 +2407,7 @@ struct FApexCanyonKit::FImpl
 				const float WireZ = 3600.f;
 				const FVector Foot = To3(Best[K], G) + To3(Dir, 0.f) * (WireZ * FMath::Sin(Pt)) + FVector(0.f, 0.f, WireZ * (1.f - FMath::Cos(Pt)));
 				Emit(Span, GSolar, FTransform(FRotator(FMath::RadiansToDegrees(Pt), Yaw, 0.f), Foot, FVector(Len / Pitch, 1.f, 1.f)), EApexWorldLayer::Mid, false, false, 0.f, false,
-					0.f, Reg->GetSlotMaterial(FName(TEXT("M_Canyon_Cable")), NAME_None));
+					0.f, Reg->GetSlotMaterial(FName(TEXT("M_Canyon_Span")), NAME_None));
 			}
 		}
 		if (UStaticMesh* Yard = Mesh(TEXT("SM_Canyon_SwitchYard")))
@@ -2472,12 +2549,20 @@ struct FApexCanyonKit::FImpl
 			const FBox B = M->GetBoundingBox();
 			const float S = R.FRandRange(0.8f, 1.35f) * (Cls == 3 && Clear > 6000.f ? R.FRandRange(1.f, 1.8f) : 1.f);
 			const float Yaw = R.FRandRange(0.f, 360.f);
-			if (!Q->FootprintClear(P, DirOf(Yaw), (float)B.GetExtent().X * S, (float)B.GetExtent().Y * S, 40.f) || InSolid(P, (float)B.GetExtent().X * S * 0.5f))
+			// Room for the stretch and the tip below as well.
+			const float Room = 1.25f * S;
+			if (!Q->FootprintClear(P, DirOf(Yaw), (float)B.GetExtent().X * Room, (float)B.GetExtent().Y * Room, 60.f) || InSolid(P, (float)B.GetExtent().X * S * 0.5f)
+				|| Q->InFlightEnvelope(To3(P, Q->GroundHeight(P) + (float)B.GetSize().Z * S * 0.7f), (float)B.GetExtent().Size2D() * Room))
 			{
 				return false;
 			}
 			const float G = FootGround(B, P, Yaw, S);
-			const FTransform X(FRotator(R.FRandRange(-6.f, 6.f), Yaw, R.FRandRange(-6.f, 6.f)), To3(P, G - (float)B.GetSize().Z * S * R.FRandRange(0.06f, 0.16f)), FVector(S));
+			// Lying as it fell: tipped, some of it in the ground, no two of the same proportions.
+			const float Tip = R.FRandRange(0.f, 24.f);
+			const float TipDir = R.FRandRange(0.f, 2.f * UE_PI);
+			const float Buried = R.FRandRange(0.14f, 0.24f) + 0.55f * FMath::Sin(FMath::DegreesToRadians(Tip));
+			const FVector RockScale(S * R.FRandRange(0.85f, 1.2f), S * R.FRandRange(0.8f, 1.1f), S * R.FRandRange(0.72f, 1.1f));
+			const FTransform X(FRotator(Tip * FMath::Cos(TipDir), Yaw, Tip * FMath::Sin(TipDir)), To3(P, G - (float)B.GetSize().Z * (float)RockScale.Z * Buried), RockScale);
 			const bool bColl = Cls >= 2 && Clear < 2000.f;
 			Emit(M, GBoulders, X, EApexWorldLayer::Near, bColl, Cls >= 1, Cull[Cls], Cls >= 2, R.FRand());
 			if (Cls >= 2)
@@ -2599,36 +2684,176 @@ struct FApexCanyonKit::FImpl
 
 	// ------------------------------------------------------------------------------------------------ verge
 	/** Growth on the desert floor, 0..1. The same sum of sines as CANYON_DENSITY_HLSL (apex_canyon_materials.py): change both. */
-	static float Growth(const FVector2D& P, float RoadNear)
+	float Growth(const FVector2D& P, float RoadNear) const
 	{
 		const float X = (float)P.X;
 		const float Y = (float)P.Y;
 		const float N = 0.6f * FMath::Sin(X * 0.00021f + 1.3f + 1.7f * FMath::Sin(Y * 0.00013f + 0.4f)) * FMath::Sin(Y * 0.00017f + 2.1f + 1.3f * FMath::Sin(X * 0.00016f))
 			+ 0.4f * FMath::Sin(X * 0.00071f + 0.8f * FMath::Sin(Y * 0.00052f)) * FMath::Sin(Y * 0.00063f + 0.9f);
-		return FMath::Clamp(0.34f + 0.42f * RoadNear + 0.62f * N, 0.f, 1.f);
+		const float W = WashFn ? WashFn(P) : 0.f;
+		const float Bank = FMath::SmoothStep(0.10f, 0.36f, W) * (1.f - FMath::SmoothStep(0.50f, 0.66f, W));
+		return FMath::Clamp(0.26f + 0.46f * RoadNear + 0.52f * N + 0.62f * Bank - 0.8f * FMath::SmoothStep(0.56f, 0.74f, W), 0.f, 1.f);
 	}
 
 	/** The town's lanes and forecourts, 0..1: the same lines as in CANYON_DENSITY_HLSL. */
 	static float Trampled(const FVector2D& P)
 	{
-		constexpr float X0 = -12000.f;       // MI_W_Canyon_Terrain TownX0 / TownX1
+		constexpr float X0 = -12000.f;       // MI_W_Canyon_Terrain TownX0 / TownX1, AApexScenery::LayOutTown
 		constexpr float X1 = 27500.f;
 		const float X = (float)P.X;
 		const float Y = (float)P.Y;
 		const float Ay = FMath::Abs(Y);
-		if (X < X0 - 9000.f || X > X1 + 2500.f || Ay > 9000.f)
+		const float Outx = FMath::Max3(X0 - X, X - X1, 0.f);
+		if (Outx > 42000.f || Ay > 26000.f)
 		{
 			return 0.f;
 		}
-		const float Ends = FMath::SmoothStep(X0 - 2500.f, X0, X) * (1.f - FMath::SmoothStep(X1, X1 + 2500.f, X));
+		// Past the last house the lanes run on as two dirt tracks that drift away from the road.
+		const float Drift = FMath::Clamp(Outx / 9000.f, 0.f, 1.f);
 		const float W1 = 75.f * FMath::Sin(X * 0.0021f) + 35.f * FMath::Sin(X * 0.0053f + 1.f);
-		const float W2 = 75.f * FMath::Sin(X * 0.0017f + 2.f) + 35.f * FMath::Sin(X * 0.0047f);
+		const float W2 = 75.f * FMath::Sin(X * 0.0017f + 2.f) + 35.f * FMath::Sin(X * 0.0047f) + Outx * 0.30f + Drift * 900.f * FMath::Sin(X * 0.00031f + (Y > 0.f ? 0.f : 2.f));
 		const float Cx = (FMath::Frac((X + (Y > 0.f ? 1200.f : 5600.f)) / 9300.f) - 0.5f) * 9300.f + 90.f * FMath::Sin(Y * 0.0019f);
-		const float Dl = FMath::Min3(FMath::Abs(Ay - 3950.f - W1), FMath::Abs(Ay - 7300.f - W2), Ay > 1300.f && Ay < 7400.f ? FMath::Abs(Cx) : 1.e5f);
-		const float Lane = 1.f - FMath::SmoothStep(150.f, 320.f, Dl);
+		const float In = Outx <= 0.f ? 1.f : 0.f;
+		const float Dl = FMath::Min3(In > 0.f ? FMath::Abs(Ay - 3950.f - W1) : 1.e5f, FMath::Abs(Ay - 8300.f - W2), In > 0.f && Ay > 1300.f && Ay < 8400.f ? FMath::Abs(Cx) : 1.e5f);
+		const float Lane = (1.f - FMath::SmoothStep(150.f, 320.f, Dl)) * (1.f - FMath::SmoothStep(34000.f, 42000.f, Outx));
 		const float Yard = FMath::SmoothStep(1250.f, 1450.f, Ay) * (1.f - FMath::SmoothStep(2200.f, 3000.f, Ay)) * 0.96f
 			* FMath::SmoothStep(X0 - 9000.f, X0 - 7000.f, X) * (1.f - FMath::SmoothStep(X1, X1 + 2500.f, X));
-		return FMath::Max(Lane * Ends, Yard);
+		return FMath::Max(Lane, Yard);
+	}
+
+	/** The creosote meshes stand in for mesquite when they are grown to tree size. */
+	TArray<UStaticMesh*> ShadeTrees() const
+	{
+		TArray<UStaticMesh*> Out;
+		for (const TCHAR* N : { TEXT("SM_Canyon_Plant_Creosote_01"), TEXT("SM_Canyon_Plant_Creosote_02"), TEXT("SM_Canyon_Plant_Creosote_03") })
+		{
+			if (UStaticMesh* M = Mesh(N))
+			{
+				Out.Add(M);
+			}
+		}
+		return Out;
+	}
+
+	void PlantTree(UStaticMesh* M, const FVector2D& P, float HeightCm, FRandomStream& R)
+	{
+		const float S = HeightCm / FMath::Max((float)M->GetBoundingBox().GetSize().Z, 1.f);
+		Emit(M, GFlora, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, Q->GroundHeight(P) - 8.f), FVector(S * R.FRandRange(0.95f, 1.25f), S * R.FRandRange(0.95f, 1.25f), S)),
+			EApexWorldLayer::Near, false, true, 65000.f, false, R.FRand());
+	}
+
+	/** A civilian car of the traffic set, parked: body and four wheels, paint faded by the sun. Yaw = where its nose points. */
+	bool ParkCar(const FVector2D& P, float Yaw, FRandomStream& R)
+	{
+		static const TCHAR* Names[] = { TEXT("SM_Traffic_Sedan"), TEXT("SM_Traffic_Hatchback"), TEXT("SM_Traffic_Van"), TEXT("SM_Traffic_Sedan"), TEXT("SM_Traffic_Hatchback") };
+		static const FLinearColor Paints[] = { FLinearColor(0.55f, 0.52f, 0.46f), FLinearColor(0.30f, 0.075f, 0.05f), FLinearColor(0.10f, 0.17f, 0.22f), FLinearColor(0.36f, 0.29f, 0.19f), FLinearColor(0.62f, 0.62f, 0.60f), FLinearColor(0.13f, 0.17f, 0.12f) };
+		const FName Name(Names[R.RandRange(0, UE_ARRAY_COUNT(Names) - 1)]);
+		FApexTrafficVehicleInfo Info;
+		if (!Reg->GetTrafficInfo(Name, Info) || !Info.Body)
+		{
+			return false;
+		}
+		const FApexAssetEntry* E = Reg->Find(Name);
+		const FName Group = E ? E->Group : FName(TEXT("environment_props"));
+		const FVector2D F = DirOf(Yaw);
+		const float G0 = Q->GroundHeight(P - F * 140.f);
+		const float G1 = Q->GroundHeight(P + F * 140.f);
+		const FTransform X(FRotator(FMath::RadiansToDegrees(FMath::Atan2(G1 - G0, 280.f)), Yaw, 0.f), To3(P, (G0 + G1) * 0.5f - 2.f));
+		const FLinearColor Paint = Paints[R.RandRange(0, UE_ARRAY_COUNT(Paints) - 1)];
+		auto Put = [&](UStaticMesh* M, const FTransform& At, float Cull, bool bPaint)
+		{
+			FApexDrawKey K;
+			K.Mesh = M;
+			K.Group = Group;
+			K.Layer = EApexWorldLayer::Street;
+			K.bShadow = true;
+			K.CullDistance = Cull;
+			K.bLumen = false;
+			FApexInstanceDesc I;
+			I.Xform = At;
+			if (bPaint)
+			{
+				I.CD[ApexWorldCD::TintR] = Paint.R;
+				I.CD[ApexWorldCD::TintG] = Paint.G;
+				I.CD[ApexWorldCD::TintB] = Paint.B;
+			}
+			Sink->Add(K, I);
+		};
+		Put(Info.Body, X, 45000.f, true);
+		for (int32 I = 0; I < 4 && Info.Wheel; ++I)
+		{
+			const FVector Hub = Info.WheelHubs[I];
+			Put(Info.Wheel, FTransform(FRotator(0.f, Hub.Y > 0.f ? 180.f : 0.f, 0.f), Hub) * X, 25000.f, false);
+		}
+		return true;
+	}
+
+	/** Along the washes: mesquite and big creosote on the banks out to 550 m from the road, and low ledges of bedded rock where the
+	 *  ground steps down: the same wall pieces, sunk until only their top beds show. */
+	void BuildWashes()
+	{
+		if (!WashFn)
+		{
+			return;
+		}
+		FRandomStream R = Ctx.MakeRng(0x3A54u);
+		const TArray<UStaticMesh*> Trees = ShadeTrees();
+		int32 NTrees = 0;
+		const int32 Want = FMath::RoundToInt(620.f * FMath::Clamp(Ctx.Density, 0.3f, 1.5f));
+		for (int32 A = 0; A < Want * 30 && NTrees < Want && Trees.Num() > 0; ++A)
+		{
+			FVector2D P;
+			if (!RoadBandPoint(R, 1500.f, 55000.f, 1.15f, P))
+			{
+				continue;
+			}
+			const float W = WashFn(P);
+			if (W < 0.24f || W > 0.60f || R.FRand() > 0.35f + 0.65f * FMath::Frac(FMath::Abs(FMath::PerlinNoise2D(P / 5200.0)) * 3.f) || Q->IsOccupied(P) || InSolid(P, 100.f) || Q->RoadClearance(P, 4000.f) < 1200.f)
+			{
+				continue;
+			}
+			PlantTree(Trees[R.RandRange(0, Trees.Num() - 1)], P, FMath::Lerp(150.f, 430.f, FMath::Square(R.FRand())), R);
+			++NTrees;
+		}
+		// Ledges: where the ground falls at least 2 m over the piece's 18 m depth, with its back buried on the uphill side.
+		int32 NLedges = 0;
+		const FCliffPiece* Ledge = Straight[P15][0];
+		for (int32 A = 0; A < 9000 && NLedges < 46 && Ledge; ++A)
+		{
+			FVector2D P;
+			if (!RoadBandPoint(R, 3500.f, 45000.f, 1.2f, P))
+			{
+				continue;
+			}
+			const FVector2D Grad((Q->GroundHeight(P + FVector2D(1200.f, 0.f)) - Q->GroundHeight(P - FVector2D(1200.f, 0.f))) / 2400.f,
+				(Q->GroundHeight(P + FVector2D(0.f, 1200.f)) - Q->GroundHeight(P - FVector2D(0.f, 1200.f))) / 2400.f);
+			const float Slope = (float)Grad.Size();
+			if (Slope < 0.13f || Slope > 0.45f)
+			{
+				continue;
+			}
+			const FVector2D Down = -Grad / Slope;
+			const float Yaw = ApexWorldMath::YawForLocalY(Down);   // the face looks downhill
+			const FVector2D Ax = DirOf(Yaw);
+			float Back = TNumericLimits<float>::Max();
+			float Front = TNumericLimits<float>::Max();
+			for (int32 K = -2; K <= 2; ++K)
+			{
+				Back = FMath::Min(Back, Q->GroundHeight(P + Ax * (K * 720.f) - Down * 1750.f));
+				Front = FMath::Min(Front, Q->GroundHeight(P + Ax * (K * 720.f) - Down * 300.f));
+			}
+			const float Show = Back - 25.f - Front;   // how much of the face stands clear
+			if (Show < 110.f || Show > 700.f || !BigFootprintClear(P - Down * 800.f, Ax, 1600.f, 1100.f, 1500.f) || InSolid(P - Down * 800.f, 1200.f) || Q->IsOccupied(P) || Q->InFlightEnvelope(To3(P, Back + 300.f), 1800.f))
+			{
+				continue;
+			}
+			const FTransform X(FRotator(0.f, Yaw, 0.f), To3(P, Back - 25.f - (float)Ledge->Box.Max.Z + 60.f));
+			Emit(NextLook(Ledge), GMesas, X, EApexWorldLayer::Mid, false, true, 0.f, true, R.FRand());
+			FObb O = ObbOf(Ledge->Box, X);
+			Solids.Add(O);
+			++NLedges;
+		}
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: washes: %d trees, %d ledges."), NTrees, NLedges);
 	}
 
 	/** Behind the houses of the back streets: low mud walls round a yard, an oven, what a yard collects. The generator placed the
@@ -2646,6 +2871,60 @@ struct FApexCanyonKit::FImpl
 		FRandomStream R = Ctx.MakeRng(0x7A2Du);
 		int32 NWalls = 0;
 		int32 NThings = 0;
+		int32 NTrees = 0;
+		int32 NCars = 0;
+		const TArray<UStaticMesh*> Shade = ShadeTrees();
+		TArray<FVector2D> Kept;     // yard things and trees a parked car must clear
+		TArray<TPair<FVector2D, FVector2D>> Runs;     // wall pieces: middle, direction
+		TArray<FVector2D> Cars;
+		// The occupancy grid is 10 m a cell, too coarse beside a house: cars are fitted against what really stands there.
+		auto CarFits = [&](const FVector2D& P, const FVector2D& F)
+		{
+			if (Q->RoadClearance(P, 3000.f) < 900.f || InSolid(P, 250.f) || FMath::Abs(Q->GroundHeight(P + F * 200.f) - Q->GroundHeight(P - F * 200.f)) > 60.f)
+			{
+				return false;
+			}
+			const FVector2D L(-F.Y, F.X);
+			if (FMath::Abs(Q->GroundHeight(P + L * 90.f) - Q->GroundHeight(P - L * 90.f)) > 18.f)
+			{
+				return false;
+			}
+			for (int32 K = -1; K <= 1; ++K)
+			{
+				const FVector2D C = P + F * (K * 170.f);
+				for (const FTransform& T : Houses)
+				{
+					const FVector Lp = T.InverseTransformPositionNoScale(FVector(C.X, C.Y, T.GetLocation().Z));
+					if (FMath::Abs(Lp.X) < 740.f && FMath::Abs(Lp.Y) < 640.f)
+					{
+						return false;
+					}
+				}
+				for (const TPair<FVector2D, FVector2D>& W : Runs)
+				{
+					const float U = FMath::Clamp((float)FVector2D::DotProduct(C - W.Key, W.Value), -300.f, 300.f);
+					if (FVector2D::DistSquared(C, W.Key + W.Value * U) < FMath::Square(150.f))
+					{
+						return false;
+					}
+				}
+				for (const FVector2D& T : Kept)
+				{
+					if (FVector2D::DistSquared(C, T) < FMath::Square(230.f))
+					{
+						return false;
+					}
+				}
+			}
+			for (const FVector2D& T : Cars)
+			{
+				if (FVector2D::DistSquared(P, T) < FMath::Square(700.f))
+				{
+					return false;
+				}
+			}
+			return true;
+		};
 		for (int32 H = 0; H < Houses.Num(); ++H)
 		{
 			const FTransform& X = Houses[H];
@@ -2669,19 +2948,28 @@ struct FApexCanyonKit::FImpl
 				const FVector2D D = DirOf(Yaw);
 				Emit(YardWall, GOutpost, FTransform(FRotator(0.f, Yaw, 0.f), To3(P, FMath::Min(Q->GroundHeight(P - D * 290.f), Q->GroundHeight(P + D * 290.f)) - 12.f), FVector(1.f, 1.f, R.FRandRange(0.8f, 1.15f))),
 					EApexWorldLayer::Street, false, true, 40000.f, false, 0.f);
+				Runs.Emplace(P, D);
 				++NWalls;
 			};
-			// Local +Y is the front: the yard lies behind (-Y), house back at about -4.6 m, 6 m deep, open at one corner.
+			// Local +Y is the front: the yard lies behind (-Y), house back at about -4.6 m, 8 m deep: side walls on the lot lines, a
+			// back wall on the alley, a gap where one drives in.
 			const float Side = R.FRand() < 0.5f ? 1.f : -1.f;
-			PutWall(-560.f * Side, -790.f, 90.f);
-			PutWall(-265.f * Side, -1090.f, 0.f);
-			if (R.FRand() < 0.6f)
+			const bool bBackStreet = FMath::Abs((float)O.Y) > 4000.f && FMath::Abs((float)O.Y) < 8000.f;
+			const float Deep = bBackStreet ? 1240.f : 1090.f;
+			PutWall(-770.f * Side, -790.f, 90.f);
+			PutWall(-480.f * Side, -Deep, 0.f);
+			if (R.FRand() < 0.72f)
 			{
-				PutWall(560.f * Side, -790.f, 90.f);
+				PutWall(120.f * Side, -Deep, 0.f);
+			}
+			if (R.FRand() < 0.45f)
+			{
+				PutWall(-770.f * Side, -160.f, 90.f);
 			}
 			if (Oven && R.FRand() < 0.45f && Free(At(250.f * Side, -850.f), 100.f))
 			{
 				const FVector2D P = At(250.f * Side, -850.f);
+				Kept.Add(P);
 				Emit(Oven, GOutpost, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, Q->GroundHeight(P) - 5.f)), EApexWorldLayer::Street, false, true, 30000.f, false, 0.f);
 				++NThings;
 			}
@@ -2691,12 +2979,51 @@ struct FApexCanyonKit::FImpl
 				UStaticMesh* M = Mesh(Junk[R.RandRange(0, UE_ARRAY_COUNT(Junk) - 1)]);
 				if (M && Free(P, 150.f) && Q->TryOccupy(P, 90.f))
 				{
-					Emit(M, GOutpost, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, Q->GroundHeight(P) - 5.f)), EApexWorldLayer::Street, false, true, 26000.f, false, 0.f);
+					const float Yaw = R.FRandRange(0.f, 360.f);
+					Emit(M, GOutpost, FTransform(FRotator(0.f, Yaw, 0.f), To3(P, FootGround(M->GetBoundingBox(), P, Yaw, 1.f) - 5.f)), EApexWorldLayer::Street, false, true, 26000.f, false, 0.f);
+					Kept.Add(P);
 					++NThings;
 				}
 			}
+			// A mesquite for shade, in the yard's corner or before the door.
+			if (Shade.Num() > 0 && R.FRand() < 0.55f)
+			{
+				const FVector2D P = R.FRand() < 0.7f ? At(-540.f * Side, -960.f) : At(700.f * Side, 420.f);
+				if (Q->RoadClearance(P, 3000.f) > 900.f && Trampled(P) < 0.3f)
+				{
+					PlantTree(Shade[R.RandRange(0, Shade.Num() - 1)], P, R.FRandRange(380.f, 620.f), R);
+					Kept.Add(P);
+					++NTrees;
+				}
+			}
 		}
-		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: yards behind %d houses: %d wall pieces, %d things."), Houses.Num(), NWalls, NThings);
+		// A car beside every third house, nose to the lane or away from it.
+		for (const FTransform& X : Houses)
+		{
+			const FVector2D Ax = Flat(X.GetRotation().GetAxisX());
+			const FVector2D Ay(-Ax.Y, Ax.X);
+			for (int32 K = 0; K < 2 && R.FRand() < 0.5f; ++K)
+			{
+				const FVector2D P = To2(X.GetLocation()) + Ax * ((K ? -1.f : 1.f) * R.FRandRange(845.f, 900.f)) + Ay * R.FRandRange(60.f, 420.f);
+				if (CarFits(P, Ay) && ParkCar(P, YawOf(Ay) + (R.FRand() < 0.5f ? 180.f : 0.f) + R.FRandRange(-7.f, 7.f), R))
+				{
+					Cars.Add(P);
+					break;
+				}
+			}
+		}
+		// And some along the lanes, two wheels in the dust of the verge.
+		for (float X = -11000.f; X < 27000.f; X += R.FRandRange(1800.f, 4200.f))
+		{
+			const float Sd = R.FRand() < 0.5f ? -1.f : 1.f;
+			const FVector2D P(X, Sd * (R.FRand() < 0.55f ? 3950.f + (R.FRand() < 0.5f ? 330.f : -330.f) : 8300.f - 330.f));
+			if (CarFits(P, FVector2D(1.f, 0.f)) && !(FMath::Abs(P.Y) < 3700.f && Q->IsOccupied(P)) && ParkCar(P, (R.FRand() < 0.5f ? 180.f : 0.f) + R.FRandRange(-4.f, 4.f), R))
+			{
+				Cars.Add(P);
+			}
+		}
+		NCars = Cars.Num();
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: yards behind %d houses: %d wall pieces, %d things, %d trees, %d parked cars."), Houses.Num(), NWalls, NThings, NTrees, NCars);
 	}
 
 	/** Dry grass, sage, creosote and stones on the spots the terrain material paints a litter skirt and an evening shadow for
@@ -2911,52 +3238,65 @@ struct FApexCanyonKit::FImpl
 	// ------------------------------------------------------------------------------------------------ ground (pending group)
 	void BuildGround()
 	{
-		UStaticMesh* Tile = Mesh(TEXT("SM_Canyon_Decal_SandEdge_Tile"));
-		UStaticMesh* TileA = Mesh(TEXT("SM_Canyon_Decal_SandEdge_TileStart"));
-		UStaticMesh* TileB = Mesh(TEXT("SM_Canyon_Decal_SandEdge_TileEnd"));
-		UStaticMesh* Tongue = Mesh(TEXT("SM_Canyon_Decal_SandEdge_Tongues"));
-		UStaticMesh* Drift = Mesh(TEXT("SM_Canyon_Decal_SandDrift_Road"));
 		FRandomStream R = Ctx.MakeRng(0x6A0Du);
-		if (Tile && Track->GetNumRoads() > 0)
+		// What the desert puts back over the asphalt: blown sand, silt and gravel washed through under the wall, grit, drifts. 16 m
+		// strips that fade out at their ends (SourceArt/CanyonGround/bake_verge.py), overlapped at odd spacings along both walls.
+		UStaticMesh* Verge[4] = { Mesh(TEXT("SM_Canyon_Decal_Verge_A")), Mesh(TEXT("SM_Canyon_Decal_Verge_B")), Mesh(TEXT("SM_Canyon_Decal_Verge_C")), Mesh(TEXT("SM_Canyon_Decal_Verge_D")) };
+		if (Verge[0] && Verge[1] && Verge[2] && Verge[3])
 		{
-			// Sand drifted onto the asphalt edge in stretches (more under walls), chained 8 m tiles.
 			const FApexTrackRoad& Main = Track->GetRoad(0);
 			for (int32 Sd = -1; Sd <= 1; Sd += 2)
 			{
-				bool bOn = false;
-				for (float D = 0.f; D < Main.Length - 800.f; D += 800.f)
+				for (float D = R.FRandRange(0.f, 1200.f); D < Main.Length - 800.f; D += R.FRandRange(650.f, 1700.f))
 				{
 					const FApexTrackSample& S = SampleAt(0, D);
-					const bool bWant = !InStrip(D) && !S.bTunnel && S.bRoad && FMath::PerlinNoise1D(D / 9000.f + Sd * 5.1f + 11.f) > 0.18f;
-					const bool bNextWant = bWant && FMath::PerlinNoise1D((D + 800.f) / 9000.f + Sd * 5.1f + 11.f) > 0.18f;
-					if (!bWant)
-					{
-						bOn = false;
-						continue;
-					}
-					UStaticMesh* M = !bOn && TileA ? TileA : (!bNextWant && TileB ? TileB : (Tongue && R.FRand() < 0.25f ? Tongue : Tile));
-					bOn = true;
-					const FTransform RT = Track->GetRoadTransform(0, D + 400.f, Sd * (S.HalfWidth - 85.f));
-					// Yaw 0 on the +Y (right) edge, 180 on the left: a local yaw, so the road's bank stays right.
-					const FQuat Rq = Sd < 0 ? RT.GetRotation() * FQuat(FVector::UpVector, UE_PI) : RT.GetRotation();
-					Emit(M, GGround, FTransform(Rq, RT.GetLocation() + RT.GetRotation().GetAxisZ() * 3.f), EApexWorldLayer::Street, false, false, 25000.f, false);
-					++Res.Decals;
-				}
-			}
-			if (Drift)
-			{
-				for (int32 K = 0; K < 26; ++K)
-				{
-					const float D = R.FRandRange(0.f, Main.Length);
-					const FApexTrackSample& S = SampleAt(0, D);
-					if (InStrip(D) || S.bTunnel || !S.bRoad || Q->NearTrackFeature(0, D, 6000.f))
+					if (S.bTunnel || !S.bRoad || Q->NearTrackFeature(0, D, 1800.f))
 					{
 						continue;
 					}
-					// The mesh spans a 15 m road along its local Y: stretched to this one and centred, wall to wall.
-					const FTransform RT = Track->GetRoadTransform(0, D, 0.f);
-					const FQuat Rq = RT.GetRotation() * FQuat(FVector::UpVector, K % 2 ? UE_PI : 0.f);
-					Emit(Drift, GGround, FTransform(Rq, RT.GetLocation() + RT.GetRotation().GetAxisZ() * 3.f, FVector(R.FRandRange(1.2f, 2.2f), 2.f * S.HalfWidth / 1600.f, 1.f)), EApexWorldLayer::Street, false, false, 25000.f, false);
+					// Heavy where the wind has a clear run, light in the town, grit under the cliffs.
+					const float Wind = 0.66f + 0.9f * FMath::PerlinNoise1D(D / 16000.f + Sd * 5.1f + 11.f) + 0.35f * FMath::PerlinNoise1D(D / 3900.f + Sd * 2.3f);
+					const bool bTown = InStrip(D);
+					const float Pick = R.FRand();
+					int32 K = 2;
+					if (SpanAt((float)Sd, D) && Pick < 0.6f)
+					{
+						K = Pick < 0.18f ? 1 : 2;
+					}
+					else if (Pick < Wind * (bTown ? 0.35f : 0.62f))
+					{
+						K = 0;
+					}
+					else if (Pick < Wind * (bTown ? 0.40f : 0.85f))
+					{
+						K = 3;
+					}
+					else if (Pick > (bTown ? 0.97f : 0.90f))
+					{
+						K = 1;
+					}
+					else if (Pick > 0.55f + 0.4f * Wind)
+					{
+						continue;
+					}
+					// Laid on the road as it is there: along the edge's chord, up the crown, and high enough to clear what bulges between.
+					auto Asphalt = [&](float Along, float In) { return Track->GetRoadTransform(0, D + Along, Sd * (S.HalfWidth - 2.f - In)).GetLocation(); };
+					const FVector Foot = Asphalt(0.f, 0.f);
+					const FVector AxX = (Asphalt(600.f, 0.f) - Asphalt(-600.f, 0.f)).GetSafeNormal() * Sd;
+					const FMatrix Lie = FRotationMatrix::MakeFromXY(AxX, Foot - Asphalt(0.f, 380.f));     // local -Y runs to the lanes
+					const FVector Above = Lie.GetUnitAxis(EAxis::Z);
+					float Lift = 1.f;
+					for (const float Along : { -700.f, -350.f, 0.f, 350.f, 700.f })
+					{
+						for (const float In : { 0.f, 130.f, 260.f, 380.f })
+						{
+							Lift = FMath::Max(Lift, (float)FVector::DotProduct(Asphalt(Along, In) - Foot, Above) + 0.6f);
+						}
+					}
+					// On a bend the strip is short: its chord would leave the wall.
+					const float Turn = FMath::Abs(NormDeg(YawOf(Flat(SampleAt(0, D + 800.f).Forward)) - YawOf(Flat(SampleAt(0, D - 800.f).Forward))));
+					const float Sx = R.FRandRange(0.75f, 1.5f) * (Turn > 5.f ? 0.6f : 1.f);
+					Emit(Verge[K], GGround, FTransform(Lie.ToQuat(), Foot + Above * FMath::Min(Lift, 7.f), FVector(Sx, R.FRandRange(0.85f, 1.65f), 1.f)), EApexWorldLayer::Street, false, false, 22000.f, false);
 					++Res.Decals;
 				}
 			}
@@ -2971,7 +3311,8 @@ struct FApexCanyonKit::FImpl
 			}
 		}
 		UMaterialInterface* MudMat = Reg->GetSlotMaterial(FName(TEXT("M_Canyon_DecalMud")), NAME_None);   // the slot's own MI is the sand atlas
-		for (int32 A = 0; A < 900 && Mud.Num() > 0 && MudMat && Res.Decals < 700; ++A)
+		int32 Muds = 0;
+		for (int32 A = 0; A < 900 && Mud.Num() > 0 && MudMat && Muds < 260; ++A)
 		{
 			FVector2D P;
 			if (!RoadBandPoint(R, 1500.f, 15000.f, 1.5f, P) || Q->IsOccupied(P) || InSolid(P, 400.f))
@@ -2986,6 +3327,7 @@ struct FApexCanyonKit::FImpl
 			Emit(Mud[R.RandRange(0, Mud.Num() - 1)], GGround, FTransform(FRotator(0.f, R.FRandRange(0.f, 360.f), 0.f), To3(P, G + 4.f), FVector(R.FRandRange(0.8f, 1.6f))),
 				EApexWorldLayer::Street, false, false, 15000.f, false, 0.f, MudMat);
 			++Res.Decals;
+			++Muds;
 		}
 		// Dunes and ripple mounds in the open.
 		const TPair<const TCHAR*, FVector4f> Dunes[4] = {
@@ -3011,10 +3353,20 @@ struct FApexCanyonKit::FImpl
 				{
 					continue;
 				}
+				// Seated on the lowest ground under the whole foot: only where that ground is near flat (the washes cut deep edges).
 				float G = TNumericLimits<float>::Max();
-				for (int32 C = 0; C < 4; ++C)
+				float GMax = -TNumericLimits<float>::Max();
+				const FVector2D DX = DirOf(Yaw);
+				const FVector2D DY(-DX.Y, DX.X);
+				for (int32 C = 0; C < 81; ++C)
 				{
-					G = FMath::Min(G, Q->GroundHeight(P + DirOf(Yaw + 45.f + 90.f * C) * (float)B.GetExtent().Size2D() * 0.7f));
+					const float H = Q->GroundHeight(P + DX * (B.GetCenter().X + B.GetExtent().X * ((C % 9) * 0.25f - 1.f)) + DY * (B.GetCenter().Y + B.GetExtent().Y * ((C / 9) * 0.25f - 1.f)));
+					G = FMath::Min(G, H);
+					GMax = FMath::Max(GMax, H);
+				}
+				if (GMax - G > FMath::Min(180.f, (float)B.GetSize().Z * 0.5f))
+				{
+					continue;
 				}
 				Emit(M, GGround, FTransform(FRotator(0.f, Yaw, 0.f), To3(P, G - 25.f)), EApexWorldLayer::Near, false, Dn.Value.W == 0.f, Dn.Value.W, true);
 				++Got;
@@ -3060,6 +3412,7 @@ struct FApexCanyonKit::FImpl
 			BuildButtes(ShadesStart, StrataMaterial(Reg, false), StrataMaterial(Reg, true));
 		}
 		BuildHoodooClusters(ShadesStart);
+		BuildWashes();
 		DressToes();
 		BuildBoulders();
 		BuildFlora();
@@ -3076,8 +3429,8 @@ struct FApexCanyonKit::FImpl
 	}
 };
 
-FApexCanyonKit::FApexCanyonKit(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWallThickness)
-	: Impl(MakeUnique<FImpl>(InCtx, InRavines, InWallThickness))
+FApexCanyonKit::FApexCanyonKit(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWallThickness, TFunction<float(const FVector2D&)> InWash)
+	: Impl(MakeUnique<FImpl>(InCtx, InRavines, InWallThickness, MoveTemp(InWash)))
 {
 }
 

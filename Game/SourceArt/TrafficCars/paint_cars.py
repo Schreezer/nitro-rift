@@ -217,6 +217,9 @@ class Sheet(object):
                 if v.haxis == 1:
                     b = np.s_[v.y:v.y + v.hh, v.x:v.x + v.w]
                     a[b] = np.maximum(a[b], a[b][:, ::-1])
+            d = V.views["decal"] if "decal" in V.views else None       # lettering is not in the bake; the flank it lies on is about this open
+            if d is not None:
+                a[d.y:d.y + d.hh, d.x:d.x + d.w] = 0.94
             ao = ao * np.clip(0.12 + 0.98 * a ** 1.1, 0, 1)
         to8 = lambda a: np.clip(np.round(a * 255), 0, 255).astype(np.uint8)
         srgb = np.where(self.col <= 0.0031308, self.col * 12.92, 1.055 * np.power(np.maximum(self.col, 1e-6), 1 / 2.4) - 0.055)

@@ -22,6 +22,8 @@ MESH, AO = os.path.join(HERE, "meshes"), os.path.join(HERE, "ao")
 os.makedirs(MESH, exist_ok=True)
 os.makedirs(AO, exist_ok=True)
 MAT = "M_TrafficBody"
+PROUD = 0.0       # cm added under the lettering of a wrecked truck: its long flat sides bend further than the letters' grid follows
+BARE = False      # occlusion is baked without the lettering: under it the panel came out black
 
 
 def reset():
@@ -284,7 +286,10 @@ def arch_lips(soup, V, H, wheels, ra, hz, segs, wide, uv, proud=1.3, back=7.0):
 
 
 def decal_quad(soup, V, H, x0, x1, z0, z1, rect, nx=6, nz=2, off=0.5):
-    """Lettering for both flanks, drawn once: rect in the decal view (cm), reads the right way on either side."""
+    """Lettering for both flanks, drawn once: rect in the decal view (cm), reads the right way on either side. The grid has to be fine
+    enough to follow the panel: where the panel bulges through, the livery is cut off along flat facets."""
+    if BARE:
+        return
     dv = V.views["decal"]
     for s in (1, -1):
         g = {}
@@ -293,7 +298,7 @@ def decal_quad(soup, V, H, x0, x1, z0, z1, rect, nx=6, nz=2, off=0.5):
                 x, z = lerp(x0, x1, i / nx), lerp(z0, z1, k / nz)
                 y = H.side_y(x, z)
                 n = H.normal(Vector((x, y, z)))
-                p = Vector((x, y, z)) + n * off
+                p = Vector((x, y, z)) + n * (off + PROUD)
                 t = i / nx
                 u = lerp(rect[0], rect[1], (1 - t) if s > 0 else t)       # seen from the left the nose points left
                 px, py = dv.px(u, lerp(rect[2], rect[3], k / nz))
@@ -476,7 +481,7 @@ def build_car(V, lod):
             for z in (30, 48, 60):
                 part_tube(S, (V.lf + 2.6, 32 - z * 0.05, z), (V.lf + 2.6, -32 + z * 0.05, z), 1.8, V.swatch("trim"), n=8)
     if V.name in ("Taxi", "Police") and lod < 2:
-        decal_quad(S, V, body, -92, 58, 47, 77, (0, 150, 18, 48), nx=8 if lod == 0 else 3, nz=3 if lod == 0 else 1)
+        decal_quad(S, V, body, -92, 58, 47, 77, (0, 150, 18, 48), nx=(14, 12, 6)[lod], nz=(5, 4, 2)[lod], off=(0.5, 0.6, 1.0)[lod])
     return S
 
 
@@ -551,7 +556,7 @@ def build_van(V, lod):
                 part_box(S, V, (60, s * (V.half + 0.8), 112), (18, 2.2, 3.2), trim, r=1, segs=1)
             for y0, y1 in ((60, 2), (4, -54)):
                 part_tube(S, (V.xf(112) + 1 - 16 * (y0 / 99) ** 2, y0, 113), (V.xf(122) + 1 - 16 * (y1 / 99) ** 2, y1, 122), 0.8, V.swatch("rubber"), n=5)
-    decal_quad(S, V, H, -240, 0, 120, 180, (0, 240, 0, 60), nx=8 if lod == 0 else 3, nz=3 if lod == 0 else 1, off=0.6)
+    decal_quad(S, V, H, -240, 0, 120, 180, (0, 240, 0, 60), nx=(20, 16, 8)[lod], nz=(6, 5, 3)[lod], off=(0.6, 0.6, 1.0)[lod])
     return S
 
 
@@ -775,17 +780,54 @@ def wreck(S, V, seed=7):
     def bend(p):
         q = p.copy()
         crush = ss((q.x - (V.lf - 0.30 * L)) / (0.30 * L))
-        nz = noise.noise_vector(q * 0.022 + off)
+        nz = noise.noise_vector(q * (0.022 if V.kind == "car" else 0.010) + off)
         n2 = noise.noise_vector(q * 0.06 + off)
         depth = (34.0 if V.kind == "car" else 24.0) * (1.0 + 0.35 * q.y / V.half)
         q.x -= crush * depth * (0.75 + 0.5 * abs(nz.x))
         q.z += crush * (6.0 * nz.z + 4.0 * n2.z) * ss(q.z / 60.0) + 5.0 * crush * ss((q.z - 60) / 30.0)
         q.y += crush * 7.0 * nz.y
         amp = 2.6 * ss((q.z - 20) / 40.0)
-        q += Vector((0.4 * n2.x, n2.y, n2.z)) * amp
+        q += (Vector((0.4 * nz.x, nz.y, nz.z)) * (1.0 - crush) + Vector((0.4 * n2.x, n2.y, n2.z)) * crush) * amp    # wide dents in the doors, crumples in the nose
         d = math.exp(-((q.x + 0.12 * L) / 55.0) ** 2 - ((q.z - 62) / 34.0) ** 2) * ss(-q.y / 40.0)
         q.y += d * 13.0
         return q
+    # Lettering and rubbing strips lie a few millimetres off the panel and have corners of their own: bent only there, the dent came
+    # through them as flat facets. On the flanks every face, the panel's and theirs alike, is split until its edges follow the bend.
+    memo = {}
+
+    def bent(c):
+        if c not in memo:
+            memo[c] = bend(Vector(c))
+        return memo[c]
+
+    def mid(a, b):
+        return tuple(0.5 * (x + y) for x, y in zip(a, b))
+    fine = Soup()
+    for f, m in zip(S.faces, S.mat):
+        for k in range(1, len(f) - 1):
+            stack = [tuple((S.co[i], S.nrm[i], S.uv[i]) for i in (f[0], f[k], f[k + 1]))]
+            while stack:
+                t = stack.pop()
+                A, B, C = (Vector(q[0]) for q in t)
+                if (B - A).cross(C - A).length < 0.02:
+                    continue                                   # corners in one line: nothing to see and no end to splitting it
+                over, at = 1.0, -1
+                for e in range(3):
+                    a, b = t[e][0], t[(e + 1) % 3][0]
+                    if (Vector(a) - Vector(b)).length < 6.0:
+                        continue
+                    h = mid(a, b) if a < b else mid(b, a)
+                    err = (bent(h) - 0.5 * (bent(a) + bent(b))).length / ({"car": 0.13, "van": 0.22}[V.kind] if V.kind in ("car", "van") and abs(h[1]) > 0.86 * V.half and h[2] > 40 else (0.5 if V.kind == "truck" and abs(h[1]) > 0.86 * V.half and h[0] < 0.0 else 1.2))
+                    if err > over:
+                        over, at = err, e
+                if at < 0:
+                    fine.add([q[0] for q in t], [q[1] for q in t], [q[2] for q in t], m)
+                    continue
+                a, b, c = t[at], t[(at + 1) % 3], t[(at + 2) % 3]
+                h = (mid(a[0], b[0]) if a[0] < b[0] else mid(b[0], a[0]), mid(a[1], b[1]), mid(a[2], b[2]))
+                stack += [(a, h, c), (h, b, c)]
+    print("split", V.name, S.tris(), fine.tris(), len(memo), flush=True)
+    S = fine
     R = Matrix.Rotation(math.radians(1.6), 3, "Y") @ Matrix.Rotation(math.radians(-1.6), 3, "X")
     pts = [R @ bend(Vector(c)) for c in S.co]
     lo = min(p.z for p in pts)
@@ -860,7 +902,17 @@ def main():
         tris = []
         for lod in (0, 1, 2):
             reset()
+            if lod != 1 and "--wrecks" in argv:
+                continue
+            global PROUD
+            PROUD = 1.2 if V.kind == "truck" and "--wrecks" in argv else 0.0
             S = BUILD[V.kind](V, lod)
+            if "--wrecks" in argv:
+                W = wreck(S, V)
+                reset()
+                export(W.object("SM_Traffic_%s_Wrecked" % name), "SM_Traffic_%s_Wrecked" % name)
+                print("WRECK", name, "tris", S.tris(), "->", W.tris())
+                continue
             ob = S.object("SM_Traffic_%s_LOD%d" % (name, lod))
             export(ob, "SM_Traffic_%s_LOD%d" % (name, lod))
             tris.append(S.tris())
@@ -872,12 +924,17 @@ def main():
                 W = wreck(S, V)
                 reset()
                 export(W.object("SM_Traffic_%s_Wrecked" % name), "SM_Traffic_%s_Wrecked" % name)
+        if "--wrecks" in argv:
+            continue
         reset()
         WS = build_wheel(V)
         export(WS.object("SM_Traffic_%s_Wheel" % name), "SM_Traffic_%s_Wheel" % name)
         print("CAR", name, "tris", tris, "wheel", WS.tris())
         if "--no-ao" not in argv:
-            bake_ao(V, L0)
+            global BARE
+            BARE = True
+            bake_ao(V, BUILD[V.kind](V, 0))
+            BARE = False
 
 
 main()

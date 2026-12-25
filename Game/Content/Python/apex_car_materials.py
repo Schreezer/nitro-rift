@@ -508,7 +508,50 @@ def paint_params(car, slot, mat, variant=None):
         pearl = 0.45 if "pearl" in name.lower() else 0.0
     ps.s("Pearl", num(pearl, 0.0))
     ps.t("FlakeNormal", car.flake_texture())
+    cell = gap_cells().get(car.id)
+    if cell is not None:
+        ps.v("GapCell", (cell % 3 * 592.0, cell // 3 * 256.0, 1.0))
     return ps
+
+
+_GAP_CELLS = {}
+
+
+def gap_dir():
+    return os.path.join(os.path.dirname(content_dir().rstrip("/")), "SourceArt", "CarGaps")
+
+
+def gap_cells():
+    """Car id -> cell of T_CarGaps (SourceArt/CarGaps/bake_gaps.py)."""
+    if not _GAP_CELLS:
+        path = os.path.join(gap_dir(), "cells.json")
+        if os.path.isfile(path):
+            with open(path) as fh:
+                _GAP_CELLS.update(json.load(fh))
+    return _GAP_CELLS
+
+
+def import_gap_texture():
+    src = os.path.join(gap_dir(), "T_CarGaps.png")
+    path = asset_path("T_CarGaps")
+    disk = os.path.join(content_dir(), path[len("/Game/"):] + ".uasset")
+    if os.path.isfile(src) and (not os.path.isfile(disk) or os.path.getmtime(disk) < os.path.getmtime(src)):
+        task = unreal.AssetImportTask()
+        for key, value in (("filename", src), ("destination_path", CAR_DIR), ("destination_name", "T_CarGaps"), ("automated", True),
+                           ("replace_existing", True), ("save", True)):
+            task.set_editor_property(key, value)
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        tex = load_texture(path)
+        if tex is not None:
+            set_prop(tex, "compression_settings", enum_value(unreal.TextureCompressionSettings, "TC_VECTOR_DISPLACEMENTMAP", "TC_VECTORDISPLACEMENTMAP"))   # RGBA8: distances, no blocks
+            set_prop(tex, "srgb", False)
+            set_prop(tex, "mip_gen_settings", enum_value(unreal.TextureMipGenSettings, "TMGS_NO_MIPMAPS"))
+            set_prop(tex, "never_stream", True, required=False)
+            EAL.save_asset(path, only_if_is_dirty=False)
+    tex = load_texture(path)
+    if tex is None:
+        error("T_CarGaps is missing: run SourceArt/CarGaps/bake_gaps.py")
+    return tex
 
 
 def textured_params(ps, car, slot, mat, textures):
@@ -538,6 +581,10 @@ def slot_params(car, slot, master):
         ps.s("Metallic", num(mat["metallic"], 0.0))
     if "roughness" in mat:
         ps.s("Roughness", num(mat["roughness"], 0.5))
+    if master == "M_Apex_Chrome":
+        # Machined lips: a mirror-smooth one is a white hoop in the sun and the brightest thing on the car.
+        ps.s("Roughness", max(num(mat.get("roughness"), 0.07), 0.24))
+        ps.v("Color", tuple(0.52 * c for c in hex_rgb(mat.get("color"), (0.79, 0.81, 0.86))))
     if master in ("M_Apex_Carbon", "M_Apex_Rim", "M_Apex_Caliper"):
         if "coat" in mat:
             ps.s("ClearCoat", num(mat["coat"], 1.0))
@@ -927,26 +974,83 @@ float seen = 1.0 - smoothstep(0.012, 0.05, max(px.x, px.y));
 return normalize(float3(t.xy / max(t.z, 0.2) + FlakeN.xy * (saturate(Amount) * seen), 1.0));
 """
 
+# Where a panel looks. The chase camera stands above the car, so by the true mirror angle every upright panel sees nothing but the
+# road behind it: one flat colour from bumper to deck. A photograph is taken at the height of the panel, and there the horizon runs
+# across the middle of it, dark road below and bright sky above, which is what draws the shape. For upright panels the eye is taken
+# down to that height; a deck keeps the true angle.
+BAND_HLSL = r"""
+float upright = 1.0 - smoothstep(0.30, 0.85, N.z);
+float3 Ve = normalize(float3(V.xy, V.z * lerp(1.0, 0.22, upright)));
+float3 R = reflect(-Ve, N);
+// A panel modelled flat mirrors one point of the horizon all over. The camera is close: the view turns by several degrees between
+// the bumper and the deck edge, and with the eye brought down that turn is what puts the horizon across the panel.
+R = normalize(R + float3(0.0, 0.0, 0.36 * upright * clamp((LP.z - 57.0) / 34.0, -1.0, 1.0)));
+"""
+
 DARK_PAINT_HLSL = r"""
 if (DayEnv + NightEnv <= 0.001) { return float3(0.0, 0.0, 0.0); }
-float lum = dot(PaintCol, float3(0.3, 0.5, 0.2));
-float lift = 1.0 - smoothstep(0.015, 0.10, lum);
 float3 V = normalize(CamV);
 float3 N = normalize(BN);
-float nv = saturate(dot(N, V));
-float3 R = reflect(-V, N);
-float f = 0.05 + 0.95 * pow(1.0 - nv, 4.0);
-// The coat over any colour: sky over a crisp horizon, the road below it.
-float3 sky = lerp(SkyHorizon, SkyZenith, sqrt(saturate(R.z))) * smoothstep(-0.07, 0.05, R.z) + SkyHorizon * (0.16 * smoothstep(0.05, -0.30, R.z));
-float3 day = sky * ((0.045 + f) * DayEnv * max(lift, CoatDay));
-float3 street = lerp(float3(0.30, 0.42, 0.75), float3(0.75, 0.40, 0.70), 0.5 + 0.5 * N.y) * (0.35 + 0.65 * smoothstep(-0.1, 0.7, R.z));
-float3 night = street * ((0.05 + 0.8 * f) * NightEnv * lift);
-// Night: neon used to be the only light on the car, and a saturated paint under coloured light has no colour of its own (blue
-// went mint, lime went orange). Neutral street light from above and a pale rim keep it one colour; the neon stays an accent.
+""" + BAND_HLSL + r"""
+float lum = dot(PaintCol, float3(0.3, 0.5, 0.2));
+float lift = 1.0 - smoothstep(0.015, 0.10, lum);
+float f = pow(1.0 - saturate(dot(N, V)), 4.0);
+float3 c;
+float shade;
+if (DayEnv > 0.0)
+{
+    // Desert at sundown: dark road, sunlit rock with a broken skyline that slides by, pale horizon, blue overhead.
+    float az = atan2(R.y, R.x);
+    float2 q = frac(WP.xy / 62831.853) * 6.2831853;
+    float ridge = 0.075 + 0.040 * sin(az * 3.0 + q.x * 6.0) + 0.022 * sin(az * 8.0 - q.y * 9.0);
+    float3 ground = SkyHorizon * float3(0.17, 0.15, 0.15) * lerp(0.45, 1.0, smoothstep(-0.75, -0.05, R.z));
+    float3 rock = SkyHorizon * float3(0.66, 0.36, 0.22);
+    float3 sky = lerp(SkyHorizon * 1.35, SkyZenith, sqrt(saturate((R.z - ridge) * 1.25)));
+    c = lerp(lerp(ground, rock, smoothstep(-0.045, 0.02, R.z)), sky, smoothstep(ridge - 0.03, ridge + 0.03, R.z));
+    // The paint's own layer sees the same three bands, blurred: that is the dark-to-light range of a coloured panel.
+    shade = lerp(0.08, 0.80, smoothstep(-0.36, 0.05, R.z)) + 0.90 * exp(-pow((R.z - 0.13) / 0.13, 2.0));
+    return (c * ((CoatBase + 0.95 * f) * ClearCoat * Gain * max(lift * 0.7, CoatDay)) + PaintCol * (DayFill * shade)) * (DayEnv * AO * (1.0 - 0.8 * saturate(DirtMask)));
+}
+// Night: neon used to be the only light on the car, and a saturated paint under coloured light has no colour of its own (blue went
+// mint, lime went orange). Neutral street light from above and a pale rim keep it one colour; the neon stays an accent.
 float up = 0.5 + 0.5 * N.z;
-float3 own = PaintCol * (NightFill * (0.70 + 0.30 * up)) + float3(0.80, 0.88, 1.0) * (NightRim * pow(1.0 - nv, 3.5) * (0.3 + 0.7 * up));
-own = own * NightEnv + PaintCol * (DayFill * (0.35 + 0.65 * up) * DayEnv);
-return ((day + night) * (Gain * ClearCoat) + own) * (AO * (1.0 - 0.8 * saturate(DirtMask)));
+float3 street = lerp(float3(0.42, 0.45, 0.60), float3(0.70, 0.52, 0.46), 0.5 + 0.5 * N.y) * (0.25 + 0.75 * smoothstep(-0.12, 0.45, R.z));
+c = street * ((0.05 + 0.8 * f) * lift * Gain * ClearCoat);
+shade = lerp(0.12, 0.72, smoothstep(-0.36, 0.05, R.z)) + 0.85 * exp(-pow((R.z - 0.13) / 0.12, 2.0));
+c += PaintCol * (NightFill * shade) + float3(0.90, 0.90, 0.92) * (NightRim * pow(1.0 - saturate(dot(N, V)), 3.5) * (0.3 + 0.7 * up));
+return c * (NightEnv * AO * (1.0 - 0.8 * saturate(DirtMask)));
+"""
+
+# Shut lines. The modelled grooves are 5 mm wide: at play distance a fifth of a pixel, so they came out as dashes that crawl. The
+# paint draws the same lines itself from T_CarGaps (SourceArt/CarGaps: distance to the nearest groove, and its direction), never
+# thinner than a pixel and paler instead. Returns 1 on open paint, darker on a line.
+GAP_HLSL = r"""
+if (Cell.z < 0.5) { return float2(1.0, 0.0); }
+float3 n = abs(LN);
+float2 org, size, q;
+bool top = LN.z > 0.0 && n.z >= 0.8 * max(n.x, n.y);
+bool side = !top && n.y >= n.x;
+float ay = abs(P.y);
+if (top) { org = float2(0.0, 0.0); size = float2(480.0, 110.0); q = float2(P.x + 240.0, ay); }
+else if (side) { org = float2(0.0, 110.0); size = float2(480.0, 144.0); q = float2(P.x + 240.0, P.z); }
+else { org = float2(480.0, P.x < 0.0 ? 0.0 : 110.0); size = float2(110.0, 110.0); q = float2(ay, P.z - 35.0); }
+if (any(q < 0.0) || any(q > size)) { return float2(1.0, 0.0); }
+float3 G = Tex.SampleLevel(TexSampler, (Cell.xy + org + clamp(q, 0.5, size - 0.5)) / float2(2048.0, 1024.0), 0.0).rgb;
+float d = G.r * 6.0;
+if (d > 5.5) { return float2(1.0, 0.0); }
+// How far one pixel reaches across the line, cm.
+float3 dx3 = ddx(P), dy3 = ddy(P);
+if (P.y < 0.0) { dx3.y = -dx3.y; dy3.y = -dy3.y; }            // one half is drawn, the other is its mirror image: so are the directions
+float2 dx = top ? dx3.xy : (side ? dx3.xz : dx3.yz), dy = top ? dy3.xy : (side ? dy3.xz : dy3.yz);
+float2 t = G.gb * 2.0 - 1.0;
+float ax = 0.5 * (dot(dx, dx) + (dx.x * dx.x - dx.y * dx.y) * t.x + 2.0 * dx.x * dx.y * t.y);
+float ay2 = 0.5 * (dot(dy, dy) + (dy.x * dy.x - dy.y * dy.y) * t.x + 2.0 * dy.x * dy.y * t.y);
+float px = sqrt(max(ax, 0.0) + max(ay2, 0.0));
+float h = max(0.55, 0.95 * px);
+float a = saturate(1.15 * exp(-1.6 * d * d / (h * h))) * lerp(0.92, 0.30, saturate((px - 0.4) / 4.0));
+// The modelled groove's own edges lie within half a centimetre of the line and turn towards every lamp: dashes of white in the
+// dark line. They are painted as dark as the line and get no gloss.
+return float2(1.0 - a, 1.0 - smoothstep(0.38, 0.70, d));
 """
 
 DIRT_MASK_HLSL = r"""
@@ -980,6 +1084,9 @@ col += FlakeColor * (Glint.x * FlakeIntensity * SparkleGain);
 col = saturate(col);
 // The paint answers coloured light less and has its own neutral fill instead (DARK_PAINT_HLSL).
 col *= lerp(lerp(1.0, DayAlbedo, saturate(DayEnv)), NightAlbedo, saturate(NightEnv));
+// An upright panel faces the road below its middle and the sky above it. The sky light here is one value for both halves.
+float upright = 1.0 - smoothstep(0.30, 0.85, N.z);
+col *= lerp(1.0, lerp(0.42, 1.22, smoothstep(26.0, 78.0, LP.z)), upright * saturate(DayEnv + NightEnv));
 return lerp(col, DirtColor, saturate(DirtMask));
 """
 
@@ -1062,28 +1169,38 @@ def build_car_paint(mat, g, refs):
     crown = g.custom("PanelCrown", CROWN_HLSL,
                      [("VN", vn), ("Off", offset), ("Crown", g.scalar("PanelCrown", 0.32, -1300, 3100, "Shape"))], 3, -900, 2000)
     panel_ao = g.custom("PanelAO", PANEL_AO_HLSL,
-                        [("BN", crown), ("P", local), ("LowAO", g.scalar("LowPanelAO", 0.35, -1300, 3200, "Shape"))], 1, -700, 2050)
+                        [("BN", crown), ("P", local), ("LowAO", g.scalar("LowPanelAO", 0.35, -1300, 3200, "Shape"))], 1, -900, 2150)
+    local_n = g.expr(unreal.MaterialExpressionTransform, -1100, 2250,
+                     transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
+                     transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+    g.link_any(vn, "", local_n, ("Input", ""))
+    gap_tex = g.expr(unreal.MaterialExpressionTextureObject, -1300, 3500, texture=refs["gaps"], sampler_type=sampler_for(refs["gaps"]))
+    gap = g.custom("ShutLines", GAP_HLSL, [("Tex", gap_tex), ("P", local), ("LN", local_n), ("Cell", g.vector("GapCell", (0.0, 0.0, 0.0), -1300, 3600, "Shape"))],
+                   2, -900, 2250)
+    matte = g.custom("ShutLineMatte", "return G.y;", [("G", gap)], 1, -800, 2350)
+    gap = g.custom("ShutLineDark", "return G.x * (1.0 - 0.80 * G.y);", [("G", gap)], 1, -800, 2250)
+    panel_ao = g.mul(panel_ao, gap, -700, 2150)
     g.out(panel_ao, MP.MP_AMBIENT_OCCLUSION)
 
     color = g.custom("PaintColor", PAINT_COLOR_HLSL,
-                     [("Base", base), ("Accent", accent), ("FlakeColor", flake_color), ("CamV", cam), ("VN", vn),
+                     [("Base", base), ("Accent", accent), ("FlakeColor", flake_color), ("CamV", cam), ("VN", vn), ("LP", local),
                       ("Glint", glint), ("DirtMask", dirt_mask), ("DirtColor", dirt_color),
                       ("RimPower", rim_power), ("RimTint", rim_tint), ("Pearl", pearl), ("CandyDepth", candy),
                       ("FlakeIntensity", flake_int), ("SparkleGain", gain), ("NightEnv", night_amount),
-                      ("DayEnv", day_amount), ("DayAlbedo", g.scalar("DayAlbedo", 0.8, -1300, 3050, "Night")),
+                      ("DayEnv", day_amount), ("DayAlbedo", g.scalar("DayAlbedo", 0.62, -1300, 3050, "Night")),
                       ("NightAlbedo", g.scalar("NightAlbedo", 0.34, -1300, 3000, "Night"))], 3, -300, -600)
-    g.out(color, MP.MP_BASE_COLOR)
+    g.out(g.mul(color, gap, -150, -600), MP.MP_BASE_COLOR)
 
     metal_out = g.custom("PaintMetallic",
                          "float m = saturate(Metallic + Glint.x * FlakeIntensity * 0.35);\n"
-                         "return lerp(m, 0.0, saturate(DirtMask));",
+                         "return lerp(m, 0.0, saturate(DirtMask)) ;",
                          [("Metallic", metallic), ("Glint", glint), ("FlakeIntensity", flake_int),
                           ("DirtMask", dirt_mask)], 1, -300, -250)
     rough_out = g.custom("PaintRoughness", "return lerp(Roughness, DirtRoughness, saturate(DirtMask));",
                          [("Roughness", roughness), ("DirtRoughness", dirt_rough), ("DirtMask", dirt_mask)],
                          1, -300, -100)
-    coat_out = g.custom("PaintClearCoat", "return ClearCoat * (1.0 - 0.85 * saturate(DirtMask));",
-                        [("ClearCoat", coat), ("DirtMask", dirt_mask)], 1, -300, 50)
+    coat_out = g.custom("PaintClearCoat", "return ClearCoat * (1.0 - 0.85 * saturate(DirtMask)) * Gap * (1.0 - Matte);",
+                        [("Matte", matte), ("ClearCoat", coat), ("DirtMask", dirt_mask), ("Gap", gap)], 1, -300, 50)
     coat_rough_out = g.custom("PaintClearCoatRoughness", "return lerp(CoatRoughness, 0.55, saturate(DirtMask));",
                               [("CoatRoughness", coat_rough), ("DirtMask", dirt_mask)], 1, -300, 200)
     g.out(metal_out, MP.MP_METALLIC)
@@ -1104,6 +1221,7 @@ def build_car_paint(mat, g, refs):
     g.clear_coat_bottom_normal(bottom_n, 0, 500)
 
     city = night_env(g, "PaintCityReflection", r"""
+{ float3 V = nV, N = nN; """ + BAND_HLSL + r""" nR = R; }
 float coatF = 0.085 + 0.915 * pow(1.0 - nvN, 4.0);   // a touch over a real coat: the panels have to read at speed
 float3 coatR = City.Sharp(nR, cP) * (coatF * ClearCoat * CoatGain);
 // A panel that leans to the road mirrors the wet street behind the car: the same lights again, dimmer and drawn out downwards.
@@ -1116,21 +1234,21 @@ if (nR.z < 0.06)
 float3 pc = lerp(PaintCol, float3(1.0, 1.0, 1.0) * dot(PaintCol, float3(0.3, 0.5, 0.2)), 0.12);
 float3 baseR = City.Soft(nR, cP) * lerp(float3(0.04, 0.04, 0.04), pc, 0.35 + 0.65 * Metallic) * (SheenGain * lerp(0.35, 1.0, pow(1.0 - nvN, 1.5)));
 return (coatR + baseR) * (NightEnv * AO * (1.0 - 0.8 * saturate(DirtMask)));
-""", [("ClearCoat", coat), ("Metallic", metallic), ("PaintCol", color), ("DirtMask", dirt_mask), ("AO", panel_ao),
+""", [("LP", local), ("ClearCoat", coat), ("Metallic", metallic), ("PaintCol", color), ("DirtMask", dirt_mask), ("AO", panel_ao),
       ("CoatGain", g.scalar("NightCoatGain", 1.5, -1300, 2300, "Night")),
       ("SheenGain", g.scalar("NightSheenGain", 1.0, -1300, 2400, "Night"))], cam, crown, -700, 2300, amount=night_amount)
     # What the fast lighting path cannot give the paint: the sky or street it mirrors from behind the camera. Strongest on near
     # black (which has nothing but reflections; gone by a luminance of 0.1), a clear-coat share on every colour, and the car's own
     # neutral light at night.
     dark = g.custom("PaintOwnLight", DARK_PAINT_HLSL,
-                    [("PaintCol", color), ("ClearCoat", coat), ("DirtMask", dirt_mask), ("CamV", cam), ("BN", crown),
-                     ("AO", panel_ao),
-                     ("DayEnv", day_amount), ("DayFill", g.scalar("DayFill", 0.35, -1300, 3350, "Night")),
+                    [("LP", local), ("PaintCol", color), ("ClearCoat", coat), ("DirtMask", dirt_mask), ("CamV", cam), ("BN", crown),
+                     ("AO", panel_ao), ("WP", wp), ("CoatBase", g.scalar("CoatBase", 0.19, -1300, 3450, "Night")),
+                     ("DayEnv", day_amount), ("DayFill", g.scalar("DayFill", 0.62, -1300, 3350, "Night")),
                      ("NightEnv", night_amount),
-                     ("SkyHorizon", g.vector("DarkSkyHorizon", (1.0, 0.62, 0.40), -1300, 2600, "Night")),
+                     ("SkyHorizon", g.vector("DarkSkyHorizon", (1.0, 0.70, 0.52), -1300, 2600, "Night")),
                      ("SkyZenith", g.vector("DarkSkyZenith", (0.34, 0.42, 0.72), -1300, 2750, "Night")),
-                     ("CoatDay", g.scalar("CoatDay", 0.45, -1300, 2950, "Night")),
-                     ("NightFill", g.scalar("NightFill", 0.52, -1300, 3300, "Night")),
+                     ("CoatDay", g.scalar("CoatDay", 0.75, -1300, 2950, "Night")),
+                     ("NightFill", g.scalar("NightFill", 0.66, -1300, 3300, "Night")),
                      ("NightRim", g.scalar("NightRim", 0.10, -1300, 3400, "Night")),
                      ("Gain", g.scalar("DarkPaintGain", 1.0, -1300, 2900, "Night"))], 3, -700, 2600)
     emis = g.custom("PaintEmissive", "return Base * Glow + FlakeColor * (Glint.x * GlintEmissive) + City + Dark;",
@@ -1255,7 +1373,9 @@ def painted_metal(mat, g, color, metallic, roughness, coat, coat_rough, glow=Fal
     # Dark rims vanish into dark tyres at night: a satin sheen off the spokes separates them.
     city = night_env(g, "MetalCityReflection", r"""
 float f = 0.06 + 0.94 * pow(1.0 - nvN, 4.0);
-return (City.Sharp(nR, cP) * f * saturate(ClearCoat + 0.35) + City.Soft(nR, cP) * (Color * 0.9 + 0.09)) * (RimGain * NightEnv);
+// Lamps overhead and wet road below, neutral: spokes have edges in the dark, whatever colour they are painted.
+float3 lamps = float3(0.52, 0.48, 0.44) * (0.10 + 0.75 * smoothstep(0.05, 0.75, nR.z) + 0.35 * exp(-pow((nR.z + 0.25) / 0.18, 2.0)));
+return (City.Sharp(nR, cP) * f * saturate(ClearCoat + 0.35) + City.Soft(nR, cP) * (Color * 0.9 + 0.09) + lamps * (Color * 0.8 + 0.055 + 0.5 * f)) * (RimGain * NightEnv);
 """, [("ClearCoat", cc), ("Color", c), ("RimGain", g.scalar("NightRimGain", 1.0, -900, 1000, "Night"))],
                      cam, vn, -500, 900)
     if glow:
@@ -1323,7 +1443,7 @@ return normalize(float3(N.xy * s, lerp(1.0, N.z, saturate(UseN))));
 """
 
 
-def textured(mat, g, refs, color, metallic, roughness, carbon=False):
+def textured(mat, g, refs, color, metallic, roughness, carbon=False, specular=0.5):
     configure(mat, shading="clearcoat" if carbon else "lit")
     x0 = -1500
     c = g.vector("Color", color, x0, -700)
@@ -1331,7 +1451,7 @@ def textured(mat, g, refs, color, metallic, roughness, carbon=False):
     m = g.scalar("Metallic", metallic, x0, -400)
     r = g.scalar("Roughness", roughness, x0, -300)
     r_scale = g.scalar("RoughnessScale", 1.0, x0, -200)
-    spec = g.scalar("Specular", 0.5, x0, -100)
+    spec = g.scalar("Specular", specular, x0, -100)
     ao_strength = g.scalar("AOStrength", 1.0, x0, 0)
     ao_color = g.scalar("AOInColor", 0.5, x0, 100)
     n_strength = g.scalar("NormalStrength", 1.0, x0, 200)
@@ -1388,11 +1508,13 @@ def textured(mat, g, refs, color, metallic, roughness, carbon=False):
 
 
 def build_car_trim(mat, g, refs):
-    textured(mat, g, refs, (0.0022, 0.0024, 0.003), 0.0, 0.55)
+    # (Specular: with 4% the low sun behind the camera turned every black panel into flat brown card.)
+    textured(mat, g, refs, (0.0022, 0.0024, 0.003), 0.0, 0.55, specular=0.2)
 
 
 def build_tire(mat, g, refs):
-    textured(mat, g, refs, (0.004, 0.004, 0.005), 0.0, 0.86)
+    # Rubber is the darkest thing on a car. With the usual 4% mirror the low sun turned it into brown card.
+    textured(mat, g, refs, (0.004, 0.004, 0.005), 0.0, 0.86, specular=0.16)
 
 
 def build_carbon(mat, g, refs):
@@ -1787,12 +1909,14 @@ def master_texture_refs(cars, plan):
 def resolve_engine_fallbacks(refs):
     """Fill missing default textures with engine textures (UE only)."""
     engine = {k: load_texture(p) for k, p in ENGINE_TEXTURES.items()}
+    gaps = import_gap_texture() or engine["masks"]
     for key, missing in (("color", "engine colour"), ("normal", "engine normal"), ("masks", "engine white"),
                          ("black", "engine black")):
         if engine[key] is None:
             error("could not load {} texture {}".format(missing, ENGINE_TEXTURES[key]))
     for name, r in refs.items():
         r["black"] = engine["black"]
+        r["gaps"] = gaps
         if r.get("flake") is None:
             if name == "M_Apex_CarPaint":
                 warn("no car ships a flake normal (T_*Flake*_N used_by M_Paint); flakes use a flat normal")

@@ -85,6 +85,7 @@ public:
 protected:
 	UFUNCTION() void HandleScoreEvent(EApexScoreEvent Event, float Value);
 	UFUNCTION() void HandleRaceEvent(EApexScoreEvent Event, float Value);
+	void HandleVictim(AActor* Victim, bool bRival);
 
 private:
 	enum EHudFont : int32
@@ -138,6 +139,8 @@ private:
 	void DrawPopups();
 	void DrawMinorPopups();
 	void DrawBanner();
+	/** The first races: one short line at a time, when it applies, until the player has done it once. */
+	void DrawHints(AApexVehicle* V, EApexRacePhase Phase);
 	void DrawWrongWay();
 	void DrawCountdown(EApexRacePhase Phase);
 	void DrawWreck(AApexVehicle* V);
@@ -236,6 +239,7 @@ private:
 
 	// --- Minimap ---
 	TArray<FVector2D> MapPoints;      // world XY along the main spline
+	TArray<TArray<FVector2D>> MapCuts; // and along each shortcut
 	float SavedBestLap = 0.f;         // best lap in the save, read with the map
 	TArray<FVector2D> MapScratch;     // per-frame transformed points (reused)
 	bool bMapBuilt = false;
@@ -255,12 +259,26 @@ private:
 		bool bInSight = false;
 		bool bWant = false;
 		bool bTarget = false;
+		bool bGrudge = false;   // the one who took us out
+		float Stagger = 0.f;    // off balance: the next hit may do it
 	};
 	FRivalTag Tags[12];
 	float BehindAlpha = 0.f;
 	float BehindX = 0.f;
 	float BehindGap = 0.f;
 	int32 BehindPos = 0;
+
+	// --- First-race hints ---
+	enum EHint : int32 { HintStart, HintDrift, HintNitro, HintPerfect, HintShock, HintTakedown, HintRoll, HintNum };
+	int32 HintNow = -1;
+	float HintAge = 0.f;
+	float HintDoneAge = -1.f;
+	float HintGap = 0.f;
+	int32 HintLast = -1;            // the one before: not again until a while later
+	float HintDriftTime = 0.f;
+	uint8 HintShown[HintNum] = {};
+	bool bHintPad = false;
+	FText VictimName;
 
 	// --- Popups (fixed arrays; no allocation when events fire) ---
 	static constexpr int32 MaxPopups = 4;

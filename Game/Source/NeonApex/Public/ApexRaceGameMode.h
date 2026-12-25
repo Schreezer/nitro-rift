@@ -78,6 +78,7 @@ public:
 	float GetPlayerBestAir() const { return PlayerBestAir; }
 	int32 GetPlayerBarrelRolls() const { return PlayerBarrelRolls; }
 	int32 GetPlayerOvertakes() const { return PlayerOvertakes; }
+	int32 GetPlayerSmashes() const { return PlayerSmashes; }
 	/** True once the results screen has been requested from the HUD. */
 	bool AreResultsShown() const { return bResultsShown; }
 	/** Seconds since GO (race time) when the race actually began; used by AI reaction delays. */
@@ -90,15 +91,21 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Race") FApexRacePhaseSignature OnPhaseChanged;
 	UPROPERTY(BlueprintAssignable, Category = "Race") FApexRaceLapSignature OnPlayerLapCompleted;
 
+	/** What an event is worth: the one table the score, the HUD and the results use. */
+	static int32 PointsFor(EApexScoreEvent Event, float Value);
+	static constexpr int32 SmashPoints = 100;
+	static constexpr int32 CleanLapPoints = 750;
+
 	// --- Tuning ---
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float PreRaceDuration = 2.5f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float CountdownDuration = 3.f;
-	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float ResultsDelay = 8.f;
-	/** After the finish, Enter / Space / gamepad A skips the rest of the victory lap once this many seconds have passed. */
-	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float ResultsSkipAfter = 2.5f;
+	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float ResultsDelay = 4.5f;
+	/** After the finish, any fresh key press goes on to the results once this many seconds have passed. The driving keys, which the
+	 *  player may still be working at the line, count a second later. */
+	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float ResultsSkipAfter = 0.8f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Flow") float PerfectStartWindow = 0.25f;
 	UPROPERTY(EditDefaultsOnly, Category = "Race|Progress") int32 MaxCheckpointSkip = 2;
-	UPROPERTY(EditDefaultsOnly, Category = "Race|Score") float TakedownComboWindow = 4.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Race|Score") float TakedownComboWindow = 10.f;
 
 private:
 	// Setup
@@ -156,7 +163,7 @@ private:
 
 	// Score
 	UFUNCTION() void HandlePlayerScoreEvent(EApexScoreEvent Event, float Value);
-	static int32 PointsFor(EApexScoreEvent Event, float Value);
+	void HandlePlayerVictim(AActor* Victim, bool bRival);
 	void AwardPlayerRaceEvent(EApexScoreEvent Event, float Value);
 	APlayerController* GetPlayerController() const;
 	class AApexHUD* GetApexHUD() const;
@@ -207,6 +214,9 @@ private:
 	float PlayerBestAir = 0.f;
 	int32 PlayerBarrelRolls = 0;
 	int32 PlayerOvertakes = 0;
+	int32 PlayerSmashes = 0;
+	int32 LapWallHits = 0, LapWrecks = 0;   // car counters at the start of the lap: a clean lap pays
+	float OvertakePaidAt[16] = {};         // race time each place was last paid for: swapping back and forth is one overtake
 	int32 TakedownCombo = 0;
 	float LastTakedownTime = -100.f;
 
@@ -244,6 +254,9 @@ private:
 	/** -ApexRestartTest: restarts the race out of every state (flyby, countdown, paused, wreck, air, finish), then quits to the menu. */
 	void TickRestartTest();
 	float ResultLogAt = -1.f;
+	/** How the race was for the player, for the log: seconds with a rival within 60 m, with nobody within 150 m, and the leader's gap. */
+	struct FCompany { float Close = 0.f, Alone = 0.f, AloneRun = 0.f, WorstAlone = 0.f, LeadSum = 0.f, LeadMax = 0.f, LeadFar = 0.f, T = 0.f; } Company;
+	void UpdateCompany(float DeltaSeconds);
 
 	// Warm-up behind the orbit shot: every effect the race can show is drawn once, too small to see, so its shaders and
 	// pipelines are ready before the countdown. The countdown waits for that, WarmUpMaxHold at most.

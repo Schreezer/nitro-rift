@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Create the generated content headlessly: materials + maps (apex_setup.py), then imported meshes
-# from assets-src (apex_import_assets.py). Safe to re-run.
+# Create the generated content headlessly: imported meshes from assets-src and Game/SourceArt
+# (apex_import_assets.py), then materials, slot bindings, LODs and maps (apex_setup.py). Safe to re-run.
 #
 # Usage: scripts/setup_content.sh [--skip-setup] [--skip-import] [--nullrhi] [--scan] [--include-wip] [--fresh]
 #   --skip-setup    don't run apex_setup.py (materials, maps)
@@ -56,6 +56,9 @@ LOG_DIR="$PROJECT_DIR/Saved/Logs"
 mkdir -p "$LOG_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
+# Distance fields are not stored in the assets; building them here for every mesh only costs time.
+RHI_ARGS+=("-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=False")
+
 run_python() {
   local name="$1" script="$2" sentinel="$3"
   local log="$LOG_DIR/${name}-${STAMP}.log"
@@ -81,10 +84,12 @@ run_python() {
   grep -E "${sentinel}: OK" "$log" | tail -1
 }
 
-if [[ $RUN_SETUP -eq 1 ]]; then
-  run_python apex_setup "$PY_DIR/apex_setup.py" APEX_SETUP
-fi
+# Import first: a freshly imported mesh has unbound slots, no distance LODs and its Nanite flag back on. The setup step makes the
+# materials for what is imported, binds the slots and builds the LODs, so it has to come last.
 if [[ $RUN_IMPORT -eq 1 ]]; then
   run_python apex_import "$PY_DIR/apex_import_assets.py" APEX_IMPORT
+fi
+if [[ $RUN_SETUP -eq 1 ]]; then
+  run_python apex_setup "$PY_DIR/apex_setup.py" APEX_SETUP
 fi
 echo "==> Content ready. Open the editor with scripts/run_editor.sh"

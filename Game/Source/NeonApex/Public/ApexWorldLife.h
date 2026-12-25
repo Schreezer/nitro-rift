@@ -41,6 +41,7 @@ class UApexAssetRegistry;
 class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class USpotLightComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UMaterialParameterCollection;
@@ -160,13 +161,22 @@ namespace ApexLife
 		EApexFlightKind Kind = EApexFlightKind::Drone;
 	};
 
+	/** A lamp or sign as the pool lights the world with it: the diffuse share of its light (see AApexWorldLife::BuildPoolSources). */
+	struct FPoolSource
+	{
+		FVector Loc = FVector::ZeroVector;
+		FLinearColor Color = FLinearColor::White;
+		float Intensity = 0.f;                         // candela
+		float Radius = 1500.f;
+		int32 Anchor = INDEX_NONE;                     // the anchor it came from (diagnostics)
+		int32 Light = INDEX_NONE;                      // pool light that shows it now
+	};
+
 	struct FPoolLight
 	{
 		UPointLightComponent* Light = nullptr;        // kept alive through AApexWorldLife::Generated
-		int32 Anchor = INDEX_NONE;
-		int32 Pending = INDEX_NONE;                    // next anchor once this light has faded out
-		float Fade = 0.f;
-		float Target = 0.f;
+		int32 Source = INDEX_NONE;
+		float Ease = 0.f;                              // 0..1 in time: only a camera that turns round or cuts needs it
 		float LastIntensity = -1.f;
 	};
 }
@@ -231,6 +241,7 @@ private:
 	// ------------------------------------------------------------------ build (ApexWorldLife.cpp)
 	void InitMPC();
 	void InitLightPool();
+	void BuildPoolSources();
 	void BuildCrowds();
 	void BuildSteam();
 	void BuildRain();
@@ -257,7 +268,8 @@ private:
 
 	// ------------------------------------------------------------------ tick
 	void TickMPC(float Dt, double Now);
-	void TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd, bool bRescore);
+	void TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd);
+	void TickHeroLight(const FVector& CamLoc);
 	void TickRain(const FVector& CamLoc);
 	void TickSteam(const FVector& CamLoc, const FVector& CamFwd);
 	void TickRotators(float Dt);
@@ -318,10 +330,16 @@ private:
 
 	// light pool
 	TArray<ApexLife::FPoolLight> PoolLights;
+	TArray<ApexLife::FPoolSource> PoolSources;
 	int32 PoolSize = 0;
 	float RescoreTimer = 0.f;
-	TArray<TPair<float, int32>> ScoreScratch;
-	TArray<uint8> AnchorState;                         // 0 not chosen, 1 chosen, 2 chosen and served
+	FVector LastPoolCam = FVector::ZeroVector;
+
+	// key and rim on the player's car (night)
+	UPROPERTY() TObjectPtr<USpotLightComponent> HeroKey;
+	UPROPERTY() TObjectPtr<USpotLightComponent> HeroRim;
+	TWeakObjectPtr<AActor> HeroCar;
+	float HeroScan = 0.f;
 
 	// traffic
 	ApexLife::FCarType CarTypes[ApexLife::NumCarTypes];

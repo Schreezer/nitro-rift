@@ -288,6 +288,10 @@ void AApexRaceGameMode::SpawnRacers()
 	}
 	ShuffleArray(Pool);
 
+	// The first races are gentler, and the field gets better with the driver: a few per cent of corner speed each way.
+	const int32 Raced = GI ? GI->GetRacesPlayed() : 4;
+	const float Ramp = -0.055f * FMath::Clamp(1.f - (float)Raced / 4.f, 0.f, 1.f) + 0.02f * FMath::Clamp(((GI ? (float)GI->GetDriverLevel() : 1.f) - 4.f) / 10.f, 0.f, 1.f);
+
 	TArray<FText> Names = ApexCatalog::GetRivalNames();
 	ShuffleArray(Names);
 	const TArray<FLinearColor>& Swatches = ApexCatalog::GetPaintSwatches();
@@ -311,14 +315,14 @@ void AApexRaceGameMode::SpawnRacers()
 
 		// Pole sitter is the toughest; the back of the grid is gentler (the player starts last).
 		const float GridAlpha = NumOpponents > 1 ? (float)Slot / (float)(NumOpponents - 1) : 0.f;
-		const float Skill = FMath::Clamp(FMath::Lerp(1.05f, 0.86f, GridAlpha) + FMath::FRandRange(-0.03f, 0.03f), 0.85f, 1.05f);
+		const float Skill = FMath::Clamp(FMath::Lerp(1.05f, 0.86f, GridAlpha) + FMath::FRandRange(-0.03f, 0.03f) + Ramp, 0.83f, 1.06f);
 		const float Aggression = FMath::FRandRange(0.25f, 0.95f);
 		const float Offset = FMath::FRandRange(-350.f, 350.f);
 
 		UApexAIDriverComponent* AI = NewObject<UApexAIDriverComponent>(V, UApexAIDriverComponent::StaticClass(), TEXT("AIDriver"));
 		AI->SetPersonality(Skill, Aggression, Offset);
 		// Faster-class rivals are reined in to just above the player's top speed so every class stays a race.
-		const float SkillNorm = (Skill - 0.85f) / 0.2f;
+		const float SkillNorm = FMath::Clamp((Skill - 0.85f) / 0.2f, 0.f, 1.f);
 		AI->SetSpeedCapKmh(PlayerSpec.TopSpeedKmh * FMath::Lerp(0.98f, 1.06f, SkillNorm));
 		V->AddInstanceComponent(AI);
 		AI->RegisterComponent();
@@ -328,6 +332,7 @@ void AApexRaceGameMode::SpawnRacers()
 	if (PlayerCar)
 	{
 		PlayerCar->OnScoreEvent.AddDynamic(this, &AApexRaceGameMode::HandlePlayerScoreEvent);
+		PlayerCar->OnVictim.AddUObject(this, &AApexRaceGameMode::HandlePlayerVictim);
 	}
 }
 
@@ -718,8 +723,41 @@ void AApexRaceGameMode::TickRestartTest()
 	}
 }
 
+void AApexRaceGameMode::UpdateCompany(float DeltaSeconds)
+{
+	const FApexRacerTrackState* P = PlayerRacer();
+	if (!P || RaceTime < 12.f || Racers.Num() < 2)
+	{
+		return;     // (the pack off the grid says nothing)
+	}
+	float Nearest = 1.e6f, Lead = 0.f;
+	for (const FApexRacerTrackState& R : Racers)
+	{
+		if (&R != P)
+		{
+			const float Gap = (R.Standing.TotalProgress - P->Standing.TotalProgress) / 100.f;
+			Nearest = FMath::Min(Nearest, FMath::Abs(Gap));
+			Lead = FMath::Max(Lead, Gap);
+		}
+	}
+	FCompany& C = Company;
+	C.T += DeltaSeconds;
+	C.Close += Nearest < 60.f ? DeltaSeconds : 0.f;
+	C.Alone += Nearest > 150.f ? DeltaSeconds : 0.f;
+	C.AloneRun = Nearest > 150.f ? C.AloneRun + DeltaSeconds : 0.f;
+	C.WorstAlone = FMath::Max(C.WorstAlone, C.AloneRun);
+	C.LeadSum += Lead * DeltaSeconds;
+	C.LeadMax = FMath::Max(C.LeadMax, Lead);
+	C.LeadFar += Lead > 300.f ? DeltaSeconds : 0.f;
+}
+
 void AApexRaceGameMode::LogResults() const
 {
+	const float T = FMath::Max(Company.T, 1.f);
+	UE_LOG(LogApex, Display, TEXT("ApexRace: COMPANY a rival within 60 m %.0f %% of the race, nobody within 150 m %.0f %% (longest %.1f s), leader ahead by %.0f m on average, %.0f m at most, beyond 300 m %.0f %%"),
+		100.f * Company.Close / T, 100.f * Company.Alone / T, Company.WorstAlone, Company.LeadSum / T, Company.LeadMax, 100.f * Company.LeadFar / T);
+	UE_LOG(LogApex, Display, TEXT("ApexRace: SCORE %d: takedowns %d, smashes %d, near misses %d, overtakes %d, stunts %d, drift points %d -> credits %d"), PlayerScore, PlayerTakedowns, PlayerSmashes, PlayerNearMisses,
+		PlayerOvertakes, PlayerStunts, PlayerDriftPoints, PendingResult.CreditsEarned);
 	for (const int32 i : PositionOrder)
 	{
 		const FApexRacerStanding& S = Racers[i].Standing;
@@ -822,6 +860,7 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 		RaceTime += DeltaSeconds;
 		UpdatePerfectStart(DeltaSeconds);
 		UpdateProgress(DeltaSeconds);
+		UpdateCompany(DeltaSeconds);
 		break;
 
 	case EApexRacePhase::Finished:
@@ -874,13 +913,14 @@ void AApexRaceGameMode::UpdateOrbitCamera(float DeltaSeconds)
 
 	const float A = FMath::Clamp(T / FMath::Max(Total, 0.01f), 0.f, 1.f);
 	const float Ease = A * A * (3.f - 2.f * A);
-	// Start in front of the pack looking back at it, sweep round the side and settle behind the player.
-	const float Theta = FMath::DegreesToRadians(FMath::Lerp(30.f, 172.f, Ease));
+	// Start in front of the pack looking back at it (clear of the gantry's tower), sweep round the side and settle behind the player.
+	const float Theta = FMath::DegreesToRadians(FMath::Lerp(48.f, 172.f, Ease));
 	const float Radius = FMath::Lerp(GridRadius, GridRadius * 0.7f, Ease);
-	const float Height = FMath::Lerp(950.f, 360.f, Ease);
-
-	const FVector Dir = GridForward * FMath::Cos(Theta) + GridRight * FMath::Sin(Theta);
-	const FVector Pos = GridCenter + Dir * Radius + FVector::UpVector * Height;
+	// Down the edge of the road at head height, past the cars: a full circle went through the lamp posts, the fence and the towers
+	// beside the start, and the START board hangs over anything higher than a van.
+	const float Height = FMath::Lerp(230.f, 360.f, Ease) + 90.f * FMath::Sin(PI * Ease);
+	const float Edge = Track ? FMath::Max(Track->GetWidthAtDistance(Track->GetDistanceAlongTrack(GridCenter)) * 0.5f - 170.f, 400.f) : 700.f;
+	const FVector Pos = GridCenter + GridForward * (FMath::Cos(Theta) * Radius) + GridRight * FMath::Min(FMath::Sin(Theta) * Radius, Edge) + FVector::UpVector * Height;
 	const FVector LookAt = GridCenter + GridForward * FMath::Lerp(500.f, -600.f, Ease) + FVector::UpVector * 80.f;
 	OrbitCamera->SetActorLocationAndRotation(Pos, (LookAt - Pos).Rotation());
 }
@@ -1075,8 +1115,32 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 bool AApexRaceGameMode::WasSkipPressed() const
 {
 	const APlayerController* PC = GetPlayerController();
-	return PC && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::SpaceBar)
-		|| PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom));
+	if (!PC)
+	{
+		return false;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::Escape) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
+	{
+		return true;
+	}
+	static TArray<FKey> All;
+	if (All.Num() == 0)
+	{
+		EKeys::GetAllKeys(All);
+		All.RemoveAll([](const FKey& K) { return K.IsAnalog() || K.IsTouch() || K.IsGesture() || K.IsDeprecated() || !K.IsValid() || K == EKeys::AnyKey; });
+	}
+	static const FKey Driving[] = { EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::SpaceBar, EKeys::LeftShift, EKeys::RightShift,
+		EKeys::N, EKeys::Q, EKeys::E, EKeys::Gamepad_RightTrigger, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_FaceButton_Left,
+		EKeys::Gamepad_LeftStick_Left, EKeys::Gamepad_LeftStick_Right, EKeys::Gamepad_LeftStick_Up, EKeys::Gamepad_LeftStick_Down,
+		EKeys::Gamepad_RightStick_Left, EKeys::Gamepad_RightStick_Right, EKeys::Gamepad_RightStick_Up, EKeys::Gamepad_RightStick_Down };
+	for (const FKey& K : All)
+	{
+		if (PC->WasInputKeyJustPressed(K) && (ResultsTimer > ResultsSkipAfter + 1.2f || !MakeArrayView(Driving).Contains(K)))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void AApexRaceGameMode::ShowResults()
@@ -1418,6 +1482,20 @@ void AApexRaceGameMode::PassStartLine(FApexRacerTrackState& R)
 	if (S.bIsPlayer)
 	{
 		OnPlayerLapCompleted.Broadcast(S.Lap, LapTime);
+		if (PlayerCar)
+		{
+			// A lap without touching a wall is the hardest thing to do here.
+			if (PlayerCar->Stats.WallHits == LapWallHits && PlayerCar->Stats.Wrecks == LapWrecks)
+			{
+				PlayerScore += CleanLapPoints;
+				if (AApexHUD* HUD = GetApexHUD())
+				{
+					HUD->PushPopup(FText::Format(LOCTEXT("CleanLap", "CLEAN LAP  +{0}"), FText::AsNumber(CleanLapPoints)), FLinearColor(0.15f, 1.f, 0.5f), 1.f);
+				}
+			}
+			LapWallHits = PlayerCar->Stats.WallHits;
+			LapWrecks = PlayerCar->Stats.Wrecks;
+		}
 		LastShortcutAwardLap = -1; // shortcuts can pay out again on the new lap
 	}
 
@@ -1514,8 +1592,13 @@ void AApexRaceGameMode::UpdateOvertakes(float DeltaSeconds)
 	{
 		for (int32 Gained = OvertakeRefPosition - Pos; Gained > 0; --Gained)
 		{
-			++PlayerOvertakes;
-			AwardPlayerRaceEvent(EApexScoreEvent::Overtake, (float)PointsFor(EApexScoreEvent::Overtake, 0.f));
+			float& Paid = OvertakePaidAt[FMath::Clamp(Pos + Gained - 1, 0, 15)];
+			if (Paid <= 0.f || RaceTime - Paid > 12.f)
+			{
+				++PlayerOvertakes;
+				AwardPlayerRaceEvent(EApexScoreEvent::Overtake, (float)PointsFor(EApexScoreEvent::Overtake, 0.f));
+			}
+			Paid = RaceTime;
 		}
 		OvertakeRefPosition = Pos;
 		PendingPositionTimer = 0.f;
@@ -1606,17 +1689,17 @@ int32 AApexRaceGameMode::PointsFor(EApexScoreEvent Event, float Value)
 {
 	switch (Event)
 	{
-	case EApexScoreEvent::NearMiss:       return 150;
-	case EApexScoreEvent::Takedown:       return 500;
+	case EApexScoreEvent::NearMiss:       return 100;
+	case EApexScoreEvent::Takedown:       return Value > 1.5f ? 2500 : 1500;   // 2 = the rival who took us out
 	case EApexScoreEvent::BarrelRoll:     return 400;
 	case EApexScoreEvent::FlatSpin:       return 300;
 	case EApexScoreEvent::BigAir:         return FMath::RoundToInt(100.f * FMath::Max(0.f, Value));
 	case EApexScoreEvent::Drift:          return FMath::RoundToInt(FMath::Max(0.f, Value));
 	case EApexScoreEvent::PerfectNitro:   return 100;
-	case EApexScoreEvent::Shockwave:      return 250;
-	case EApexScoreEvent::Overtake:       return 50;
-	case EApexScoreEvent::Shortcut:       return 200;
-	case EApexScoreEvent::KnockdownCombo: return 250 * FMath::Max(0, FMath::RoundToInt(Value) - 1);
+	case EApexScoreEvent::Shockwave:      return 150;
+	case EApexScoreEvent::Overtake:       return 250;
+	case EApexScoreEvent::Shortcut:       return 300;
+	case EApexScoreEvent::KnockdownCombo: return 1000 * FMath::Max(0, FMath::RoundToInt(Value) - 1);
 	default:                              return 0;
 	}
 }
@@ -1671,6 +1754,15 @@ void AApexRaceGameMode::HandlePlayerScoreEvent(EApexScoreEvent Event, float Valu
 	}
 	default:
 		break;
+	}
+}
+
+void AApexRaceGameMode::HandlePlayerVictim(AActor* Victim, bool bRival)
+{
+	if (!bRival && Phase == EApexRacePhase::Racing)
+	{
+		++PlayerSmashes;
+		PlayerScore += SmashPoints;
 	}
 }
 

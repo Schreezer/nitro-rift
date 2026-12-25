@@ -43,8 +43,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandMax = 0.10f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandRange = 22000.f;
 	/** Leaders ease off more, and sooner, than the back of the field speeds up: the player always has someone to chase. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadMax = 0.12f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadRange = 16000.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadMax = 0.13f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI") float RubberBandLeadRange = 11000.f;
 
 	// Read-only state (debug / HUD)
 	float GetTargetSpeedKmh() const { return TargetSpeedKmh; }
@@ -177,6 +177,8 @@ private:
 	/** This attack is a full swipe that can take the player out, not a squeeze. */
 	bool bAttackSlam = false;
 	float HuntTimer = 0.f;
+	float HuntHold = 0.f;            // s the hunt has been waiting: over a jump, through a shortcut, past a car in between
+	float GrudgeTimer = 0.f;         // the player took this driver out: it comes for the player, for so long
 	float HuntX = 0.f, HuntY = 0.f;   // where the hunted player was last seen (log)
 
 	// Slipstream

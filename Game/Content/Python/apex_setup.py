@@ -515,29 +515,31 @@ def build_ground(mat, g):
 # ----------------------------------------------------------------------------------------- M_Apex_SpeedPP
 
 SPEED_HLSL = r"""
-// Outer frame edge only: r is in screen heights, 0.5 is the bottom centre (the car), 0.89 the side edge, 1.02 the corner.
-// Everything inside EdgeStart stays untouched, and costs one tap.
-float2 d = UV - 0.5;
+// The two lower corners only, where the road rushes under the lens: r is in screen heights, 0.89 the side edge, 1.02 the corner.
+// Signs, walls and rivals are never touched, and everything outside the corners costs one tap.
+float2 d = UV - float2(0.5, 0.42);
 float aspect = InvSize.y / max(InvSize.x, 1e-6);
 float r = length(d * float2(aspect, 1.0));
-float edge = smoothstep(EdgeStart, EdgeEnd, r);
+float edge = smoothstep(EdgeStart, EdgeEnd, r) * smoothstep(0.60, 0.80, UV.y);
 float3 col = Base.rgb;
 [branch]
-if (edge > 0.002)
+if (edge > 0.004)
 {
-    // Radial blur: taps pulled toward the centre, jittered per pixel so five of them never show as ghosts.
+    // A streak along the flow: taps closer together than the texture they smear, so no doubles and no dot pattern.
     float j = frac(52.9829189 * frac(dot(floor(UV / max(InvSize, 1e-6)), float2(0.06711056, 0.00583715)))) - 0.5;
-    float pull = saturate(Speed) * BlurStrength * edge;
+    float2 pull = d * (saturate(Speed) * BlurStrength * edge);
     float3 sum = col;
-    for (int i = 1; i <= 5; ++i)
+    float weight = 1.0;
+    for (int i = 1; i <= 9; ++i)
     {
-        float2 p = UV - d * (pull * (i + j) / 5.0);
-        sum += SceneTextureLookup(ViewportUVToSceneTextureUV(p, 14), 14, true).rgb;
+        float k = (i + j * 0.8) / 9.0;
+        float g = 1.0 - 0.75 * k;
+        sum += SceneTextureLookup(ViewportUVToSceneTextureUV(UV - pull * k, 14), 14, true).rgb * g;
+        weight += g;
     }
-    col = lerp(col, sum / 6.0, saturate(Speed * 1.6));
+    col = sum / weight;
     // Nitro cools the very corners a little.
-    float nit = saturate(Nitro);
-    col = lerp(col, col * NitroTint * 1.5, nit * edge * edge * 0.22);
+    col = lerp(col, col * NitroTint * 1.5, saturate(Nitro) * edge * edge * 0.18);
 }
 return col;
 """
@@ -558,9 +560,9 @@ def build_speed_pp(mat, g):
                         [("Base", base, "Color"), ("UV", uv), ("InvSize", base, "InvSize"),
                          ("Speed", g.scalar("SpeedAmount", 0.0, -2000, -600)),
                          ("Nitro", g.scalar("NitroAmount", 0.0, -2000, -500)),
-                         ("BlurStrength", g.scalar("BlurStrength", 0.085, -2000, -400)),
+                         ("BlurStrength", g.scalar("BlurStrength", 0.060, -2000, -400)),
                          ("NitroTint", g.vector("NitroTint", (0.55, 0.75, 1.0), -1200, 1050)),
-                         ("EdgeStart", g.scalar("EdgeStart", 0.55, -2000, -800)),
+                         ("EdgeStart", g.scalar("EdgeStart", 0.58, -2000, -800)),
                          ("EdgeEnd", g.scalar("EdgeEnd", 1.0, -2000, -700))], out_type(3), -700, 0)
     g.out(combined, MP.MP_EMISSIVE_COLOR)
 
@@ -701,8 +703,9 @@ def main():
     # Car materials, then point every imported mesh slot at its MI (apex_car_materials.py, apex_bind_slots.py).
     # City kit (facades, signage, rooftops, street, set pieces) and road detail (ribbon, decals) materials, when present.
     # VFX meshes + 3D logo (vfx / ui groups): additive VFX and logo MIs (apex_vfx_materials.py).
+    # Civilian cars, spectators, barrier, boost pads, contact shadows (apex_life_materials.py; needs the world MPC).
     for mod_name in ("apex_city_kit_materials", "apex_road_detail_materials", "apex_vfx_materials", "apex_speedfx_materials",
-                     "apex_sky_materials", "apex_canyon_materials"):
+                     "apex_sky_materials", "apex_canyon_materials", "apex_life_materials"):
         try:
             import importlib
             import importlib.util

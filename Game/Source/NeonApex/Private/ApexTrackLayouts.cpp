@@ -182,7 +182,7 @@ namespace
 
 		FApexTrackTheme& T = L.Theme;
 		T.bNight = true;
-		T.RoadColor = FLinearColor(0.03f, 0.032f, 0.04f);
+		T.RoadColor = FLinearColor(0.036f, 0.038f, 0.045f);
 		T.WallColor = FLinearColor(0.02f, 0.022f, 0.03f);
 		T.UndersideColor = FLinearColor(0.04f, 0.042f, 0.05f);
 		T.BuildingColor = FLinearColor(0.02f, 0.024f, 0.035f);
@@ -200,16 +200,16 @@ namespace
 		T.SunIntensityLux = 4.f;
 		T.SunSourceAngleDeg = 2.0f;
 		T.SkyLuminanceFactor = FLinearColor(0.025f, 0.03f, 0.07f);
-		T.SkyLightIntensity = 1.5f;
+		T.SkyLightIntensity = 1.9f;
 		T.SkyLowerHemisphere = FLinearColor(0.01f, 0.008f, 0.02f);
-		// Clear night air with a haze that only builds over the far city. Twice this much laid a violet veil over the street
-		// itself: no black anywhere, and the neon and the wet road lost their contrast.
-		T.FogColor = FLinearColor(0.032f, 0.021f, 0.075f);
-		T.FogDirectionalColor = FLinearColor(0.08f, 0.09f, 0.2f);
+		// Clear night air with a haze that only builds over the far city: the near-neutral blue-grey of a port, not a violet veil.
+		T.FogColor = FLinearColor(0.0215f, 0.0300f, 0.0500f);
+		T.FogDirectionalColor = FLinearColor(0.055f, 0.066f, 0.095f);
 		T.FogDensity = 0.016f;
 		T.FogHeightFalloff = 0.12f;
 		T.FogStartDistance = 1500.f;
 		T.VolumetricFogExtinction = 0.55f;
+		T.VolumetricFogAlbedo = FColor(225, 224, 228);
 		T.bVolumetricClouds = false;
 		T.ExposureEV100 = 1.0f;
 		T.BloomIntensity = 1.2f;

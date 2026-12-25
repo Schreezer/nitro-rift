@@ -7,6 +7,7 @@
 #                 Game/Saved/StagedBuilds, about 3.5 GB); the archived app in Packaged/Mac is kept
 # Env:   ENGINE=<UE root>        default "/Users/Shared/Epic Games/UE_5.9"
 #        APEX_MAX_ACTIONS=<n>    parallel compile actions for UBT, default 6
+#        APEX_ARCHIVE_DIR=<dir>  put the app somewhere else (a test build), default <repo>/Packaged
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +15,7 @@ REPO="$(cd "$SCRIPT_DIR/.." && pwd)"
 UPROJECT="$REPO/Game/NeonApex.uproject"
 ENGINE="${ENGINE:-/Users/Shared/Epic Games/UE_5.9}"
 RUNUAT="$ENGINE/Engine/Build/BatchFiles/RunUAT.sh"
-ARCHIVE_DIR="$REPO/Packaged"
+ARCHIVE_DIR="${APEX_ARCHIVE_DIR:-$REPO/Packaged}"
 MAX_ACTIONS="${APEX_MAX_ACTIONS:-6}"
 
 CONFIG="${CONFIG:-Development}"
@@ -79,9 +80,15 @@ fi
 # UE only holds an App Nap opt-out while cooking, so set LSAppNapIsDisabled in the bundle and re-sign it with
 # its existing identity, identifier, entitlements and flags (editing Info.plist invalidates the signature, and
 # a sandboxed app with a broken signature does not launch).
+# Two more keys the engine's template gets wrong for a game on a Retina Mac:
+#   NSHighResolutionCapable  the template says NO: macOS then gives the app a screen of points (1496x967 instead of
+#                            2992x1934) and enlarges the finished picture two times, HUD and menus included.
+#   GCSupportsGameMode       in full screen macOS turns on Game Mode: the game goes first on the processor and the GPU.
 if [[ -f "$ARCHIVED_APP/Contents/Info.plist" ]]; then
-  echo "==> Disabling App Nap in $ARCHIVED_APP"
+  echo "==> Retina picture, Game Mode, no App Nap in $ARCHIVED_APP"
   plutil -replace LSAppNapIsDisabled -bool YES "$ARCHIVED_APP/Contents/Info.plist"
+  plutil -replace NSHighResolutionCapable -bool YES "$ARCHIVED_APP/Contents/Info.plist"
+  plutil -replace GCSupportsGameMode -bool YES "$ARCHIVED_APP/Contents/Info.plist"
   # An ad hoc or unsigned app has no Authority line (codesign -dvv fails on an unsigned one): sign ad hoc ("-").
   SIGN_ID="$(codesign -dvv "$ARCHIVED_APP" 2>&1 | sed -n 's/^Authority=//p' | head -1 || true)"
   codesign --force --sign "${SIGN_ID:--}" --preserve-metadata=identifier,entitlements,flags,runtime "$ARCHIVED_APP"

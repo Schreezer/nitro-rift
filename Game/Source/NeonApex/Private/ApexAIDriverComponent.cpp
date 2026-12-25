@@ -140,6 +140,13 @@ void UApexAIDriverComponent::HandleScoreEvent(EApexScoreEvent Event, float Value
 void UApexAIDriverComponent::HandleRespawned()
 {
 	ResetDrivingState();
+	const AApexVehicle* By = Vehicle && !bAutopilot ? Vehicle->GetGrudge() : nullptr;
+	if (By && By->IsPlayerCar())
+	{
+		// Nobody forgets that: as soon as the player is in reach this one comes for its own back.
+		GrudgeTimer = 45.f;
+		AttackCooldown = FMath::Min(AttackCooldown, 2.5f);
+	}
 }
 
 void UApexAIDriverComponent::RecordTrace(float Dt, float Dist, float Lateral, float SpeedKmh)
@@ -475,6 +482,10 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 	RunDistance += FMath::Max(SpeedKmh, 0.f) * ApexConst::KmhToCms * Dt;
 	BandNow = (bRubberBand && !bAutopilot) ? ComputeRubberBand() : 0.f;
+	// On the hunt, and behind: it drives over its head to get to the player's door, most of it while it is still far back in the mirror.
+	// At its own pace it followed at 20 to 80 m until its patience ran out, two hunts in three.
+	const bool bClosing = HuntTimer > 0.f && AttackTimer <= 0.f && HuntX > 700.f;
+	if (bClosing) { BandNow = FMath::Max(BandNow, 0.f) + (HuntX > 2500.f ? 0.13f : 0.08f); }
 
 	// ---------------------------------------------------------------- plan
 	const float LookAhead = FMath::Clamp(800.f + SpeedCms * 0.45f, 800.f, 5000.f);
@@ -535,7 +546,10 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	}
 	else
 	{
-		AttackTimer = HuntTimer = 0.f;
+		// A ramp or a shortcut in the middle of a hunt: it goes on behind it.
+		HuntHold += HuntTimer > 0.f ? Dt : 0.f;
+		if (HuntHold > 6.f && HuntTimer > 0.f) { HuntTimer = HuntHold = 0.f; }
+		AttackTimer = 0.f;
 		Vehicle->SetSlamming(false);
 	}
 	const bool bStriking = bAttacking && AttackTimer > 0.f;
@@ -698,7 +712,7 @@ void UApexAIDriverComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	// ---------------------------------------------------------------- speed caps
 	// Rubber band: the vehicle's top-speed multiplier (eased so it never feels like a switch).
 	// GetTopSpeedKmh() already includes the multiplier, so TopKmh tracks it automatically.
-	const float Band = BandNow + (HuntTimer > 0.f && TargetSpeedKmh > SpeedKmh ? 0.03f : 0.f);   // (closing in on the player: a little more push)
+	const float Band = BandNow;
 	TopSpeedMult = FMath::FInterpTo(TopSpeedMult, 1.f + Band, Dt, 0.6f);
 	Vehicle->SetTopSpeedMultiplier(TopSpeedMult); // vehicle-system addition beyond the contract (clamped 0.8..1.2 there)
 	float CapKmh = TopKmh;
@@ -815,7 +829,7 @@ float UApexAIDriverComponent::PlanSpeedKmh(float Dist, float SpeedCms) const
 	const float Decel = FMath::Lerp(850.f, 1200.f, NormSkill()); // cm/s^2 the driver trusts the brakes for (vehicle max is ~1420)
 	const float Horizon = FMath::Clamp(SpeedCms * SpeedCms / (2.f * Decel) + 2500.f, 3000.f, 22000.f);
 	// The rubber band reaches into the corners too: a leader that only gave up top speed still pulled away through them.
-	const float CornerScale = FMath::Min(Skill * (1.f + 0.75f * BandNow), 1.06f) * ((bAutopilot && !IsRacingAutoplay()) ? 0.92f : 1.f)
+	const float CornerScale = FMath::Min(Skill * (1.f + 0.75f * BandNow), HuntTimer > 0.f && HuntX > 700.f ? 1.09f : 1.06f) * ((bAutopilot && !IsRacingAutoplay()) ? 0.92f : 1.f)
 		* (Slip == ESlip::LateBrake ? 1.09f : 1.f);
 	constexpr int32 Samples = 10;
 
@@ -1203,7 +1217,7 @@ float UApexAIDriverComponent::ComputeAvoidance(const FVector& Loc, const FVector
 		if (OAI && OAI->LastBrake > 0.1f && OAI->Vehicle && !OAI->Vehicle->IsAirborne())
 		{
 			// What it is braking at (a drifting car's brakes scrub only 20 %) and for.
-			const float BrakeDecel = 1.45f * 980.f * (OAI->Vehicle->IsDrifting() ? 0.2f : 1.f);
+			const float BrakeDecel = 1.45f * 980.f * (OAI->Vehicle->IsDrifting() ? 0.45f : 1.f);
 			N.LeadDecel = FMath::Max(BrakeDecel * OAI->LastBrake, 300.f);
 			N.LeadTargetCms = OAI->TargetSpeedKmh * ApexConst::KmhToCms;
 		}
@@ -1461,6 +1475,19 @@ float UApexAIDriverComponent::ComputeAvoidance(const FVector& Loc, const FVector
 			// Stuck behind a civilian: stay off its bumper. A nudge below the smash speed is a hit on an immovable (kinematic)
 			// body, which threw the racer across the road into the wall (runs v2 / v3: harbor 2193 m twice).
 			const float Room = 1100.f + 0.15f * SpeedCms;
+			// Going its pace already: the time-to-contact pass below never fires, and we sat behind it until it turned off (12 s in
+			// the harbor tunnel). Pull out to a side that is open, and past.
+			if (X < Room + 2500.f && InOutTargetKmh > N.OtherFwdCms * ApexConst::CmsToKmh + 12.f && 0.75f > BestUrgency)
+			{
+				const float Out = (Y > 0.f) ? -1.f : 1.f;
+				const float PassSide = (SideOpen(Out) && RoomPast(N, Out)) ? Out : ((SideOpen(-Out) && RoomPast(N, -Out)) ? -Out : 0.f);
+				if (PassSide != 0.f)
+				{
+					BestUrgency = 0.75f;
+					bPassIsOvertake = true;
+					BestLateral = MyLateral + Y + PassSide * (LatClear + 70.f);
+				}
+			}
 			if (X < Room)
 			{
 				InOutTargetKmh = FMath::Min(InOutTargetKmh, N.OtherFwdCms * ApexConst::CmsToKmh - FMath::Min((Room - X) * 0.03f, 30.f));
@@ -1545,15 +1572,17 @@ float UApexAIDriverComponent::UpdateDefend(float DeltaTime, float Dist, float My
 bool UApexAIDriverComponent::UpdateAttack(float DeltaTime, const FVector& Loc, float Dist, float SpeedKmh, float MyLateral, float HalfWidth, float& OutLateral, float& InOutTargetKmh)
 {
 	AttackCooldown -= DeltaTime;
+	GrudgeTimer -= DeltaTime;
 
 	AApexRaceGameMode* GM = GameMode.Get();
 	AApexVehicle* Player = GM ? GM->GetPlayerVehicle() : nullptr;
-	auto Stop = [this](float Cooldown)
+	auto Stop = [this](float Cooldown, int32 Why = 0)
 	{
-		if (HuntTimer > 0.f && bWreckLog)
+		if ((HuntTimer > 0.f || Why == 6) && bWreckLog)
 		{
-			UE_LOG(LogApex, Log, TEXT("ApexHunt: '%s' gives up with %.1f s left, player %+.0f m ahead, %+.1f m across"), *Vehicle->RacerName.ToString(), HuntTimer, HuntX / 100.f, HuntY / 100.f);
+			UE_LOG(LogApex, Log, TEXT("ApexHunt: '%s' gives up (%d) with %.1f s left, player %+.0f m ahead, %+.1f m across"), *Vehicle->RacerName.ToString(), Why, HuntTimer, HuntX / 100.f, HuntY / 100.f);
 		}
+		HuntHold = 0.f;
 		if (AttackTimer > 0.f || HuntTimer > 0.f)
 		{
 			AttackCooldown = FMath::Max(AttackCooldown, Cooldown);
@@ -1563,15 +1592,23 @@ bool UApexAIDriverComponent::UpdateAttack(float DeltaTime, const FVector& Loc, f
 		Vehicle->SetSlamming(false);
 		return false;
 	};
-	if (!bAllowTakedowns || bAutopilot || !GM || GM->GetPhase() != EApexRacePhase::Racing || !Player || Player == Vehicle || Player->IsInTrouble()
-		|| Player->IsGhosted() || Player->IsAirborne() || Vehicle->IsGhosted() || SpeedKmh < 90.f || Player->GetForwardSpeedKmh() < 80.f)
+	if (!bAllowTakedowns || bAutopilot || !GM || GM->GetPhase() != EApexRacePhase::Racing || !Player || Player == Vehicle || Player->IsWrecked() || Player->IsGhosted())
 	{
-		return Stop(3.f);
+		return Stop(3.f, 2);
 	}
 	const FVector PlayerLoc = Player->GetActorLocation();
-	if (FVector::DistSquared2D(PlayerLoc, Loc) > FMath::Square(6500.f) || FMath::Abs(PlayerLoc.Z - Loc.Z) > 500.f)
+	if (FVector::DistSquared2D(PlayerLoc, Loc) > FMath::Square(12000.f))
 	{
-		return Stop(3.f);
+		return Stop(3.f, 3);
+	}
+	if (Player->IsInTrouble() || Player->IsAirborne() || Vehicle->IsGhosted() || SpeedKmh < 80.f || Player->GetForwardSpeedKmh() < 70.f || FMath::Abs(PlayerLoc.Z - Loc.Z) > 700.f)
+	{
+		// Not this moment: the player is in the air, or somebody is slow. Wait for it, the hunt is still on.
+		if (HuntTimer > 0.f && AttackTimer <= 0.f && (HuntHold += DeltaTime) < 4.f)
+		{
+			return false;
+		}
+		return Stop(3.f, 4);
 	}
 	const float X = SignedWrapDist(Track->GetDistanceAlongTrack(PlayerLoc) - Dist);   // + = the player is ahead
 	const float PlayerLateral = Track->GetLateralOffset(PlayerLoc);
@@ -1597,12 +1634,12 @@ bool UApexAIDriverComponent::UpdateAttack(float DeltaTime, const FVector& Loc, f
 
 	if (HuntTimer > 0.f)
 	{
-		HuntTimer -= DeltaTime;
+		HuntTimer -= FMath::Abs(X) < 1500.f ? DeltaTime * 0.5f : DeltaTime;   // nearly there: it does not turn away for the clock
 		HuntX = X;
 		HuntY = Y;
-		if (HuntTimer <= 0.f || X > 6400.f || X < -6400.f)
+		if (HuntTimer <= 0.f || X > 11000.f || X < -9000.f)
 		{
-			return Stop(3.f);
+			return Stop(3.f, HuntTimer <= 0.f ? 6 : 5);
 		}
 		// The side we are on, unless the player is too close to that wall.
 		const float Berth = Reach + 130.f;
@@ -1615,20 +1652,23 @@ bool UApexAIDriverComponent::UpdateAttack(float DeltaTime, const FVector& Loc, f
 		if (X < 0.f)
 		{
 			// Ahead of it: ease off and let it come up to our door.
-			InOutTargetKmh = FMath::Min(InOutTargetKmh, PlayerKmh - FMath::Clamp(-X * 0.02f, 4.f, 55.f));
+			InOutTargetKmh = FMath::Min(InOutTargetKmh, PlayerKmh - FMath::Clamp(-X * 0.025f, 6.f, 70.f));
 		}
 		else if (X > 900.f)
 		{
-			SlingTimer = FMath::Max(SlingTimer, 0.3f);   // behind: whatever is in the bar goes into catching up
+			SlingTimer = FMath::Max(SlingTimer, 0.3f);   // behind: whatever is in the bar goes into catching up, flames and all
+			Vehicle->AddNitro(0.05f * DeltaTime);
 		}
 		else
 		{
 			InOutTargetKmh = FMath::Min(InOutTargetKmh, PlayerKmh + FMath::Clamp(X * 0.03f, 4.f, 27.f));   // arrive at the door, not past it
 		}
-		if (X < 420.f && X > -330.f && FMath::Abs(Y) > Reach * 0.75f && FMath::Abs(Y) < Reach + 330.f)
+		if (X < 460.f && X > -360.f && FMath::Abs(Y) > Reach * 0.75f && FMath::Abs(Y) < Reach + 380.f)
 		{
 			AttackSide = FMath::Sign(Y);
-			bAttackSlam = GM->GetRaceTime() > 25.f && Rand.FRand() < Aggression * 0.35f;
+			// (Never twice in a row: somebody just put back on the road gets pushed about, not thrown out again.)
+			bAttackSlam = GM->GetRaceTime() > 25.f && GetWorld()->GetTimeSeconds() - Player->LastWreckTime > 25.f && Rand.FRand() < (GrudgeTimer > 0.f ? 0.75f : Aggression * 0.35f);
+			GrudgeTimer = 0.f;
 			AttackTimer = bAttackSlam ? 0.75f : FMath::Lerp(1.1f, 2.f, Aggression);
 			HuntTimer = 0.f;
 			++NumStrikes;
@@ -1638,8 +1678,19 @@ bool UApexAIDriverComponent::UpdateAttack(float DeltaTime, const FVector& Loc, f
 	}
 
 	// Pick a fight: anybody within a few lengths of the player, two at a time at most, not in the first corner.
-	if (AttackCooldown <= 0.f && X > -4200.f && X < 3600.f && Rand.FRand() < DeltaTime * FMath::Lerp(0.2f, 1.2f, Aggression))
+	const bool bGrudge = GrudgeTimer > 0.f;
+	if (AttackCooldown <= 0.f && X > (bGrudge ? -7000.f : -4200.f) && X < (bGrudge ? 8000.f : 4000.f) && Rand.FRand() < DeltaTime * (bGrudge ? 2.f : FMath::Lerp(0.2f, 1.2f, Aggression)))
 	{
+		// Room for it first: no ramp in the next few seconds, and no fork in the road.
+		const float Run = FMath::Max(SpeedKmh, 100.f) * ApexConst::KmhToCms * 4.f;
+		int32 Fork = INDEX_NONE;
+		float RampLat = 0.f, LipKmh = 0.f, ToLip = 0.f;
+		bool bBig = false;
+		if (Track->GetShortcutAhead(Dist, Run * 0.6f, Fork) || FindRampLine(WrapDist(Dist + Run * 0.35f), SpeedKmh * ApexConst::KmhToCms, RampLat, bBig, LipKmh, ToLip))
+		{
+			AttackCooldown = 1.f;
+			return false;
+		}
 		int32 Busy = 0;
 		for (const AApexVehicle* V : GM->GetVehicles())
 		{
@@ -1651,7 +1702,8 @@ bool UApexAIDriverComponent::UpdateAttack(float DeltaTime, const FVector& Loc, f
 			AttackCooldown = 2.f;
 			return false;
 		}
-		HuntTimer = FMath::Lerp(6.f, 10.f, Aggression);
+		HuntTimer = FMath::Lerp(8.f, 13.f, Aggression) + (bGrudge ? 5.f : 0.f);
+		HuntHold = 0.f;
 		AttackSide = Y >= 0.f ? 1.f : -1.f;
 		++NumAttacks;
 	}
@@ -1750,19 +1802,20 @@ float UApexAIDriverComponent::ComputeRubberBand() const
 	// beyond it does a leader ease off, or a straggler find a little more; a few per cent, and less of it towards the flag, so the
 	// order at the finish is the one that was driven.
 	const float Gap = GM->GetProgressGapToPlayer(Vehicle); // + = we are ahead
-	const float FreeAhead = FMath::Lerp(2500.f, 11000.f, NormSkill());
-	constexpr float FreeBehind = 4000.f;
+	const float FreeAhead = FMath::Lerp(1500.f, 9000.f, NormSkill());
+	constexpr float FreeBehind = 3000.f;
 	const float Total = FMath::Max(GM->GetLapLength() * (float)GM->GetTotalLaps(), 1.f);
 	const float Done = FMath::Clamp(GM->GetRacerProgress(Vehicle) / Total, 0.f, 1.f);
 	const float Fade = 1.f - 0.6f * FMath::SmoothStep(0.7f, 0.95f, Done);
 	if (Gap > FreeAhead)
 	{
 		// (Out of sight, 300 m up the road and more, it may cruise: nobody sees it, and it is there to be raced again.)
-		return -FMath::Min((Gap - FreeAhead) / FMath::Max(RubberBandLeadRange, 1.f), 1.f) * RubberBandLeadMax * Fade - 0.12f * FMath::SmoothStep(30000.f, 65000.f, Gap);
+		// (From 200 m on it is a pair of lamps in the distance.)
+		return -FMath::Min((Gap - FreeAhead) / FMath::Max(RubberBandLeadRange, 1.f), 1.f) * RubberBandLeadMax * Fade - 0.16f * FMath::SmoothStep(18000.f, 38000.f, Gap);
 	}
 	if (Gap < -FreeBehind)
 	{
-		return FMath::Min((-Gap - FreeBehind) / FMath::Max(RubberBandRange, 1.f), 1.f) * RubberBandMax * Fade + 0.05f * FMath::SmoothStep(30000.f, 60000.f, -Gap);
+		return FMath::Min((-Gap - FreeBehind) / FMath::Max(RubberBandRange, 1.f), 1.f) * RubberBandMax * Fade + 0.07f * FMath::SmoothStep(15000.f, 40000.f, -Gap);
 	}
 	return 0.f;
 }

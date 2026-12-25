@@ -14,6 +14,8 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "GameFramework/Pawn.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/Engine.h"
@@ -59,7 +61,12 @@ bool ApexLife::CheapBatches()
 
 static TAutoConsoleVariable<int32> CVarApexWorldLightPool(
 	TEXT("apex.World.LightPool"), 24,
-	TEXT("Pooled unshadowed point lights that follow the best light anchors near the camera (8 max by day)."),
+	TEXT("Pooled unshadowed point lights that show the lamps and signs around the camera at night. 0 turns them off."),
+	ECVF_Default);
+
+static TAutoConsoleVariable<float> CVarApexWorldHeroLight(
+	TEXT("apex.World.HeroLight"), 1.f,
+	TEXT("Night: strength of the key and rim light on the player's car (they touch nothing else). 0 turns them off."),
 	ECVF_Default);
 
 // Per-feature switches, read when the world is built (useful to bisect a rendering or perf problem).
@@ -94,8 +101,15 @@ namespace ApexLifeTuning
 	inline const FName MPCNames[5] = { FName(TEXT("Wetness")), FName(TEXT("RainAmount")), FName(TEXT("NeonPulse")), FName(TEXT("CrowdExcite")), FName(TEXT("WindStrength")) };
 	enum EMPC : int32 { MPCWetness = 0, MPCRain, MPCPulse, MPCCrowd, MPCWind };
 
-	constexpr float LightRange = 25000.f;          // anchors within 250 m of the camera compete for the pool
-	constexpr float LightFadeSeconds = 0.3f;
+	// The pool's window: a circle whose centre runs ahead of the camera. A light's strength is a function of where the camera
+	// is and of nothing else, so the road never pumps: it is full from 115 m ahead to 25 m behind and gone at 160 m.
+	constexpr float PoolAhead = 4500.f;
+	constexpr float PoolRadius = 11500.f;
+	constexpr float PoolFull = 7100.f;
+	constexpr float PoolEaseSeconds = 0.5f;
+	constexpr float LampLux = 34.f;                // most light one lamp puts on the road under it
+	constexpr float RoadLux = 58.f;                // most light the road gets in one place
+	constexpr float HeroKeyCd = 1000.f, HeroRimCd = 1400.f;
 	constexpr float RescoreSeconds = 0.2f;
 	constexpr int32 MaxPoolLights = 64;
 	constexpr int32 MaxInstanceUpdates = 1500;     // per frame, all movers + traffic
@@ -203,13 +217,13 @@ void AApexWorldLife::LogLightPool(const FVector& View, const TCHAR* Tag) const
 	int32 Lit = 0;
 	for (const ApexLife::FPoolLight& P : PoolLights)
 	{
-		if (P.Anchor == INDEX_NONE || !P.Light || !WorldAnchors.Lights.IsValidIndex(P.Anchor))
+		if (!P.Light || !PoolSources.IsValidIndex(P.Source))
 		{
 			continue;
 		}
-		const FApexLightAnchor& A = WorldAnchors.Lights[P.Anchor];
-		UE_LOG(LogApex, Log, TEXT("ApexLife: pool %s: anchor %d at %.1f m, %.0f cd (now %.0f), radius %.0f m, prio %d, colour %s"), Tag, P.Anchor,
-			FVector::Dist(A.Location, View) / 100.f, A.Intensity, P.Light->Intensity, A.Radius / 100.f, A.Priority, *A.Color.ToString());
+		const ApexLife::FPoolSource& S = PoolSources[P.Source];
+		UE_LOG(LogApex, Log, TEXT("ApexLife: pool %s: anchor %d at %.1f m, %.0f cd (now %.0f), radius %.0f m, colour %s"), Tag, S.Anchor,
+			FVector::Dist(S.Loc, View) / 100.f, S.Intensity, P.Light->Intensity, S.Radius / 100.f, *S.Color.ToString());
 		++Lit;
 	}
 	UE_LOG(LogApex, Log, TEXT("ApexLife: pool %s: %d lit"), Tag, Lit);
@@ -253,6 +267,10 @@ void AApexWorldLife::Init(const AApexTrack* Track, const FApexWorldAnchors& InAn
 	Batches.Reset();
 	NamedBatches.Reset();
 	PoolLights.Reset();
+	PoolSources.Reset();
+	HeroKey = nullptr;
+	HeroRim = nullptr;
+	HeroCar.Reset();
 	Lanes.Reset();
 	NearLanes.Reset();
 	FlightPaths.Reset();
@@ -701,16 +719,143 @@ void AApexWorldLife::TickMPC(float Dt, double Now)
 
 // =================================================================================================== light pool
 
+/**
+ * What the lamps and signs do to paint, walls and dry stone. A saturated point light repaints everything it reaches in its own
+ * colour (white vans went turquoise, the ramp walls solid cyan); a real sign tints edges and reflections, and a white car beside it
+ * stays white. So the diffuse share of a coloured light is pale, weaker and shorter; its full colour lives in the wet road
+ * (AApexTrack::BakeStreetLight reads the raw anchors) and in the tube itself. Lamps keep their sodium.
+ * Then the list is thinned once, for the whole lap: nowhere on the road does the window hold more lights than the pool has, so no
+ * light ever has to be taken away from a place the camera can see.
+ */
+void AApexWorldLife::BuildPoolSources()
+{
+	using namespace ApexLifeTuning;
+	const AApexTrack* Track = TrackPtr.Get();
+	PoolSources.Reset();
+	if (!Track || PoolSize <= 0)
+	{
+		return;
+	}
+	struct FCandidate { ApexLife::FPoolSource S; FVector Road = FVector::ZeroVector; float Score = 0.f; };
+	TArray<FCandidate> Candidates;
+	TArray<FVector> Views;       // centre of the window for a camera every 10 m of every road
+	for (int32 r = 0; r < Track->GetNumRoads(); ++r)
+	{
+		const FApexTrackRoad& R = Track->GetRoad(r);
+		const int32 Step = FMath::Max(1, FMath::RoundToInt(1000.f / R.Spacing));
+		for (int32 i = 0; i < R.Samples.Num(); i += Step)
+		{
+			Views.Add(R.Samples[i].Location + R.Samples[i].Forward * PoolAhead);
+		}
+	}
+	for (int32 a = 0; a < WorldAnchors.Lights.Num(); ++a)
+	{
+		const FApexLightAnchor& A = WorldAnchors.Lights[a];
+		FCandidate C;
+		double Best = FMath::Square(9000.0);
+		for (int32 r = 0; r < Track->GetNumRoads(); ++r)
+		{
+			const FApexTrackRoad& R = Track->GetRoad(r);
+			for (int32 i = 0; i < R.Samples.Num(); i += 3)
+			{
+				const FApexTrackSample& Smp = R.Samples[i];
+				const FVector D = A.Location - Smp.Location;
+				const float Lat = FMath::Clamp((float)FVector::DotProduct(D, Smp.Right), -Smp.HalfWidth, Smp.HalfWidth);
+				const FVector P = Smp.Location + Smp.Right * Lat;
+				const double D2 = FVector::DistSquared(P, A.Location);
+				if (D2 < Best)
+				{
+					Best = D2;
+					C.Road = P;
+				}
+			}
+		}
+		if (Best >= FMath::Square(9000.0))
+		{
+			continue;             // 90 m from any road: its 20 m of light are nobody's foreground
+		}
+		const float Peak = FMath::Max3(A.Color.R, A.Color.G, FMath::Max(A.Color.B, 0.01f));
+		const FLinearColor Hue = A.Color * (1.f / Peak);
+		const float Sat = 1.f - FMath::Min3(Hue.R, Hue.G, Hue.B);
+		const bool bWarm = Hue.R > 0.99f && Hue.G > 0.35f && Hue.B <= Hue.G * 1.05f;
+		const float Strong = Smooth01((Sat - 0.45f) / 0.4f);        // 0: a lamp, 1: a neon tube
+		const FLinearColor Pale = bWarm ? FLinearColor(1.f, 0.84f, 0.64f) : (Hue.R > Hue.B ? FLinearColor(1.f, 0.87f, 0.88f) : FLinearColor(0.82f, 0.92f, 1.f));
+		C.S.Color = FMath::Lerp(Hue, FMath::Lerp(Pale, Hue, bWarm ? 0.4f : 0.16f), Strong);
+		C.S.Color.A = 1.f;
+		C.S.Radius = FMath::Clamp(A.Radius * FMath::Lerp(1.f, 0.75f, Strong), 700.f, 2400.f);
+		C.S.Loc = A.Location;
+		C.S.Anchor = a;
+		const float RoadM2 = FMath::Max((float)Best / 1.e4f, 2.f);
+		const float Raw = A.Intensity * FMath::Lerp(1.f, bWarm ? 0.6f : 0.32f, Strong);
+		C.S.Intensity = FMath::Min(Raw, LampLux * RoadM2);
+		C.Score = C.S.Intensity / RoadM2 * (bWarm ? 1.3f : 1.f) + 0.002f * C.S.Intensity + (float)A.Priority;
+		Candidates.Add(C);
+	}
+	Candidates.Sort([](const FCandidate& X, const FCandidate& Y) { return X.Score > Y.Score; });
+
+	const int32 Most = FMath::Max(1, PoolSize - 2);                // two spare: the camera is never exactly on the centre line
+	TArray<uint8> Held;
+	Held.SetNumZeroed(Views.Num());
+	TArray<FVector> Lit;                                           // road points of the accepted lights
+	TArray<int32, TInlineAllocator<96>> Hit;
+	int32 Crowded = 0, Dimmed = 0;
+	for (FCandidate& C : Candidates)
+	{
+		Hit.Reset();
+		bool bFull = false;
+		for (int32 v = 0; v < Views.Num() && !bFull; ++v)
+		{
+			if (FVector::DistSquared(Views[v], C.S.Loc) < FMath::Square(PoolRadius))
+			{
+				Hit.Add(v);
+				bFull = Held[v] >= Most;
+			}
+		}
+		// Light already on the road here: the newcomer only fills up to the cap.
+		float Lux = 0.f;
+		for (const ApexLife::FPoolSource& S : PoolSources)
+		{
+			const float D2 = (float)FVector::DistSquared(S.Loc, C.Road);
+			if (D2 < S.Radius * S.Radius)
+			{
+				Lux += S.Intensity / FMath::Max(D2 / 1.e4f, 2.f) * FMath::Square(1.f - FMath::Square(D2 / (S.Radius * S.Radius)));
+			}
+		}
+		const float RoadM2 = FMath::Max((float)FVector::DistSquared(C.S.Loc, C.Road) / 1.e4f, 2.f);
+		const float Room = FMath::Max(RoadLux - Lux, 0.f) * RoadM2;
+		if (bFull || Room < 0.15f * C.S.Intensity)
+		{
+			++Crowded;
+			continue;
+		}
+		if (Room < C.S.Intensity)
+		{
+			C.S.Intensity = Room;
+			++Dimmed;
+		}
+		for (const int32 v : Hit)
+		{
+			++Held[v];
+		}
+		PoolSources.Add(C.S);
+	}
+	int32 Max = 0;
+	float Mean = 0.f;
+	for (const uint8 N : Held)
+	{
+		Max = FMath::Max(Max, (int32)N);
+		Mean += (float)N / FMath::Max(Held.Num(), 1);
+	}
+	UE_LOG(LogApex, Log, TEXT("ApexLife: light pool: %d of %d lamps and signs light the world (%d too many in one place, %d turned down); %.1f at a time, %d at most"),
+		PoolSources.Num(), WorldAnchors.Lights.Num(), Crowded, Dimmed, Mean, Max);
+}
+
 void AApexWorldLife::InitLightPool()
 {
 	using namespace ApexLifeTuning;
 	const int32 Wanted = FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights);
-	PoolSize = bNight ? Wanted : 0;   // day: invisible in sunlight, ~3 ms of deferred light passes at the canyon
-	AnchorState.Init(0, WorldAnchors.Lights.Num());
-	if (WorldAnchors.Lights.Num() == 0)
-	{
-		PoolSize = 0;
-	}
+	PoolSize = bNight && WorldAnchors.Lights.Num() > 0 ? Wanted : 0;   // day: invisible in sunlight, ~3 ms of deferred light passes at the canyon
+	BuildPoolSources();
 	for (int32 i = 0; i < PoolSize; ++i)
 	{
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), FName(TEXT("LifePoolLight"))));
@@ -739,165 +884,157 @@ void AApexWorldLife::InitLightPool()
 	}
 }
 
-void AApexWorldLife::TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd, bool bRescore)
+void AApexWorldLife::TickLightPool(float Dt, const FVector& CamLoc, const FVector& CamFwd)
 {
 	using namespace ApexLifeTuning;
-	if (PoolLights.Num() == 0)
+	if (PoolLights.Num() == 0 || PoolSources.Num() == 0)
 	{
 		return;
 	}
-	const TArray<FApexLightAnchor>& Anchors = WorldAnchors.Lights;
-
-	auto AssignLight = [&Anchors](ApexLife::FPoolLight& P, int32 AnchorIndex)
+	const int32 Active = FMath::Min(PoolLights.Num(), FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights));
+	const FVector Centre = CamLoc + FVector(CamFwd.X, CamFwd.Y, 0.f).GetSafeNormal() * PoolAhead;
+	const bool bCut = FVector::DistSquared(CamLoc, LastPoolCam) > FMath::Square(3000.f);
+	LastPoolCam = CamLoc;
+	auto Weight = [&Centre](const ApexLife::FPoolSource& S)
 	{
-		const FApexLightAnchor& A = Anchors[AnchorIndex];
-		P.Anchor = AnchorIndex;
-		P.Pending = INDEX_NONE;
-		P.Target = 1.f;
-		P.Fade = 0.f;
-		P.LastIntensity = -1.f;
-		P.Light->SetWorldLocation(A.Location);
-		P.Light->SetLightColor(A.Color);
-		P.Light->SetAttenuationRadius(FMath::Max(A.Radius, 100.f));
-		P.Light->SetIntensity(0.f);
-		P.Light->SetVisibility(true);
+		const float D2 = (float)FVector::DistSquared(S.Loc, Centre);
+		return D2 >= PoolRadius * PoolRadius ? 0.f : 1.f - Smooth01((FMath::Sqrt(D2) - PoolFull) / (PoolRadius - PoolFull));
 	};
 
-	if (bRescore)
+	for (int32 l = 0; l < PoolLights.Num(); ++l)
 	{
-		const int32 Wanted = FMath::Clamp(CVarApexWorldLightPool.GetValueOnGameThread(), 0, MaxPoolLights);
-		const int32 Active = FMath::Min(PoolLights.Num(), bNight ? Wanted : 0);
-
-		// Score every anchor near the camera: Priority / (1 + d / 50 m) * (1 + 0.5 * dot(fwd, dir)).
-		ScoreScratch.Reset();
-		const float R2 = LightRange * LightRange;
-		for (int32 i = 0; i < Anchors.Num(); ++i)
-		{
-			const FVector Delta = Anchors[i].Location - CamLoc;
-			const float D2 = (float)Delta.SizeSquared();
-			if (D2 > R2)
-			{
-				continue;
-			}
-			const float D = FMath::Sqrt(D2);
-			const float Facing = D > 1.f ? (float)FVector::DotProduct(CamFwd, Delta / D) : 1.f;
-			const float Score = float(FMath::Max<uint8>(Anchors[i].Priority, 1)) / (1.f + D / 5000.f) * (1.f + 0.5f * Facing);
-			ScoreScratch.Emplace(Score, i);
-		}
-		if (ScoreScratch.Num() > Active)
-		{
-			ScoreScratch.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B) { return A.Key > B.Key; });
-			ScoreScratch.SetNum(Active, EAllowShrinking::No);
-		}
-		FMemory::Memzero(AnchorState.GetData(), AnchorState.Num());
-		for (const TPair<float, int32>& S : ScoreScratch)
-		{
-			AnchorState[S.Value] = 1;
-		}
-
-		// Stable matching: lights whose anchor is still chosen keep it; the rest fade out.
-		for (int32 l = 0; l < PoolLights.Num(); ++l)
-		{
-			ApexLife::FPoolLight& P = PoolLights[l];
-			if (l >= Active)
-			{
-				P.Target = 0.f;
-				P.Pending = INDEX_NONE;
-				continue;
-			}
-			if (P.Anchor != INDEX_NONE && AnchorState[P.Anchor] == 1 && P.Pending == INDEX_NONE)
-			{
-				AnchorState[P.Anchor] = 2;
-				P.Target = 1.f;
-			}
-			else
-			{
-				P.Target = 0.f;
-				if (P.Pending != INDEX_NONE)
-				{
-					if (AnchorState[P.Pending] == 1)
-					{
-						AnchorState[P.Pending] = 2;
-					}
-					else
-					{
-						P.Pending = INDEX_NONE;
-					}
-				}
-			}
-		}
-		// Hand the newly chosen anchors to idle lights first, then queue them behind lights that are fading out.
-		int32 Cursor = 0;
-		for (const TPair<float, int32>& S : ScoreScratch)
-		{
-			if (AnchorState[S.Value] != 1)
-			{
-				continue;
-			}
-			bool bPlaced = false;
-			for (int32 Pass = 0; Pass < 2 && !bPlaced; ++Pass)
-			{
-				for (int32 k = 0; k < Active; ++k)
-				{
-					ApexLife::FPoolLight& P = PoolLights[(Cursor + k) % Active];
-					const bool bIdle = P.Anchor == INDEX_NONE && P.Fade <= 0.f;
-					const bool bQueue = Pass == 1 && P.Target <= 0.f && P.Pending == INDEX_NONE && P.Anchor != INDEX_NONE;
-					if (Pass == 0 && bIdle)
-					{
-						AssignLight(P, S.Value);
-						bPlaced = true;
-					}
-					else if (bQueue)
-					{
-						P.Pending = S.Value;
-						bPlaced = true;
-					}
-					if (bPlaced)
-					{
-						Cursor = (Cursor + k + 1) % Active;
-						break;
-					}
-				}
-			}
-			AnchorState[S.Value] = 2;
-		}
-	}
-
-	// Fades (0.3 s), deferred reassignment and intensity updates.
-	const float Step = Dt / LightFadeSeconds;
-	const float DayScale = bNight ? 1.f : 0.6f;
-	for (ApexLife::FPoolLight& P : PoolLights)
-	{
-		if (P.Fade != P.Target)
-		{
-			P.Fade = P.Target > P.Fade ? FMath::Min(P.Target, P.Fade + Step) : FMath::Max(P.Target, P.Fade - Step);
-		}
-		if (P.Fade <= 0.f && P.Target <= 0.f)
-		{
-			if (P.Pending != INDEX_NONE)
-			{
-				AssignLight(P, P.Pending);
-			}
-			else if (P.Anchor != INDEX_NONE)
-			{
-				P.Anchor = INDEX_NONE;
-				P.LastIntensity = -1.f;
-				P.Light->SetIntensity(0.f);
-				P.Light->SetVisibility(false);
-				continue;
-			}
-		}
-		if (P.Anchor == INDEX_NONE)
+		ApexLife::FPoolLight& P = PoolLights[l];
+		if (P.Source == INDEX_NONE)
 		{
 			continue;
 		}
-		const float Intensity = Anchors[P.Anchor].Intensity * DayScale * Smooth01(P.Fade);
-		if (FMath::Abs(Intensity - P.LastIntensity) > FMath::Max(1.f, 0.01f * P.LastIntensity))
+		ApexLife::FPoolSource& S = PoolSources[P.Source];
+		const float W = l < Active ? Weight(S) : 0.f;
+		if (W <= 0.f)
+		{
+			S.Light = INDEX_NONE;
+			P.Source = INDEX_NONE;
+			P.LastIntensity = -1.f;
+			P.Light->SetIntensity(0.f);
+			P.Light->SetVisibility(false);
+			continue;
+		}
+		P.Ease = bCut ? 1.f : FMath::Min(1.f, P.Ease + Dt / PoolEaseSeconds);
+		const float Intensity = S.Intensity * W * Smooth01(P.Ease);
+		if (FMath::Abs(Intensity - P.LastIntensity) > FMath::Max(0.5f, 0.01f * P.LastIntensity))
 		{
 			P.Light->SetIntensity(Intensity);
 			P.LastIntensity = Intensity;
 		}
 	}
+	int32 Free = 0;
+	for (int32 i = 0; i < PoolSources.Num(); ++i)
+	{
+		ApexLife::FPoolSource& S = PoolSources[i];
+		const float W = S.Light == INDEX_NONE ? Weight(S) : 0.f;
+		if (W <= 0.f)
+		{
+			continue;
+		}
+		while (Free < Active && PoolLights[Free].Source != INDEX_NONE)
+		{
+			++Free;
+		}
+		if (Free >= Active)
+		{
+			break;                // more than the lap ever holds (free cameras only)
+		}
+		ApexLife::FPoolLight& P = PoolLights[Free];
+		S.Light = Free;
+		P.Source = i;
+		// Driving, a light joins at the rim of the window, at next to nothing: no ease needed there.
+		P.Ease = bCut || W < 0.2f ? 1.f : 0.f;
+		P.LastIntensity = S.Intensity * W * P.Ease;
+		P.Light->SetWorldLocation(S.Loc);
+		P.Light->SetLightColor(S.Color);
+		P.Light->SetAttenuationRadius(S.Radius);
+		P.Light->SetIntensity(P.LastIntensity);
+		P.Light->SetVisibility(true);
+	}
+}
+
+/**
+ * The player's car leads the frame wherever it is. Two small spots travel with it, on lighting channel 1, which only its own
+ * meshes listen to: a soft near-white key from behind the camera's shoulder and a cool rim from ahead that draws the roof and the
+ * haunches against the dark street. Nothing falls on the road, on walls or on other cars.
+ */
+void AApexWorldLife::TickHeroLight(const FVector& CamLoc)
+{
+	const float Gain = bNight ? FMath::Clamp(CVarApexWorldHeroLight.GetValueOnGameThread(), 0.f, 4.f) : 0.f;
+	APawn* Pawn = Gain > 0.f ? UGameplayStatics::GetPlayerPawn(this, 0) : nullptr;
+	if (!Pawn || Pawn->IsHidden())
+	{
+		for (USpotLightComponent* L : { HeroKey.Get(), HeroRim.Get() })
+		{
+			if (L && L->IsVisible())
+			{
+				L->SetVisibility(false);
+			}
+		}
+		return;
+	}
+	if (!HeroKey)
+	{
+		auto Make = [this](const TCHAR* Name, const FLinearColor& Color, float Specular)
+		{
+			USpotLightComponent* L = NewObject<USpotLightComponent>(this, MakeUniqueObjectName(this, USpotLightComponent::StaticClass(), FName(Name)));
+			L->SetupAttachment(Root);
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetUsingAbsoluteLocation(true);
+			L->SetUsingAbsoluteRotation(true);
+			L->IntensityUnits = ELightUnits::Candelas;
+			L->Intensity = 0.f;
+			L->AttenuationRadius = 900.f;
+			L->InnerConeAngle = 18.f;                     // just the car: every lit pixel is paid for, road included
+			L->OuterConeAngle = 26.f;
+			L->SourceRadius = 60.f;                       // a soft box, not a pin prick on the clear coat
+			L->SetLightFColor(Color.ToFColor(true));
+			L->CastShadows = false;
+			L->bAffectTranslucentLighting = false;
+			L->VolumetricScatteringIntensity = 0.f;
+			L->SpecularScale = Specular;
+			L->LightingChannels.bChannel0 = false;
+			L->LightingChannels.bChannel1 = true;
+			L->RegisterComponent();
+			AddInstanceComponent(L);
+			Generated.Add(L);
+			return L;
+		};
+		HeroKey = Make(TEXT("HeroKey"), FLinearColor(1.f, 0.93f, 0.84f), 0.5f);
+		HeroRim = Make(TEXT("HeroRim"), FLinearColor(0.78f, 0.89f, 1.f), 1.f);
+	}
+	const UWorld* World = GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.f;
+	if (HeroCar.Get() != Pawn || Now >= HeroScan)
+	{
+		// Wheels, debris and effects parts come and go: join whatever is new. The base channel stays on for the street's own light.
+		HeroCar = Pawn;
+		HeroScan = Now + 1.f;
+		TInlineComponentArray<UMeshComponent*> Parts3D(Pawn);
+		for (UMeshComponent* M : Parts3D)
+		{
+			if (!M->LightingChannels.bChannel1)
+			{
+				M->SetLightingChannels(M->LightingChannels.bChannel0, true, M->LightingChannels.bChannel2);
+			}
+		}
+	}
+	const FVector P = Pawn->GetActorLocation();
+	const FVector Look = FVector(P.X - CamLoc.X, P.Y - CamLoc.Y, 0.f).GetSafeNormal(UE_SMALL_NUMBER, Pawn->GetActorForwardVector());
+	const FVector Side(-Look.Y, Look.X, 0.f);
+	const FVector KeyAt = P - Look * 390.f + Side * 270.f + FVector(0.f, 0.f, 400.f);
+	const FVector RimAt = P + Look * 430.f - Side * 330.f + FVector(0.f, 0.f, 330.f);
+	HeroKey->SetWorldLocationAndRotation(KeyAt, (P - Look * 60.f - KeyAt).Rotation());
+	HeroRim->SetWorldLocationAndRotation(RimAt, (P + FVector(0.f, 0.f, 40.f) - RimAt).Rotation());
+	HeroKey->SetIntensity(ApexLifeTuning::HeroKeyCd * Gain);
+	HeroRim->SetIntensity(ApexLifeTuning::HeroRimCd * Gain);
+	HeroKey->SetVisibility(true);
+	HeroRim->SetVisibility(true);
 }
 
 // =================================================================================================== crowds, steam, rain
@@ -1296,9 +1433,11 @@ void AApexWorldLife::SetLifeVisible(bool bVisible)
 	SetActorHiddenInGame(!bVisible);
 	for (ApexLife::FPoolLight& P : PoolLights)
 	{
-		P.Anchor = INDEX_NONE;
-		P.Pending = INDEX_NONE;
-		P.Fade = P.Target = 0.f;
+		if (PoolSources.IsValidIndex(P.Source))
+		{
+			PoolSources[P.Source].Light = INDEX_NONE;
+		}
+		P.Source = INDEX_NONE;
 		P.LastIntensity = -1.f;
 		if (P.Light)
 		{
@@ -1389,9 +1528,10 @@ void AApexWorldLife::Tick(float DeltaSeconds)
 	TickRain(CamLoc);
 	TickMPC(Dt, Now);
 
+	TickHeroLight(CamLoc);
 	if (bLifeVisible)
 	{
-		TickLightPool(Dt, CamLoc, CamFwd, bRescore);
+		TickLightPool(Dt, CamLoc, CamFwd);
 		TickSteam(CamLoc, CamFwd);
 		TickRotators(Dt);
 		int32 Used = TickDroneShow(Now);

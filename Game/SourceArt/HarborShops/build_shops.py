@@ -74,7 +74,8 @@ def shop(key, text, font, size, neon, awn, kind, layout, room, lod):
     mb.box((W / 2, 0.25, H + SB / 2), (W - 2 * P, 0.5, SB), "M_ShopWall")
     mb.box((W / 2, 0.15, H + SB + 0.12), (W, 0.8, 0.24), "M_Bld_Frame")
     mb.box((W / 2, 0.1, H + SB + 0.32), (W, 1.0, 0.16), "M_Bld_Frame", skip_bottom=False)
-    if lod == 0:
+    # Whatever glows is on both levels: a sign that gains its tubes and lamps as you drive up is what the eye catches.
+    if True:
         for z in (H + 0.1, H + SB - 0.1):
             mb.box((W / 2, -0.03, z), (W - 2 * P, 0.06, 0.05), ne, skip_bottom=False)
     # ---- front layouts: glass plane at y 0.6, floor to H
@@ -96,7 +97,7 @@ def shop(key, text, font, size, neon, awn, kind, layout, room, lod):
         sx1 = 5.6
         mb.box(((gx0 + sx1) / 2, 0.42, H - 0.55), (sx1 - gx0, 0.5, 0.5), "M_Bld_Metal", skip_bottom=False)
         zb = 2.9 if key == "F" else 1.1
-        n = 14 if lod == 0 else 1
+        n = 14
         for i in range(n):     # slats, each tilted: they catch the light as lines
             z0 = zb + (H - 0.8 - zb) * i / n
             z1 = zb + (H - 0.8 - zb) * (i + 1) / n
@@ -159,13 +160,14 @@ def shop(key, text, font, size, neon, awn, kind, layout, room, lod):
         for x in (7.1, 8.3):
             mb.box((x, 1.35, 0.55), (0.95, 0.55, 1.1), "M_ShopWall")
             mb.box((x, 1.35, 1.14), (1.0, 0.6, 0.07), "M_Bld_Paint")
-        for i, x in enumerate((1.9, 3.5, 5.0, 6.5, 8.1)):   # pendant lamps
-            z = 3.9 + 0.35 * ((i * 7 + ord(key)) % 3)
+    for i, x in enumerate((1.9, 3.5, 5.0, 6.5, 8.1)):   # pendant lamps
+        z = 3.9 + 0.35 * ((i * 7 + ord(key)) % 3)
+        if lod == 0:
             mb.box((x, 1.5, (z + H) / 2), (0.025, 0.025, H - z), "M_Bld_Frame")
-            mb.box((x, 1.5, z), (0.34, 0.34, 0.2), "M_Neon_White", skip_bottom=False)
+        mb.box((x, 1.5, z), (0.34, 0.34, 0.2), "M_Neon_White", skip_bottom=False)
     # ---- weather cover
     if kind == "scallop":
-        n = 16 if lod == 0 else 1
+        n = 16
         z0, z1, yo = H - 0.15, H - 1.05, -1.7
         a0, a1 = Vector((gx0, 0, z0)), Vector((gx1, 0, z0))
         b0, b1 = Vector((gx0, yo, z1)), Vector((gx1, yo, z1))
@@ -185,15 +187,16 @@ def shop(key, text, font, size, neon, awn, kind, layout, room, lod):
         mb.box((W / 2, -0.75, H - 0.28), (gx1 - gx0, 1.5, 0.16), "M_Bld_Frame", skip_bottom=False)
         mb.box((W / 2, -1.5, H - 0.28), (gx1 - gx0, 0.05, 0.26), "M_Bld_Metal", skip_bottom=False)
         mb.box((W / 2, -1.54, H - 0.42), (gx1 - gx0, 0.03, 0.04), ne, skip_bottom=False)
+        for i in range(5):
+            mb.box((gx0 + 1.0 + i * (gx1 - gx0 - 2.0) / 4, -0.75, H - 0.375), (0.28, 0.28, 0.03), "M_Neon_White", skip_bottom=False)
         if lod == 0:
-            for i in range(5):
-                mb.box((gx0 + 1.0 + i * (gx1 - gx0 - 2.0) / 4, -0.75, H - 0.375), (0.28, 0.28, 0.03), "M_Neon_White", skip_bottom=False)
             for x in (gx0 + 0.6, gx1 - 1.2):    # tie rods to the fascia
                 mb.box((x, -0.7, H + 0.25), (0.04, 1.35, 0.04), "M_Bld_Metal", skip_bottom=False)
     else:
-        if lod == 0:
+        if True:
             for x in (2.0, 5.0, 8.0):           # gooseneck lamps over the sign
-                mb.box((x, -0.35, H + SB - 0.02), (0.05, 0.75, 0.05), "M_Bld_Metal", skip_bottom=False)
+                if lod == 0:
+                    mb.box((x, -0.35, H + SB - 0.02), (0.05, 0.75, 0.05), "M_Bld_Metal", skip_bottom=False)
                 mb.box((x, -0.72, H + SB - 0.1), (0.34, 0.24, 0.16), "M_Bld_Frame", skip_bottom=False)
                 mb.box((x, -0.72, H + SB - 0.19), (0.26, 0.18, 0.03), "M_Neon_White", skip_bottom=False)
     # ---- blade box: same place and size as A..D
@@ -203,13 +206,13 @@ def shop(key, text, font, size, neon, awn, kind, layout, room, lod):
     mb.box((W - P / 2, -0.05, H + 0.2), (0.12, 0.5, 0.12), "M_Bld_Metal", skip_bottom=False)
     ob = mb.finish()
     L.SIGN_FONT = os.path.join(FONTS, font)
-    t = L.text_mesh(name + "_txt", text, size, 0.07 if lod == 0 else 0.0, ne, font_res=1 if lod == 0 else 0)
+    t = L.text_mesh(name + "_txt", text, size, 0.05 if lod == 0 else 0.0, ne, font_res=1)
     mn, mx = C.bounds([t])
     s = min(7.2 / (mx.x - mn.x), 1.02 / (mx.z - mn.z), 1.7)
     t.scale = (s, 1, s)
     C.apply_all(t)
     mn, mx = C.bounds([t])
-    t.location = (W / 2 - 0.25 - (mn.x + mx.x) / 2, -0.06 - mx.y, H + SB / 2 - (mn.z + mx.z) / 2)
+    t.location = (W / 2 - 0.25 - (mn.x + mx.x) / 2, -0.06 - mx.y - (0.10 if lod else 0.0), H + SB / 2 - (mn.z + mx.z) / 2)
     C.apply_all(t, loc=True)
     ob = L.join([ob, t], name)
     ucx = [] if lod else [L.ucx_box("UCX_%s_00" % name, (W / 2, (0.6 + D) / 2, (H + SB) / 2), (W, 0.6 + D, H + SB))]

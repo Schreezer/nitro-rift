@@ -64,6 +64,8 @@ scripts/run_editor.sh        # open the project in Unreal Editor, then press Pla
 The editor opens the `Race` map, and Play starts a race with the default car and track. To go through the
 menus, open `/Game/Maps/MainMenu` and press Play, or package the game.
 
+The script imports the meshes first and then builds materials, slot bindings, distance LODs and maps, because a fresh import
+drops the last three. After importing single meshes by hand (`APEX_IMPORT_ONLY=<name,...>`), run it with `--skip-import`.
 You can run `setup_content.sh` again at any time. It rebuilds the material graphs in place and leaves maps
 that already exist alone, apart from making sure each has a PlayerStart and the right GameMode. Useful flags:
 
@@ -108,11 +110,17 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexSetPieceLog` | log the set-piece gates (road probes at each lip and landing, boost and launch governors), AI wrecks, and takeoff and landing lines. `-ApexAirLog` adds player flight samples every 0.1 s. |
 | `-ApexPerfLog` | log `ApexPerf:` frame, game, render and GPU times every 5 s, and dump a `ProfileGPU` pass breakdown at 30 s and on slow frames. `gpu` includes MetalFX; `render` includes waiting for the GPU. The summary has the best quartile (p25), which is the number to compare on a shared Mac. |
 | `-ApexPerfAB=<file>` | with `-ApexPerfLog`: interleaved A-B-B-A comparison of console-variable changes (`label \| apply \| undo \| frames per block`). The way to prove a 0.2 ms saving on a busy Mac: accept a line only if its 95% interval excludes 0 and `[null]` reads within 0.1 ms. |
-| `-ApexPerfCapped` | with `-ApexPerfLog` or `-ApexPerfAB`: keep vsync and the player's frame cap. Without it measuring runs switch both off, for that run only. |
+| `-ApexPerfCapped` | with `-ApexPerfLog` or `-ApexPerfAB`: vsync and a 60 fps cap, whatever the settings file says. Without it measuring runs switch both off, for that run only. |
 | `-ApexPerfNoDump` | with `-ApexPerfLog`: no `ProfileGPU` dumps. Use it for pass/fail runs, at the size people play: `-ResX=2992 -ResY=1870 -ForceRes -ApexVideoMode=2`. |
 | `-ApexQuitAfter=<s>` | quit after that many seconds |
+| `-ApexQuitAtFinish` | quit once every car is home, or 20 s after the player, when the `ApexRace: RESULT`, `COMPANY` (how close the race was) and `SCORE` lines have been written |
+| `-ApexRestartTest` | restarts the race out of every state (flyby, countdown, wreck slow motion, pause, in the air, victory lap), then quits to the menu; `ApexRestart:` logs what each new race found |
+| `-ApexHints` | show the first-race hints whatever the save says (they stop after three races) |
 | `-ApexTrackSwitch=<s>` | after that long in a race, start one on the next track, again and again, and log the meshes, textures and memory the game holds each time (leak test). Do not combine it with `-ApexTrack`: every race map would select that track again. |
 | `-ApexDrive=<script>` (`-ApexDriveCsv=<file>`) | scripted driving with `-ApexQuickRace` and without `-ApexAutoplay`: the same inputs at the same metre of road in every run. Places cars, holds throttle, steering, drift and nitro for a time, takes shots and sequences, or lets a simulated person drive a whole race. The commands are listed at the top of `ApexDriveTest.cpp`. Every frame of car and camera goes to the CSV (default: `<script>.csv`). |
+| `human <s\|race> [skill]` | command in an `-ApexDrive` script: a simulated person at the keyboard drives for that long, or to the flag. Keys are down or up, 0.15-0.3 s late, on a line that wanders; skill 0..1. Logs `ApexHuman:` (places, wrecks, wall hits, drifts, takedowns). |
+| `torture` / `throw <0..13>` | commands in an `-ApexDrive` script: throw all eight cars into every state a race can leave a car in (roof, side, over the wall, under the road, ...) all round the lap and time each recovery (`ApexTorture:`) / put the player's car into one of those states |
+| `cmd <console command>` / `traffic <m> <lane cm> <km/h> [0\|1\|2]` | commands in an `-ApexDrive` script: run a console command at that point / a civilian car (sedan, van, box truck) that far ahead of the player |
 | `-ApexKeys=<file>` | plays the whole game from a text file with real key, gamepad and mouse events: `key Enter`, `key Gamepad_DPad_Down`, `click 0.2 0.5` (fractions of the window), `wait racing` (or `title`, `main`, `garage`, `track`, `settings`, `prerace`, `countdown`, `paused`, `finished`, `results`), `sleep 1.5`, `shot <name>`, `burst <name> 8` (eight frames in a row), `until 1200` (metres driven), `photo <name> ...` (a picture of the race without HUD from a place beside the car), `cmd <console command>`, `save`, `quit`. The log says how long every wait took. The format is at the top of the block in `ApexGameInstance.cpp`; the system's own mouse pointer is not touched. |
 | `-ApexSaveSlot=<name>` / `-ApexFreshSave` / `-ApexGrantCredits=<n>` | use another save slot than the player's / start it from scratch / add credits once at boot. Give every scripted run its own slot. |
 | `-ApexTimeDilation=<x>` | run the game faster or slower (soak tests) |
@@ -149,9 +157,12 @@ window by the MetalFX temporal scaler (`ApexUpscaler.cpp`; Unreal's TSR is the f
 | `-ApexVideoMode=<0-3>` | Fast, Balanced, Sharp, Ultra for this run only |
 | `-ApexPresentLog` | every 10 s, how many display refreshes each picture really stayed on screen (1, 2, 3, 4, 5 or more). An even 60 fps on a 120 Hz panel is all twos. |
 | `-ApexPresentAB` | the same log while `apex.Video.EvenFrames` switches on and off every 10 s |
-| `-ApexVideoCsv=<file>` | one row per frame: `time,frame_ms,gpu_ms,lines,fast,slow` (`lines` = 3D lines shaded, `fast` and `slow` = the two GPU averages dynamic resolution steers by) |
+| `-ApexVideoCsv=<file>` | one row per frame: `time,frame_ms,gpu_ms,lines,fast,slow,metalfx_ms,mach_s,toggle` (`lines` = 3D lines shaded, `fast` and `slow` = the two GPU averages dynamic resolution steers by, `mach_s` = the clock of system traces, `toggle` = side of `-ApexVideoToggle`) |
+| `-ApexVideoToggle=<cvar>:<a>/<b>` | switch one console variable between two values every 6 s; the CSV column `toggle` says which side each frame was on |
+| `-ApexVideoCycle=<file>` | in a running race, switch console variables every few frames and take the last frames of each stretch as screenshots: the player's own camera, at speed, with and without a setting. The file format is above `struct FCycle` in `ApexVideo.cpp`. Quits at the end; use with `-UseFixedTimeStep -FPS=60`. |
 | `-ApexFullScreenRefuse=<n>` | test: the first n full-screen requests are ignored, as macOS sometimes does. The guard in `ApexMacWindow.cpp` asks three more times and then runs in the window instead of hanging. |
 | `apex.Video.Set <mode> <quality> <fullscreen>` | what the settings menu does (0-3, 0-3, 0/1; -1 skips one), and logs what was really applied. It saves the choice: use a scratch file, `-GameUserSettingsINI=<abs path>` |
+| `apex.Video.ThreadPriority` | 1: while the game has the focus, the threads a frame waits for run at a fixed high priority, so compilers and other programs cannot push them aside for 10-180 ms (`ApexThreads.cpp`). 0 = the system's own. |
 | `apex.Video.DynamicRes` | 1; 0 pins the 3D resolution (use 0 for A/B runs) |
 | `apex.Video.Headroom` | 1: Sharp goes up to 1300 lines while there is room. 0: 1040 is the most. |
 | `apex.Video.DynamicRes.Log` | 0; 1 logs every change of the 3D resolution |
@@ -160,6 +171,9 @@ window by the MetalFX temporal scaler (`ApexUpscaler.cpp`; Unreal's TSR is the f
 | `apex.Video.MetalFX` | 1; 0 uses TSR |
 | `apex.Video.MetalFX.AsyncSubmit` | 0: the RHI thread is flushed before MetalFX's command buffer is handed over (one wait per frame). 1 does not block the render thread. |
 | `apex.Video.MetalFX.ForceFail` | diagnostic: 1 treats the next MetalFX command buffer as failed, to test the way back to TSR |
+| `apex.Video.MetalFX.Dilate` | 1: pixels next to a nearer surface take that surface's depth and motion, so the outline of a car over fast road gathers samples. 0: raw. |
+| `apex.Video.MetalFX.EdgeAA` | 1: outlines between surfaces that move differently are smoothed within the frame before the upscale. 0 turns it off. |
+| `apex.Video.MetalFX.Debug` | diagnostic: 1 shows the motion vectors, 2 what is left of the frame after subtracting the last one moved along them (black = right) |
 | `apex.Video.TestGpuReport` | diagnostic command: logs a line like Metal's failure report, so that the next launch takes the safe path (no MetalFX, at most 1440 lines out) |
 | `apex.Video.MotionBlur` | 0; the menu's MOTION BLUR switch sets 1 |
 | `-ApexImageLab=<file>` | image lab: same metre of road, same speed, fixed time step, one shot and one GPU time per settings variant. The file format is at the top of `ApexImageLab.h`. |
@@ -183,7 +197,9 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.Density` | 1 | build: instance density for the city, set pieces and life. 0.7 is the first knob to turn when over budget. |
 | `apex.World.Life` | 1 | 0 hides all world life (side traffic, flights, crowds, steam, rain, pooled lights) at runtime |
 | `apex.World.Traffic` | 1 | build: side-traffic density multiplier (0 = none) |
-| `apex.World.LightPool` | 24 | pooled unshadowed point lights that follow the best light anchors near the camera (8 at most by day) |
+| `apex.World.LightPool` | 24 | size of the pool of unshadowed point lights on the street. A fixed, thinned list of lights fades with distance to the camera only (full to 71 m, nothing at 115 m), so none pops in. 0 = off. |
+| `apex.World.HeroLight` | 1 | night: soft key and rim light on the player's car alone (lighting channel 1), so the road shows no patch. 0 = off. |
+| `apex.Near.Road <material path>\|0` | command | the main road with another material, for `-ApexPerfAB` lines; 0 goes back |
 | `apex.World.HarborScreens` | 1 | build: LED screens in the harbor towers' blank sign frames, on end walls and on tower faces. 0 leaves them out. |
 | `apex.World.Steam` | 1 | 0 hides the street steam plumes at runtime |
 | `apex.World.SteamDebug` | 0 | build, diagnostic: four test quads 12 m ahead of the camera (opaque card, plume coordinates turned and flat, the real plume) and a log of one vent |
@@ -197,7 +213,6 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.MoonShadows` | 0 | night tracks: 1 lets the moon cast virtual shadows |
 | `apex.World.StaticSkyCapture` | 1 | day tracks: capture the sky light once after the world spawns. 0 captures every frame. |
 | `apex.Audio.Samples` | 1 | the recorded-style sounds (`ApexSampleAudio.cpp`). 0 plays the synthesized ones. Works live. `apex.Audio.SampleGain` is the level of the layer; `apex.Audio.PlaySample <name>` plays one sound. |
-| `apex.City.NightAir` | 1 | harbor: neutral night haze. 0 is the theme's violet. |
 | `apex.World.CheapBatches` | 1 | moving city batches (side traffic, flights, drone show, rain) send only their new transforms. 0 is the old path, which rebuilt each batch's render proxy every frame (A/B). |
 | `apex.World.TrafficContact` | 1 | build: contact shadow under side-traffic cars, one instanced road decal per car |
 | `apex.World.StreetReflections` | 1 | night roads: strength of the street's analytic reflections in the wet asphalt. 0 turns them off (A/B). |
@@ -208,11 +223,19 @@ is read when the track is built, so it applies from the next race.
 | `apex.Race.WarmUp` | 1 | race start: draws every car effect once, too small to see, during the flyby, and holds the countdown (3 s at most) until its pipelines are ready |
 | `apex.Race.Curtain` | 1 | race start: the scene stays black until its textures are streamed in, 6 s at most. Read at race start. |
 | `apex.HUD.Cover` | 1 | race start: the loading cover (track picture, name, tip) stays up until the textures of the first shot are in. 0 leaves it out. |
+| `apex.HUD.Glass` | 1 | the dark glass behind the mini-map; 0 leaves only the line (cost comparisons) |
 | `apex.HUD.Demo` | 0 | 1 cycles every callout, chip, banner and warning during a race (display only) |
+| `apex.Car.HeadlightPool` | 1 | brightness of the player's headlight pool on the road at night (a decal, no light pass). 0 turns it off. |
+| `apex.Car.LensGuard` | 1 | a car that is between the lens and the player's car, or about to be, is left out of the picture. 0 draws it (test shots). |
+| `apex.Car.DriftGuide` | 0.9 | 0..1: how far a drift follows the bend of the road, with the wheel moving the car across it. 0 is a fixed turn rate. |
+| `apex.Car.WallHelp` | 1 | 0..1: turns the player's car away from a wall it is about to run along, unless the player steers at the wall. 0 turns it off. |
 | `apex.Car.Shove` | 1 | a slow bump into a civilian car is a shove. 0 leaves the answer to the physics solver (test runs). |
 | `apex.Car.CheapStance` | 1 | AI cars beyond 60 m stand on the planes their suspension traced. 0: every car traces again after physics. |
 | `apex.FX.Smoke` | 1 | tyre smoke. 0: none. 2: the player's rear tyres smoke all the time (shots and perf A/B). |
-| `apex.FX.SpeedPass` | 1 | the pass that smears the outer edge of the picture with speed and nitro. 0 turns it off. |
+| `apex.FX.Test` | 0 | player's car, for shots and perf A/B. 1 grinds sparks all the time, 2 sends one shock front after another, 3 repeats the respawn sweep. |
+| `apex.FX.SpeedPass` | 1 | the pass that smears the two lower corners of the picture with speed and nitro. 0 turns it off. |
+| `apex.FX.RoadMarks` | 1 | tyre marks and the gouges of wrecks on the road (`M_Apex_RoadMark`). 0 hides them. |
+| `apex.Car.ForceNitro` | 0 | test: every car burns nitro all the time. 1 Normal, 2 Perfect, 3 Shockwave. |
 | `apex.RoadDecals` | 1 | build: road decals and drains on the ribbon. 0 turns them off; the ribbon textures still apply. |
 
 Screenshots go to `Game/Saved/Screenshots/MacEditor/`. Add `-stdout -FullStdOutLogOutput` and grep the output
@@ -263,6 +286,11 @@ The packaged app is sandboxed. Its saves, config and screenshots go to
 `~/Library/Containers/com.nitrorift.game/Data/Library/Application Support/Epic/NeonApex/Saved/`
 (screenshots under `Screenshots/Mac/`), not `Game/Saved`. Apps packaged before the bundle identifier was set use
 `com.YourCompany.NeonApex` in that path. Crash reports go to `~/Library/Logs/DiagnosticReports/NeonApex-*.ips`.
+
+Set `APEX_ARCHIVE_DIR=<dir>` to package a test build somewhere else. The script also puts `NSHighResolutionCapable` (without it
+the app drew at half resolution) and `GCSupportsGameMode` into the app's `Info.plist`. The track screen loads a race's assets ahead from
+`Content/NeonApex/Data/preload_<track>.txt`; every race writes the current list to `Game/Saved/ApexPreload_<track>.txt`, so copy
+it over when the content has changed.
 
 The build scripts cap Unreal Build Tool at 6 parallel compile actions so a shared Mac stays usable. Set
 `APEX_MAX_ACTIONS=<n>` to change that.
@@ -336,6 +364,10 @@ headless (`-run=pythonscript -script=<file>`).
   `KitScreen`, `KitScreenAdd`) and an `MI_W_<group>__<slot>` for every slot of the facades, signage, rooftops,
   street and set-piece meshes. Wet surfaces follow `MPC_ApexWorld` Wetness and RainAmount; neon flickers and
   pulses with NeonPulse; LED screens play flipbooks chosen by the screen's own aspect.
+- `apex_life_materials.py` builds what passes close to the lens: civilian cars, spectators, the cast barrier, corner boards, boost
+  pads, track paint and `M_Apex_CarContact` (what a car does to the road under it, drawn over the lit road by `ApexCarGround`), and imports their meshes and textures from `Game/SourceArt`.
+- `apex_vfx_materials.py` builds the effect masters and imports the wreck meshes. `APEX_VFX_ONLY=<master,...>` (or `meshes`) in the
+  environment rebuilds only those.
 - `apex_import_audio.py` imports the 65 sounds of `Game/SourceArt/Audio` (loop flag, mono/stereo, PCM or ADPCM from `manifest.json`)
   to `/Game/NeonApex/Audio`. `ApexSampleAudio.cpp` decodes them to memory when a map opens; a sound that is missing falls back to
   its synthesized version.
@@ -362,8 +394,16 @@ Small textures and pictures that are made by scripts in this repo, not by hand. 
 | Script | Makes | Needs |
 |---|---|---|
 | `scripts/bake_road_water.py [out.png]` | `T_Road_WaterField.png`: where water stands on the wet roads (rank, shoreline noise, wear), one tile = 40 m of road | Python with numpy |
-| `scripts/bake_smoke_puffs.py [folder]` | `Game/SourceArt/Smoke/T_FX_SmokePuff.png`: four torn puffs at four ages, lit from three sides, imported by `apex_vfx_materials.py` | Python with numpy (Blender's own works) |
+| `Game/SourceArt/Smoke/bake_smoke_sheet.py` | `T_FX_SmokeSheet.png`: one endless field of billows, lit from three sides, imported by `apex_vfx_materials.py` | Python with numpy (Blender's own works) |
+| `scripts/bake_road_aggregate.py` | `Game/SourceArt/RoadWater/T_Road_Aggregate.png`: the 10-15 mm stones of the asphalt | Python with numpy |
+| `Game/SourceArt/CarGaps/find_gaps.py`, then `bake_gaps.py` | `T_CarGaps.png`: distance to the nearest shut line of every car. The paint draws the lines from it, never thinner than a pixel. | Blender, `assets-src/` |
+| `Game/SourceArt/TrafficCars/build_cars.py`, `paint_cars.py`, `paint_plates.py` | the civilian cars, their liveries and `T_Traffic_Plates` (32 invented number plates). `build_cars.py -- --wrecks` rebuilds the crushed versions. | Blender |
+| `Game/SourceArt/CanyonRock/rock/build_rock.py`, `build_mesas.py` | the canyon's walls and mesas with their normal, occlusion, crack, varnish and tone maps (`preview.py` renders them) | Blender |
+| `Game/SourceArt/CanyonGround/bake_verge.py` | the sand, silt and gravel strips along the canyon road | Blender |
+| `Game/SourceArt/HarborLine/build_*.py`, `HarborQuay/build_port.py`, `HarborRoof/build_ramp.py` | the paddock, pavement groups and tunnel cut; cranes, ships and container yards; the steel ramp of the rooftop jump | Blender |
 | `scripts/bake_wheel_spin.py` | `Game/SourceArt/WheelSpin`: the smeared rims of the spinning wheels | Blender |
+| `Game/SourceArt/Effects/build_wrecks.py [-- <car id> ...]` | `Game/SourceArt/Effects/meshes`: the crushed bodies, torn-off bumpers, thrown panels and the shock front, imported by `apex_vfx_materials.py` | Blender (`blender -b --factory-startup --python ...`), `assets-src/` |
+| `apex_headlight_profile.py` | `Game/SourceArt/Light/headlight_beam.ies`: the dipped beam of every car's headlights. Plain Python writes the file; inside Unreal (`apex_car_materials.py` calls it) it is imported too. | Python |
 | `scripts/bake_track_pictures.sh` | `Game/SourceArt/Menu`: the pictures of the track screen and the loading covers, rendered by the game itself (beauty cameras for the harbor, `solar_canyon_photos.txt` during a race for the canyon), and their import (`apex_menu_pictures.py`) | the editor binary, ImageMagick |
 
 ### Road ribbon and decals

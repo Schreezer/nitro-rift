@@ -658,10 +658,10 @@ def kneon(name, group, color, strength, auto=1.0, offset=0.0, core=0.55, chase=0
     return AWM.mi(name, "M_Apex_KitNeon", s, {"Color": color}, None, None, group)
 
 
-def wneon(name, group, color, strength, etex=None, blink=0.0, duty=0.5, low=0.05, pulse=0.0, pmin=0.7, flicker=0.0):
-    """M_Apex_Neon (apex_world_materials) MI: textured emissive."""
+def wneon(name, group, color, strength, etex=None, blink=0.0, duty=0.5, low=0.05, pulse=0.0, pmin=0.7, flicker=0.0, flat=1.0):
+    """M_Apex_Neon (apex_world_materials) MI: textured emissive. flat < 1: how bright pieces lying on the road are."""
     s = {"EmissiveStrength": strength, "BlinkHz": blink, "BlinkDuty": duty, "BlinkLow": low, "PulseHz": pulse,
-         "PulseMin": pmin, "FlickerChance": flicker}
+         "PulseMin": pmin, "FlickerChance": flicker, "FlatDim": flat}
     t = {"EmissiveTex": etex} if etex else {}
     return AWM.mi(name, "M_Apex_Neon", s, {"Color": color}, t, None, group)
 
@@ -760,10 +760,9 @@ def mi_specs():
               wet=0.3, masked=True, clip=0.33, sss=0.25, sss_color=(0.6, 0.6, 0.6)),
     ]
 
-    # ---- cables (set by the placement code on the span meshes; the poles keep their trim material)
+    # ---- cables (set by the placement code on the span meshes; the poles keep their trim material; the canyon's: apex_canyon_materials.py)
     T += [
         AWM.mi("MI_W_Cable", "M_Apex_Cable", {"Radius": 1.0, "MinPixels": 1.4}, {"Color": (0.012, 0.012, 0.016)}, None, None, None),
-        AWM.mi("MI_W_Canyon_Cable", "M_Apex_Cable", {"Radius": 3.0, "MinPixels": 1.4, "MaxWiden": 5.0}, {"Color": (0.045, 0.04, 0.038)}, None, None, None),
     ]
 
     # ---- environment/street (4 slots). Glass is opaque: the street clusters are Nanite.
@@ -787,8 +786,8 @@ def mi_specs():
         ksurf(n("M_SP_Asphalt", SP), SP, bc="T_SP_Asphalt_BC", n="T_SP_Asphalt_N", orm="T_SP_Asphalt_ORM",
               wet=1.0, macro=0.15),
         ksurf(n("M_SP_Trim", SP), SP, bc="T_SP_Trim_BC", n="T_SP_Trim_N", orm="T_SP_Trim_ORM", wet=0.8, streak=0.25),
-        wneon(n("M_SP_Neon", SP), SP, (1.0, 1.0, 1.0), 14.0, etex="T_SP_Neon_E", flicker=0.02),
-        wneon(n("M_SP_Lamp", SP), SP, (1.0, 1.0, 1.0), 30.0, etex="T_SP_Neon_E"),
+        wneon(n("M_SP_Neon", SP), SP, (1.0, 1.0, 1.0), 14.0, etex="T_SP_Neon_E", flicker=0.02, flat=0.05),
+        wneon(n("M_SP_Lamp", SP), SP, (1.0, 1.0, 1.0), 30.0, etex="T_SP_Neon_E", flat=0.03),
         ksurf(n("M_SP_Signs", SP), SP, bc="T_SP_Signs_BC", e="T_SP_Signs_E", emis=4.0, rough=0.45, wet=0.3),
         ksurf(n("M_SP_Container", SP), SP, bc="T_SP_Container_BC", n="T_SP_Container_N", orm="T_SP_Container_ORM",
               wet=1.0, streak=0.3, macro=0.12),

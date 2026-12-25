@@ -352,12 +352,18 @@ void UApexParticlePool::Tick(float DeltaTime, const FVector& ParkLocation)
 		}
 
 		// Tumbling pieces are torn sheet metal, not dice: flat, and each a little different.
+		if (bPanel && FVector::DistSquared(ViewEye, P.Pos) < FMath::Square(260.f))
+		{
+			Transforms[i] = Parked;      // a door at the lens would cover the road
+			continue;
+		}
 		const bool bShard = !bModelledDebris && P.Align == EApexParticleAlign::Tumble && P.Bounce > 0.f;
 		Transforms[i] = FTransform(Q, P.Pos, bShard ? FVector(L, W * (0.45f + 0.35f * FMath::Frac(P.Aspect * 7.3f)), W * 0.1f) : FVector(L, W, W));
 
 		if (bOpacityFromCustomData)
 		{
-			ISM->SetCustomDataValue(i, 3, P.Color.A * Fade, false);
+			const float Far = NearFadeCm > 0.f ? Smooth01(((float)FVector::Dist(ViewEye, P.Pos) / NearFadeCm - 0.25f) / 0.75f) : 1.f;
+			ISM->SetCustomDataValue(i, 3, P.Color.A * Fade * Far, false);
 		}
 	}
 

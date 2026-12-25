@@ -6,6 +6,7 @@
 #include "ApexTrafficCar.h"
 #include "ApexTypes.h"
 #include "ApexUpscaler.h"
+#include "ApexCarGround.h"
 #include "ApexVehicle.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -168,21 +169,7 @@ bool UApexImageLab::Prepare()
 	{
 		Car->SetPreviewMode(true);
 		Car->SetActorRotation(FRotator::ZeroRotator, ETeleportType::TeleportPhysics);
-		float MinZ = TNumericLimits<float>::Max();
-		TInlineComponentArray<UStaticMeshComponent*> Meshes(Car);
-		for (UStaticMeshComponent* M : Meshes)
-		{
-			if (M && M->IsRegistered() && M->IsVisible() && M->GetStaticMesh() && !M->GetName().StartsWith(TEXT("FX_")))
-			{
-				M->UpdateBounds();
-				const FBox MB = M->Bounds.GetBox();
-				if (MB.GetSize().Z < 250.f)
-				{
-					MinZ = FMath::Min(MinZ, float(MB.Min.Z));
-				}
-			}
-		}
-		RideOffset.Add(MinZ < TNumericLimits<float>::Max() ? FMath::Clamp(float(Car->GetActorLocation().Z) - MinZ, 0.f, 150.f) : 50.f);
+		RideOffset.Add(ApexCarStance::TyreBottom(Car, 50.f));
 	}
 	PC->ConsoleCommand(TEXT("DisableAllScreenMessages"));
 	FApp::SetFixedDeltaTime(LabStep);

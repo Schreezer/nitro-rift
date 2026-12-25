@@ -1,10 +1,10 @@
 // NITRO RIFT - what a car does to the road under it (lane: cars).
 //
-//  - ApexCarGround: one projected DBuffer decal per car (M_Apex_CarGround, apex_vfx_materials.py) that draws the soft
-//    ambient shadow under the body, darker contact patches under the four tyres, the underglow as a rim around a dark
-//    core, and the tail-light glow as a soft streak behind the car. It follows the ground plane, fades and softens with
-//    the car's height above the road, and works the same on day / night and wet / dry roads (it also kills the wet
-//    road's mirror under the car, which is what made the cars look like they hovered).
+//  - ApexCarGround: one flat box per car (M_Apex_CarContact, apex_life_materials.py) drawn over the lit road: the dark the body
+//    and the four tyres leave, the car's mirror image in a wet road with the lamps' streaks in it, and the underglow along the
+//    sills. It follows the ground plane and turns wide, soft and pale as the car rises. It is drawn after the lights: the
+//    DBuffer decal it replaces only blackened the asphalt's colour, so every lamp pool, headlight beam and street reflection
+//    shone through it and cars parked in the light hovered.
 //  - ApexGroundLog: -ApexGroundLog measures, for every racer and traffic car, the distance between the lowest point of
 //    the RENDERED tyre mesh and the RENDERED road triangles (not just the collision trace), and prints percentiles per
 //    speed band and state every 15 s and at the end.
@@ -31,6 +31,10 @@ struct FApexCarFootprint
 	float RearTrackY = 82.f;
 	float TyreHalfWidth = 13.f;
 	float CentreX = 0.f;          // body centre relative to the actor origin
+	float BodyHeight = 115.f;     // above the road, for the mirror image
+	float LampY = 0.f;            // tail lamps: middle of one side's lamp, absolute; 0 = a guess from the width
+	float LampHalfY = 9.f;
+	float LampZ = 74.f;
 };
 
 /** Per-frame inputs of the ground decal. */
@@ -45,6 +49,7 @@ struct FApexCarGroundState
 	float GlowStrength = 0.f;                     // 0 = no underglow
 	float TailStrength = 0.f;                     // 0 = no tail-light streak
 	float BeamStrength = 0.f;                     // headlight pool on the road ahead (player, night); 0 = none
+	float ViewDistance = 800.f;                   // camera to car: the lamps' streaks get longer with it
 	float BeamReach = 3400.f;                     // cm ahead of the nose where the pool ends: the car in front blocks the rest
 	bool bVisible = true;
 };
@@ -55,7 +60,7 @@ struct FApexCarGroundDecal
 {
 	GENERATED_BODY()
 
-	UPROPERTY(Transient) TObjectPtr<UDecalComponent> Decal = nullptr;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Decal = nullptr;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> MID = nullptr;
 	UPROPERTY(Transient) TObjectPtr<UDecalComponent> Beam = nullptr;      // M_Apex_HeadlightPool, made when first lit
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> BeamMID = nullptr;
@@ -68,15 +73,28 @@ struct FApexCarGroundDecal
 
 private:
 	FApexCarFootprint Footprint;
-	float LastHeight = -1.f, LastGlow = -1.f, LastTail = -1.f, LastGrow = 0.f;
+	float LastHeight = -1.f, LastGlow = -1.f, LastTail = -1.f, LastGrow = -1.f, LastRear = -1.f;
 	FVector4f LastContact = FVector4f(-1.f, -1.f, -1.f, -1.f);
 	FLinearColor LastColor = FLinearColor(-1.f, -1.f, -1.f);
+	FVector BoxHalf = FVector(100.0), BoxOffset = FVector::ZeroVector;
 	bool bShown = true;
 
 	void UpdateBeam(const FApexCarGroundState& S, const FVector& N, const FVector& Fwd);
+	/** A car left out of the picture because it covers the lens (AApexVehicle::HideLensBlockers) still threw its shadow: a black slab
+	 *  beside the player with no car to it. Its shadow goes and comes with it. */
+	void FollowLens();
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> ShadowOff;
+	bool bLeftOut = false;
 	float LastBeam = -1.f, LastReach = -1.f;
 	bool bBeamShown = true, bBeamTried = false;
 };
+
+namespace ApexCarStance
+{
+	/** How far below the actor's origin the lowest tyre point is drawn right now, cm along the car's own up axis; Fallback without wheels.
+	 *  Not from Bounds: the box round a wheel that stopped at 45 degrees is 41% too big, and posed cars stood 10 cm in the air. */
+	float TyreBottom(const AActor* Car, float Fallback);
+}
 
 namespace ApexGroundLog
 {

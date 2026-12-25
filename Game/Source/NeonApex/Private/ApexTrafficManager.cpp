@@ -117,6 +117,78 @@ bool AApexTrafficManager::IsLaneClear(float Distance, float Lane, float GapAhead
 	return true;
 }
 
+namespace
+{
+	constexpr float LineWindow = 3000.f;     // cm ahead and behind: cars this close together make one obstacle
+}
+
+bool AApexTrafficManager::LeavesLine(float Distance, float Lane, const AApexTrafficCar* Ignore) const
+{
+	const int32 N = Lanes.Num();
+	if (N < 3)
+	{
+		return true;
+	}
+	uint32 Taken = 1u << NearestLaneIndex(Lane);
+	for (const AApexTrafficCar* Car : Cars)
+	{
+		if (!Car || Car == Ignore || !Car->IsActiveTraffic() || Car->IsSmashed() || FMath::Abs(SignedWrap(Car->GetTrackDistance() - Distance)) > LineWindow)
+		{
+			continue;
+		}
+		Taken |= 1u << NearestLaneIndex(Car->GetLateralOffset());
+		Taken |= 1u << NearestLaneIndex(Car->GetTargetLane());
+	}
+	for (int32 i = 0; i + 1 < N; ++i)
+	{
+		if (!(Taken & (3u << i)))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AApexTrafficManager::OpenBlocks()
+{
+	Yielding.Reset();
+	// Front to back along the road: whoever closes the last line behind the cars in front falls back until it is gone.
+	TArray<AApexTrafficCar*, TInlineAllocator<24>> Order;
+	for (AApexTrafficCar* Car : Cars)
+	{
+		if (Car && Car->IsActiveTraffic() && !Car->IsSmashed())
+		{
+			Order.Add(Car);
+		}
+	}
+	Order.Sort([this](const AApexTrafficCar& A, const AApexTrafficCar& B) { return SignedWrap(A.GetTrackDistance() - LastPlayerDist) > SignedWrap(B.GetTrackDistance() - LastPlayerDist); });
+	const int32 N = Lanes.Num();
+	for (int32 i = 0; i < Order.Num() && N >= 3; ++i)
+	{
+		const float D = Order[i]->GetTrackDistance();
+		uint32 Taken = 0;
+		for (int32 j = 0; j <= i; ++j)
+		{
+			if (!Yielding.Contains(Order[j]) && SignedWrap(Order[j]->GetTrackDistance() - D) < LineWindow * 1.3f)
+			{
+				Taken |= 1u << NearestLaneIndex(Order[j]->GetTargetLane());
+				Taken |= 1u << NearestLaneIndex(Order[j]->GetLateralOffset());
+			}
+		}
+		bool bOpen = false;
+		for (int32 k = 0; k + 1 < N; ++k)
+		{
+			bOpen |= !(Taken & (3u << k));
+		}
+		if (!bOpen)
+		{
+			Yielding.Add(Order[i]);
+		}
+	}
+	++NumLooks;
+	NumBlocks += Yielding.Num() > 0 ? 1 : 0;
+}
+
 float AApexTrafficManager::DistanceToRampZone(const AApexTrack& InTrack, float Distance)
 {
 	const float Lap = InTrack.GetLapLength();
@@ -210,7 +282,7 @@ bool AApexTrafficManager::PlaceCar(AApexTrafficCar* Car, float PlayerDist, bool 
 			continue;
 		}
 		const float Lane = Lanes[FMath::RandRange(0, Lanes.Num() - 1)];
-		if (!IsLaneClear(D, Lane, 4000.f, 4000.f, Car))
+		if (!IsLaneClear(D, Lane, 4000.f, 4000.f, Car) || !LeavesLine(D, Lane, Car))
 		{
 			continue;
 		}
@@ -381,6 +453,29 @@ void AApexTrafficManager::Tick(float DeltaSeconds)
 
 void AApexTrafficManager::UpdateFollowing(float DeltaSeconds)
 {
+	BlockTimer -= DeltaSeconds;
+	if (BlockTimer <= 0.f)
+	{
+		BlockTimer = 0.2f;
+		OpenBlocks();
+	}
+	// Racers on the road, for the civilians to see: nobody drives into the back of a car that stands on the grid.
+	struct FRacer { float Dist, Lateral, Speed; };
+	TArray<FRacer, TInlineAllocator<8>> Racers, Tails;
+	if (const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this))
+	{
+		for (const AApexVehicle* V : GM->GetVehicles())
+		{
+			if (V && !V->IsWrecked() && V->GetSpeedKmh() > 40.f && V->GetSpeedKmh() < 190.f)
+			{
+				Tails.Add({ Track->GetDistanceAlongTrack(V->GetActorLocation()), Track->GetLateralOffset(V->GetActorLocation()), FMath::Max(V->GetForwardSpeedKmh(), 0.f) * ApexConst::KmhToCms });
+			}
+			if (V && !V->IsWrecked() && V->GetSpeedKmh() < 110.f)
+			{
+				Racers.Add({ Track->GetDistanceAlongTrack(V->GetActorLocation()), Track->GetLateralOffset(V->GetActorLocation()), FMath::Max(V->GetForwardSpeedKmh(), 0.f) * ApexConst::KmhToCms });
+			}
+		}
+	}
 	for (AApexTrafficCar* A : Cars)
 	{
 		if (!A || !A->IsActiveTraffic() || A->IsSmashed())
@@ -412,6 +507,42 @@ void AApexTrafficManager::UpdateFollowing(float DeltaSeconds)
 			}
 		}
 
+		// A racer stuck on the bumper: after a second the civilian clears off at nearly twice its pace, and whoever is in front of it
+		// too. Three rivals side by side behind one van drove 16 s at 90 km/h, and the leader was 800 m away after it.
+		bool bTailed = false;
+		for (const FRacer& R : Tails)
+		{
+			const float Behind = SignedWrap(DistA - R.Dist);
+			bTailed |= Behind > 0.f && Behind < 3400.f && FMath::Abs(R.Lateral - A->GetLateralOffset()) < 260.f && R.Speed < A->GetCurrentSpeedCms() + 900.f;
+		}
+		A->Press(bTailed ? DeltaSeconds : -0.5f * DeltaSeconds);
+		if (A->IsHurrying() && Leader && LeaderGap < 4500.f) { const_cast<AApexTrafficCar*>(Leader)->Press(3.f * DeltaSeconds); }
+
+		// A slow or standing racer in the lane: brake for it, and go round it if there is room.
+		float RacerLimit = 1.e6f;
+		for (const FRacer& R : Racers)
+		{
+			const float Gap = SignedWrap(R.Dist - DistA) - A->GetHalfExtent().X - 500.f;
+			if (Gap < -200.f || Gap > 9000.f || FMath::Min(FMath::Abs(R.Lateral - LaneA), FMath::Abs(R.Lateral - A->GetLateralOffset())) > 260.f)
+			{
+				continue;
+			}
+			RacerLimit = FMath::Min(RacerLimit, FMath::Sqrt(R.Speed * R.Speed + 2.f * 450.f * FMath::Max(Gap, 0.f)));
+			if (!A->IsChangingLane() && Lanes.Num() > 1 && R.Speed + 600.f < A->GetCruiseSpeedCms())
+			{
+				const int32 Li = NearestLaneIndex(LaneA);
+				for (const int32 Lj : { Li + 1, Li - 1 })
+				{
+					if (Lanes.IsValidIndex(Lj) && FMath::Abs(R.Lateral - Lanes[Lj]) > 280.f && IsLaneClear(DistA, Lanes[Lj], 3000.f, 2500.f, A))
+					{
+						A->SetTargetLane(Lanes[Lj]);
+						break;
+					}
+				}
+			}
+		}
+		const float YieldLimit = FMath::Min(RacerLimit, Yielding.Contains(A) ? A->GetCruiseSpeedCms() * 0.62f : 1.e6f);
+
 		const float SafeGap = A->GetHalfExtent().X + (Leader ? Leader->GetHalfExtent().X : 0.f) + 1500.f;
 		if (Leader && LeaderGap < SafeGap + 2500.f && A->GetCruiseSpeedCms() > Leader->GetCurrentSpeedCms())
 		{
@@ -423,7 +554,7 @@ void AApexTrafficManager::UpdateFollowing(float DeltaSeconds)
 				for (int32 k = 0; k < 2; ++k)
 				{
 					const int32 Lj = Li + (k == 0 ? FirstDir : -FirstDir);
-					if (Lanes.IsValidIndex(Lj) && IsLaneClear(DistA, Lanes[Lj], 3000.f, 2500.f, A))
+					if (Lanes.IsValidIndex(Lj) && IsLaneClear(DistA, Lanes[Lj], 3000.f, 2500.f, A) && LeavesLine(DistA, Lanes[Lj], A))
 					{
 						A->SetTargetLane(Lanes[Lj]);
 						break;
@@ -432,17 +563,17 @@ void AApexTrafficManager::UpdateFollowing(float DeltaSeconds)
 			}
 			// Otherwise tuck in behind: the tighter the gap, the more we back off.
 			const float Ratio = FMath::Clamp((LeaderGap - SafeGap) / 2500.f, 0.f, 1.f);
-			A->SetSpeedLimitCms(Leader->GetCurrentSpeedCms() * FMath::Lerp(0.85f, 1.f, Ratio) + Ratio * 300.f);
+			A->SetSpeedLimitCms(FMath::Min(YieldLimit, Leader->GetCurrentSpeedCms() * FMath::Lerp(0.85f, 1.f, Ratio) + Ratio * 300.f));
 		}
 		else
 		{
-			A->SetSpeedLimitCms(1.e6f);
+			A->SetSpeedLimitCms(YieldLimit);
 			// Occasional idle lane change keeps the flow alive (and keeps the player honest).
 			if (!A->IsChangingLane() && Lanes.Num() > 1 && FMath::FRand() < DeltaSeconds * 0.03f)
 			{
 				const int32 Li = NearestLaneIndex(LaneA);
 				const int32 Lj = Li + (FMath::RandBool() ? 1 : -1);
-				if (Lanes.IsValidIndex(Lj) && IsLaneClear(DistA, Lanes[Lj], 3500.f, 3000.f, A))
+				if (Lanes.IsValidIndex(Lj) && IsLaneClear(DistA, Lanes[Lj], 3500.f, 3000.f, A) && LeavesLine(DistA, Lanes[Lj], A))
 				{
 					A->SetTargetLane(Lanes[Lj]);
 				}

@@ -153,8 +153,6 @@ public:
 	virtual void AddGlyph(const FVector& Center, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking) override;
 	virtual void AddBox(int32 MatId, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision) override;
 	virtual void AddCylinder(int32 MatId, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision) override;
-	virtual void AddCraneRow() override;
-	virtual void AddContainerYardsNearQuays() override;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -180,6 +178,8 @@ private:
 	void BuildHarbor(const AApexTrack* Track);
 	void BuildCanyon(const AApexTrack* Track);
 	void DressTown(TArray<FTransform>& OutHouses);
+	/** The town's back streets: houses in rows on both sides of the lanes the ground shows, instead of the generator's loose scatter. */
+	void LayOutTown(UStaticMesh* House);
 	void BuildBarrelRollLandmarks(const AApexTrack* Track);
 	void BuildLightPoles(const AApexTrack* Track);
 	void BuildRoadsideGlyphs(const AApexTrack* Track);
@@ -208,6 +208,11 @@ private:
 	/** Canyon: height share (0..1) of the terraced outer rim at a road distance (three cliffs with benches between them). */
 	static float CanyonRim(float Dist);
 	float NaturalHeight(const FVector2D& XY) const;          // before roads shape it
+	/** Canyon: how close a point is to the bed of a dry wash: 1 in the middle of the bed, 0.5 at the lip of the bank, 0 from 45 m out.
+	 *  The terrain is cut to it, its vertex colour carries it and the kit plants its brush by it. */
+	float WashAt(const FVector2D& XY) const;
+	/** The same as the ground shows it: between the terrain's vertices. */
+	float WashOnGround(const FVector2D& XY) const;
 	float CoarseDistAt(const FVector2D& XY) const;           // approx. distance to the nearest road edge
 	float CoarseBaseAt(const FVector2D& XY) const;           // smoothed road height (canyon terrain follows it)
 	float SampleCoarse(const TArray<float>& Field, const FVector2D& XY) const;
@@ -267,6 +272,7 @@ private:
 	int32 TerrainNX = 0;
 	int32 TerrainNY = 0;
 	TArray<float> Heights;
+	TArray<float> Washes;         // canyon: WashAt per terrain vertex
 
 	// prop occupancy (10 m cells)
 	TSet<FIntPoint> Occupied;
@@ -302,4 +308,5 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> CactusMat;
 	UPROPERTY() TObjectPtr<UMaterialInterface> BeaconMat;
 	UPROPERTY() TObjectPtr<UMaterialInterface> LampMat;
+	UPROPERTY() TObjectPtr<UMaterialInterface> DayTrimMat;   // canyon: what the grandstands' neon tubes look like switched off
 };

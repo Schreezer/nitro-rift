@@ -262,6 +262,15 @@ void AApexRampTrigger::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Ot
 	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
 	const FVector Vel = Vehicle->GetVelocity();
 	const float Along = FVector::DotProduct(Vel, Fwd);
+	// The box touches a car's flank long before the car is on the ramp: only one whose middle left over the lip itself counts,
+	// at least as high as the lip is there (the lip leans by the twist), not one driving past beside it or underneath.
+	const FVector At = GetActorTransform().InverseTransformPositionNoScale(Vehicle->GetActorLocation());
+	const float HalfW = (float)Trigger->GetUnscaledBoxExtent().Y;
+	const float LipHere = LipHeight + (float)At.Y * RollSign * FMath::Tan(FMath::DegreesToRadians(NaturalRollDeg));
+	if (FMath::Abs((float)At.Y) > HalfW || (float)At.Z + LipHeight + 120.f < FMath::Max(LipHere, 0.f) - 60.f)
+	{
+		return;
+	}
 	if (Along * ApexConst::CmsToKmh < MinSpeedKmh)
 	{
 		return; // too slow, or going the wrong way: no free spin

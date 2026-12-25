@@ -749,8 +749,8 @@ CANYON_DEPENDENCIES = {
     "outpost": lambda rel: "/outpost/meshes/" in rel.lower() or "/outpost/textures/" in rel.lower(),
 }
 
-# Meshes rebuilt for this game replace the kit's FBX of the same name: Game/SourceArt/CanyonRock (sheer jointed walls over
-# talus aprons) and Game/SourceArt/StreetTrees (night trees with real leaf sizes), Game/SourceArt/Cables (wires with smooth normals).
+# Meshes rebuilt for this game replace the kit's FBX of the same name: Game/SourceArt/CanyonRock (walls and mesas with
+# baked maps, see rock/build_rock.py) and Game/SourceArt/StreetTrees (night trees with real leaf sizes), Game/SourceArt/Cables (wires with smooth normals).
 # Everything else about the entry
 # (collision, LOD screen sizes, sockets) stays as the manifest says.
 _SOURCE_ART = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt"))
@@ -764,6 +764,8 @@ OVERRIDE_DIRS = ((CANYON_ROOT + "/", os.path.join(_SOURCE_ART, "CanyonRock", "me
 # Game/SourceArt/CanyonTown, eight more shopfronts in Game/SourceArt/HarborShops, the expressway's portals and masts in
 # Game/SourceArt/HarborLine, the bay tunnel's lining in Game/SourceArt/HarborTunnel. (mesh folder, files)
 EXTRA_DIRS = (("environment/canyon/outpost/meshes", os.path.join(_SOURCE_ART, "CanyonTown", "meshes")),
+              ("environment/canyon/cliffs/meshes", os.path.join(_SOURCE_ART, "CanyonRock", "variants")),   # more wall pieces
+              ("environment/canyon/ground/meshes", os.path.join(_SOURCE_ART, "CanyonGround", "meshes")),   # sand and gravel over the road's edge
               ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborShops", "meshes")),
               ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborLine", "meshes")),
               ("environment/city/ground", os.path.join(_SOURCE_ART, "HarborTunnel", "meshes")),
@@ -1269,7 +1271,7 @@ def mesh_settings(e, plan):
     if tris is None and e.car_id:
         tris = car_tris(plan, e)
     nanite = (tris is not None and tris > NANITE_TRIS) or any(fnmatch.fnmatchcase(e.rel, p) for p in NANITE_PATTERNS)
-    if e.rel.startswith("cars/"):
+    if e.rel.startswith("cars/") and e.name.endswith("_Body"):
         nanite = False  # car bodies carry translucent glass (Nanite can't draw it) and keep their hand-made LODs
     if nanite and e.lods and not LOD_CHAIN_NANITE:
         # Hand-built non-Nanite LOD chain (facades, rooftop clusters, lantern strings, street clusters, yard runout):
@@ -1454,6 +1456,14 @@ def merge_docs(old, new):
         combined = dict(old.get(section) or {})
         combined.update(new.get(section) or {})
         merged[section] = combined
+    # A run with --only sees part of a car (just the bodies, say): what it did not look at stays as it was. Losing the wheel paths
+    # here gave every car the grey placeholder wheels.
+    for cid, car in (new.get("cars") or {}).items():
+        was = (old.get("cars") or {}).get(cid) or {}
+        out = dict(was, **{k: v for k, v in car.items() if v not in (None, [], {})})
+        for part in ("textures", "wheel_lods"):
+            out[part] = dict(was.get(part) or {}, **(car.get(part) or {}))
+        merged["cars"][cid] = out
     # One key per data file source: an old entry for a source that the new plan lists under another name is stale
     # (e.g. a bare "car.json" in environment_setpieces for cars/sparrow/car.json, now keyed "sparrow/car.json").
     new_data = new.get("data_files") or {}
@@ -1707,6 +1717,12 @@ def fbx_options(e):
         set_prop(sm, "bake_pivot_in_vertex", False)
     if st["lod_group"]:
         set_prop(sm, "static_mesh_lod_group", st["lod_group"], e.name)
+    if e.rel.startswith("cars/") and e.name.endswith("_Body"):
+        # The bodies' split normals are weighted by hand-set creases. Computed anew they showed the big triangles round every cut in
+        # the skin: flat facets on the haunches right in front of the chase camera.
+        value = uenum("FBXNormalImportMethod", "FBXNIM_IMPORT_NORMALS")
+        if value is not None:
+            set_prop(sm, "normal_import_method", value, e.name)
     if e.rel.startswith(CANYON_ROOT + "/") or e.override:
         # Canyon kit: authored split normals (hard ledge lips, foliage card normals) and vertex colour (rock R = varnish,
         # G = sand allowance; plants R = sway, G = phase, B = flutter) must arrive as exported.
@@ -2142,6 +2158,27 @@ def import_lods(mesh, e, opts, staging, fresh):
     return lods
 
 
+def baked_rock_slot(mesh, e):
+    """The canyon's walls and mesas have one material each, named after the piece (SourceArt/CanyonRock/rock). A re-import keeps
+    the slots and the LOD section table of the mesh that was there before, so both are set here: one slot, on every LOD."""
+    piece = e.name.replace("SM_Canyon_", "", 1)
+    if not os.path.isfile(os.path.join(_SOURCE_ART, "CanyonRock", "textures", "T_CanyonR_{}_M.png".format(piece))):
+        return False
+    sms = mesh_subsystem() or unreal.new_object(unreal.StaticMeshEditorSubsystem)
+    for lod in range(lod_count(mesh)):
+        for sec in range(mesh.get_num_sections(lod)):
+            if sms.get_lod_material_slot(mesh, lod, sec) != 0:
+                sms.set_lod_material_slot(mesh, 0, lod, sec)
+    mats = list(mesh.get_editor_property("static_materials"))[:1]
+    mats[0].set_editor_property("material_slot_name", "M_CanyonR_" + piece)
+    mesh.set_editor_property("static_materials", mats)
+    names = [str(m.material_slot_name) for m in mesh.get_editor_property("static_materials")]
+    slots = [sms.get_lod_material_slot(mesh, lod, 0) for lod in range(lod_count(mesh))]
+    if names != ["M_CanyonR_" + piece] or any(slots):
+        error("{}: baked rock slot not set: {} {}".format(e.name, names, slots))
+    return True
+
+
 def finish_mesh(meshes, e, opts, staging, fresh):
     """Post-import (or --fixup) steps on an imported mesh: collision flag, LODs, Nanite, data sockets, facts, save."""
     expected = "{}/{}".format(e.dest(), safe_segment(e.name))
@@ -2156,6 +2193,8 @@ def finish_mesh(meshes, e, opts, staging, fresh):
     nanite_changed = set_nanite(mesh, e, st["nanite"], full_fallback=bool(e.lods))
     lods = import_lods(mesh, e, opts, staging, fresh)
     lods_changed = fresh or lod_count(mesh) != lods_before
+    if lods and baked_rock_slot(mesh, e):
+        log("    baked rock: one slot on every LOD")
     restored = restore_sockets(mesh, e, kept) if lods else []
     sized = apply_screen_sizes(mesh, e)
     added = apply_data_sockets(mesh, e) if e.data_sockets else []

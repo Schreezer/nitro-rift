@@ -56,7 +56,12 @@ for v in list(bm.verts):
     post = trim and lo[0] > 80.7 and hi[0] < 83.4 and 8.8 < min(abs(lo[1]), abs(hi[1])) and max(abs(lo[1]), abs(hi[1])) < 11.6 and hi[2] < 42.8
     girder = trim and lo[0] > 82.0 and hi[0] < 84.0 and lo[2] > 32.5 and hi[2] < 43.2 and max(hi[i] - lo[i] for i in (0, 2)) < 1.5
     tank = trim and lo[0] > 67.0 and hi[0] < 73.0 and lo[1] > 13.0 and hi[1] < 19.0
-    if post or girder or tank:
+    # the receiving ramp (stretched chequer strip, pink hatch, neon beams and arrows): SM_City_LandRamp of build_ramp.py stands there
+    my = max(abs(lo[1]), abs(hi[1]))
+    mat = names[isl[0].link_faces[0].material_index]
+    ramp = lo[0] > -0.2 and hi[0] < 26.4 and my < 8.75 and lo[2] > -0.35 and hi[2] < 3.3 and mat != "M_SP_Concrete" and mat != "M_SP_Asphalt"
+    paint = mat in ("M_SP_Neon", "M_SP_Lamp") and my < 7.2 and lo[2] > -0.1 and hi[2] < 0.2
+    if post or girder or tank or ramp or paint:
         kill += isl
 print("ROOF cut", len(kill), "verts")
 bmesh.ops.delete(bm, geom=kill, context='VERTS')
@@ -71,14 +76,18 @@ SX, SZ = 82.0, 38.0
 for s in (-1, 1):
     y = s * (LANE + 2.2)
     mb.box((2.0, 2.0, 0.5), T(SX, y, 0.85), "trim:dark")
-    mb.box((1.10, 1.10, SZ + 3.4), T(SX, y, 0.6 + (SZ + 3.4) / 2), "trim:black")           # core, seen in the gaps
+    # The columns end under the sign; behind it a lighter post carries on. In front of it they hid two letters (the N and the T).
+    TOP = SZ - 4.75
+    mb.box((1.10, 1.10, TOP - 0.6), T(SX, y, 0.6 + (TOP - 0.6) / 2), "trim:black")           # core, seen in the gaps
     for ax, ay in ((1, 1), (1, -1), (-1, -1), (-1, 1)):                                      # four corner plates
-        mb.box((0.62, 0.62, SZ + 3.0), T(SX + ax * 0.36, y + ay * 0.36, 0.9 + (SZ + 3.0) / 2), "trim:dark")
-    for z in (1.4, 9.0, 17.0, 25.0, 33.0, SZ + 3.8):                                         # bolted flanges
+        mb.box((0.62, 0.62, TOP - 0.9), T(SX + ax * 0.36, y + ay * 0.36, 0.9 + (TOP - 0.9) / 2), "trim:dark")
+    for z in (1.4, 9.0, 17.0, 25.0, TOP):                                         # bolted flanges
         mb.box((1.62, 1.62, 0.34), T(SX, y, z), "trim:galv")
-    mb.cyl(V(SX + 0.95, y, 0.4), V(SX + 0.95, y, SZ - 4.4), 0.09, 8, "trim:galv")            # riser
+    mb.cyl(V(SX + 0.95, y, 0.4), V(SX + 0.95, y, TOP), 0.09, 8, "trim:galv")            # riser
     mb.box((0.10, 0.09, 21.0), T(SX - 0.70, y, 21.0), "neon:amber")
-    mb.box((2.2, 2.2, 0.10), T(SX, y, SZ - 4.0), "trim:grating")
+    mb.box((2.9, 1.1, 0.5), T(SX + 0.7, y, TOP + 0.35), "trim:dark")                            # corbel back to the post
+    mb.box((0.62, 0.62, 9.6), T(SX + 1.65, y, TOP + 0.6 + 4.8), "trim:dark")
+    mb.box((1.9, 0.18, 0.18), T(SX + 0.85, y, SZ + 4.9), "trim:galv")                          # arm of the red lamp
 
 # ---- box girders behind the sign, with stiffeners and struts to the sign's back
 for z in (SZ - 4.3, SZ + 4.3):
@@ -126,6 +135,26 @@ for k in range(int((z1 - 0.3) / 0.45)):
     mb.beam(V(cx - 1.14, ly, 0.4 + k * 0.45), V(cx - 0.66, ly, 0.4 + k * 0.45), 0.05, 0.05, "trim:galv")
 for a in (math.pi * 1.25, math.pi * 1.75):                                                      # bulkhead lamps under the platform
     mb.box((0.34, 0.34, 0.16), T(*P(a, r + 0.2, leg - 0.10)), "lamp:amber")
+
+# ---- collision: a slope instead of the square step under the receiving ramp, and ploughs before the sign's pylons
+def hull(name, pts):
+    b2 = bmesh.new()
+    for p in pts:
+        b2.verts.new(p)
+    bmesh.ops.convex_hull(b2, input=b2.verts)
+    m2 = bpy.data.meshes.new(name)
+    b2.to_mesh(m2)
+    b2.free()
+    u = bpy.data.objects.new(name, m2)
+    bpy.context.scene.collection.objects.link(u)
+    ucx.append(u)
+
+
+hull("UCX_%s_%02d" % (NAME, len(ucx)), [(x, y, z) for y in (-8.0, 8.0) for x, z in ((-0.18, 0.0), (2.05, 0.0), (2.05, 2.5))])
+for s in (-1, 1):
+    y = s * 10.2
+    hull("UCX_%s_%02d" % (NAME, len(ucx)), [(72.9, y - .18, 0), (72.9, y + .18, 0), (72.9, y - .18, .5), (72.9, y + .18, .5),
+                                            (80.9, y - 1.25, 0), (80.9, y + 1.25, 0), (80.9, y - 1.25, 3.0), (80.9, y + 1.25, 3.0)])
 
 mats = {n: bpy.data.materials.get(n) or bpy.data.materials.new(n) for n in set(S.MATNAME.values())}
 new, _ = mb.build(mats)

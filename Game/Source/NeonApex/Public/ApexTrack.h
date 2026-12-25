@@ -53,6 +53,8 @@ struct FApexTrackSample
 	float WallHeightL = 110.f;
 	float WallHeightR = 110.f;
 	bool bRoad = true;                       // false inside a jump gap
+	float WallInL = 0.f;                     // cm the wall stands inside the road's edge (merge tapers)
+	float WallInR = 0.f;
 	bool bWallL = true;
 	bool bWallR = true;
 	bool bTunnel = false;
@@ -182,6 +184,8 @@ public:
 	const TArray<FVector>& GetRampLines() const { return RampLines; }
 	/** Frame on any road (0 = main, 1.. = shortcuts) at a distance along that road. */
 	FTransform GetRoadTransform(int32 Road, float Distance, float LateralOffset = 0.f) const;
+	/** The same on the asphalt as it is drawn: on the harbor's sky deck that is a few cm higher, on top of the set piece's slab. */
+	FTransform GetSurfaceTransform(int32 Road, float Distance, float LateralOffset = 0.f) const;
 	/** True if this main-loop distance is over a jump gap (no road surface). */
 	bool IsInJumpGap(float Distance) const;
 	/** Vertical clearance needed above the road at a main distance (tunnel ceiling), 0 = open sky. */
@@ -259,11 +263,15 @@ private:
 		bool bTopTube = false;  // light tube along the coping
 		bool bLowTube = false;  // light tube at bumper height
 		bool bReflector = false;
+		float Wear = 0.f;       // where the 32 m stain sheet starts
+		bool bFlip = false;     // the sheet runs the other way round
 	};
 	FBarrierCast BarrierCastAt(int32 RoadIndex, int32 Cast, int32 Side) const;
 	/** Length of one cast on a road (two samples, about 4 m). */
 	float BarrierCastCm(int32 RoadIndex) const { return 2.f * Roads[RoadIndex].Spacing; }
 	void BuildBarrierLamps();
+	/** Forks: a crash cushion on the nose between the two roads, a tapered end where they come back together. */
+	void BuildForkNoses();
 	void BuildStartLine();
 	void BuildTunnels();
 	void BuildRamps();
@@ -289,6 +297,8 @@ private:
 	int32 FindNearestSample(const FApexTrackRoad& Road, const FVector& WorldLoc, float& OutMetric) const;
 	float ProjectToRoad(const FApexTrackRoad& Road, int32 SampleIndex, const FVector& WorldLoc) const;
 	float CrownHeight(float Lateral, float HalfWidth) const;
+	/** 1 where the road's surface lies on top of a set piece's slab, 0 where it is the road itself. */
+	float DeckSkinAt(int32 RoadIndex, float Distance) const;
 	bool IsInNoRespawnZone(float Distance, float& OutZoneEnd) const;
 	UProceduralMeshComponent* NewMeshComponent(const TCHAR* BaseName, bool bCollision, bool bBlockCamera);
 	UInstancedStaticMeshComponent* NewInstancedComponent(const TCHAR* BaseName, UStaticMesh* Mesh, UMaterialInterface* Material, bool bCollision);
@@ -305,6 +315,7 @@ private:
 	mutable TArray<FVector> RampLines;      // set-piece launch lines (start D, end D, lateral), see AddRampLine
 	TArray<FVector2D> GapZones;             // main distances [lip, lip + gap]
 	TArray<FVector2D> TunnelZones;          // main distances
+	FVector2D DeckSkin = FVector2D::ZeroVector;   // main distances, see DeckSkinAt
 	TArray<float> CheckpointDistances;
 	TArray<float> TrafficLanes;
 	float MinZ = 0.f;
@@ -325,9 +336,13 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WallMID;
 	UPROPERTY() TObjectPtr<UMaterialInterface> BarrierMat;             // cast concrete with joints, wear, names (null: plain WallMID)
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RampMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RampArrowMID;     // painted arrows on the driving face
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RampEdgeMID;      // night: light strip, day: orange paint
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> ReflectorMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowPrimaryMID;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TunnelGuideMID;    // the accent line at the kerb
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TunnelStripMID;    // white ceiling strips
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TunnelRibMID;      // sodium ribs and centre line
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WallGlowMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowSecondaryMID;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlowAccentMID;

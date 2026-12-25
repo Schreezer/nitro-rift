@@ -12,8 +12,9 @@
 //   - lights: headlight spot(s), tail light + brake glow bars, accent underglow pulsing with nitro;
 //   - particles via UApexParticlePool: tyre smoke (cards lit from baked light sides, M_Apex_SmokeCard), hair-thin sparks and contact
 //     flashes (M_Apex_Spark), torn panels, glass grains, landing dust, a few speed motes; skid marks and roof gouges;
-//   - nitro at every car.json exhaust tip: a ray-marched jet (M_Apex_NitroJet) with a white core and shock diamonds that grows
-//     through the tiers, its light on the road, lift-off pops with sparks, a tip light (player), a heat-shimmer quad;
+//   - nitro: one ray-marched flame per group of exhaust tips (M_Apex_NitroJet), white needles with shock cells at the pipes, then a
+//     sheet that tears off and gutters; longer, wider and hotter through the tiers; its light on bumper and road, orange lift-off
+//     pops, a tip light (player), a heat-shimmer quad;
 //   - shockwave: a front that bends the picture and lifts spray or dust off the road (SM_FX_ShockWall), gone in 0.36 s;
 //   - wrecks: the body is swapped for its crushed twin (SM_Wreck_<Car>, scraped by M_Apex_CarDamage), the bumper and a front wheel
 //     come off and roll away, engine smoke, sparks and gouges wherever a corner of the roof drags;
@@ -214,11 +215,23 @@ private:
 	void TriggerTakedownFX(float Strength);
 	void TriggerWreckFX();
 	void SpawnFlameBurst(int32 Count, float SpeedScale);
-	/** One smoke / dust card. Alpha is its peak opacity. */
-	void SpawnPuff(const FVector& Loc, const FVector& Vel, float Life, float Size0, float Size1, const FLinearColor& Color, float Rise, float Drag, float FadeIn = 0.1f);
+	/** One smoke / dust card, Size0 -> Size1 cm across. Alpha is its peak opacity. Sheet >= 0: a piece of the tyre-smoke sheet, laid
+	 *  next to the piece with the number before it (their billows run on from one to the other). */
+	void SpawnPuff(const FVector& Loc, const FVector& Vel, float Life, float Size0, float Size1, const FLinearColor& Color, float Rise, float Drag, float FadeIn = 0.1f, int32 Sheet = -1);
 	void SetupSmokeLight(UMaterialInstanceDynamic* MID);
 	void UpdateSmokeView();
 	void UpdateSparkView();
+	/** Where the lens really is this frame: on the frame of a respawn or a teleport the camera manager is still at the old place. */
+	bool GetLens(FVector& OutEye, FRotator& OutRot, float& OutFov, FVector& OutVel);
+	/** Night: the street lamp or sign that lights the smoke round the car now. */
+	void SampleStreetLight(float Dt);
+	/** Civilian cars that slide along the road as wrecks near the player: sparks, dust. */
+	void UpdateCivilWrecks(float Dt);
+	void SpawnGouge(const FVector& From, const FVector& To, const FVector& Normal, float Width);
+	FVector DragLocal = FVector::ZeroVector, DragLast = FVector::ZeroVector;      // the corner the car last touched the road with (its space), the end of its gouge
+	bool bDragLine = false;
+	/** Dust thrown up where something hits or drags on the road. Tan off the tarmac, grey on it. */
+	FLinearColor DustTint(const FVector& At) const;
 	void TickWarmUp();
 	void SpawnDebris(int32 Count, const FVector& Origin, float Speed);
 	void PlaySfx(EApexSfx Type, float Volume);
@@ -277,19 +290,28 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> ShockDiamonds; // DiamondsPerExhaust per exhaust
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PlasmaHalos;   // plasma: nozzle glow disc per exhaust (reads end-on)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PlasmaHaloMID;
-	/** Nitro jet per exhaust: the box its volume lives in (M_Apex_NitroJet) + a glow card on the pipe mouth (M_Apex_FXGlow). */
+	/** Nitro: one flame per group of pipes that sit side by side (JetGroups), never one per pipe: the box its volume lives in
+	 *  (M_Apex_NitroJet) + the glow it throws back on the bumper (M_Apex_FXGlow). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> JetCards;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> JetFlares;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> JetRoad;               // player, night: the jets' light on the asphalt
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> JetRoadMID;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> JetMIDs;
 	TArray<FVector2f, TInlineAllocator<4>> JetShape;   // length and pipe radius last given to each jet's material
+	struct FJetGroup
+	{
+		FVector Mouth = FVector::ZeroVector, Dir = FVector(-1.f, 0.f, 0.f), Row = FVector::RightVector;   // actor space; Row: along the pipes
+		float Radius = 5.f, HalfSpan = 0.f, Pitch = 10.f;
+		int32 Pipes = 1;
+		bool bStack = false, bSide = false;    // pipes on the deck / out of the flanks: the wind bends the flame back
+	};
+	TArray<FJetGroup, TInlineAllocator<4>> JetGroups;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> JetFlareMID;
-	UPROPERTY(Transient) TArray<int32> JetExhaust;
 	UPROPERTY(Transient) FApexCarGroundDecal GroundDecal;
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ExhaustLight;          // player: flame / pop flicker
 	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> ReverseLight;          // player: white glow when reversing
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> HeatShimmer;           // player, if a refraction material exists
+	FTransform ShimmerHome = FTransform::Identity;                               // its place behind the pipes (TickWarmUp moves it)
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> AuxLenses;     // car.json aux_lights glow discs (night)
 	UPROPERTY(Transient) TObjectPtr<USpotLightComponent> AuxSpot;                // player: one roof-pod driving light (night)
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> AuxLensMID;
@@ -344,9 +366,12 @@ private:
 	EApexNitroTier LastJetTier = EApexNitroTier::Off;
 	float JetIgnite = 0.f;        // 0 -> 1 as the jet lights, back to 0 as it dies
 	float JetReach = 205.f;       // eased length of the tier's jet, cm (5 cm pipe)
+	float JetSplitFor = -1.f;
+	int32 JetSteps = 0;           // march steps set on the jets, by distance
 	float JetGirth = 1.f;         // eased width of the tier's jet
 	float JetKick = 0.f;          // 1 when the jet lights or changes tier, fades
 	float LastJetIgnite = -1.f;
+	float JetPop = 0.f;           // 1 -> 0: an orange lick out of the pipes after lifting off
 	FVector GroundUnderCar = FVector::ZeroVector;
 	FVector GroundUnderNormal = FVector::UpVector;
 	float GroundHeight = 0.f;
@@ -399,7 +424,7 @@ private:
 	int32 FlameExhaustToggle = 0;
 
 	// exhaust pops / tip light / shimmer / brake heat
-	float PrevThrottle = 0.f;
+	float ThrottleHeld = -10.f;   // when the throttle was last well open
 	int32 PopsRemaining = 0;
 	float NextPopTime = 0.f;
 	float PopFlash = 0.f;
@@ -450,6 +475,27 @@ private:
 	// smoke cards
 	FVector SmokeKeyDir = FVector::UpVector;     // towards the light the smoke is lit by
 	int32 SmokeVariant = 0;
+	int32 SmokeSheet[4] = { 0, 0, 0, 0 };        // next piece of each tyre's sheet
+	float DriftTime = 0.f;                       // s of tyre-smoking slide so far, runs back twice as fast
+	TArray<TWeakObjectPtr<UPointLightComponent>> StreetLights;
+	float NextStreetSample = 0.f;
+	FLinearColor StreetKey = FLinearColor(0.3f, 0.29f, 0.3f), StreetKeyGoal = FLinearColor(0.3f, 0.29f, 0.3f);
+	FVector StreetDir = FVector::UpVector, StreetDirGoal = FVector::UpVector;
+	bool bOffRoad = false;
+	TWeakObjectPtr<class AApexTrack> Track;
+	float NextSurfaceCheck = 0.f;
+	FVector LastLocation = FVector::ZeroVector;
+	bool bJumped = false;                        // the car was put somewhere else this frame
+	struct FCivilWreck
+	{
+		TWeakObjectPtr<class AApexTrafficCar> Car;
+		FVector Ground = FVector::ZeroVector, Normal = FVector::UpVector;
+		float Accum = 0.f, Dust = 0.f, Smoke = 0.f, NextTrace = 0.f;
+		FVector Last = FVector::ZeroVector;
+		bool bGround = false, bLine = false;
+	};
+	TArray<FCivilWreck, TInlineAllocator<4>> CivilWrecks;
+	float NextWreckScan = 0.f;
 	bool bSmokeCards = false;
 	bool bSparkCards = false;
 

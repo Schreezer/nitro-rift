@@ -1,6 +1,7 @@
 """NITRO RIFT materials for what passes close to the lens: side traffic, race traffic, spectators, barriers, boost pads.
 
   M_Apex_LifeContact   contact shadow under side-traffic cars (AApexWorldLife::UpdateLane)
+  M_Apex_CarContact    what every racer and civilian car does to the road under it (ApexCarGround): drawn after the lights
   M_Apex_Traffic       civilian cars: one slot per body, one sheet per vehicle (SourceArt/TrafficCars). The car's own colour goes
                        where the sheet says paint: Color x instance custom data 0..2. Glass is a picture of the cabin that slides
                        with the eye. MI_Traffic_<Name> sits on the mesh itself; UApexAssetRegistry sets colour and lamps.
@@ -43,6 +44,97 @@ return saturate(0.86 * sqrt(Core) + 0.5 * Tyre * Core);
 """
 
 
+# A box round the car's footprint, drawn after the lighting: it takes light away from whatever is on the road there (lamps, sun,
+# headlight pools, the road's own analytic reflections and its mirror image), which a DBuffer decal cannot do: that one only
+# blackens the asphalt's colour, and on a wet road at night nearly all the light is reflection. Everything is in car space, cm:
+# x forward, y right, z above the plane the tyres stand on.
+CAR_CONTACT_HLSL = r"""
+float3 S = float3(BoxX, BoxY, BoxZ) * 0.02;
+float3 O = float3(OffsetX, 0.0, OffsetZ);
+float3 L = CamL + (PixL - CamL) * SceneT;                 // the road seen through this pixel, in the box (-50..50)
+float3 P = L * S + O;
+float3 C = CamL * S + O;
+float2 e = abs(L.xy) * 0.02;
+// The road only: up the first centimetres of a tyre, and nothing above that. Under a car in the air the road may curve up out of
+// the plane of the box, and there is no tyre to keep clear of.
+float keep = (1.0 - smoothstep(4.0 + 0.10 * Height, 15.0 + 0.22 * Height, P.z)) * smoothstep(-60.0, -22.0, P.z) * smoothstep(1.0, 0.86, e.x) * smoothstep(1.0, 0.86, e.y);
+if (keep < 0.002) { return float4(0.0, 0.0, 0.0, 0.0); }
+float up = saturate(Height / 220.0);
+float2 hs = float2(HalfL, HalfW);
+
+// The part of the sky and street the body hides from this point: a plate at floor height. Close to the road it is black with an
+// edge a hand wide; as the car rises the same formula makes it wide, soft and pale.
+float grow = lerp(lerp(12.0, 3.0, Day), 0.0, up);                           // by day half the sky reaches the road at the bumper's edge
+float plate = lerp(15.0, 18.0, Day) + Height;          // the tail hangs higher than the sills, and by day it is the tail one sees under
+float hh = plate * plate;
+float2 a = -(hs + grow) - P.xy, b = (hs + grow) - P.xy;
+float2 f = 0.5 * (b / sqrt(b * b + hh) - a / sqrt(a * a + hh));
+float body = saturate(f.x * f.y);
+body = lerp(body, smoothstep(0.02, lerp(0.88, 0.99, Day), body), 1.0 - up) * lerp(lerp(0.97, 0.955, Day), 0.80, up);
+float2 q = abs(P.xy) - (hs - 40.0);
+float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 40.0;      // distance to the outline
+float wall = 0.34 * (1.0 - max(d, 0.0) / sqrt(d * d + 3600.0)) * saturate(1.0 - Height / 60.0);
+
+// Tyres: black where they stand.
+bool front = P.x > 0.5 * (FrontX + RearX);
+float2 w = float2(P.x - (front ? FrontX : RearX), abs(P.y) - (front ? FrontY : RearY));
+float touch = front ? (P.y < 0.0 ? Contact.x : Contact.y) : (P.y < 0.0 ? Contact.z : ContactRR);
+float2 wq = max(abs(w) - float2(13.0, max(TyreHalfW - 1.0, 2.0)), 0.0) * float2(1.0 / 17.0, 1.0 / 11.0);
+float tyre = exp(-dot(wq, wq)) * touch * 0.985;
+
+// By day the sun is most of the light, and its shadow lies elsewhere: a car in the air only takes a little sky away.
+float dark = 1.0 - (1.0 - body) * (1.0 - wall);
+dark *= lerp(1.0, 0.30 * (1.0 - smoothstep(150.0, 420.0, Height)), Day * smoothstep(6.0, 60.0, Height));
+
+// A wet road mirrors the car: a dark, soft standing shape under it, and the lamps in it. Follow the mirrored ray to the car.
+float3 V = normalize(P - C);
+float3 R = float3(V.xy, max(-V.z, 0.0));
+float graze = saturate(1.15 - 1.25 * R.z);
+float2 rr = float2(abs(R.x) < 1e-3 ? 1e-3 : R.x, abs(R.y) < 1e-3 ? 1e-3 : R.y);
+float2 t0 = (-hs - P.xy) / rr, t1 = (hs - P.xy) / rr;
+float2 tn = min(t0, t1), tf = max(t0, t1);
+float enter = max(max(tn.x, tn.y), 0.0);
+float inside = saturate((min(tf.x, tf.y) - enter) / 45.0);
+// The further from the car, the more the rough road smears its image: straight-edged columns of dark ran down to the camera.
+float smear = 14.0 + 0.16 * enter;
+inside *= (1.0 - smoothstep(HalfW - 2.0 * smear, HalfW, abs(P.y + R.y * enter))) / (1.0 + enter / 700.0);
+float mirror = inside * (1.0 - smoothstep(0.55, 1.25, R.z * enter / BodyZ)) * Wet * graze * Mirror * (1.0 - up) * (1.0 - up);
+dark = 1.0 - (1.0 - saturate(dark)) * (1.0 - tyre) * (1.0 - mirror);
+
+float3 light = float3(0.0, 0.0, 0.0);
+if (TailStrength + GlowStrength > 0.004)
+{
+    // Asphalt grain, so the light lies in the road. Gone before it is finer than a pixel.
+    float2 W = CamW.xy + (PixW.xy - CamW.xy) * SceneT;                   // the light moves with the car, the stones do not
+    float2 gp = W * 0.42;
+    float2 gi = floor(gp), gf = frac(gp);
+    gf = gf * gf * (3.0 - 2.0 * gf);
+#define APEX_GH(o) frac(sin(dot(fmod(gi + (o), 289.0), float2(12.9898, 78.233))) * 43758.5453)
+    float grain = lerp(lerp(APEX_GH(float2(0, 0)), APEX_GH(float2(1, 0)), gf.x), lerp(APEX_GH(float2(0, 1)), APEX_GH(float2(1, 1)), gf.x), gf.y);
+#undef APEX_GH
+    float k = lerp(1.0, 0.70 + 0.60 * grain, saturate(1.0 - length(P - C) / 2600.0));
+    if (R.x > 0.02 && TailStrength > 0.0)
+    {
+        float t = max((-HalfL - P.x) / R.x, 0.0);
+        float zr = R.z * t, yr = P.y + R.y * t;
+        float lat = max(abs(abs(yr) - LampY) - LampHalf, 0.0) / (9.0 + 0.05 * t);
+        float lamp = LampZ + Height;                                        // in the air the lamps stand higher in the mirror
+        float rise = (zr - lamp) / (LampZ * (zr > lamp ? 1.15 : 0.80) + 0.4 * Height);
+        float run = exp(-rise * rise) + 0.35 * exp(-zr / LampZ) * (1.0 - up);           // lit from the tyre line on, hottest where the lamp stands in the mirror
+        float2 tp = W * float2(0.021, 0.027);
+        float torn = 0.72 + 0.28 * sin(tp.x * 1.7 + sin(tp.y * 2.3) * 1.6) * sin(tp.y * 1.9 - tp.x * 0.8);
+        float from = 1.0 - smoothstep(-HalfL + 20.0, -HalfL + 90.0, P.x);
+        light += TailColor * (TailStrength * k * graze * from * lerp(0.25, 1.0, Wet) * (exp(-lat * lat) * run * torn * StreakGain
+                 + exp(-pow(abs(yr) / (HalfW * 1.15), 4.0)) * exp(-zr / (LampZ * 1.6)) * WashGain * (1.0 - up)));
+    }
+    // Underglow: along the sills, starting outside the shadow. Glow touching the bodywork reads as a hovercraft.
+    float sill = smoothstep(0.35, 0.95, abs(P.y) / max(HalfW, 1.0)) * lerp(0.10, 1.0, smoothstep(HalfL + 10.0, HalfL - 70.0, abs(P.x)));
+    light += GlowColor * (GlowStrength * GlowGain * k * sill * smoothstep(6.0, 40.0, d) * exp(-max(d - 24.0, 0.0) / 26.0));
+}
+return float4(light, dark) * keep;
+"""
+
+
 def error(msg):
     ERRORS.append(msg)
     unreal.log_error("APEX_LIFE: " + msg)
@@ -65,6 +157,26 @@ def build(ctx, mat, w):
     w.out(op, "MP_OPACITY")
 
 
+def build_car_contact(ctx, mat, w):
+    S = AWM.S
+    AWM.configure_world(mat, blend="translucent", shading="unlit", two_sided=False, nanite=False)
+    S.set_prop(mat, "blend_mode", S.enum_value(unreal.BlendMode, "BLEND_ALPHA_COMPOSITE"))
+    import apex_vfx_materials as vfx
+    vfx.AWM = AWM
+    ratio = w.custom("ContactT", "return D / max(P, 1.0);", [("D", w.g.expr(unreal.MaterialExpressionSceneDepth, *w.pos(5))),
+                                                             ("P", w.g.expr(unreal.MaterialExpressionPixelDepth, *w.pos(5)))], 1, col=3)
+    names = (("BoxX", 495.0), ("BoxY", 225.0), ("BoxZ", 40.0), ("OffsetX", -160.0), ("OffsetZ", -20.0), ("HalfL", 225.0), ("HalfW", 95.0), ("BodyZ", 115.0),
+             ("FrontX", 135.0), ("RearX", -135.0), ("FrontY", 82.0), ("RearY", 82.0), ("TyreHalfW", 13.0), ("Height", 0.0), ("Day", 0.0), ("Mirror", 0.60),
+             ("LampY", 62.0), ("LampZ", 74.0), ("LampHalf", 9.0), ("GlowStrength", 0.0), ("TailStrength", 0.0), ("GlowGain", 0.24), ("StreakGain", 0.55), ("WashGain", 0.05))
+    m = w.custom("CarContact", CAR_CONTACT_HLSL,
+                 [("CamL", vfx.local_point(w, w.cam())), ("PixL", vfx.local_point(w, w.wp())), ("SceneT", ratio),
+                  ("Contact", w.vector("TyreContact", (1.0, 1.0, 1.0))), ("ContactRR", w.scalar("TyreContactRR", 1.0)), ("Wet", w.mpc("Wetness")),
+                  ("CamW", w.cam()), ("PixW", w.wp()), ("GlowColor", w.vector("GlowColor", (0.0, 0.9, 1.0))), ("TailColor", w.vector("TailColor", (1.0, 0.03, 0.02)))]
+                 + [(n, w.scalar(n, v)) for n, v in names], 4, col=2)
+    w.out(w.custom("ContactLight", "return M.rgb;", [("M", m)], 3, col=1), "MP_EMISSIVE_COLOR")
+    w.out(w.custom("ContactDark", "return M.a;", [("M", m)], 1, col=1), "MP_OPACITY")
+
+
 # ------------------------------------------------------------------------------------------------ traffic
 
 # The cabin lies behind the glass: slide its picture against the eye. Black print, seals and pillars (darker than any part of the
@@ -83,12 +195,25 @@ float3 c = lerp(C.rgb, D.rgb, slide);
 c *= 1.0 - 0.62 * glass * step(M.a, 0.2);              // tinted: a lamp on the pane must not turn the cabin into a lit wall
 float3 body = 0.80 * Color * float3(I0, I1, I2);
 c = lerp(c, body, C.a);
+// One of 32 number plates over the painted one: a race car is told which (PlateCell), a batch takes it from its paint.
+float2 pa = (UV - PlateA.xy) / (PlateA.z * float2(23.0, 5.2)), pb = (UV - PlateB.xy) / (PlateB.z * float2(23.0, 5.2));
+bool rear = all(abs(pb) < 1.0);
+if (rear || all(abs(pa) < 1.0))
+{
+    float2 q = (rear ? pb : pa) * 0.5 + 0.5;
+    float n = PlateCell >= 0.0 ? PlateCell : floor(frac(sin(dot(float3(I0, I1, I2), float3(78.233, 37.719, 11.135))) * 4375.85) * 32.0);
+    float2 k = float2(0.25, 0.125);
+    float2 g = k / ((rear ? PlateB.z : PlateA.z) * float2(46.0, 10.4));
+    c = Plates.SampleGrad(PlatesSampler, (float2(fmod(n, 4.0), floor(n * 0.25)) + clamp(q, 0.02, 0.98)) * k, ddx(UV) * g, ddy(UV) * g).rgb;
+}
 return c * lerp(1.0, M.r, 0.55);
 """
 TRAFFIC_ROUGH_HLSL = "float g = M.g * lerp(1.0, 0.72, C.a); return clamp(g + Dust * (1.0 - g) * step(0.1, M.g), 0.04, 1.0);"
 TRAFFIC_EMIS_HLSL = r"""
 float glass = (1.0 - smoothstep(0.045, 0.075, M.g)) * step(M.a, 0.2);
-return C.rgb * (M.a * LampGain) + City + Base * (glass * NightEnv * CabinLight);   // dashboard and street light in the cabin
+float2 pb = (UV - PlateB.xy) / (PlateB.z * float2(23.0, 5.2));
+float plate = all(abs(pb) < 1.0) ? PlateLight * NightEnv * saturate(LampGain) * (1.35 - 0.35 * saturate(pb.y * PlateDown + 1.0)) : 0.0;     // the number plate under its two lamps
+return C.rgb * (M.a * LampGain) + City + Base * (glass * NightEnv * CabinLight + plate);   // dashboard and street light in the cabin
 """
 # The same streets the racers mirror (apex_car_materials.NIGHT_ENV_HLSL), so civilian paint and glass are as wet as theirs at night.
 TRAFFIC_CITY_HLSL = r"""
@@ -96,10 +221,10 @@ float glass = (1.0 - smoothstep(0.045, 0.075, M.g)) * step(M.a, 0.2);
 float gloss = saturate(C.a + glass);
 if (gloss < 0.02) { return float3(0.0, 0.0, 0.0); }
 float coatF = 0.065 + 0.935 * pow(1.0 - nvN, 4.0);
-float3 r = City.Sharp(nR, cP) * (coatF * (C.a * 0.95 + glass * 0.85));
+float3 r = City.Sharp(nR, cP) * (coatF * (C.a * 0.95 + glass * 0.65));
 if (nR.z < 0.06) { r += City.Soft(float3(nR.xy, abs(nR.z) * 0.6), cP) * ((coatF + 0.08) * 1.2 * C.a * smoothstep(0.06, -0.12, nR.z)); }
 r += City.Soft(nR, cP) * lerp(float3(0.04, 0.04, 0.04), Color * float3(I0, I1, I2), 0.5) * (0.34 * C.a * lerp(0.35, 1.0, pow(1.0 - nvN, 1.5)));
-r = lerp(r, dot(r, float3(0.30, 0.45, 0.25)) * float3(1.0, 0.96, 0.92), 0.45 * C.a);   // the car keeps its own colour
+r = lerp(r, dot(r, float3(0.30, 0.45, 0.25)) * float3(1.0, 0.96, 0.92), 0.45 * C.a + 0.50 * glass);   // the car keeps its own colour, and one sign does not dye a whole pane
 return r * (NightEnv * M.r * lerp(1.0, 0.5, C.a));
 """
 
@@ -114,7 +239,13 @@ def build_traffic(ctx, mat, w):
                                                       ("PxPerCm", w.scalar("PxPerCm", 4.0))], 2, col=5)
     d = w.tex("SheetC", ("T_Traffic_Sedan_C",), suv, (0.3, 0.3, 0.3, 1.0))
     tint = [("Color", w.vector("Color", (0.62, 0.63, 0.65))), ("I0", w.cd(0)), ("I1", w.cd(1)), ("I2", w.cd(2))]
-    base = w.custom("TrafficBase", TRAFFIC_BASE_HLSL, [("C", c), ("D", d), ("M", m)] + tint, 3, col=1)
+    plates = w.g.expr(unreal.MaterialExpressionTextureObject, *w.pos(3))
+    tex = texture(ctx, TRAFFIC_DIR, "TrafficCars", "T_Traffic_Plates", "TC_DEFAULT", True)
+    plates.set_editor_property("texture", tex)
+    AWM.S.set_prop(plates, "sampler_type", AWM.sampler_for(tex))
+    base = w.custom("TrafficBase", TRAFFIC_BASE_HLSL,
+                    [("C", c), ("D", d), ("M", m), ("UV", uv), ("Plates", plates), ("PlateCell", w.scalar("PlateCell", -1.0)),
+                     ("PlateA", w.vector("PlateA", (-1.0, -1.0, 0.001))), ("PlateB", w.vector("PlateB", (-1.0, -1.0, 0.001)))] + tint, 3, col=1)
     w.out(base, "MP_BASE_COLOR")
     w.out(w.custom("TrafficMetal", "return M.b;", [("M", m)], 1, col=1), "MP_METALLIC")
     w.out(w.custom("TrafficRough", TRAFFIC_ROUGH_HLSL, [("C", c), ("M", m), ("Dust", w.scalar("Dust", 0.0))], 1, col=1), "MP_ROUGHNESS")
@@ -125,7 +256,8 @@ def build_traffic(ctx, mat, w):
     night = w.scalar("NightEnv", 0.0)
     city = w.custom("TrafficCity", "if (NightEnv <= 0.001) { return float3(0.0, 0.0, 0.0); }\n" + car.NIGHT_ENV_HLSL + TRAFFIC_CITY_HLSL,
                     [("NightEnv", night), ("WP", w.wp()), ("CamV", w.cam()), ("VN", w.vnormal()), ("C", c), ("M", m)] + tint, 3, col=2)
-    w.out(w.custom("TrafficLamps", TRAFFIC_EMIS_HLSL, [("City", city), ("Base", base), ("NightEnv", night), ("CabinLight", w.scalar("CabinLight", 0.8)), ("C", c), ("M", m), ("LampGain", w.scalar("LampGain", 12.0))], 3, col=1), "MP_EMISSIVE_COLOR")
+    w.out(w.custom("TrafficLamps", TRAFFIC_EMIS_HLSL, [("City", city), ("Base", base), ("NightEnv", night), ("CabinLight", w.scalar("CabinLight", 0.8)), ("UV", uv), ("PlateLight", w.scalar("PlateLight", 0.55)), ("PlateDown", w.scalar("PlateDown", 1.0)),
+                                                       ("PlateB", w.vector("PlateB", (-1.0, -1.0, 0.001))), ("C", c), ("M", m), ("LampGain", w.scalar("LampGain", 12.0))], 3, col=1), "MP_EMISSIVE_COLOR")
 
 
 # ------------------------------------------------------------------------------------------------ spectators
@@ -495,9 +627,11 @@ def do_traffic(ctx):
     master(ctx, "M_Apex_Traffic", build_traffic)
     kit = {"M_Tire": "MI_W_environment_props__Tire", "M_Rim": "MI_W_environment_props__Rim", "M_Trim": "MI_W_environment_props__Trim", "M_Chrome": "MI_W_environment_props__Chrome"}
     kit = {k: EAL.load_asset("{}/{}".format(AWM.WORLD_DIR, m)) for k, m in kit.items() if EAL.does_asset_exist("{}/{}".format(AWM.WORLD_DIR, m))}
+    where = json.load(open(source("TrafficCars", "plates.json")))
     px = {"Van": 3.4, "BoxTruck": 2.6, "Bus": 2.2}
     for v in TRAFFIC:
-        mi = instance(TRAFFIC_DIR, "MI_Traffic_" + v, "M_Apex_Traffic", sheets[v], {"PxPerCm": px.get(v, 4.0), "SlideCm": 11.0 if v not in px else 16.0})
+        mi = instance(TRAFFIC_DIR, "MI_Traffic_" + v, "M_Apex_Traffic", sheets[v], {"PxPerCm": px.get(v, 4.0), "SlideCm": 11.0 if v not in px else 16.0},
+                      {"PlateA": where[v][0], "PlateB": where[v][1]})
         mesh(TRAFFIC_DIR, "TrafficCars", "SM_Traffic_" + v, (1, 2), (1.0, 0.24, 0.055), mi, collision=True)
         mesh(TRAFFIC_DIR, "TrafficCars", "SM_Traffic_{}_Wrecked".format(v), material=mi, collision=True)
         mesh(TRAFFIC_DIR, "TrafficCars", "SM_Traffic_{}_Wheel".format(v), slot_of=kit, reduce=((1.0, 1.0), (0.4, 0.10), (0.12, 0.035)))
@@ -572,7 +706,7 @@ def main(only=("contact", "traffic", "crowd", "barrier", "board", "pads")):
         ctx = awm.Ctx()
         ctx.mpc = EAL.load_asset("{}/{}".format(awm.WORLD_DIR, awm.MPC_NAME))
         prev = imp.force_legacy_fbx()
-        for step, fn in (("contact", lambda c: master(c, MASTER, build)), ("traffic", do_traffic), ("crowd", do_crowd), ("barrier", do_barrier), ("board", do_board),
+        for step, fn in (("contact", lambda c: (master(c, MASTER, build), master(c, "M_Apex_CarContact", build_car_contact))), ("traffic", do_traffic), ("crowd", do_crowd), ("barrier", do_barrier), ("board", do_board),
                          ("pads", lambda c: (master(c, "M_Apex_BoostPad", build_pad), master(c, "M_Apex_TrackPaint", build_track_paint)))):
             if step not in only:
                 continue

@@ -5,6 +5,11 @@
 // the caller uses its procedural fallback, so the game never looks worse than without imports.
 #include "ApexAssetRegistry.h"
 #include "ApexTypes.h"
+#include "ApexGameInstance.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Misc/PackageName.h"
+#include "UObject/UObjectGlobals.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
@@ -382,6 +387,84 @@ void UApexAssetRegistry::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Reload();
+	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UApexAssetRegistry::OnMapLoaded);
+}
+
+static FString PreloadListPath(FName TrackId)
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), FString::Printf(TEXT("ApexPreload_%s.txt"), *TrackId.ToString()));
+}
+
+void UApexAssetRegistry::Preload(FName TrackId)
+{
+	if (TrackId == PreloadedTrack || TrackId.IsNone())
+	{
+		return;
+	}
+	PreloadedTrack = TrackId;
+	if (PreloadHandle.IsValid())
+	{
+		PreloadHandle->CancelHandle();
+		PreloadHandle.Reset();
+	}
+	TArray<FString> Lines;
+	// The list the last race on this track wrote; before the first one, the list that comes with the game.
+	if (!FFileHelper::LoadFileToStringArray(Lines, *PreloadListPath(TrackId))
+		&& !FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectContentDir() / FString::Printf(TEXT("NeonApex/Data/preload_%s.txt"), *TrackId.ToString()))))
+	{
+		return;
+	}
+	TArray<FSoftObjectPath> Paths;
+	for (const FString& Line : Lines)
+	{
+		// The list may be from an older version of the game.
+		if (Line.StartsWith(TEXT("/Game/")) && FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Line)))
+		{
+			Paths.Emplace(Line);
+		}
+	}
+	if (Paths.Num() == 0)
+	{
+		return;
+	}
+	const double Begin = FPlatformTime::Seconds();
+	const int32 Num = Paths.Num();
+	PreloadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths), FStreamableDelegate::CreateLambda([TrackId, Num, Begin]()
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexAssetRegistry: %d assets of %s loaded ahead in %.1f s"), Num, *TrackId.ToString(), FPlatformTime::Seconds() - Begin);
+	}), FStreamableManager::DefaultAsyncLoadPriority);
+}
+
+void UApexAssetRegistry::OnMapLoaded(UWorld* World)
+{
+	if (!World || World->GetGameInstance() != GetGameInstance() || !World->GetMapName().Contains(TEXT("Race")))
+	{
+		return;
+	}
+	// The race holds its assets itself now.
+	PreloadHandle.Reset();
+	PreloadedTrack = NAME_None;
+	const UApexGameInstance* GI = Cast<UApexGameInstance>(GetGameInstance());
+	TArray<FString> Lines;
+	for (const TPair<FName, TObjectPtr<UObject>>& It : Loaded)
+	{
+		if (It.Value)
+		{
+			Lines.Add(It.Value->GetPathName());
+		}
+	}
+	if (!GI || Lines.Num() == 0)
+	{
+		return;
+	}
+	Lines.Sort();
+	const FString Path = PreloadListPath(GI->GetSelectedTrack());
+	TArray<FString> Old;
+	FFileHelper::LoadFileToStringArray(Old, *Path);
+	if (Old != Lines)
+	{
+		FFileHelper::SaveStringArrayToFile(Lines, *Path);
+	}
 }
 
 void UApexAssetRegistry::Reload()

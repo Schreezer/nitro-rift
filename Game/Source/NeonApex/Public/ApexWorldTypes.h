@@ -92,8 +92,6 @@ public:
 	virtual void AddGlyph(const FVector& Center, const FVector& Normal, float Size, int32 Type, int32 ColorIndex, bool bBacking) = 0;
 	virtual void AddBox(int32 MatId, const FVector& Center, const FVector& AxisX, const FVector& AxisZ, const FVector& SizeCm, bool bCollision) = 0;
 	virtual void AddCylinder(int32 MatId, const FVector& Center, const FVector& Axis, float Diameter, float Length, bool bCollision) = 0;
-	virtual void AddCraneRow() = 0;                 // the existing quay cranes
-	virtual void AddContainerYardsNearQuays() = 0;  // the existing container yards
 	enum EMat : int32 { Dark, Concrete, Crane, GlowPrimary, GlowSecondary, GlowAccent, GlowWhite, Beacon, Lamp, Rock0, Rock1, Rock2, Building0 };
 };
 

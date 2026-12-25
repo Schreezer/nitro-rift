@@ -2101,8 +2101,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_CliffCorner_30_Concave"
         ],
         "nanite": false,
         "sockets": [
@@ -2148,8 +2147,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_CliffCorner_30_Convex"
         ],
         "nanite": false,
         "sockets": [
@@ -2195,8 +2193,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_CliffCorner_60_Concave"
         ],
         "nanite": false,
         "sockets": [
@@ -2242,8 +2239,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_CliffCorner_60_Convex"
         ],
         "nanite": false,
         "sockets": [
@@ -2289,8 +2285,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Cliff_20m_P30_B"
         ],
         "nanite": false,
         "sockets": [
@@ -2336,8 +2331,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Cliff_30m_P15_A"
         ],
         "nanite": false,
         "sockets": [
@@ -2362,6 +2356,43 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A.SM_Canyon_Cliff_30m_P15_A",
       "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_A.fbx"
     },
+    "SM_Canyon_Cliff_30m_P15_B": {
+      "group": "environment_canyon_cliffs",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_B_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_B_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_CanyonR_Cliff_30m_P15_B"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_B.SM_Canyon_Cliff_30m_P15_B",
+      "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_30m_P15_B.fbx"
+    },
     "SM_Canyon_Cliff_30m_P15toP30_A": {
       "group": "environment_canyon_cliffs",
       "import": {
@@ -2383,8 +2414,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Cliff_30m_P15toP30_A"
         ],
         "nanite": false,
         "sockets": [
@@ -2430,8 +2460,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Cliff_40m_P30_A"
         ],
         "nanite": false,
         "sockets": [
@@ -2456,6 +2485,43 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A.SM_Canyon_Cliff_40m_P30_A",
       "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_A.fbx"
     },
+    "SM_Canyon_Cliff_40m_P30_C": {
+      "group": "environment_canyon_cliffs",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_C_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_C_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_CanyonR_Cliff_40m_P30_C"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_C.SM_Canyon_Cliff_40m_P30_C",
+      "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P30_C.fbx"
+    },
     "SM_Canyon_Cliff_40m_P30toP60_A": {
       "group": "environment_canyon_cliffs",
       "import": {
@@ -2477,8 +2543,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Cliff_40m_P30toP60_A"
         ],
         "nanite": false,
         "sockets": [
@@ -2524,8 +2589,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Cliff_40m_P60_A"
         ],
         "nanite": false,
         "sockets": [
@@ -2549,6 +2613,80 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A.SM_Canyon_Cliff_40m_P60_A",
       "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_A.fbx"
+    },
+    "SM_Canyon_Cliff_40m_P60_B": {
+      "group": "environment_canyon_cliffs",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_B_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_B_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_CanyonR_Cliff_40m_P60_B"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_B.SM_Canyon_Cliff_40m_P60_B",
+      "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_B.fbx"
+    },
+    "SM_Canyon_Cliff_40m_P60_C": {
+      "group": "environment_canyon_cliffs",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_C_LOD2.fbx"
+          },
+          {
+            "index": 3,
+            "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_C_LOD3.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_CanyonR_Cliff_40m_P60_C"
+        ],
+        "nanite": false,
+        "sockets": [
+          "End",
+          "Start"
+        ],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_C.SM_Canyon_Cliff_40m_P60_C",
+      "source": "environment/canyon/cliffs/meshes/SM_Canyon_Cliff_40m_P60_C.fbx"
     },
     "SM_Canyon_Decal_MudA_Plates": {
       "group": "environment_canyon_ground",
@@ -2858,6 +2996,90 @@
       },
       "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_Tongues.SM_Canyon_Decal_SandEdge_Tongues",
       "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_SandEdge_Tongues.fbx"
+    },
+    "SM_Canyon_Decal_Verge_A": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_DecalVerge"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_A.SM_Canyon_Decal_Verge_A",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_A.fbx"
+    },
+    "SM_Canyon_Decal_Verge_B": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_DecalVerge"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_B.SM_Canyon_Decal_Verge_B",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_B.fbx"
+    },
+    "SM_Canyon_Decal_Verge_C": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_DecalVerge"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_C.SM_Canyon_Decal_Verge_C",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_C.fbx"
+    },
+    "SM_Canyon_Decal_Verge_D": {
+      "group": "environment_canyon_ground",
+      "import": {
+        "collision": "none",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Canyon_DecalVerge"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_D.SM_Canyon_Decal_Verge_D",
+      "source": "environment/canyon/ground/meshes/SM_Canyon_Decal_Verge_D.fbx"
     },
     "SM_Canyon_Delineator": {
       "group": "environment_canyon_roadside",
@@ -3571,9 +3793,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Anvil"
         ],
         "nanite": false,
         "sockets": [
@@ -3618,9 +3838,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Broken"
         ],
         "nanite": false,
         "sockets": [
@@ -3665,9 +3883,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Fin"
         ],
         "nanite": false,
         "sockets": [
@@ -3712,9 +3928,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Prow"
         ],
         "nanite": false,
         "sockets": [
@@ -3759,9 +3973,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Sentinel"
         ],
         "nanite": false,
         "sockets": [
@@ -3806,9 +4018,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Terrace"
         ],
         "nanite": false,
         "sockets": [
@@ -3853,9 +4063,7 @@
           }
         ],
         "material_slots": [
-          "M_Canyon_Rock",
-          "M_Canyon_Sand",
-          "M_Canyon_Rock_Far"
+          "M_CanyonR_Mesa_Twins"
         ],
         "nanite": false,
         "sockets": [
@@ -7407,6 +7615,36 @@
       "path": "/Game/NeonApex/Imported/environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.SM_Canyon_Wash_GravelBar",
       "source": "environment/canyon/ground/meshes/SM_Canyon_Wash_GravelBar.fbx"
     },
+    "SM_City_Apron_10": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Apron_10_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Apron_10_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Apron_10.SM_City_Apron_10",
+      "source": "environment/city/ground/SM_City_Apron_10.fbx"
+    },
     "SM_City_Barge": {
       "group": "environment_city",
       "import": {
@@ -7441,6 +7679,36 @@
       },
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Barge.SM_City_Barge",
       "source": "environment/city/ground/SM_City_Barge.fbx"
+    },
+    "SM_City_BarrierRow_10": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_BarrierRow_10_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_BarrierRow_10_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_BarrierRow_10.SM_City_BarrierRow_10",
+      "source": "environment/city/ground/SM_City_BarrierRow_10.fbx"
     },
     "SM_City_Bead": {
       "group": "environment_city",
@@ -7560,6 +7828,480 @@
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Jetty_36.SM_City_Jetty_36",
       "source": "environment/city/ground/SM_City_Jetty_36.fbx"
     },
+    "SM_City_JumpRamp": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/setpieces/rooftop/SM_City_JumpRamp_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/setpieces/rooftop/SM_City_JumpRamp_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop",
+          "M_City_RampDeck"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_City_JumpRamp.SM_City_JumpRamp",
+      "source": "environment/setpieces/rooftop/SM_City_JumpRamp.fbx"
+    },
+    "SM_City_KickDeck": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_Harbor_Prop",
+          "M_City_KickDeck"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_City_KickDeck.SM_City_KickDeck",
+      "source": "environment/setpieces/rooftop/SM_City_KickDeck.fbx"
+    },
+    "SM_City_LandRamp": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/setpieces/rooftop/SM_City_LandRamp_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/setpieces/rooftop/SM_City_LandRamp_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop",
+          "M_City_LandDeck"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_City_LandRamp.SM_City_LandRamp",
+      "source": "environment/setpieces/rooftop/SM_City_LandRamp.fbx"
+    },
+    "SM_City_MarshalPost": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_MarshalPost_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_MarshalPost_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_MarshalPost.SM_City_MarshalPost",
+      "source": "environment/city/ground/SM_City_MarshalPost.fbx"
+    },
+    "SM_City_Pave_Bikes": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Bikes_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Bikes_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Bikes.SM_City_Pave_Bikes",
+      "source": "environment/city/ground/SM_City_Pave_Bikes.fbx"
+    },
+    "SM_City_Pave_Cart": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Cart_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Cart_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Cart.SM_City_Pave_Cart",
+      "source": "environment/city/ground/SM_City_Pave_Cart.fbx"
+    },
+    "SM_City_Pave_Grocer": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Grocer_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Grocer_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Grocer.SM_City_Pave_Grocer",
+      "source": "environment/city/ground/SM_City_Pave_Grocer.fbx"
+    },
+    "SM_City_Pave_Stop": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Stop_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Stop_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Stop.SM_City_Pave_Stop",
+      "source": "environment/city/ground/SM_City_Pave_Stop.fbx"
+    },
+    "SM_City_Pave_Van": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Van_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Van_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Van.SM_City_Pave_Van",
+      "source": "environment/city/ground/SM_City_Pave_Van.fbx"
+    },
+    "SM_City_Pave_Vending": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Vending_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Vending_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Vending.SM_City_Pave_Vending",
+      "source": "environment/city/ground/SM_City_Pave_Vending.fbx"
+    },
+    "SM_City_Pave_Walkers": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Walkers_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Walkers_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Walkers.SM_City_Pave_Walkers",
+      "source": "environment/city/ground/SM_City_Pave_Walkers.fbx"
+    },
+    "SM_City_Pave_Walkers2": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Pave_Walkers2_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Pave_Walkers2_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Pave_Walkers2.SM_City_Pave_Walkers2",
+      "source": "environment/city/ground/SM_City_Pave_Walkers2.fbx"
+    },
+    "SM_City_PitRow_22": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_PitRow_22_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_PitRow_22_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_PitRow_22.SM_City_PitRow_22",
+      "source": "environment/city/ground/SM_City_PitRow_22.fbx"
+    },
+    "SM_City_PitWall_10": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_PitWall_10_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_PitWall_10_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_PitWall_10.SM_City_PitWall_10",
+      "source": "environment/city/ground/SM_City_PitWall_10.fbx"
+    },
+    "SM_City_PortShip": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_PortShip_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_PortShip_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_PortShip.SM_City_PortShip",
+      "source": "environment/city/ground/SM_City_PortShip.fbx"
+    },
+    "SM_City_PortSlab_40": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_PortSlab_40_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_PortSlab_40_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_PortSlab_40.SM_City_PortSlab_40",
+      "source": "environment/city/ground/SM_City_PortSlab_40.fbx"
+    },
     "SM_City_Portal_Lights": {
       "group": "environment_city",
       "import": {
@@ -7666,6 +8408,877 @@
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_QuayRun_40.SM_City_QuayRun_40",
       "source": "environment/city/ground/SM_City_QuayRun_40.fbx"
     },
+    "SM_City_RTG": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_RTG_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_RTG_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_RTG.SM_City_RTG",
+      "source": "environment/city/ground/SM_City_RTG.fbx"
+    },
+    "SM_City_STSCrane": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_STSCrane_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_STSCrane_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_STSCrane.SM_City_STSCrane",
+      "source": "environment/city/ground/SM_City_STSCrane.fbx"
+    },
+    "SM_City_STSCrane_B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_STSCrane_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_STSCrane_B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_STSCrane_B.SM_City_STSCrane_B",
+      "source": "environment/city/ground/SM_City_STSCrane_B.fbx"
+    },
+    "SM_City_ServiceVan": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_ServiceVan_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_ServiceVan_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_ServiceVan.SM_City_ServiceVan",
+      "source": "environment/city/ground/SM_City_ServiceVan.fbx"
+    },
+    "SM_City_StackA": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_StackA_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_StackA_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_StackA.SM_City_StackA",
+      "source": "environment/city/ground/SM_City_StackA.fbx"
+    },
+    "SM_City_StackB": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_StackB_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_StackB_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_StackB.SM_City_StackB",
+      "source": "environment/city/ground/SM_City_StackB.fbx"
+    },
+    "SM_City_StackC": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_StackC_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_StackC_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_StackC.SM_City_StackC",
+      "source": "environment/city/ground/SM_City_StackC.fbx"
+    },
+    "SM_City_StartGantry": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_track_kit_roadside__ConcreteDark",
+          "M_track_kit_roadside__SteelGalv",
+          "M_track_kit_roadside__NeonMagenta",
+          "M_track_kit_roadside__Checker",
+          "M_track_kit_roadside__SteelDark",
+          "M_track_kit_roadside__LEDScreen",
+          "M_track_kit_roadside__FloodLight"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_StartGantry.SM_City_StartGantry",
+      "source": "environment/city/ground/SM_City_StartGantry.fbx"
+    },
+    "SM_City_StartLights": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_StartLights_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_StartLights_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop",
+          "M_StartLamp_1",
+          "M_StartLamp_Go",
+          "M_StartLamp_2",
+          "M_StartLamp_3"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_StartLights.SM_City_StartLights",
+      "source": "environment/city/ground/SM_City_StartLights.fbx"
+    },
+    "SM_City_TeamTent": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TeamTent_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TeamTent_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TeamTent.SM_City_TeamTent",
+      "source": "environment/city/ground/SM_City_TeamTent.fbx"
+    },
+    "SM_City_TeamTent_B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TeamTent_B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TeamTent_B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TeamTent_B.SM_City_TeamTent_B",
+      "source": "environment/city/ground/SM_City_TeamTent_B.fbx"
+    },
+    "SM_City_Transporter": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_Transporter_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_Transporter_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_Transporter.SM_City_Transporter",
+      "source": "environment/city/ground/SM_City_Transporter.fbx"
+    },
+    "SM_City_TrenchCope": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchCope_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchCope_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchCope.SM_City_TrenchCope",
+      "source": "environment/city/ground/SM_City_TrenchCope.fbx"
+    },
+    "SM_City_TrenchWall_03A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_03A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_03A_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_03A.SM_City_TrenchWall_03A",
+      "source": "environment/city/ground/SM_City_TrenchWall_03A.fbx"
+    },
+    "SM_City_TrenchWall_05A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_05A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_05A_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_05A.SM_City_TrenchWall_05A",
+      "source": "environment/city/ground/SM_City_TrenchWall_05A.fbx"
+    },
+    "SM_City_TrenchWall_05B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_05B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_05B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_05B.SM_City_TrenchWall_05B",
+      "source": "environment/city/ground/SM_City_TrenchWall_05B.fbx"
+    },
+    "SM_City_TrenchWall_05C": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_05C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_05C_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_05C.SM_City_TrenchWall_05C",
+      "source": "environment/city/ground/SM_City_TrenchWall_05C.fbx"
+    },
+    "SM_City_TrenchWall_07A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_07A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_07A_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_07A.SM_City_TrenchWall_07A",
+      "source": "environment/city/ground/SM_City_TrenchWall_07A.fbx"
+    },
+    "SM_City_TrenchWall_07B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_07B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_07B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_07B.SM_City_TrenchWall_07B",
+      "source": "environment/city/ground/SM_City_TrenchWall_07B.fbx"
+    },
+    "SM_City_TrenchWall_07C": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_07C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_07C_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_07C.SM_City_TrenchWall_07C",
+      "source": "environment/city/ground/SM_City_TrenchWall_07C.fbx"
+    },
+    "SM_City_TrenchWall_09A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_09A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_09A_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_09A.SM_City_TrenchWall_09A",
+      "source": "environment/city/ground/SM_City_TrenchWall_09A.fbx"
+    },
+    "SM_City_TrenchWall_09B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_09B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_09B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_09B.SM_City_TrenchWall_09B",
+      "source": "environment/city/ground/SM_City_TrenchWall_09B.fbx"
+    },
+    "SM_City_TrenchWall_09C": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_09C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_09C_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_09C.SM_City_TrenchWall_09C",
+      "source": "environment/city/ground/SM_City_TrenchWall_09C.fbx"
+    },
+    "SM_City_TrenchWall_11A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_11A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_11A_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_11A.SM_City_TrenchWall_11A",
+      "source": "environment/city/ground/SM_City_TrenchWall_11A.fbx"
+    },
+    "SM_City_TrenchWall_11B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_11B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_11B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_11B.SM_City_TrenchWall_11B",
+      "source": "environment/city/ground/SM_City_TrenchWall_11B.fbx"
+    },
+    "SM_City_TrenchWall_11C": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_11C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_11C_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_11C.SM_City_TrenchWall_11C",
+      "source": "environment/city/ground/SM_City_TrenchWall_11C.fbx"
+    },
+    "SM_City_TrenchWall_13A": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_13A_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_13A_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_13A.SM_City_TrenchWall_13A",
+      "source": "environment/city/ground/SM_City_TrenchWall_13A.fbx"
+    },
+    "SM_City_TrenchWall_13B": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_13B_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_13B_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_13B.SM_City_TrenchWall_13B",
+      "source": "environment/city/ground/SM_City_TrenchWall_13B.fbx"
+    },
+    "SM_City_TrenchWall_13C": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TrenchWall_13C_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TrenchWall_13C_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TrenchWall_13C.SM_City_TrenchWall_13C",
+      "source": "environment/city/ground/SM_City_TrenchWall_13C.fbx"
+    },
     "SM_City_Tug": {
       "group": "environment_city",
       "import": {
@@ -7742,6 +9355,82 @@
       },
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelCeiling_5m.SM_City_TunnelCeiling_5m",
       "source": "environment/city/ground/SM_City_TunnelCeiling_5m.fbx"
+    },
+    "SM_City_TunnelGantry": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TunnelGantry_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TunnelGantry_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelGantry.SM_City_TunnelGantry",
+      "source": "environment/city/ground/SM_City_TunnelGantry.fbx"
+    },
+    "SM_City_TunnelPortal_In": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_track_kit_roadside__Concrete",
+          "M_track_kit_roadside__ConcreteDark",
+          "M_track_kit_roadside__SteelMid"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelPortal_In.SM_City_TunnelPortal_In",
+      "source": "environment/city/ground/SM_City_TunnelPortal_In.fbx"
+    },
+    "SM_City_TunnelPortal_Out": {
+      "group": "environment_city",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_track_kit_roadside__Concrete",
+          "M_track_kit_roadside__ConcreteDark",
+          "M_track_kit_roadside__SteelMid"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelPortal_Out.SM_City_TunnelPortal_Out",
+      "source": "environment/city/ground/SM_City_TunnelPortal_Out.fbx"
     },
     "SM_City_TunnelWall_5m": {
       "group": "environment_city",
@@ -7826,6 +9515,96 @@
       },
       "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TunnelWall_C.SM_City_TunnelWall_C",
       "source": "environment/city/ground/SM_City_TunnelWall_C.fbx"
+    },
+    "SM_City_TyreStacks": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_TyreStacks_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_TyreStacks_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_TyreStacks.SM_City_TyreStacks",
+      "source": "environment/city/ground/SM_City_TyreStacks.fbx"
+    },
+    "SM_City_YardMast": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_YardMast_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_YardMast_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_YardMast.SM_City_YardMast",
+      "source": "environment/city/ground/SM_City_YardMast.fbx"
+    },
+    "SM_City_YardTruck": {
+      "group": "environment_city",
+      "import": {
+        "collision": "auto",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [
+          {
+            "index": 1,
+            "source": "environment/city/ground/SM_City_YardTruck_LOD1.fbx"
+          },
+          {
+            "index": 2,
+            "source": "environment/city/ground/SM_City_YardTruck_LOD2.fbx"
+          }
+        ],
+        "material_slots": [
+          "M_Harbor_Prop"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/city/ground/SM_City_YardTruck.SM_City_YardTruck",
+      "source": "environment/city/ground/SM_City_YardTruck.fbx"
     },
     "SM_Env_Bld_BalconyStack01": {
       "group": "environment_city",
@@ -24868,6 +26647,27 @@
       },
       "path": "/Game/NeonApex/Imported/environment/setpieces/billboard/SM_SP_BreakBillboard_LaunchRamp.SM_SP_BreakBillboard_LaunchRamp",
       "source": "environment/setpieces/billboard/SM_SP_BreakBillboard_LaunchRamp.fbx"
+    },
+    "SM_SP_BreakBillboard_LaunchRamp@environment_setpieces": {
+      "group": "environment_setpieces",
+      "import": {
+        "collision": "ucx",
+        "combine_meshes": true,
+        "lod_group": null,
+        "lods": [],
+        "material_slots": [
+          "M_SP_Trim"
+        ],
+        "nanite": false,
+        "sockets": [],
+        "tris_lod0": null
+      },
+      "kind": "mesh",
+      "notes": {
+        "Asset": "Game/SourceArt"
+      },
+      "path": "/Game/NeonApex/Imported/environment/setpieces/rooftop/SM_SP_BreakBillboard_LaunchRamp.SM_SP_BreakBillboard_LaunchRamp",
+      "source": "environment/setpieces/rooftop/SM_SP_BreakBillboard_LaunchRamp.fbx"
     },
     "SM_SP_BreakBillboard_Panel": {
       "group": "environment_setpieces",
@@ -77758,49 +79558,49 @@
       "staged": "NeonApex/Data/src/cars_vanta/vanta/car.json"
     }
   },
-  "generated": "2026-12-24T17:32:29",
+  "generated": "2026-12-25T04:51:24",
   "groups": {
     "cars_aurora": {
       "folder": "cars/aurora/",
       "status": "ready",
-      "title": "cars/aurora",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_InteriorAccent, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.45 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Sunset Rose #FF4F8B, Champagne Dusk #C9AE86, Midnight Orchid #3B1456, Pearl Aurora #ECE6EE, Lagoon Teal #0FA8A8, Noir Rose #141016.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Aurora_Body and SK_Aurora (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Aurora_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/aurora/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 168 cage vertices, 0 outside, closest 13.3 cm to the glass).\nPaint islands (build check, ok): 17 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A teardrop grand tourer. Front-mid-engine proportions: 0.90 m front overhang, 1.64 m hood between muscular rounded front fenders (13 cm above the hood centre), cab set back (windscreen base 0.64 m ahead of the wheelbase centre, 0.74 m behind the front axle; roof peak 0.20 m behind the centre), teardrop greenhouse narrowing in plan into a fastback, 1.04 m tail tapering to 1.08 m wide, small active lip spoiler with a champagne trailing edge.\nLights: split headlights (LED blade + chrome reflector in a long almond slit over a thinner almond that tapers into the fender line: chrome eyelid over three slim rectangular projector modules, M_Headlight); slim tail brow wrapping the rounded corners (M_Taillight) with inboard M_Brakelight segments, centre rain light in the diffuser band; magenta underglow.\nDetail: oval wide grille with champagne blade, hood heat extractors with louvers, side gills with three champagne strakes, champagne beltline, flush chrome door pulls, GT door mirrors (flat 21 x 11 cm housing tapering to an inboard-swept nose, carbon bezel, 18 x 9 cm M_Mirror face, broad painted blade rising out of the door top), chrome NR nose badge in a raised champagne oval rim, carbon rocker band arch to arch with a champagne sill hairline + carbon skirts, quad oval titanium tips (lips 1.5 cm proud of a hex-mesh panel that sits 1 cm in front of the 7 cm deep carbon surround floor; the floor is cut open at each tip, so the 28 cm heat-tinted bores read down to their dark end caps) over a full-width diffuser ramp with 4 fins between the tips, carbon chin lip hugging the nose underside (1.3 cm overhang, no gap), two-tone leather cabin (swept bolstered seats with blended headrests, quilted light inserts with stitched pleats and piping, light console top, padded dash brow).\nWheels: 21 in, 24 thin polished spokes (12 pairs, 6 deg sweep), 5 lug bolts, drilled discs, champagne calipers (separate meshes); tire 48 segments to stay under the 6k wheel budget.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/aurora \u2014 Aurora GT (class A)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_InteriorAccent, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.45 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Sunset Rose #FF4F8B, Champagne Dusk #C9AE86, Midnight Orchid #3B1456, Pearl Aurora #ECE6EE, Lagoon Teal #0FA8A8, Noir Rose #141016.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Aurora_Body and SK_Aurora (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Aurora_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/aurora/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 168 cage vertices, 0 outside, closest 13.3 cm to the glass).\nPaint islands (build check, ok): 17 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A teardrop grand tourer. Front-mid-engine proportions: 0.90 m front overhang, 1.64 m hood between muscular rounded front fenders (13 cm above the hood centre), cab set back (windscreen base 0.64 m ahead of the wheelbase centre, 0.74 m behind the front axle; roof peak 0.20 m behind the centre), teardrop greenhouse narrowing in plan into a fastback, 1.04 m tail tapering to 1.08 m wide, small active lip spoiler with a champagne trailing edge.\nLights: split headlights (LED blade + chrome reflector in a long almond slit over a thinner almond that tapers into the fender line: chrome eyelid over three slim rectangular projector modules, M_Headlight); slim tail brow wrapping the rounded corners (M_Taillight) with inboard M_Brakelight segments, centre rain light in the diffuser band; magenta underglow.\nDetail: oval wide grille with champagne blade, hood heat extractors with louvers, side gills with three champagne strakes, champagne beltline, flush chrome door pulls, GT door mirrors (flat 21 x 11 cm housing tapering to an inboard-swept nose, carbon bezel, 18 x 9 cm M_Mirror face, broad painted blade rising out of the door top), chrome NR nose badge in a raised champagne oval rim, carbon rocker band arch to arch with a champagne sill hairline + carbon skirts, quad oval titanium tips (lips 1.5 cm proud of a hex-mesh panel that sits 1 cm in front of the 7 cm deep carbon surround floor; the floor is cut open at each tip, so the 28 cm heat-tinted bores read down to their dark end caps) over a full-width diffuser ramp with 4 fins between the tips, carbon chin lip hugging the nose underside (1.3 cm overhang, no gap), two-tone leather cabin (swept bolstered seats with blended headrests, quilted light inserts with stitched pleats and piping, light console top, padded dash brow).\nWheels: 21 in, 24 thin polished spokes (12 pairs, 6 deg sweep), 5 lug bolts, drilled discs, champagne calipers (separate meshes); tire 48 segments to stay under the 6k wheel budget.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_bulldog": {
       "folder": "cars/bulldog/",
       "status": "ready",
-      "title": "cars/bulldog",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.6 mm at intensity 0.3 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Crimson Bite #B0101E, Junkyard Black #0C0D11, Big Block Blue #1747C8, Hazard Amber #FFAA00, Kennel Green #0E4A2C, Pit Gunmetal #4A4F5A.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Bulldog_Body and SK_Bulldog (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Bulldog_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/bulldog/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 0 cage vertices, 0 outside, closest 0 cm to the glass).\nPaint islands (build check, ok): 11 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class C muscle fastback. Long hood with a polished supercharger case (chrome ribs, ribbed drive pulley, black belt dropping into the hood) and a painted bug-catcher scoop with a chrome-framed mouth through a hood opening, full-width recessed grille with twin-bar LED headlight pods and a chrome blade, chin spoiler + splitter strakes, flared haunches, louvered fastback glass (16 conformal M_Paint shingles in a railed frame), ducktail kick in the deck, quad round tail lamps (M_Taillight ring + M_Brakelight centre) in a black tail panel, side pipes along the sills with dual stacked tips exiting outward-back just ahead of the rear wheels.\nRacing stripes: twin M_PaintAccent stripes + pinstripes over nose, hood, roof, louvers and deck plus a side strobe on the doors, painted into the paint faces along exact iso-lines (variant accent colour; no texture).\nInterior (custom, oxblood M_Interior + chrome): pleated low-back buckets with a centre arm rest (split-bench feel), rear bench, dash with a padded roll and a chrome strip, chrome-ringed binnacle tilted toward the driver with 2 large + 2 small alloy-faced gauges (chrome bezels, red M_Taillight needles) and a 3-gauge centre stack, 39 cm thin-rim steering wheel with three drilled chrome spokes on a chrome hub, tall chrome shifter, door cards. Extra previews: cockpit_dash.png, cockpit_ws.png.\nWheels: chrome split 5-spoke deep dish, 20 in front / 21 in rear, spoke face 4.4 / 6.6 cm inboard behind a stepped polished lip; rear tires 34.5 cm wide on a 158 cm track inside the haunch flares.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/bulldog \u2014 Bulldog V8 (class C)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.6 mm at intensity 0.3 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Crimson Bite #B0101E, Junkyard Black #0C0D11, Big Block Blue #1747C8, Hazard Amber #FFAA00, Kennel Green #0E4A2C, Pit Gunmetal #4A4F5A.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Bulldog_Body and SK_Bulldog (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Bulldog_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/bulldog/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 0 cage vertices, 0 outside, closest 0 cm to the glass).\nPaint islands (build check, ok): 11 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class C muscle fastback. Long hood with a polished supercharger case (chrome ribs, ribbed drive pulley, black belt dropping into the hood) and a painted bug-catcher scoop with a chrome-framed mouth through a hood opening, full-width recessed grille with twin-bar LED headlight pods and a chrome blade, chin spoiler + splitter strakes, flared haunches, louvered fastback glass (16 conformal M_Paint shingles in a railed frame), ducktail kick in the deck, quad round tail lamps (M_Taillight ring + M_Brakelight centre) in a black tail panel, side pipes along the sills with dual stacked tips exiting outward-back just ahead of the rear wheels.\nRacing stripes: twin M_PaintAccent stripes + pinstripes over nose, hood, roof, louvers and deck plus a side strobe on the doors, painted into the paint faces along exact iso-lines (variant accent colour; no texture).\nInterior (custom, oxblood M_Interior + chrome): pleated low-back buckets with a centre arm rest (split-bench feel), rear bench, dash with a padded roll and a chrome strip, chrome-ringed binnacle tilted toward the driver with 2 large + 2 small alloy-faced gauges (chrome bezels, red M_Taillight needles) and a 3-gauge centre stack, 39 cm thin-rim steering wheel with three drilled chrome spokes on a chrome hub, tall chrome shifter, door cards. Extra previews: cockpit_dash.png, cockpit_ws.png.\nWheels: chrome split 5-spoke deep dish, 20 in front / 21 in rear, spoke face 4.4 / 6.6 cm inboard behind a stepped polished lip; rear tires 34.5 cm wide on a 158 cm track inside the haunch flares.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_hexrunner": {
       "folder": "cars/hexrunner/",
       "status": "ready",
-      "title": "cars/hexrunner",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.4 (emission #FF1030); M_Brakelight 1.4 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Acid Lime #A6FF00, Hex Magenta #FF2BD6, Static Cyan #19E6FF, Burnout Orange #FF6A00, Asphalt Satin #1A1C22, Drift White #EEF1F5.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Hexrunner_Body and SK_Hexrunner (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Hexrunner_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/hexrunner/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.03 %, LOD2 0.1 %, LOD3 0.39 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3922 cage vertices, 0 outside, closest 19.7 cm to the glass).\nPaint islands (build check, ok): 29 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B widebody drift hatch. Boxy two-door hatch body (4.35 m, 2.55 m wheelbase), bolt-on overfenders with chrome bolt heads, carbon roof + pillars, hex-mesh upper grille and big lower intake, hexagon brake ducts / hood extractors / quarter vents / rear corner vents, carbon canards, magenta tow straps, GT wing on tall uprights, roof vortex generators, 6-fin diffuser, twin titanium tips angled out of the right rear corner.\nLights: hexagon DRL rings + projector domes + LED blade (M_Headlight); hexagon tail rings + full-width light bar (M_Taillight), inner hexagons in M_Brakelight.\nWheels: 10-pair multi-spoke deep-dish rims, stretched tires, negative camber (SK/GLB: front 5 deg, rear 3 deg, rotated about the hub; SM wheels upright, see car.json camber_deg).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/hexrunner \u2014 Hexrunner DR (class B)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.4 (emission #FF1030); M_Brakelight 1.4 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF2BD6).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Acid Lime #A6FF00, Hex Magenta #FF2BD6, Static Cyan #19E6FF, Burnout Orange #FF6A00, Asphalt Satin #1A1C22, Drift White #EEF1F5.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Hexrunner_Body and SK_Hexrunner (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Hexrunner_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/hexrunner/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.03 %, LOD2 0.1 %, LOD3 0.39 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3922 cage vertices, 0 outside, closest 19.7 cm to the glass).\nPaint islands (build check, ok): 29 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B widebody drift hatch. Boxy two-door hatch body (4.35 m, 2.55 m wheelbase), bolt-on overfenders with chrome bolt heads, carbon roof + pillars, hex-mesh upper grille and big lower intake, hexagon brake ducts / hood extractors / quarter vents / rear corner vents, carbon canards, magenta tow straps, GT wing on tall uprights, roof vortex generators, 6-fin diffuser, twin titanium tips angled out of the right rear corner.\nLights: hexagon DRL rings + projector domes + LED blade (M_Headlight); hexagon tail rings + full-width light bar (M_Taillight), inner hexagons in M_Brakelight.\nWheels: 10-pair multi-spoke deep-dish rims, stretched tires, negative camber (SK/GLB: front 5 deg, rear 3 deg, rotated about the hub; SM wheels upright, see car.json camber_deg).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_ironclad": {
       "folder": "cars/ironclad/",
       "status": "ready",
-      "title": "cars/ironclad",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_LightBar, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FFB000).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.04. Variants: Gunmetal Hazard #3A3F4A, Hazard Orange #FF6A00, Riot Black #121318, Desert Plate #8C7A58, Arctic Bastion #C9CFD8, Breach Violet #2A1F45.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Ironclad_Body and SK_Ironclad (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Ironclad_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/ironclad/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.38 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3978 cage vertices, 0 outside, closest 10.9 cm to the glass).\nPaint islands (build check, ok): 14 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A armored heavy GT (takedown king). Slab sides (constant character line + shoulder between the arches) with hard faceted creases, flat hood centre plate between hard fender-blade breaks, short nose chamfer, flat armored roof with crisp headers, armored cabin: painted rear quarters behind a wide B pillar so the only side glass is a slit door window, faceted wheel-arch recesses with bolted armor flare plates, plate seams with bolt rows (doors, rear quarters, hood, tail), heavy ram bar about 14 cm proud of the fascia (11 x 13 cm main bar, lower bar, two push uprights to headlight height on bolted fascia flanges, hazard-orange caps + stripe plates, rubber push pads) over a barred centre intake, slit headlights with 4 projector modules + LED blade, armored bolted side skirts with a hazard stripe, rear window under a full-width painted louver pack in a bolted perimeter frame, amber roof light bar (M_LightBar, extra emissive slot), faceted wedge mirrors on bolted base plates, quad side-exit exhausts in bolted bays behind the rear wheels, rear armored bumper bar with hazard-orange tow hook, deep-dish 8-spoke rims with beadlock bolt rings.\nCustom geometry (cars/ironclad/src/build.py, carkit custom parts): ram_bar, light_bar, rear_louvers (opening measured on the finished canopy by ray-cast material lookup; blades span the exact glass width and end under the frame), armor_mirror (faceted wedge housing, carbon stalk, M_Mirror face), armor_skirt, arch_armor, exhaust_shroud, rear_bar, rear_vent, projectors, bolt_rows; build_canopy_armored wraps carkit.build_canopy (paints the rear-quarter glass, re-fairs it, tags the roof-edge crease); the beadlock ring + chrome dish wall wrap carkit.build_wheel (also for wheel LODs).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/ironclad \u2014 Ironclad Bastion (class A)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_LightBar, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FFB000).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.04. Variants: Gunmetal Hazard #3A3F4A, Hazard Orange #FF6A00, Riot Black #121318, Desert Plate #8C7A58, Arctic Bastion #C9CFD8, Breach Violet #2A1F45.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Ironclad_Body and SK_Ironclad (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Ironclad_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/ironclad/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.38 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3978 cage vertices, 0 outside, closest 10.9 cm to the glass).\nPaint islands (build check, ok): 14 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A armored heavy GT (takedown king). Slab sides (constant character line + shoulder between the arches) with hard faceted creases, flat hood centre plate between hard fender-blade breaks, short nose chamfer, flat armored roof with crisp headers, armored cabin: painted rear quarters behind a wide B pillar so the only side glass is a slit door window, faceted wheel-arch recesses with bolted armor flare plates, plate seams with bolt rows (doors, rear quarters, hood, tail), heavy ram bar about 14 cm proud of the fascia (11 x 13 cm main bar, lower bar, two push uprights to headlight height on bolted fascia flanges, hazard-orange caps + stripe plates, rubber push pads) over a barred centre intake, slit headlights with 4 projector modules + LED blade, armored bolted side skirts with a hazard stripe, rear window under a full-width painted louver pack in a bolted perimeter frame, amber roof light bar (M_LightBar, extra emissive slot), faceted wedge mirrors on bolted base plates, quad side-exit exhausts in bolted bays behind the rear wheels, rear armored bumper bar with hazard-orange tow hook, deep-dish 8-spoke rims with beadlock bolt rings.\nCustom geometry (cars/ironclad/src/build.py, carkit custom parts): ram_bar, light_bar, rear_louvers (opening measured on the finished canopy by ray-cast material lookup; blades span the exact glass width and end under the frame), armor_mirror (faceted wedge housing, carbon stalk, M_Mirror face), armor_skirt, arch_armor, exhaust_shroud, rear_bar, rear_vent, projectors, bolt_rows; build_canopy_armored wraps carkit.build_canopy (paints the rear-quarter glass, re-fairs it, tags the roof-edge crease); the beadlock ring + chrome dish wall wrap carkit.build_wheel (also for wheel LODs).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_kestrel": {
       "folder": "cars/kestrel/",
       "status": "ready",
-      "title": "cars/kestrel",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Cyan Surge #19E6FF, Neon Magenta #FF2BD6, Hazard Amber #FFB000, Rift Violet #6A1EF2, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Kestrel_Body and SK_Kestrel (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Kestrel_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/kestrel/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.15 % (limit 1.0 %).\nPaint islands (build check, ok): 13 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B open wedge speedster. Flat spade nose (28 cm tall leading edge) between high fender blades with three-projector headlight clusters + LED brows, fender louvers, twin NACA ducts, nose slot intake, carbon dive planes; low wraparound aeroscreen, open cockpit (carbon tub, coaming, harnesses, steering wheel display, pedal box), chrome roll hoops with streamlined headrest fairings (magenta crest stripes) running back into the pedestal wing mounts; twin centre-high slash-cut titanium tips with chrome collars and boots rising through a raised, louvred carbon heat-shield plate; side pods with mesh intakes; carbon lower body to just under the character line with a magenta pinstripe on the boundary.\nLights: 3 projectors per side (M_Headlight dome, chrome barrel + bezel) and an LED brow (M_Headlight); tri-bar taillights at the outer corners (M_Taillight); inboard brake bars + centre rain light on the rear valance (M_Brakelight); cyan underglow strip under the 10 cm floor.\nWheels: cross-spoke lattice rims (16 spoke pairs crossing at mid-radius, hex nodes at every crossing and rim joint, concave face, over/under spoke depths), 19\" front / 20\" rear, gunmetal M_Rim, drilled discs, magenta calipers (separate meshes).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/kestrel \u2014 Kestrel Spyder (class B)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Cyan Surge #19E6FF, Neon Magenta #FF2BD6, Hazard Amber #FFB000, Rift Violet #6A1EF2, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Kestrel_Body and SK_Kestrel (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Kestrel_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/kestrel/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.15 % (limit 1.0 %).\nPaint islands (build check, ok): 13 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class B open wedge speedster. Flat spade nose (28 cm tall leading edge) between high fender blades with three-projector headlight clusters + LED brows, fender louvers, twin NACA ducts, nose slot intake, carbon dive planes; low wraparound aeroscreen, open cockpit (carbon tub, coaming, harnesses, steering wheel display, pedal box), chrome roll hoops with streamlined headrest fairings (magenta crest stripes) running back into the pedestal wing mounts; twin centre-high slash-cut titanium tips with chrome collars and boots rising through a raised, louvred carbon heat-shield plate; side pods with mesh intakes; carbon lower body to just under the character line with a magenta pinstripe on the boundary.\nLights: 3 projectors per side (M_Headlight dome, chrome barrel + bezel) and an LED brow (M_Headlight); tri-bar taillights at the outer corners (M_Taillight); inboard brake bars + centre rain light on the rear valance (M_Brakelight); cyan underglow strip under the 10 cm floor.\nWheels: cross-spoke lattice rims (16 spoke pairs crossing at mid-radius, hex nodes at every crossing and rim joint, concave face, over/under spoke depths), 19\" front / 20\" rear, gunmetal M_Rim, drilled discs, magenta calipers (separate meshes).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_novazero": {
       "folder": "cars/novazero/",
       "status": "ready",
-      "title": "cars/novazero",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_PaintLivery, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.25 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Zero Point #F2F5FF, Endurance Violet #5A1EE0, Night Shift #0E0F16, Hazard Prototype #FFB000, Cyan Pulse #12C8F0, Magenta Apex #FF2BD6.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_NovaZero_Body and SK_NovaZero (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_NovaZero_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/novazero/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3542 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 10 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S Le Mans-prototype-style road racer. Central bubble canopy (painted roof + solid rear flanks, roof intake), tall front fender pods with louvered tops and stacked LED light blades in their fronts, deep channels between pods and nose (violet inner walls, cyan crease line), NACA ducts, stacked dive planes, wide carbon splitter + carbon nose lip; huge violet shark fin (cyan leading/top edge) rising off the canopy crown behind the roof intake at roof height (1.04 m) and running 25-30 cm over the engine deck into the leading edge of a two-element carbon wing at roof height (continuing under it as a central pylon) on swan necks with fender-mounted endplates (LED trailing edges); rear wheel fairings over the top of the rear tires; recessed carbon rear fascia behind a painted tail frame, twin central high titanium exhausts in a carbon-framed surround (frame kicked rearward), deep mesh rear vents, raised 7-fin diffuser, rain light.\nLivery: white #F2F5FF M_Paint, violet M_PaintLivery panels (extra slot, per-variant livery_hex; the rear flank's front edge is raked like the side intake, with a cyan slash on the split), cyan M_PaintAccent pinstripes/caliper/centre-lock ring/fin edge. Carbon floor, sills, skirts, splitter, nose lip, rear fascia, wing, endplates.\ncarkit gaps handled in src/build.py (carkit untouched): vented aero-disc rim style 'aerovent' wraps K.build_wheel; second livery colour via M_PaintLivery + wrapped K.set_variant; custom endplates (carkit's endplate kicks ~7 cm above the wing). Zebra QA strips only M_Paint/M_PaintAccent: run with NZ_QA_LIVERY_AS_PAINT=1 --views zebra to check the panels under the livery (work/qa_livery_as_paint/).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/novazero \u2014 Nova Zero (class S)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_PaintLivery, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.25 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Zero Point #F2F5FF, Endurance Violet #5A1EE0, Night Shift #0E0F16, Hazard Prototype #FFB000, Cyan Pulse #12C8F0, Magenta Apex #FF2BD6.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_NovaZero_Body and SK_NovaZero (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_NovaZero_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/novazero/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3542 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 10 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S Le Mans-prototype-style road racer. Central bubble canopy (painted roof + solid rear flanks, roof intake), tall front fender pods with louvered tops and stacked LED light blades in their fronts, deep channels between pods and nose (violet inner walls, cyan crease line), NACA ducts, stacked dive planes, wide carbon splitter + carbon nose lip; huge violet shark fin (cyan leading/top edge) rising off the canopy crown behind the roof intake at roof height (1.04 m) and running 25-30 cm over the engine deck into the leading edge of a two-element carbon wing at roof height (continuing under it as a central pylon) on swan necks with fender-mounted endplates (LED trailing edges); rear wheel fairings over the top of the rear tires; recessed carbon rear fascia behind a painted tail frame, twin central high titanium exhausts in a carbon-framed surround (frame kicked rearward), deep mesh rear vents, raised 7-fin diffuser, rain light.\nLivery: white #F2F5FF M_Paint, violet M_PaintLivery panels (extra slot, per-variant livery_hex; the rear flank's front edge is raked like the side intake, with a cyan slash on the split), cyan M_PaintAccent pinstripes/caliper/centre-lock ring/fin edge. Carbon floor, sills, skirts, splitter, nose lip, rear fascia, wing, endplates.\ncarkit gaps handled in src/build.py (carkit untouched): vented aero-disc rim style 'aerovent' wraps K.build_wheel; second livery colour via M_PaintLivery + wrapped K.set_variant; custom endplates (carkit's endplate kicks ~7 cm above the wing). Zebra QA strips only M_Paint/M_PaintAccent: run with NZ_QA_LIVERY_AS_PAINT=1 --views zebra to check the panels under the livery (work/qa_livery_as_paint/).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_phantomx": {
       "folder": "cars/phantomx/",
       "status": "ready",
-      "title": "cars/phantomx",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 9.0 (emission #19E6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF7A1F = Kingfisher default underglow; each variant's underglow_hex sets it).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants (6): **Kingfisher #08607E (default)**, Ghost Pearl #E8ECF5, Eclipse Black #0C0D12, Liquid Silver #B9BFC9, Ion Violet #6A1EF2, Rift Magenta #FF2BD6.\nDefault paint change (2026-12-16): the old default Ghost Pearl read as a twin of Nova Zero's near-white Zero Point, so the default is now **Kingfisher** (after the halcyon / kingfisher): base #08607E deep metallic teal-blue, metallic 0.85, roughness 0.22, coat 1.0; accent #D9742E copper on M_PaintAccent (calipers, wheel hub caps, cabin marks; materials M_PaintAccent metallic 0.6, roughness 0.28); underglow #FF7A1F orange (the kingfisher's orange belly). It differs from every other car's default (Vanta violet, Sparrow amber, Bulldog crimson, Kestrel bright cyan #19E6FF, Hexrunner lime, Ironclad gunmetal, Nova Zero white, Aurora rose, Umbra black). Plasma Teal #0B86A8 was dropped (too close to Kingfisher); Ghost Pearl stays as variant 2. car.json: only values changed (default_variant, paint_variants, paint_setup base values, materials M_Paint / M_PaintAccent / M_NeonUnderglow, one added notes line); keys unchanged. **FBX/GLB not re-exported** (no geometry change): the base colours embedded in their M_Paint / M_PaintAccent / M_NeonUnderglow materials are still Ghost Pearl / cyan, so set the paint from car.json (paint_variants / default_variant), as for any variant. Previews hero, rear, side, front, top, nose, cockpit, wheel, night, variants and icon re-rendered with Kingfisher (build.py -- --preview --views ...; textures regenerated pixel-identical and left as committed).\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_PhantomX_Body and SK_PhantomX (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_PhantomX_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/phantomx/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.13 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.1 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3702 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 2 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S EV hypercar. Smooth teardrop body with boat-tail plan (tail 128 cm wide) ending in a ducktail kick modelled into the paint loft (crisp lip, no separate plate), covered rear wheels (spats), jet-fighter bubble canopy in dark tinted glass (alpha 0.80) with a raised chrome bow and a black carbon roof crown, carbon dorsal spine with a cyan crest seam between twin service hatches, full-width cyan light bar + projector eyes, razor light seams along the front fender creases and rear haunches, glowing carbon side blades, carbon door scallops into battery-cooling side intakes, fender/haunch louvered extractors, tapered canards rooted outboard of the corner intakes, splitter, 6-fin diffuser.\nNitro / plasma thrusters: two round hollow nozzles standing out of a 5 cm recessed carbon rear band (hex grille, two satin-silver strakes either side of the badge); carkit `exhaust` tips + a build.py `custom` part (shroud, stator vanes, emissive ring, centre spike). Heat tint ramp overridden per car (car.json exhaust_heat_tint: short gold band, violet/blue deeper).\nRear lights: full-width M_Taillight bar with a separate centre M_Brakelight segment; front: full-width M_Headlight bar + LED eye strip + 3 projector modules per side.\nWheels: aerodisc built in build.py (aero_disc): smooth swept windows (16 samples per side on LOD0, cosine spaced), M_Chrome walls + 3.5 mm chamfer, two-tone face (M_Rim #A9AFB8 dish, M_Chrome band), light ring; tire 40 segments and no inboard drill caps to stay under 6k tris.\nBody LODs (build.py decimated wrapper): LOD2/LOD3 keep the M_Brakelight, M_Taillight and M_Mirror outlines; LOD3 pins only the nose-cap pocket outline (M_Trim at x > 2.0, the free collapse slid a nose-cap vertex below the floor); LOD2/LOD3 vertices the collapse pushed outside the LOD0 surface are pulled back onto it (no LOD exceeds LOD0's bounds). LOD3 ratio 0.105.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/phantomx \u2014 Halcyon X (class S)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 9.0 (emission #19E6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #FF7A1F = Kingfisher default underglow; each variant's underglow_hex sets it).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants (6): **Kingfisher #08607E (default)**, Ghost Pearl #E8ECF5, Eclipse Black #0C0D12, Liquid Silver #B9BFC9, Ion Violet #6A1EF2, Rift Magenta #FF2BD6.\nDefault paint change (2026-12-16): the old default Ghost Pearl read as a twin of Nova Zero's near-white Zero Point, so the default is now **Kingfisher** (after the halcyon / kingfisher): base #08607E deep metallic teal-blue, metallic 0.85, roughness 0.22, coat 1.0; accent #D9742E copper on M_PaintAccent (calipers, wheel hub caps, cabin marks; materials M_PaintAccent metallic 0.6, roughness 0.28); underglow #FF7A1F orange (the kingfisher's orange belly). It differs from every other car's default (Vanta violet, Sparrow amber, Bulldog crimson, Kestrel bright cyan #19E6FF, Hexrunner lime, Ironclad gunmetal, Nova Zero white, Aurora rose, Umbra black). Plasma Teal #0B86A8 was dropped (too close to Kingfisher); Ghost Pearl stays as variant 2. car.json: only values changed (default_variant, paint_variants, paint_setup base values, materials M_Paint / M_PaintAccent / M_NeonUnderglow, one added notes line); keys unchanged. **FBX/GLB not re-exported** (no geometry change): the base colours embedded in their M_Paint / M_PaintAccent / M_NeonUnderglow materials are still Ghost Pearl / cyan, so set the paint from car.json (paint_variants / default_variant), as for any variant. Previews hero, rear, side, front, top, nose, cockpit, wheel, night, variants and icon re-rendered with Kingfisher (build.py -- --preview --views ...; textures regenerated pixel-identical and left as committed).\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_PhantomX_Body and SK_PhantomX (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_PhantomX_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/phantomx/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.13 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.1 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3702 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 2 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S EV hypercar. Smooth teardrop body with boat-tail plan (tail 128 cm wide) ending in a ducktail kick modelled into the paint loft (crisp lip, no separate plate), covered rear wheels (spats), jet-fighter bubble canopy in dark tinted glass (alpha 0.80) with a raised chrome bow and a black carbon roof crown, carbon dorsal spine with a cyan crest seam between twin service hatches, full-width cyan light bar + projector eyes, razor light seams along the front fender creases and rear haunches, glowing carbon side blades, carbon door scallops into battery-cooling side intakes, fender/haunch louvered extractors, tapered canards rooted outboard of the corner intakes, splitter, 6-fin diffuser.\nNitro / plasma thrusters: two round hollow nozzles standing out of a 5 cm recessed carbon rear band (hex grille, two satin-silver strakes either side of the badge); carkit `exhaust` tips + a build.py `custom` part (shroud, stator vanes, emissive ring, centre spike). Heat tint ramp overridden per car (car.json exhaust_heat_tint: short gold band, violet/blue deeper).\nRear lights: full-width M_Taillight bar with a separate centre M_Brakelight segment; front: full-width M_Headlight bar + LED eye strip + 3 projector modules per side.\nWheels: aerodisc built in build.py (aero_disc): smooth swept windows (16 samples per side on LOD0, cosine spaced), M_Chrome walls + 3.5 mm chamfer, two-tone face (M_Rim #A9AFB8 dish, M_Chrome band), light ring; tire 40 segments and no inboard drill caps to stay under 6k tris.\nBody LODs (build.py decimated wrapper): LOD2/LOD3 keep the M_Brakelight, M_Taillight and M_Mirror outlines; LOD3 pins only the nose-cap pocket outline (M_Trim at x > 2.0, the free collapse slid a nose-cap vertex below the floor); LOD2/LOD3 vertices the collapse pushed outside the LOD0 surface are pulled back onto it (no LOD exceeds LOD0's bounds). LOD3 ratio 0.105.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_shared": {
       "folder": "cars/_shared/",
@@ -77811,20 +79611,20 @@
     "cars_sparrow": {
       "folder": "cars/sparrow/",
       "status": "ready",
-      "title": "cars/sparrow",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Hazard Amber #FFB000, Gravel White #E9ECF2, Nitro Blue #1E5BFF, Rift Magenta #E8128F, Toxic Lime #8FD61A, Night Stage #141B33.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Sparrow_Body and SK_Sparrow (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Sparrow_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 6.5 cm (arch gaps 7.0/7.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/sparrow/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.42 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3938 cage vertices, 0 outside, closest 16.4 cm to the glass).\nPaint islands (build check, ok): 16 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class D compact rally hot hatch (original). Raised gravel ride height, boxy bolt-on M_Trim fender flares with chrome rivets, roof-front light pod with four round aux lamps, roof scoop, big painted roof-edge spoiler with carbon endplates + high brake light, mudflaps with accent bands, accent tow eyes, steel skid plate, matte-black hood with louvered vents and hood pins, diagonal double livery stripe (M_PaintAccent painted into the body), vertical taillights, black plastic bumpers, racing fuel filler (right rear quarter).\nWheels: white deep-dish crossing-mesh rims (17 in) on block-tread gravel tires (raised blocks built by src/build.py around the carkit wheel), drilled discs, separate non-spinning calipers.\nExhaust: one 10.8 cm large-bore tip (left, exhaust_l) and an 8 cm pipe (right, exhaust_r) under the rear bumper, both with titanium heat-tint inner walls, plumbed to a transverse silencer.\nInterior: bucket seats with harnesses, dash, wheel, carbon roll cage fitted under the roof plus X door bars.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/sparrow \u2014 Sparrow RS (class D)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Hazard Amber #FFB000, Gravel White #E9ECF2, Nitro Blue #1E5BFF, Rift Magenta #E8128F, Toxic Lime #8FD61A, Night Stage #141B33.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Sparrow_Body and SK_Sparrow (8-bit tangents ripple the clear-coat reflections).\nExhausts: 2 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Sparrow_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 6.5 cm (arch gaps 7.0/7.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/sparrow/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.42 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3938 cage vertices, 0 outside, closest 16.4 cm to the glass).\nPaint islands (build check, ok): 16 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class D compact rally hot hatch (original). Raised gravel ride height, boxy bolt-on M_Trim fender flares with chrome rivets, roof-front light pod with four round aux lamps, roof scoop, big painted roof-edge spoiler with carbon endplates + high brake light, mudflaps with accent bands, accent tow eyes, steel skid plate, matte-black hood with louvered vents and hood pins, diagonal double livery stripe (M_PaintAccent painted into the body), vertical taillights, black plastic bumpers, racing fuel filler (right rear quarter).\nWheels: white deep-dish crossing-mesh rims (17 in) on block-tread gravel tires (raised blocks built by src/build.py around the carkit wheel), drilled discs, separate non-spinning calipers.\nExhaust: one 10.8 cm large-bore tip (left, exhaust_l) and an 8 cm pipe (right, exhaust_r) under the rear bumper, both with titanium heat-tint inner walls, plumbed to a transverse silencer.\nInterior: bucket seats with harnesses, dash, wheel, carbon roll cage fitted under the roof plus X door bars.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_spectre": {
       "folder": "cars/spectre/",
       "status": "ready",
-      "title": "cars/spectre",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #7A3CFF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Void Regent #0A0A10, Eclipse Violet #5A1290, Molten Gold #B8892A, Wraith Silver #AEB3BE, Blood Moon #6A0A1C, Abyss Teal #0C5A66.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Spectre_Body and SK_Spectre (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Spectre_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/spectre/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 4002 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 7 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S long-tail, 5.05 m. Centre-seat bubble canopy (driver centre, two passenger seats set back) with a painted spine and bow; painted flying buttresses (gold inlay) grow out of the rear canopy and fly over two louvred deck tunnels to the tops of twin tail booms; open channel between the booms with a carbon bridge wing (gold Gurney) on the boom tops; tunnelled hood with a central keel between tall fender pods.\nLights: two slim LED slits per side (M_Headlight); arched taillight slits that follow each boom crest (M_Taillight); brake light bar on the channel's front wall (M_Brakelight); violet underglow.\nExhausts: quad top-exit titanium pipes (heat-tint UV ramp) rising up and back out of a carbon exhaust deck, carbon heat-shield collars; exhaust_l/_r direction (-0.5, 0, 0.866).\nWheels: gold split five-spoke rims (M_Rim gold, constant over all paint variants), drilled discs, separate calipers in the accent colour; 20 in front / 22 in rear.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/spectre \u2014 Umbra LT (class S)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #7A3CFF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Void Regent #0A0A10, Eclipse Violet #5A1290, Molten Gold #B8892A, Wraith Silver #AEB3BE, Blood Moon #6A0A1C, Abyss Teal #0C5A66.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Spectre_Body and SK_Spectre (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Spectre_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/spectre/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.0 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 4002 cage vertices, 0 outside, closest 1.9 cm to the glass).\nPaint islands (build check, ok): 7 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class S long-tail, 5.05 m. Centre-seat bubble canopy (driver centre, two passenger seats set back) with a painted spine and bow; painted flying buttresses (gold inlay) grow out of the rear canopy and fly over two louvred deck tunnels to the tops of twin tail booms; open channel between the booms with a carbon bridge wing (gold Gurney) on the boom tops; tunnelled hood with a central keel between tall fender pods.\nLights: two slim LED slits per side (M_Headlight); arched taillight slits that follow each boom crest (M_Taillight); brake light bar on the channel's front wall (M_Brakelight); violet underglow.\nExhausts: quad top-exit titanium pipes (heat-tint UV ramp) rising up and back out of a carbon exhaust deck, carbon heat-shield collars; exhaust_l/_r direction (-0.5, 0, 0.866).\nWheels: gold split five-spoke rims (M_Rim gold, constant over all paint variants), drilled discs, separate calipers in the accent colour; 20 in front / 22 in rear.\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "cars_vanta": {
       "folder": "cars/vanta/",
       "status": "ready",
-      "title": "cars/vanta",
-      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Rift Violet #6A1EF2, Neon Magenta #FF2BD6, Cyan Surge #12C8F0, Hazard Amber #FFB000, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Vanta_Body and SK_Vanta (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Vanta_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/vanta/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.01 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3766 cage vertices, 0 outside, closest 1.8 cm to the glass).\nPaint islands (build check, ok): 4 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A stealth wedge. Razor nose (30 cm tall leading edge; front overhang 96 cm to the splitter tip, 93 cm body, vs 88 cm rear; 8 cm shorter than before), fender blades over 5 cm arch gaps, painted A/C pillars flush in the canopy, carbon door scallops into big side intakes, flowing down into a carbon rocker band (to the sill crease) and side skirts, swan-neck two-element wing, quad titanium tips in a carbon surround, C-shaped taillight brow with inboard M_Brakelight segments.\nLights: two LED blades per headlight slot (M_Headlight); outer taillight blades + C (M_Taillight); two inboard brake segments (M_Brakelight); cyan underglow strip 1 cm below the 10 cm floor.\nPaint fairing: wide, shallow arch flares (1 cm over 24/30 cm bands) keep the rear-quarter and front-fender reflections continuous (zebra close QA); carbon roll cage follows the roof line inside the glass.\nCut remnants: door scallop and centre intake leave no M_Paint inside (surface-following pocket floors, body mirrored from its left half); low side shots from both doors (camera 0.35 m high, 1.3 m off) match. Fleet QA (Dec 2026): carkit.check_paint_islands run read-only on all 10 shipped SM_*_Body.fbx (report cars/vanta/work/fleet_islands.json, not shipped): no car has a one-sided exterior paint island; the only one-sided island on every car is the 16 cm2 M_PaintAccent 12 o'clock mark on the steering wheel (by design).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md."
+      "title": "cars/vanta \u2014 Vanta (class A)",
+      "usage_notes": "Material slots (validated on re-import of every SK/SM/LOD): M_Brake, M_Brakelight, M_Carbon, M_Chrome, M_Exhaust, M_Glass, M_Headlight, M_Interior, M_Mirror, M_NeonUnderglow, M_Paint, M_PaintAccent, M_Rim, M_Taillight, M_Tire, M_Trim. M_Mirror = mirror glass (give it a planar or scene-capture reflection in UE); M_Brakelight is separate from M_Taillight so it can flare under braking.\nEmissive strengths: M_Headlight 30.0 (emission #E8F6FF); M_Taillight 1.2 (emission #FF1030); M_Brakelight 1.2 (emission #FF1030, braking 4.0); M_NeonUnderglow 35.0 (emission #19E6FF).\nPaint (car.json paint_setup): layered car paint, flakes 0.5 mm at intensity 0.35 from cars/_shared/T_CarPaint_Flake_N.png (UV0 x 15.625), clear coat 1.0 at roughness 0.03. Variants: Rift Violet #6A1EF2, Neon Magenta #FF2BD6, Cyan Surge #12C8F0, Hazard Amber #FFB000, Void Black #0E0F16, Ghost Pearl #E8ECF4.\nBody/canopy normals: Body and canopy carry custom (faired) normals computed from the analytic loft surface, on every body LOD too (one shared normal per paint vertex off the design creases: geometry_checks.paint_normal_splits): import with Normal Import Method = Import Normals (and Tangents), do not recompute. In UE also enable Use High Precision Tangent Basis on SM_Vanta_Body and SK_Vanta (8-bit tangents ripple the clear-coat reflections).\nExhausts: 4 tips, deep pipes with an inner UV0.v heat-tint ramp (car.json exhaust_heat_tint); exhaust_l/_r bones at the outer tips, nitro direction in car.json exhaust_bones.\nCalipers: separate non-spinning meshes (SM_Vanta_Caliper*), pivot at the hub; in the SK skinned to caliper_fl/fr/rl/rr (children of root at the hubs). Wheel LODs are procedural (fewer segments), round, tread touching z = 0 (validated).\nSuspension: keep max raise <= 4.5 cm (arch gaps 5.0/5.0 cm), max drop 8.0 cm (car.json suspension).\nTri counts here and in car.json are read back from the re-imported FBX files. Paint QA: zebra-stripe renders in cars/vanta/work/qa_zebra.png, qa_zebra_close.png (front fenders, rear quarters, door, hood) and qa_zebra_lods.png (body LOD1 + LOD2); not shipped.\nBody LOD paint normals (build check, ok): split paint vertices off the design creases LOD0 0.01 %, LOD1 0.0 %, LOD2 0.0 %, LOD3 0.0 % (limit 1.0 %).\nInterior cage fitted under the canopy (build check: 3766 cage vertices, 0 outside, closest 1.8 cm to the glass).\nPaint islands (build check, ok): 4 small M_Paint/M_PaintAccent islands under 0.1 m2, 0 without a mirror twin (cut remnants); body mirror-exact (left half mirrored after the cuts).\nDesign: class A stealth wedge. Razor nose (30 cm tall leading edge; front overhang 96 cm to the splitter tip, 93 cm body, vs 88 cm rear; 8 cm shorter than before), fender blades over 5 cm arch gaps, painted A/C pillars flush in the canopy, carbon door scallops into big side intakes, flowing down into a carbon rocker band (to the sill crease) and side skirts, swan-neck two-element wing, quad titanium tips in a carbon surround, C-shaped taillight brow with inboard M_Brakelight segments.\nLights: two LED blades per headlight slot (M_Headlight); outer taillight blades + C (M_Taillight); two inboard brake segments (M_Brakelight); cyan underglow strip 1 cm below the 10 cm floor.\nPaint fairing: wide, shallow arch flares (1 cm over 24/30 cm bands) keep the rear-quarter and front-fender reflections continuous (zebra close QA); carbon roll cage follows the roof line inside the glass.\nCut remnants: door scallop and centre intake leave no M_Paint inside (surface-following pocket floors, body mirrored from its left half); low side shots from both doors (camera 0.35 m high, 1.3 m off) match. Fleet QA (Dec 2026): carkit.check_paint_islands run read-only on all 10 shipped SM_*_Body.fbx (report cars/vanta/work/fleet_islands.json, not shipped): no car has a one-sided exterior paint island; the only one-sided island on every car is the 16 cm2 M_PaintAccent 12 o'clock mark on the steering wheel (by design).\nThird-party: none in the car assets (textures generated by tools/carkit_tex.py). Previews use the studio_small_09 HDRI (Poly Haven, CC0), already listed in MANIFEST.md.\n\n---"
     },
     "environment_canyon_boulders": {
       "folder": "environment/canyon/boulders/",

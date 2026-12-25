@@ -50,6 +50,11 @@ public:
 private:
 	bool PlaceCar(AApexTrafficCar* Car, float PlayerDist, bool bPreRace, int32 NumBehind);
 	void UpdateFollowing(float DeltaSeconds);
+	/** Is there still a way through for a racer near Distance if somebody (Ignore) drives in Lane there? At least two lanes side by
+	 *  side have to stay open over 60 m of road, whoever cruises, changes lane or is spawned. */
+	bool LeavesLine(float Distance, float Lane, const AApexTrafficCar* Ignore) const;
+	/** Of a group that fills the road, the cars that have to fall back until there is a line again. */
+	void OpenBlocks();
 	int32 NearestLaneIndex(float Lateral) const;
 	float Wrap(float D) const;
 	float SignedWrap(float D) const;
@@ -58,6 +63,9 @@ private:
 	UPROPERTY() TObjectPtr<AApexTrack> Track;
 
 	TArray<float> Lanes;
+	TSet<const AApexTrafficCar*> Yielding;     // dropping back to open the road
+	float BlockTimer = 0.f;
+	int32 NumBlocks = 0, NumLooks = 0;              // log
 	float LapLength = 0.f;
 	bool bTrafficActive = true;
 	float LastPlayerDist = 0.f;

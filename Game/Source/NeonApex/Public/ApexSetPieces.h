@@ -202,6 +202,11 @@ struct NEONAPEX_API FApexSetPieceBuilder
 	void FloodMast(const FVector2D& P, float Height, const FVector2D& Aim, const FLinearColor& LightColor);
 	/** 20 m grandstand module on one side of the main road, front face Setback cm beyond the road centre. */
 	void GrandstandModule(const FFrame& Mid, float Side, float Setback, int32 Index);
+	/**
+	 * Start / finish gantry with working start lights (AApexStartLights, driven by the race's countdown). X = road centre on the
+	 * line, local X along the driving direction. The kit's own gantry is the fallback; its light rig is broken geometry.
+	 */
+	void StartGantry(const FTransform& X);
 	/** Spectator fence along the main road from D0 to D1 on one side, just outside the wall. */
 	void FenceRun(int32 Road, float D0, float D1, float Side);
 	/** Portal crane straddling a road at a frame: legs at +-LegLat, beam at BeamZ above the road. */

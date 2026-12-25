@@ -68,6 +68,7 @@ def run():
     exists = unreal.EditorAssetLibrary.does_asset_exist
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
     fallback = unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial")
+    missing = {}
     bound = unbound = meshes = saved = far_lods = 0
     try:
         sms = unreal.new_object(unreal.StaticMeshEditorSubsystem)
@@ -97,6 +98,8 @@ def run():
             base = slot[2:] if slot.startswith("M_") else slot
             cands = ([C + "/MI_Car_{}_{}".format(car_cap, base), C + "/MI_Car_" + base] if is_car
                      else [W + "/MI_W_{}__{}".format(grp, base), W + "/MI_W_" + base])
+            if not is_car and "__" in base:      # a piece of another group's mesh (M_<group>__<Slot>): SM_City_StartGantry, the tunnel portals
+                cands.append(W + "/MI_W_" + base.split("__", 1)[1])
             hit = next((c for c in cands if exists(c)), None)
             cur = sm.material_interface
             cur_path = cur.get_path_name().split(".")[0] if cur else ""
@@ -109,6 +112,7 @@ def run():
                     changed = True
             else:
                 unbound += 1
+                missing.setdefault("{}:{}".format(grp, slot), mesh.get_name())
                 if not cur_path or not exists(cur_path):
                     mesh.set_material(idx, fallback)
                     changed = True
@@ -118,6 +122,8 @@ def run():
         meshes += 1
     if far_lods:
         unreal.log("[apex_bind_slots] far rock material set on LOD{}+ of {} canyon meshes".format(FAR_FIRST_LOD, far_lods))
+    if missing:
+        unreal.log("[apex_bind_slots] no MI: " + ", ".join("{} ({})".format(k, v) for k, v in sorted(missing.items())))
     unreal.log("[apex_bind_slots] {} meshes ({} re-saved), {} slots bound, {} without an MI (engine fallback)".format(meshes, saved, bound, unbound))
     return 0
 

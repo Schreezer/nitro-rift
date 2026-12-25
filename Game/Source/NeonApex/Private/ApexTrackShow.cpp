@@ -3,13 +3,17 @@
 #include "TextureCompiler.h"
 #endif
 
+#include "ApexAssetRegistry.h"
 #include "ApexCatalog.h"
 #include "ApexTrackLayouts.h"
 #include "ApexTypes.h"
 #include "ApexUIStyle.h"
 
 #include "Components/SplineComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/Texture2D.h"
+#include "Engine/World.h"
 #include "Layout/Geometry.h"
 #include "Rendering/DrawElements.h"
 #include "UObject/Package.h"
@@ -219,6 +223,14 @@ void SApexTrackPicture::SetTrack(FName Id, bool bInstant)
 		return;
 	}
 	Track = Id;
+	if (!bThumb && bSlideshow)
+	{
+		// The big picture is the track the player is about to race: its city or canyon comes in while they look at it.
+		if (UWorld* World = GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetWorld() : nullptr)
+		{
+			UApexAssetRegistry::Get(World)->Preload(Id);
+		}
+	}
 	Previous = (!bInstant && Pictures.IsValidIndex(Current)) ? Pictures[Current] : nullptr;
 	PreviousIndex = Current;
 	PreviousShown = Shown;

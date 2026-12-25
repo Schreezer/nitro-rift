@@ -8,7 +8,7 @@
 //
 //  - road walls: chained cliff segments (cliffs group) along both sides of the main road and the outer side of the
 //    shortcut, toe line 12-40 m from the centre line, following the road (yaw steps at the toe joints), P15 / P30 / P60
-//    runs with transitions, heights snapped to 4 m so the geometry ledges sit on the world strata bands. Right-side pieces
+//    runs with transitions; every piece ends in an open chimney, so the seams read as one more fracture. Right-side pieces
 //    are rotated 180 deg and traversed end to start. Transitions that step the other way are X-mirrored and drawn as
 //    single components, because instanced meshes do not flip their culling per instance.
 //  - the natural arch over the main road where it fits (clearance box 34 x 20 m, straight road, no feature, no flight);
@@ -20,7 +20,8 @@
 //  - road-edge sand drift decals, dunes, ripple mounds and cracked-mud decals (ground group, when imported);
 //  - ground growth: grass, sage and stones on the very spots the terrain material paints litter and evening shadow for
 //    (ApexCanyonKitScatter.inl and T_CanyonG_Scrub_M, both from SourceArt/CanyonGround/bake_canyon_ground.py);
-//  - yards behind the town's adobe houses.
+//  - yards behind the town's adobe houses, parked cars, shade trees;
+//  - brush, trees and low rock ledges along the dry washes the terrain is cut with (AApexScenery::WashAt).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -63,7 +64,8 @@ using FApexCanyonShadeTest = TFunctionRef<bool(const FVector2D&, float, float)>;
 class NEONAPEX_API FApexCanyonKit
 {
 public:
-	FApexCanyonKit(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWallThickness);
+	/** InWash: how close a point is to the bed of a dry wash, 0..1, as the terrain shows it (AApexScenery::WashOnGround). */
+	FApexCanyonKit(const FApexWorldContext& InCtx, const TArray<FApexSceneryRavine>& InRavines, float InWallThickness, TFunction<float(const FVector2D&)> InWash);
 	~FApexCanyonKit();
 
 	/** TownHouses: the adobe houses the city generator already placed (they get yards). */

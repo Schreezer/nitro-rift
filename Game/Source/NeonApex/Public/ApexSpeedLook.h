@@ -2,10 +2,10 @@
 // gets for a given speed and nitro state. One formula, used by UApexVehicleFXComponent::UpdatePostProcess and by the
 // image lab (ApexImageLab), so what the lab measures is what the game shows.
 //
-// Rule: the player's car, the rivals, the signs and the road ahead stay sharp at any speed. Blur lives in the outer
-// frame edge only (M_Apex_SpeedPP, masked from EdgeStart out); velocity motion blur is off unless the player asks for it
+// Rule: the player's car, the rivals, the signs and the road ahead stay sharp at any speed. Blur lives in the two lower
+// corners only, on the road rushing under the lens (M_Apex_SpeedPP); velocity motion blur is off unless the player asks for it
 // (apex.Video.MotionBlur). Nothing splits the whole picture into colours any more. Speed reads from FOV, the road
-// texture, a few motes passing at the edge and the edge blur. No drawn speed lines.
+// texture, a few motes passing at the edge and the corner blur. No drawn speed lines.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -16,8 +16,8 @@ struct FApexSpeedLook
 	float MotionBlurMax = 0.f;      // percent of the screen width
 	float SceneFringe = 0.f;
 	float Vignette = 0.3f;
-	float SpeedPP = 0.f;            // M_Apex_SpeedPP SpeedAmount (edge blur), 0..1
-	float NitroPP = 0.f;            // M_Apex_SpeedPP NitroAmount (edge tint), 0..1
+	float SpeedPP = 0.f;            // M_Apex_SpeedPP SpeedAmount (corner blur), 0..1
+	float NitroPP = 0.f;            // M_Apex_SpeedPP NitroAmount (corner tint), 0..1
 	float LineIntensity = 0.f;      // only the image lab's old look sets it; the material draws no lines any more
 };
 

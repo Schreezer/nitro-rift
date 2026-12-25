@@ -287,6 +287,72 @@ namespace ApexSetPiecesHarbor
 
 	// ============================================================================================ pieces
 
+	/**
+	 * The start as a street circuit: pit garages with crews and a hospitality deck on the left, the pit wall in front of them, team
+	 * tents, a transporter, marshals, barriers with photographers, and concrete under all of it. The light of its lamps is baked
+	 * into the meshes (Game/SourceArt/HarborLine/build_paddock.py), so nothing here adds a light.
+	 */
+	void StartPaddock(FB& B, float Edge)
+	{
+		const FName Pit(TEXT("SM_City_PitRow_22"));
+		if (!B.HasNamed(Pit))
+		{
+			return;
+		}
+		const FLinearColor Flood(0.90f, 0.95f, 1.f);
+		int32 Placed = 0;
+		// Front (+Y) toward the road, Beyond = distance of the pivot from the wall.
+		auto Put = [&](const TCHAR* Name, float D, int32 S, float Beyond, float Fill, float Cull, bool bShadow, float Turn = 0.f)
+		{
+			const FFrame F = B.MainFrame(D);
+			const FVector2D P = F.At2D(S * (Edge + Beyond));
+			if (B.Query->InWater(P, 100.f))
+			{
+				return;
+			}
+			FApexSetPieceOpts O;
+			O.bShadow = bShadow;
+			O.bLumen = false;
+			O.CullDistance = Cull;
+			O.Tint = Flood;
+			O.Intensity = Fill;
+			Placed += B.Named(FName(Name), FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(-F.Right2D * (float)S) + Turn, 0.f), To3(P, B.Ground(P))), O) ? 1 : 0;
+		};
+		// The shopfronts begin 25 m past the line: everything stands before that.
+		for (float D = -4500.f; D <= 1900.f; D += 1000.f)
+		{
+			Put(TEXT("SM_City_Apron_10"), D, -1, 530.f, 0.60f, 40000.f, false);
+			Put(TEXT("SM_City_Apron_10"), D, -1, 1530.f, 0.40f, 40000.f, false);
+			Put(TEXT("SM_City_Apron_10"), D, 1, 530.f, 0.50f, 40000.f, false);
+			Put(TEXT("SM_City_Apron_10"), D, 1, 1530.f, 0.40f, 40000.f, false);
+		}
+		// Left: garages from the grid to the line, a tent and the marshals past them.
+		Put(TEXT("SM_City_PitRow_22"), -2600.f, -1, 960.f, 0.45f, 90000.f, true);
+		Put(TEXT("SM_City_PitRow_22"), -380.f, -1, 960.f, 0.45f, 90000.f, true);
+		for (float D = -3300.f; D < 700.f; D += 1000.f)
+		{
+			Put(TEXT("SM_City_PitWall_10"), D, -1, 110.f, 0.50f, 40000.f, false);
+		}
+		Put(TEXT("SM_City_TeamTent"), 1480.f, -1, 820.f, 0.50f, 50000.f, true);
+		Put(TEXT("SM_City_TyreStacks"), 1020.f, -1, 420.f, 0.50f, 25000.f, false);
+		Put(TEXT("SM_City_MarshalPost"), 1500.f, -1, 130.f, 0.55f, 40000.f, false);
+		// Right: low enough for the intro camera to pass over.
+		for (float D = -3400.f; D < 0.f; D += 1000.f)
+		{
+			Put(TEXT("SM_City_BarrierRow_10"), D, 1, 70.f, 0.55f, 30000.f, false);
+		}
+		Put(TEXT("SM_City_MarshalPost"), 500.f, 1, 130.f, 0.55f, 40000.f, false);
+		Put(TEXT("SM_City_BarrierRow_10"), 1500.f, 1, 70.f, 0.55f, 30000.f, false);
+		Put(TEXT("SM_City_ServiceVan"), -3600.f, 1, 560.f, 0.55f, 40000.f, true);
+		Put(TEXT("SM_City_TyreStacks"), -2700.f, 1, 600.f, 0.50f, 25000.f, false);
+		Put(TEXT("SM_City_TeamTent_B"), -1700.f, 1, 820.f, 0.50f, 50000.f, true);
+		Put(TEXT("SM_City_TeamTent"), -1020.f, 1, 820.f, 0.50f, 50000.f, true);
+		Put(TEXT("SM_City_Transporter"), 900.f, 1, 1050.f, 0.55f, 60000.f, true);
+		const FFrame F0 = B.MainFrame(0.f);
+		UE_LOG(LogApex, Log, TEXT("ApexCity: paddock %d pieces; wall %.0f cm from the centre, ground %.0f / %.0f / %.0f under a road at %.0f"), Placed, Edge,
+			B.Ground(F0.At2D(-(Edge + 150.f))), B.Ground(F0.At2D(-(Edge + 960.f))), B.Ground(F0.At2D(-(Edge + 1700.f))), (float)F0.Loc.Z);
+	}
+
 	bool StartPlaza(FB& B)
 	{
 		const FApexTrackLayout& L = *B.Layout;
@@ -312,12 +378,10 @@ namespace ApexSetPiecesHarbor
 			}
 		}
 
-		// Start / finish gantry (the track skips its procedural arches when this mesh exists).
+		// Start / finish gantry (the track skips its procedural arches when this mesh exists), with lights that work.
 		if (ApexWorldFlags::UseImportedStartGantry(B.Track))
 		{
-			FApexSetPieceOpts O;
-			O.bCollision = true;
-			B.Piece(EApexPiece::StartGantry, FTransform(FRotator(0.f, YawX(F0.Fwd2D), 0.f), F0.Loc), O);
+			B.StartGantry(FTransform(FRotator(0.f, YawX(F0.Fwd2D), 0.f), F0.Loc));
 		}
 
 		// Timing arch 60 m past the first boost pad.
@@ -343,20 +407,22 @@ namespace ApexSetPiecesHarbor
 			B.Light(FT.At(0.f, 850.f), L.Theme.GlowPrimary, 4000.f, 3000.f);
 		}
 
-		// Grandstands: 4 x 20 m per side from D -40 to -120 m, front face 6 m beyond the wall.
+		// Grandstands: 20 m modules from D -40 to -120 m, front face 6 m beyond the wall. The right-hand one at the grid stays
+		// out: the intro camera swings through there, and the pit lane is what it looks at.
 		const float Setback = Edge + 600.f;
 		for (int32 S = -1; S <= 1; S += 2)
 		{
-			for (int32 k = 0; k < 4; ++k)
+			for (int32 k = S > 0 ? 1 : 0; k < 4; ++k)
 			{
 				B.GrandstandModule(B.MainFrame(-5000.f - 2000.f * k), (float)S, Setback, k + (S > 0 ? 4 : 0));
 			}
-			// Standing crowd along the fence in front of the stands (D -25 .. -135 m).
-			const FFrame FC = B.MainFrame(-8000.f);
+			// Standing crowd along the fence in front of the stands (D -40 .. -135 m).
+			const FFrame FC = B.MainFrame(-8800.f);
 			const FVector2D Front = FC.At2D(S * (Edge + 150.f));
-			B.Crowd(To3(Front, B.Ground(Front)), -FC.Right2D * (float)S, 11000.f, 350.f, 70, 8000.f);
-			B.FenceRun(0, -15000.f, 4000.f, (float)S);
+			B.Crowd(To3(Front, B.Ground(Front)), -FC.Right2D * (float)S, 9400.f, 350.f, 64, 8000.f);
+			B.FenceRun(0, -15000.f, S > 0 ? -4000.f : -3900.f, (float)S);
 		}
+		StartPaddock(B, Edge);
 
 		// Two giant screens at D -215 m facing the cars that come off the boulevard, toed 20 degrees.
 		for (int32 S = -1; S <= 1; S += 2)
@@ -367,7 +433,7 @@ namespace ApexSetPiecesHarbor
 		}
 
 		// Holo ad pillars along the plaza.
-		const float PillarD[3] = { 2500.f, 5500.f, -15000.f };
+		const float PillarD[2] = { 6400.f, -15000.f };
 		for (int32 S = -1; S <= 1; S += 2)
 		{
 			for (float D : PillarD)
@@ -388,14 +454,13 @@ namespace ApexSetPiecesHarbor
 			}
 		}
 
-		// Floodlight masts just outside the grandstand span.
-		const float MastD[2] = { -1500.f, -14000.f };
+		// Floodlight masts just outside the grandstand span; the pair at the grid stands where the intro camera does not look through it.
 		for (int32 S = -1; S <= 1; S += 2)
 		{
-			for (float D : MastD)
+			for (float D : { S > 0 ? 2100.f : 1950.f, -14000.f })
 			{
 				const FFrame Fm = B.MainFrame(D);
-				B.FloodMast(Fm.At2D(S * (Edge + 420.f)), 2400.f, (-Fm.Right2D * (float)S + Fm.Fwd2D * 0.2f), FLinearColor(0.85f, 0.9f, 1.f));
+				B.FloodMast(Fm.At2D(S * (Edge + 420.f)), 2400.f, (-Fm.Right2D * (float)S + Fm.Fwd2D * (D > 0.f ? -0.9f : 0.2f)), FLinearColor(0.85f, 0.9f, 1.f));
 			}
 		}
 		return true;
@@ -444,6 +509,14 @@ namespace ApexSetPiecesHarbor
 		const float DA0 = DLip - 5400.f;
 		const FTransform XA = B.DeckOnRoad(0, DA0, DLip, 0.f, 760.f);
 		B.Named(NTake, XA, Deck);
+		// The ramp itself: steel plates on a frame, 6 m of it before the kicker, lit by its own work lamps (HarborRoof/build_ramp.py).
+		const FLinearColor Sodium(1.f, 0.68f, 0.38f);
+		FApexSetPieceOpts Steel;
+		Steel.bLumen = false;
+		Steel.Tint = FLinearColor(1.f, 0.80f, 0.58f);
+		Steel.Intensity = 0.24f;
+		Steel.CullDistance = 60000.f;
+		B.Named(FName(TEXT("SM_City_JumpRamp")), XA, Steel);
 		FApexSetPieceOpts Dress;
 		Dress.bCollision = true;
 		Dress.CullDistance = 80000.f;
@@ -457,6 +530,7 @@ namespace ApexSetPiecesHarbor
 		const float LenB = bRunout ? 54000.f : 10000.f;
 		const FTransform XB = B.DeckOnRoad(0, DB0, DB0 + LenB, 0.f, 860.f);
 		B.Named(NLand, XB, Deck);
+		B.Named(FName(TEXT("SM_City_LandRamp")), XB, Steel);
 		FApexSetPieceOpts Tower;
 		Tower.CullDistance = 120000.f;
 		B.Named(FName(TEXT("SM_SP_Rooftop_Tower")), XB, Tower);   // sign pylons and water tower (Game/SourceArt/HarborRoof)
@@ -517,10 +591,9 @@ namespace ApexSetPiecesHarbor
 		// Checkpoint ring over the gap, 21 m past the lip, 4 m above it (the 165-324 km/h arcs pass 2.5-3.4 m up).
 		const FVector RingC = To3(B.MainFrame(DLip + 2100.f).At2D(0.f), LipZ + 400.f);
 		B.HoloRing(RingC, FL.Fwd2D, 1.f, 0.f, 18.f, nullptr, SPM::GlowPrimary);
-		B.Light(RingC, Cyan, 6000.f, 4000.f);
-		B.Light(XA.TransformPosition(FVector(4000.f, 0.f, 800.f)), Cyan, 4000.f, 3000.f);
+		B.Light(RingC, FMath::Lerp(Cyan, FLinearColor::White, 0.6f), 2500.f, 3000.f);
+		B.Light(XA.TransformPosition(FVector(3300.f, 0.f, 800.f)), FLinearColor(1.f, 0.84f, 0.64f), 4000.f, 3000.f);
 		// The roof and the sky deck are lit like roofs are: sodium floods, a lamp under the water tower, the hotel sign's own pink.
-		const FLinearColor Sodium(1.f, 0.68f, 0.38f);
 		B.Light(XB.TransformPosition(FVector(1500.f, 0.f, 800.f)), Sodium, 4500.f, 3200.f);
 		B.Light(XB.TransformPosition(FVector(6600.f, -1150.f, 330.f)), Sodium, 1800.f, 1500.f);
 		B.Light(XB.TransformPosition(FVector(7600.f, 0.f, 1000.f)), FMath::Lerp(Magenta, FLinearColor::White, 0.45f), 1100.f, 2200.f);
@@ -678,7 +751,7 @@ namespace ApexSetPiecesHarbor
 		const FApexShortcutLayout& SL = L.Shortcuts[0];
 		const float Sd = SL.Side >= 0.f ? 1.f : -1.f;
 		const FApexTrackRoad& Road = B.Track->GetRoad(SR);
-		const FLinearColor Magenta = L.Theme.GlowSecondary;
+		const FLinearColor Flood(1.f, 0.74f, 0.46f);     // working yards stand under sodium floods: magenta dyed crane, wall and road alike
 
 		// SHORTCUT sign 120 m before the fork on the shortcut side, facing traffic (arrow toward the fork).
 		const FFrame FS = B.MainFrame(B.MainD(PS) - 12000.f);
@@ -707,7 +780,7 @@ namespace ApexSetPiecesHarbor
 			if (B.Piece(EApexPiece::SP_GantryCrane, FTransform(XY.GetRotation(), XY.TransformPosition(FVector(4000.f, 0.f, 0.f))), G))
 			{
 				ClaimRect(B, Y0 + AxY * 4000.f, AxY, 3200.f, 2200.f);
-				B.Light(XY.TransformPosition(FVector(4000.f, 0.f, 1800.f)), Magenta, 5000.f, 3500.f);
+				B.Light(XY.TransformPosition(FVector(4000.f, 0.f, 1800.f)), Flood, 4200.f, 3500.f);
 			}
 			// The 530 m ground-level quay runout (yard X 160..690 m, SM_SP_ContainerYard_Runout pivot at yard (16000, 0, 0),
 			// yaw 0): its 30 m lane deck lies in the shortcut ribbon's plane (SC0..SC6 are one straight constant-grade
@@ -767,7 +840,7 @@ namespace ApexSetPiecesHarbor
 					ClaimRect(B, Y0 + AxY * 67000.f, AxY, 2000.f, 1800.f);
 					for (float X = 22000.f; X < 69000.f; X += 15000.f)
 					{
-						B.Light(XY.TransformPosition(FVector(X, 0.f, 1400.f)), X < 40000.f ? Magenta : L.Theme.GlowAccent, 4000.f, 3500.f);
+						B.Light(XY.TransformPosition(FVector(X, 0.f, 1400.f)), X < 40000.f ? Flood : FMath::Lerp(L.Theme.GlowAccent, FLinearColor::White, 0.4f), 3400.f, 3500.f);
 					}
 					// Yard X 620 m, ~40 m before the exit funnel: the governed arcs (13 deg / 300 km/h) land ~400 m out (yard
 					// X ~500), so a probe at X 400 m saw the jumpers still >10 m up and never fired.
@@ -788,7 +861,7 @@ namespace ApexSetPiecesHarbor
 			{
 				const FTransform XP = B.Track->GetRoadTransform(SR, YardD0 + 2500.f);
 				const FTransform XPad(XP.GetRotation(), XP.GetLocation() + XP.GetRotation().GetUpVector() * 9.f);
-				if (AApexBoostPad* Pad = B.SpeedPad(XPad, 800.f, 900.f, 0.f, Magenta))
+				if (AApexBoostPad* Pad = B.SpeedPad(XPad, 800.f, 900.f, 0.f, L.Theme.GlowSecondary))
 				{
 					Pad->ExtraSpeedKmh = 0.f;
 					Pad->MaxExitSpeedKmh = 0.f;
@@ -869,7 +942,7 @@ namespace ApexSetPiecesHarbor
 					bDone = B.Piece(EApexPiece::SP_GantryCrane, FTransform(FRotator(0.f, YawX(F.Fwd2D), 0.f), To3(F.At2D(0.f), B.Ground(F.At2D(0.f)))), O);
 					if (bDone)
 					{
-						B.Light(F.At(0.f, 1500.f), Magenta, 5000.f, 3500.f);
+						B.Light(F.At(0.f, 1500.f), Flood, 4200.f, 3500.f);
 					}
 				}
 			}
@@ -1025,13 +1098,30 @@ namespace ApexSetPiecesHarbor
 			O.bCollision = true;
 			FTransform XA = B.Track->GetRoadTransform(0, ZA);
 			XA.SetScale3D(FVector(1.f, 1.15f, 1.f));
-			B.Piece(EApexPiece::TunnelPortalIn, XA, O);
+			if (!B.Named(FName(TEXT("SM_City_TunnelPortal_In")), XA, O))   // the kit's portal without its neon bands
+			{
+				B.Piece(EApexPiece::TunnelPortalIn, XA, O);
+			}
 			FTransform XB = B.Track->GetRoadTransform(0, ZB);
 			XB.SetScale3D(FVector(1.f, 1.15f, 1.f));
-			B.Piece(EApexPiece::TunnelPortalOut, XB, O);
+			if (!B.Named(FName(TEXT("SM_City_TunnelPortal_Out")), XB, O))
+			{
+				B.Piece(EApexPiece::TunnelPortalOut, XB, O);
+			}
 		}
-		B.Light(B.MainFrame(ZA - 1500.f).At(0.f, 900.f), L.Theme.GlowSecondary, 6000.f, 4000.f);
-		B.Light(B.MainFrame(ZB + 1500.f).At(0.f, 900.f), L.Theme.GlowPrimary, 6000.f, 4000.f);
+		const FLinearColor SodiumLamp(1.f, 0.72f, 0.42f);
+		B.Light(B.MainFrame(ZA - 1500.f).At(0.f, 750.f), SodiumLamp, 3200.f, 3200.f);
+		B.Light(B.MainFrame(ZB + 1500.f).At(0.f, 750.f), SodiumLamp, 3200.f, 3200.f);
+		// Sign bridge 48 m before the portal: lane signals, height bar, the tunnel's name.
+		{
+			const FFrame Fg = B.MainFrame(ZA - 4800.f);
+			FApexSetPieceOpts O;
+			O.bLumen = false;
+			O.Tint = SodiumLamp;
+			O.Intensity = 0.35f;
+			O.CullDistance = 60000.f;
+			B.Named(FName(TEXT("SM_City_TunnelGantry")), FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(-Fg.Fwd2D), 0.f), Fg.Loc), O);
+		}
 
 		// The lining, in 25 m bays from light rib to light rib (AApexTrack::BuildTunnels): enamel panels, cable tray and
 		// luminaires on the walls, ducts on the ceiling, with the tunnel's light baked in. The panels stand 7 cm proud and
@@ -1130,68 +1220,58 @@ namespace ApexSetPiecesHarbor
 			}
 		}
 
-		// Neon murals on retaining walls along the open trench at both ends.
+		// The open cut at both ends: 10 m panels of stained concrete with a plinth, cable trays and a luminaire each (their light is
+		// baked), as high as the cut is deep there, a coping with a rail on top. A plain block behind keeps the shadow and the back.
 		const float GZ = L.GroundZ;
 		const float Spans[2][2] = { { ZA - 20000.f, ZA - 600.f }, { ZB + 600.f, ZB + 20000.f } };
+		static const int32 Heights[6] = { 3, 5, 7, 9, 11, 13 };
+		static const TCHAR Kind[8] = { TEXT('A'), TEXT('B'), TEXT('A'), TEXT('C'), TEXT('A'), TEXT('A'), TEXT('B'), TEXT('A') };
 		int32 Panel = 0;
+		FApexSetPieceOpts Wo;
+		Wo.bShadow = false;
+		Wo.bLumen = false;
+		Wo.CullDistance = 50000.f;
+		Wo.Tint = SodiumLamp;
+		Wo.Intensity = 0.32f;
 		for (int32 s = 0; s < 2; ++s)
 		{
 			for (float D = Spans[s][0]; D < Spans[s][1]; D += 1000.f)
 			{
 				const FFrame F = B.MainFrame(D);
 				const float Depth = GZ - (float)F.Loc.Z;
-				if (Depth < 250.f)
+				if (Depth < 150.f)
 				{
 					continue;
 				}
+				const float Top = Depth + 10.f;   // above the road
+				int32 Size = 0;
+				for (int32 i = 1; i < 6; ++i)
+				{
+					Size = FMath::Abs(Heights[i] * 100.f - 60.f - Top) < FMath::Abs(Heights[Size] * 100.f - 60.f - Top) ? i : Size;
+				}
+				const float ScaleZ = Top / (Heights[Size] * 100.f - 60.f);
 				for (int32 S = -1; S <= 1; S += 2)
 				{
 					const FVector2D P = F.At2D(S * (F.HalfWidth + B.Wall + 350.f));
 					const FVector In = -F.FlatRight() * (float)S;
 					const float Bottom = (float)F.Loc.Z - 50.f;
-					const float TopZ = GZ + 80.f;
 					if ((Panel % 2) == 0)
 					{
 						B.Claim(P, 600.f);
 					}
-					B.Box(SPM::Concrete, To3(P, (Bottom + TopZ) * 0.5f), F.Flat(), UpV(), FVector(1010.f, 60.f, TopZ - Bottom));
-					B.Box((s == 0) ? SPM::GlowSecondary : SPM::GlowPrimary, To3(P, TopZ - 20.f) + In * 35.f, F.Flat(), UpV(), FVector(1010.f, 10.f, 12.f));
-					// The wall is built like a road trench: a pilaster at every joint, a coping, a plinth and two cable trays,
-					// then in turn a framed screen and a tube of light standing in the bay.
-					const FVector Fl = F.Flat();
-					const float H = TopZ - Bottom;
-					const FVector2D J = F.At2D(S * (F.HalfWidth + B.Wall + 350.f)) - FVector2D(Fl.X, Fl.Y) * 505.f;
-					B.Box(SPM::Concrete, To3(J, (Bottom + TopZ) * 0.5f) + In * 52.f, Fl, UpV(), FVector(85.f, 50.f, H));
-					B.Box(SPM::Concrete, To3(P, TopZ + 18.f) + In * 30.f, Fl, UpV(), FVector(1010.f, 150.f, 36.f));
-					B.Box(SPM::Dark, To3(P, (float)F.Loc.Z + 55.f) + In * 42.f, Fl, UpV(), FVector(1010.f, 26.f, 210.f));
-					if (Depth > 420.f)
+					const TCHAR K = Size == 0 ? TEXT('A') : Kind[((Panel >> 1) + (S > 0 ? 3 : 0)) % 8];
+					const FTransform Xw(FRotator(0.f, ApexWorldMath::YawForLocalY(FVector2D(In.X, In.Y)), 0.f), To3(P, (float)F.Loc.Z) + In * 30.f, FVector(1.f, 1.f, ScaleZ));
+					const bool bPanel = B.Named(FName(*FString::Printf(TEXT("SM_City_TrenchWall_%02d%c"), Heights[Size], K)), Xw, Wo);
+					const float BackTop = GZ + (bPanel ? 6.f : 80.f);
+					B.Box(SPM::Concrete, To3(P, (Bottom + BackTop) * 0.5f) - In * (bPanel ? 12.f : 0.f), F.Flat(), UpV(), FVector(1010.f, 60.f, BackTop - Bottom));
+					if (bPanel)
 					{
-						for (const float Tray : { 0.80f, 0.85f })
-						{
-							B.Box(SPM::Dark, To3(P, Bottom + H * Tray) + In * 44.f, Fl, UpV(), FVector(1010.f, 16.f, 13.f));
-						}
-						const float Room = H * 0.78f - 220.f;
-						UStaticMesh* Screen = B.NamedMesh(FName(TEXT("SM_Screen_Portrait_S")));
-						const int32 Bay = Panel / 2;
-						if (Bay % 2 == 0 && Screen && Room > 200.f)
-						{
-							const FBox SB = Screen->GetBoundingBox();
-							const float K = FMath::Min(Room * 0.92f / (float)SB.GetSize().Z, 900.f / (float)SB.GetSize().X);
-							FApexSetPieceOpts O;
-							O.bShadow = false;
-							O.CullDistance = 30000.f;
-							const FVector2D In2(In.X, In.Y);
-							B.Named(FName(TEXT("SM_Screen_Portrait_S")), FTransform(FRotator(0.f, ApexWorldMath::YawForLocalY(In2), 0.f),
-								To3(P, (float)F.Loc.Z + 190.f - (float)SB.Min.Z * K) + In * (34.f - (float)SB.Min.Y * K), FVector(K)), O);
-							if (Bay % 4 == 0)
-							{
-								B.Light(To3(P, (float)F.Loc.Z + 420.f) + In * 330.f, Bay % 8 ? L.Theme.GlowPrimary : L.Theme.GlowSecondary, 2200.f, 2000.f);
-							}
-						}
-						else if (Room > 200.f)
-						{
-							B.Box(SPM::GlowWhite, To3(P, (float)F.Loc.Z + 190.f + Room * 0.45f) + In * 38.f, Fl, UpV(), FVector(9.f, 9.f, Room * 0.8f));
-						}
+						B.Named(FName(TEXT("SM_City_TrenchCope")), FTransform(Xw.GetRotation(), To3(P, GZ + 10.f) + In * 30.f), Wo);
+					}
+					// One real lamp for every eight panels, the colour of the luminaires.
+					if (Depth > 420.f && Panel % 8 == (S > 0 ? 5 : 0))
+					{
+						B.Light(To3(P, (float)F.Loc.Z + 420.f) + In * 380.f, Panel % 16 < 8 ? SodiumLamp : FLinearColor(0.88f, 0.95f, 1.f), 1500.f, 1900.f);
 					}
 					++Panel;
 				}
@@ -1460,7 +1540,7 @@ namespace ApexSetPiecesHarbor
 		}
 		for (int32 S = -1; S <= 1; S += 2)
 		{
-			B.Light(FA.At(S * (FA.HalfWidth + 200.f), 700.f), L.Theme.GlowSecondary, 4500.f, 3000.f);
+			B.Light(FA.At(S * (FA.HalfWidth + 200.f), 700.f), FMath::Lerp(L.Theme.GlowSecondary, FLinearColor::White, 0.45f), 3400.f, 3000.f);
 		}
 		B.Light(FA.At(0.f, 1500.f), L.Theme.GlowPrimary, 5000.f, 3500.f);
 		return true;
@@ -1559,7 +1639,7 @@ namespace ApexSetPiecesHarbor
 				B.Box(SPM::Concrete, To3(C2, (DeckZ - 250.f + Base) * 0.5f), AxX, Up, FVector(1800.f, 900.f, DeckZ - 250.f - Base), true);
 				B.Glyph(To3(C2, DeckZ + 520.f) - To3(F.Fwd2D) * 712.f, -To3(F.Fwd2D), 380.f, 2, e, true);
 				B.Glyph(To3(C2, DeckZ + 520.f) + To3(F.Fwd2D) * 712.f, To3(F.Fwd2D), 380.f, 2, e, true);
-				B.Light(To3(C2, DeckZ + 1100.f), e == 0 ? L.Theme.GlowSecondary : L.Theme.GlowPrimary, 4000.f, 3000.f);
+				B.Light(To3(C2, DeckZ + 1100.f), FMath::Lerp(e == 0 ? L.Theme.GlowSecondary : L.Theme.GlowPrimary, FLinearColor::White, 0.6f), 3000.f, 3000.f);
 			}
 			// Occupancy: the line and both stations.
 			for (float X = XL - 1000.f; X <= XR + 1000.f; X += 500.f)
