@@ -1,0 +1,38 @@
+# Attach the tested Linux download to the release. Starts when ci/linux/PUBLISH changes:
+#   <run id> <artifact name> <sha256 of the package that was tested>
+# Refuses to run without the approved player terms (ci/linux/PLAYER_TERMS.txt). Adds one file and changes nothing else.
+name: Linux publish
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/PUBLISH']
+permissions: {contents: read}
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 45
+    permissions: {contents: write, actions: read}
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Attach
+        env: {HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          set -euo pipefail
+          F=NitroRift-Linux-x64.tar.gz; W=/home/runner/w; mkdir -p "$W"
+          [ -s ci/linux/PLAYER_TERMS.txt ] || { echo "::error::the player terms are not approved yet"; exit 1; }
+          read -r RUN NAME SHA < ci/linux/PUBLISH
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$W"
+          ci/linux/handoff.sh unlock "$W/package.enc" "$W/$F"
+          echo "$SHA  $W/$F" | sha256sum -c
+          tar xzf "$W/$F" -C "$W"
+          cp LICENSE THIRD_PARTY.md "$W/NitroRift-Linux-x64/"
+          sed -e "/@@PLAYER_TERMS@@/{r ci/linux/PLAYER_TERMS.txt" -e 'd}' ci/linux/README.txt > "$W/NitroRift-Linux-x64/README.txt"
+          ! grep -q '@@' "$W/NitroRift-Linux-x64/README.txt"
+          rm "$W/$F"
+          tar --owner=0 --group=0 --sort=name -C "$W" -cf - NitroRift-Linux-x64 | gzip -6 > "$W/$F"
+          [ "$(stat -c %s "$W/$F")" -lt 2147483648 ]
+          gh release upload v0.1.0 -R "$GITHUB_REPOSITORY" "$W/$F"
+          echo "::notice::attached $F, $(stat -c %s "$W/$F") bytes, sha256 $(sha256sum "$W/$F" | cut -d' ' -f1)"
