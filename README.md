@@ -13,6 +13,20 @@ two maps. Real meshes from the asset repo (`assets-src/`) replace the placeholde
 
 Design: [docs/GDD.md](docs/GDD.md). Code architecture and system contracts: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+![Drifting past the shops in Neon Harbor](docs/screens/readme/harbor_drift.jpg)
+![Solar Canyon at sunset](docs/screens/readme/canyon.jpg)
+![The start in Neon Harbor](docs/screens/readme/harbor_start.jpg)
+
+## Play it
+
+You need a Mac with Apple silicon and macOS 14 or later. It has only been tested on an M1 Max with macOS 27.
+
+1. Download `NitroRift-Mac-AppleSilicon.zip` from [Releases](https://github.com/Schreezer/nitro-rift/releases/latest) and unzip it.
+2. Open `NeonApex.app`. The app is not notarized by Apple, so macOS blocks it the first time. Go to
+   System Settings > Privacy & Security, scroll down and click **Open Anyway**.
+
+This is a work in progress: expect rough edges.
+
 ## Controls
 
 | Action | Keyboard | Xbox pad | PS5 pad |
@@ -64,18 +78,23 @@ open **Options** before you install:
 
 ## Build and run
 
-From the repo root:
+The imported cars, scenery and textures (1.4 GB) are not in git. Download `NitroRift-ImportedArt.zip` from
+[Releases](https://github.com/Schreezer/nitro-rift/releases/latest) and unzip it in the repo root, so that
+`Game/Content/NeonApex/Imported/` exists. Without it the game falls back to placeholder shapes. Then, from the repo root:
 
 ```bash
 scripts/build_editor.sh      # compile the NeonApexEditor target (first build takes a while)
-scripts/setup_content.sh     # create materials and maps, import assets-src meshes (headless editor)
 scripts/run_editor.sh        # open the project in Unreal Editor, then press Play
 ```
+
+The materials and maps are already in the repo. `scripts/setup_content.sh` rebuilds them and imports the art again from
+`assets-src/`, the art source repo, which is not published. You only need it when you change the material scripts or the art
+(`--skip-import` runs it without `assets-src/`).
 
 The editor opens the `Race` map, and Play starts a race with the default car and track. To go through the
 menus, open `/Game/Maps/MainMenu` and press Play, or package the game.
 
-The script imports the meshes first and then builds materials, slot bindings, distance LODs and maps, because a fresh import
+`setup_content.sh` imports the meshes first and then builds materials, slot bindings, distance LODs and maps, because a fresh import
 drops the last three. After importing single meshes by hand (`APEX_IMPORT_ONLY=<name,...>`), run it with `--skip-import`.
 You can run `setup_content.sh` again at any time. It rebuilds the material graphs in place and leaves maps
 that already exist alone, apart from making sure each has a PlayerStart and the right GameMode. Useful flags:
@@ -436,7 +455,7 @@ Without the group, with `apex.RoadDecals 0` or with `-ApexNoRoadDecals`, the roa
 
 ## Asset pipeline (assets-src)
 
-`assets-src/` is a separate repo where the art is made in Blender and exported following
+`assets-src/` is a separate, unpublished repo where the art is made in Blender and exported following
 `assets-src/CONVENTIONS.md`: centimetres, Z up, cars facing +X, `SM_<Name>_Body.fbx` and
 `SM_<Name>_Wheel.fbx` per car, plus `car.json` metadata. It publishes `assets-src/manifest.json`.
 
@@ -486,3 +505,15 @@ Unreal, run `python3 Game/Content/Python/apex_import_assets.py --dry-run`.
 - **The setup log has shader compile errors.** They name the material and the Custom node. The HLSL is in
   `apex_setup.py`. Fix it and run the script again.
 - **The engine is not in the default location.** Run, for example, `ENGINE="$HOME/UE_5.9" scripts/build_editor.sh`.
+
+## Credits
+
+- Textures and skies: made for this game, partly from CC0 material by [ambientCG](https://ambientcg.com) and
+  [Poly Haven](https://polyhaven.com).
+- Lettering uses Bungee, Chakra Petch, Kanit, Monoton, Neonderthaw, Pacifico and Righteous from
+  [Google Fonts](https://fonts.google.com), all under the SIL Open Font License 1.1.
+- Sound effects were generated with ChatGPT. The engine sound is synthesized in code.
+- The code and art were made with AI agents (Claude Code and Codex).
+
+NITRO RIFT uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of
+America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
