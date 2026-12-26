@@ -35,6 +35,8 @@ NAME=editor ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"
 if [[ ! -f "$HOME/art_ok" ]]; then   # from the "art" job, once the art is on the release
   for _ in $(seq 1 540); do
     gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n art -D "$HOME/art" 2>/dev/null && break; sleep 30
+    # A newer commit came while waiting: this round would only be thrown away.
+    git fetch -q --depth 1 origin linux-release && [[ "$(git rev-parse FETCH_HEAD)" != "$(cat "$DONE")" ]] && { echo "::notice::newer commit, next round"; exit 1; }
   done
   ci/linux/handoff.sh unlock "$HOME/art/art.enc" "$HOME/art/art.zip" && unzip -q -o "$HOME/art/art.zip" -d . || { echo "::error::no art"; exit 1; }
   rm -rf "$HOME/art"; find Game/Content -name '._*' -delete
