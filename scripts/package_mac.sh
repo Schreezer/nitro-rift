@@ -66,6 +66,11 @@ echo "==> Packaging NeonApex ($CONFIG) -> $ARCHIVE_DIR/Mac"
 # build's paks would survive. Always replace the archived app with the complete staged app.
 STAGED_APP="$REPO/Game/Saved/StagedBuilds/Mac/NeonApex.app"
 ARCHIVED_APP="$ARCHIVE_DIR/Mac/NeonApex.app"
+if [[ "$CONFIG" != Development ]]; then
+  # Other configurations carry their name (NeonApex-Mac-Shipping.app). The packaged app is always NeonApex.app.
+  STAGED_APP="$REPO/Game/Saved/StagedBuilds/Mac/NeonApex-Mac-$CONFIG.app"
+  rm -rf "$ARCHIVE_DIR/Mac/NeonApex-Mac-$CONFIG.app"
+fi
 if [[ -d "$STAGED_APP/Contents/UE" ]]; then
   echo "==> Copying the staged app (with its cooked content) to $ARCHIVED_APP"
   rm -rf "$ARCHIVED_APP"
