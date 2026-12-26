@@ -3,7 +3,7 @@
 # 1. libraries  2. both tracks without graphics  3. both tracks drawn by Mesa's software Vulkan driver (slow), with pictures
 # 1 and 2 must pass. 3 is reported; the software driver is not something players use.
 set -uo pipefail; HERE="$(cd "$(dirname "$0")" && pwd)"
-if [[ "${3:-}" == newmesa ]] && grep -q 24.04 /etc/os-release; then   # is an abort there the old driver's?
+if grep -q 24.04 /etc/os-release; then   # its own software driver, Mesa 25.2.8, aborts in one of its threads; 26.2 and 26.3 draw the same file fine
   sudo add-apt-repository -y ppa:kisak/kisak-mesa >/dev/null 2>&1; sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers >/dev/null 2>&1
 fi
 echo "::notice::$(. /etc/os-release; echo "$PRETTY_NAME"), $(vulkaninfo --summary 2>/dev/null | sed -n 's/^\s*driverInfo *= *//p' | head -1)"
