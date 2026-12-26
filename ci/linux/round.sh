@@ -62,8 +62,9 @@ done
 ci/linux/handoff.sh unlock "$HOME/exe/exe.enc" "$HOME/exe/exe.tar" || { echo "::error::no executable $TREE"; exit 1; }
 tar xf "$HOME/exe/exe.tar" -C $B
 ci/linux/package.sh "$HOME/out" || exit 1
-# Without the art this was a rehearsal: it finds settings and materials that fail, and does the shader work ahead of time.
-[[ -f "$HOME/art_ok" ]] || { echo "::notice::rehearsal without the art went through"; exit 9; }
+# Without the art this is a rehearsal: it finds settings and materials that fail, does the shader work ahead of time, and shows
+# whether the game starts. It is never published: the publish step wants the art and FINAL.
+if [[ -f "$HOME/art_ok" ]]; then echo with-art > "$UP/kind.txt"; else echo rehearsal > "$UP/kind.txt"; echo "::notice::rehearsal without the art went through"; fi
 cd "$HOME/out" && T=NitroRift-Linux-x64.tar.gz
 tar --owner=0 --group=0 --sort=name -cf - NitroRift-Linux-x64 | gzip -6 > $T
 S=$(stat -c %s $T); echo "::notice::$T $S bytes, sha256 $(sha256sum $T | cut -d' ' -f1)"

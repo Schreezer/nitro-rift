@@ -57,6 +57,216 @@ jobs:
       - {uses: actions/upload-artifact@v4, if: "steps.r7.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r7.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
       - {name: Round 8, id: r8, if: "steps.r7.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
       - {uses: actions/upload-artifact@v4, if: "steps.r8.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r8.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r8.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  package:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Engine
+        env: {HANDOFF_KEY: '', GH_TOKEN: ''}
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+          df -h / | tail -1
+      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r8.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  package:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Engine
+        env: {HANDOFF_KEY: '', GH_TOKEN: ''}
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+          df -h / | tail -1
+      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  package:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Engine
+        env: {HANDOFF_KEY: '', GH_TOKEN: ''}
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+          df -h / | tail -1
+      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  package:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Engine
+        env: {HANDOFF_KEY: '', GH_TOKEN: ''}
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+          df -h / | tail -1
+      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  package:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Engine
+        env: {HANDOFF_KEY: '', GH_TOKEN: ''}
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+          df -h / | tail -1
+      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  package:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 358
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Engine
+        env: {HANDOFF_KEY: '', GH_TOKEN: ''}
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+          df -h / | tail -1
+      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 9, id: r9, if: "steps.r14.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
+      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
   package:
     runs-on: ubuntu-24.04
     environment: linux-build

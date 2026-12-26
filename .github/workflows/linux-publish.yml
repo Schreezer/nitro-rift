@@ -25,6 +25,7 @@ jobs:
           [ -s ci/linux/PLAYER_TERMS.txt ] || { echo "::error::the player terms are not approved yet"; exit 1; }
           read -r RUN NAME SHA < ci/linux/PUBLISH
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$W"
+          grep -qx with-art "$W/kind.txt" || { echo "::error::a rehearsal without the art"; exit 1; }
           ci/linux/handoff.sh unlock "$W/package.enc" "$W/$F"
           echo "$SHA  $W/$F" | sha256sum -c
           tar xzf "$W/$F" -C "$W"
