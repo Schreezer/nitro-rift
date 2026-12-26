@@ -1,38 +1,57 @@
-# How long does compiling the public UE 5.9 source take on a free runner? No secrets, nothing uploaded.
+# Compiling Epic's public UE 5.9 source on free runners: how many steps, how long? No secrets. Nothing is uploaded.
 name: Linux engine compile probe
 on:
   push:
     branches: [linux-release]
     paths: ['.github/workflows/linux-engine-probe.yml']
 permissions: {contents: read}
+env:
+  UE: /home/runner/ue
+  CI_LOG_DIR: /home/runner/logs
+  PROJECT: /home/runner/work/nitro-rift/nitro-rift/Game/NeonApex.uproject
 jobs:
-  probe:
+  count:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    env: {UE: /home/runner/ue, CI_LOG_DIR: /home/runner/logs}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - {name: Engine, run: 'mkdir -p "$CI_LOG_DIR"; ci/linux/get_engine.sh "$UE" compile'}
+      - name: Count
+        run: |
+          cp "$PROJECT" /tmp/full.uproject
+          count() { local n=$1; shift; NAME=$n ci/linux/ubt.sh "$@" -WriteOutdatedActions=/tmp/$n.json && { echo "== $n"; ci/linux/actions.py count /tmp/$n.json; } || true; }
+          count tools ShaderCompileWorker Linux Development
+          count pak UnrealPak Linux Development
+          ci/linux/trim_plugins.py "$PROJECT"
+          count editor-trimmed NeonApexEditor Linux Development -project="$PROJECT"
+          count game-trimmed NeonApex Linux Shipping -project="$PROJECT"
+          cp /tmp/full.uproject "$PROJECT"
+          count editor-all NeonApexEditor Linux Development -project="$PROJECT"
+          count game-all NeonApex Linux Shipping -project="$PROJECT"
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - {name: Engine, run: 'mkdir -p "$CI_LOG_DIR"; ci/linux/get_engine.sh "$UE" compile; ci/linux/trim_plugins.py "$PROJECT"'}
+      - {name: The game's own C++, run: 'NAME=module ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT" -Module=NeonApex'}
+      - {name: 30 minutes, run: 'NAME=game LIMIT=30 ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT"'}
+      - {name: 90 minutes, run: 'NAME=game LIMIT=60 ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT"'}
+      - {name: The rest, run: 'NAME=game ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT"; ls -la Game/Binaries/Linux'}
+  editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
       - name: Engine
         run: |
-          mkdir -p "$CI_LOG_DIR"
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
-          ci/linux/get_engine.sh "$UE" compile; wait
-          df -h / | tail -1; du -sh "$UE" "$UE/.git"
-      - name: Count the compile steps
-        run: |
-          sed -i 's/"Mac"$/"Mac", "Linux"/' Game/NeonApex.uproject
-          B="$UE/Engine/Build/BatchFiles/Linux/Build.sh"; P="$PWD/Game/NeonApex.uproject"
-          count() { local n=$1; shift; local t=$SECONDS
-            "$B" "$@" -WriteOutdatedActions=/tmp/$n.json > "$CI_LOG_DIR/$n.log" 2>&1 || { echo "== $n FAILED"; grep -iE 'error|exception|unable|missing' "$CI_LOG_DIR/$n.log" | cut -c1-300 | head -20; tail -5 "$CI_LOG_DIR/$n.log" | cut -c1-300; return 0; }
-            echo "== $n ($((SECONDS - t)) s)"; python3 ci/linux/count_actions.py /tmp/$n.json; }
-          count scw ShaderCompileWorker Linux Development
-          count editor NeonApexEditor Linux Development -project="$P"
-          count game NeonApex Linux Shipping -project="$P"
-      - name: Compile for 40 minutes
-        run: |
-          B="$UE/Engine/Build/BatchFiles/Linux/Build.sh"; P="$PWD/Game/NeonApex.uproject"
-          timeout --signal=INT --kill-after=60 40m "$B" NeonApexEditor Linux Development -project="$P" -NoUBA > "$CI_LOG_DIR/build.log" 2>&1 || true
-          grep -oE '^(@progress |)\[[0-9]+/[0-9]+\]' "$CI_LOG_DIR/build.log" | tail -1
-          grep -E 'Building [0-9]+ action|Determining max|parallel|Total time' "$CI_LOG_DIR/build.log" | cut -c1-200 | head
-          grep -cE 'error:' "$CI_LOG_DIR/build.log" || true
-          free -g | sed -n 2,3p; df -h / | tail -1
+          mkdir -p "$CI_LOG_DIR"; ci/linux/get_engine.sh "$UE" compile; ci/linux/trim_plugins.py "$PROJECT"
+          sudo fallocate -l 12G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+      - {name: 20 minutes, run: 'NAME=editor LIMIT=20 ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"'}
+      - {name: 60 minutes, run: 'NAME=editor LIMIT=40 ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"'}
+      - {name: 120 minutes, run: 'NAME=editor LIMIT=60 ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"'}
+      - {name: 180 minutes, run: 'NAME=editor LIMIT=60 ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"'}
+      - {name: 330 minutes, run: 'NAME=editor LIMIT=150 ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"'}

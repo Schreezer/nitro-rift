@@ -32,3 +32,9 @@ mkdir -p "$SDK"
 curl -fsSL --retry 5 "https://cdn.unrealengine.com/Toolchain_Linux/native-linux-$VER.tar.gz" | tar xz -C "$SDK"
 touch Engine/Build/OneTimeSetupPerformed
 echo "compiler $VER: $((SECONDS - t0)) s"
+
+# The build tool itself. The engine tree does not change after this, so its git history can go.
+t0=$SECONDS
+Engine/Build/BatchFiles/BuildUBT.sh >>"$LOG" 2>&1 || { tail -30 "$LOG"; exit 1; }
+test -f Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll
+echo "build tool: $((SECONDS - t0)) s; $(df -h --output=avail / | tail -1) free"
