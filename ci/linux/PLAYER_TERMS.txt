@@ -1,0 +1,3 @@
+  Nitro Rift is free to download and play for personal, noncommercial use. It is provided "as is". To the fullest extent
+  permitted by law, Chirag Aggarwal and Epic Games, including its affiliates, make no representations or warranties, set no
+  conditions and accept no liability related to the game or the Unreal Engine technology in it.
