@@ -28,12 +28,11 @@ jobs:
           grep -qx with-art "$W/kind.txt" || { echo "::error::a rehearsal without the art"; exit 1; }
           ci/linux/handoff.sh unlock "$W/package.enc" "$W/$F"
           echo "$SHA  $W/$F" | sha256sum -c
-          tar xzf "$W/$F" -C "$W"
-          cp LICENSE THIRD_PARTY.md "$W/NitroRift-Linux-x64/"
-          sed -e "/@@PLAYER_TERMS@@/{r ci/linux/PLAYER_TERMS.txt" -e 'd}' ci/linux/README.txt > "$W/NitroRift-Linux-x64/README.txt"
-          ! grep -q '@@' "$W/NitroRift-Linux-x64/README.txt"
-          rm "$W/$F"
-          tar --owner=0 --group=0 --sort=name -C "$W" -cf - NitroRift-Linux-x64 | gzip -6 > "$W/$F"
+          # The very file that was tested goes up. Only check that the papers inside are the current ones.
+          D=NitroRift-Linux-x64; tar xzf "$W/$F" -C "$W" "$D/README.txt" "$D/LICENSE" "$D/THIRD_PARTY.md"
+          cmp LICENSE "$W/$D/LICENSE"; cmp THIRD_PARTY.md "$W/$D/THIRD_PARTY.md"
+          sed -e "/@@PLAYER_TERMS@@/{r ci/linux/PLAYER_TERMS.txt" -e 'd}' ci/linux/README.txt | cmp - "$W/$D/README.txt"
+          if grep -q '@@' "$W/$D/README.txt"; then exit 1; fi
           [ "$(stat -c %s "$W/$F")" -lt 2147483648 ]
           gh release upload v0.1.0 -R "$GITHUB_REPOSITORY" "$W/$F"
           echo "::notice::attached $F, $(stat -c %s "$W/$F") bytes, sha256 $(sha256sum "$W/$F" | cut -d' ' -f1)"
