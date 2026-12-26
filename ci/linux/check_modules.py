@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Unreal's licence (section 7) treats a product that links code from the engine's Developer or Editor folders as an "Engine
-Product", with extra duties before it may be shared. Read the linker's own list of inputs and stop if any is in there.
+Product", with extra duties before it may be shared. That counts for Engine/Source and Engine/Plugins alike. Read the linker's own list of inputs and stop if any is in there.
 
   check_modules.py <engine dir> <project dir>      exit 0: none, 3: some (names are printed), 2: could not tell
 """
@@ -31,9 +31,9 @@ for base, _, files in os.walk(os.path.join(engine, "Engine")):
             short = re.search(r'ShortName\s*=\s*"([^"]+)"', open(os.path.join(base, f), errors="replace").read())
             if short:
                 where.setdefault(short.group(1).lower(), os.path.relpath(base, engine))
-bad = {m: where[m.lower()] for m in linked if re.search(r"(^|/)Source/(Developer|Editor)(/|$)", where.get(m.lower(), ""))}
+bad = {m: where[m.lower()] for m in linked if re.search(r"(^|/)(Developer|Editor)(/|$)", where.get(m.lower(), ""))}
 unknown = sorted(m for m in linked if m.lower() not in where and m != "NeonApex")
-libs = sorted(o for o in others if re.search(r"/Source/(Developer|Editor)/", o))
+libs = sorted(o for o in others if re.search(r"/Engine/(Source|Plugins)/(Developer|Editor)/", o))
 print(f"{len(linked)} modules linked from {len(rsp)} list(s), {len(others)} libraries; not matched to a folder: {unknown}")
 if len(linked) < 50:
     print("too few modules: the list was not read right"); sys.exit(2)

@@ -9,14 +9,17 @@ import json, sys
 KEEP = [
     "EnhancedInput", "ProceduralMeshComponent", "Niagara",   # used by the game
     "LinuxDeviceProfileSelector",
-    "Cascade",   # not used, but the engine's renderer settings name two of its console variables and the cook fails without them
-    "TextureFormatOodle", "PlatformCrypto", "ACLPlugin",     # cooking: textures, pak files, default animation codec
+    "PlatformCrypto", "ACLPlugin",                           # pak files, default animation codec
 ]
+# Only for the editor that cooks. They come with code from the engine's Developer folders, which must not be in the game
+# (Unreal's licence, section 7). Cascade: the renderer settings name two of its console variables, and a cook fails without them.
+EDITOR_ONLY = ["TextureFormatOodle", "Cascade"]
 path = sys.argv[1]
 with open(path, encoding="utf-8-sig") as f:
     project = json.load(f)
 project["DisableEnginePluginsByDefault"] = True
 project["Plugins"] = [{"Name": n, "Enabled": True} for n in KEEP]
+project["Plugins"] += [{"Name": n, "Enabled": True, "TargetAllowList": ["Editor"]} for n in EDITOR_ONLY]
 with open(path, "w", encoding="utf-8") as f:
     json.dump(project, f, indent="\t")
-print("plugins kept:", ", ".join(KEEP))
+print("plugins kept:", ", ".join(KEEP), "| editor only:", ", ".join(EDITOR_ONLY))

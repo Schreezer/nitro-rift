@@ -29,7 +29,8 @@ report() {
 }
 trap report EXIT
 echo "::notice::$ROLE round for $(git log -1 --format='%h %s' | cut -c1-140)"
-TREE="exe-$(git rev-parse HEAD:Game | cut -c1-12)"; B=Game/Binaries/Linux; UP="$HOME/up"
+# The name says what the executable was made from: the game's folder, the plugin list and the check it passed.
+TREE="exe-$(git rev-parse HEAD:Game HEAD:ci/linux/trim_plugins.py HEAD:ci/linux/check_modules.py | git hash-object --stdin | cut -c1-12)"; B=Game/Binaries/Linux; UP="$HOME/up"
 rm -rf "$UP" "$HOME/out"; mkdir -p "$UP" "$B"
 ci/linux/trim_plugins.py "$PROJECT"
 finish() { echo "ok=1" >> "$GITHUB_OUTPUT"; [[ -f ci/linux/FINAL ]] && echo "final=1" >> "$GITHUB_OUTPUT"; exit 0; }
