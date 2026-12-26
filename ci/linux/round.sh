@@ -6,9 +6,11 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 ROLE="$1"; DONE="$HOME/last_round"
+has_art() { [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=art" --jq .total_count 2>/dev/null)" == 1 ]]; }
 if [[ "$2" == wait ]]; then
   while :; do
     git fetch -q --depth 1 origin linux-release && [[ "$(git rev-parse FETCH_HEAD)" != "$(cat "$DONE")" ]] && break
+    [[ "$ROLE" == package && ! -f "$HOME/art_ok" ]] && has_art && break
     sleep 30
   done
   git checkout -q -f FETCH_HEAD
@@ -43,12 +45,8 @@ fi
 NAME=tools ci/linux/ubt.sh ShaderCompileWorker Linux Development || exit 1
 NAME=pak ci/linux/ubt.sh UnrealPak Linux Development || exit 1
 NAME=editor ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT" || exit 1
-if [[ ! -f "$HOME/art_ok" ]]; then   # from the "art" job, once the art is on the release
-  for _ in $(seq 1 540); do
-    gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n art -D "$HOME/art" 2>/dev/null && break; sleep 30
-    # A newer commit came while waiting: this round would only be thrown away.
-    git fetch -q --depth 1 origin linux-release && [[ "$(git rev-parse FETCH_HEAD)" != "$(cat "$DONE")" ]] && { echo "::notice::newer commit, next round"; exit 1; }
-  done
+if [[ ! -f "$HOME/art_ok" ]] && has_art; then   # from the "art" job, once the art is on the release
+  gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n art -D "$HOME/art" || exit 1
   ci/linux/handoff.sh unlock "$HOME/art/art.enc" "$HOME/art/art.zip" && unzip -q -o "$HOME/art/art.zip" -d . || { echo "::error::no art"; exit 1; }
   rm -rf "$HOME/art"; find Game/Content -name '._*' -delete
   N="$(find Game/Content/NeonApex/Imported -name '*.uasset' | wc -l)"
@@ -62,6 +60,8 @@ done
 ci/linux/handoff.sh unlock "$HOME/exe/exe.enc" "$HOME/exe/exe.tar" || { echo "::error::no executable $TREE"; exit 1; }
 tar xf "$HOME/exe/exe.tar" -C $B
 ci/linux/package.sh "$HOME/out" || exit 1
+# Without the art this was a rehearsal: it finds settings and materials that fail, and does the shader work ahead of time.
+[[ -f "$HOME/art_ok" ]] || { echo "::notice::rehearsal without the art went through"; exit 9; }
 cd "$HOME/out" && T=NitroRift-Linux-x64.tar.gz
 tar --owner=0 --group=0 --sort=name -cf - NitroRift-Linux-x64 | gzip -6 > $T
 S=$(stat -c %s $T); echo "::notice::$T $S bytes, sha256 $(sha256sum $T | cut -d' ' -f1)"

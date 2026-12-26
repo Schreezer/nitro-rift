@@ -9,6 +9,7 @@ import json, sys
 KEEP = [
     "EnhancedInput", "ProceduralMeshComponent", "Niagara",   # used by the game
     "LinuxDeviceProfileSelector",
+    "Cascade",   # not used, but the engine's renderer settings name two of its console variables and the cook fails without them
     "TextureFormatOodle", "PlatformCrypto", "ACLPlugin",     # cooking: textures, pak files, default animation codec
 ]
 path = sys.argv[1]
