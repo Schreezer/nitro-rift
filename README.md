@@ -286,6 +286,10 @@ scripts/run_game.sh                  # open Packaged/Mac/NeonApex.app
 scripts/run_game.sh --log -windowed -ResX=1600 -ResY=900   # run in the terminal with log output
 ```
 
+The public downloads are Shipping builds from a clean clone, after `python3 scripts/trim_plugins.py Game/NeonApex.uproject` (it
+rewrites the project file, so do not commit the result). It leaves out engine plugins the game does not use, and with them the
+engine's Developer and Editor code, which Epic's license treats differently.
+
 Packaging runs UAT `BuildCookRun` (build, cook, stage, pak, IoStore, archive) into `Packaged/Mac/`. It
 builds the editor first if it is out of date, because cooking needs it. A first package takes about 25 minutes
 on an M1 Max (most of it shader compiles); later ones take 3 to 5 minutes. The Development app is about 1.5 GB.
