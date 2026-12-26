@@ -1,0 +1,28 @@
+# Rehearsals only: the art zip arrives in pieces on a draft release. Unpack what is there already, so that materials can be
+# compiled before the last piece is up. Starts when ci/linux/PARTIAL_ART changes. The result travels encrypted.
+name: Linux partial art
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/PARTIAL_ART']
+permissions: {contents: read}
+jobs:
+  pieces:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 30
+    permissions: {contents: write}   # only a token that may write can see drafts; this job only reads
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Unpack the pieces
+        env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          set -euo pipefail
+          W=/home/runner/w; mkdir -p $W/parts $W/x /home/runner/up
+          gh release download upload-parts -R "$GITHUB_REPOSITORY" -p 'art.zip.*' -D $W/parts
+          python3 ci/linux/unzip_pieces.py $W/x $W/parts
+          tar -C $W/x -cf $W/partial.tar .
+          ci/linux/handoff.sh lock $W/partial.tar /home/runner/up/partial.enc
+      - uses: actions/upload-artifact@v4
+        with: {name: partial-art, path: /home/runner/up, compression-level: 0, retention-days: 2}

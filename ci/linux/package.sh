@@ -19,7 +19,7 @@ echo "::notice::package: exit $S after $(( (SECONDS - t0) / 60 )) min"
 M=0; "$REPO/ci/linux/material_errors.py" "$LOG" || M=1
 # Without the art (a rehearsal) materials miss their textures: look at the reasons above, but carry on.
 if [[ $M == 1 ]]; then
-  if [[ -d "$REPO/Game/Content/NeonApex/Imported" ]]; then echo "::error::materials failed to compile"; S=1; else echo "::notice::materials failed, rehearsal without the art"; fi
+  if [[ -f "$HOME/art_ok" ]]; then echo "::error::materials failed to compile"; S=1; else echo "::notice::materials failed, rehearsal without the art"; fi
   # The raw lines around the first three, in case the summary misses something.
   grep -m3 -A6 'Failed to compile Material' "$LOG" | cut -c1-260 || true
 fi

@@ -6,10 +6,12 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 ROLE="$1"; DONE="$HOME/last_round"
+# A commit that only starts a smoke test, a publish or another job is no reason for a new round.
+newer() { ! git diff --quiet "$(cat "$DONE")" FETCH_HEAD -- . ':!.github' ':!ci/linux/SMOKE' ':!ci/linux/smoke.sh' ':!ci/linux/PUBLISH' ':!ci/linux/START'; }
 has_art() { [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=art" --jq .total_count 2>/dev/null)" == 1 ]]; }
 if [[ "$2" == wait ]]; then
   while :; do
-    git fetch -q --depth 1 origin linux-release && [[ "$(git rev-parse FETCH_HEAD)" != "$(cat "$DONE")" ]] && break
+    git fetch -q --depth 1 origin linux-release && newer && break
     [[ "$ROLE" == package && ! -f "$HOME/art_ok" ]] && has_art && break
     sleep 30
   done
@@ -54,6 +56,14 @@ if [[ ! -f "$HOME/art_ok" ]] && has_art; then   # from the "art" job, once the a
   N="$(find Game/Content/NeonApex/Imported -name '*.uasset' | wc -l)"
   [[ "$N" -eq 1674 ]] || { echo "::error::$N art files, expected 1674"; exit 1; }
   touch "$HOME/art_ok"
+fi
+if [[ ! -f "$HOME/art_ok" && -f ci/linux/PARTIAL_ART ]]; then   # rehearsal with the pieces of the art that are up already
+  for _ in $(seq 1 20); do
+    P="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/linux-partial-art.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id // empty')"
+    [[ -n "$P" ]] && rm -rf "$HOME/partial" && gh run download "$P" -R "$GITHUB_REPOSITORY" -n partial-art -D "$HOME/partial" && break; sleep 30
+  done
+  ci/linux/handoff.sh unlock "$HOME/partial/partial.enc" "$HOME/partial/p.tar" && tar xf "$HOME/partial/p.tar" -C . && rm -rf "$HOME/partial"
+  echo "::notice::rehearsal with $(find Game/Content/NeonApex/Imported -name '*.uasset' | wc -l) of 1674 art files"
 fi
 rm -rf "$HOME/exe"; mkdir -p "$HOME/exe"
 for _ in $(seq 1 180); do
