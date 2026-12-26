@@ -17,12 +17,12 @@ jobs:
       - name: Fetch
         env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
         run: |
-          read -r RUN NAME < ci/linux/SMOKE
+          read -r RUN NAME MODE < ci/linux/SMOKE; echo "MODE=${MODE:-}" >> "$GITHUB_ENV"
           gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D /home/runner/dl
           ci/linux/handoff.sh unlock /home/runner/dl/package.enc /home/runner/dl/game.tar.gz
           echo "::notice::testing sha256 $(sha256sum /home/runner/dl/game.tar.gz | cut -d' ' -f1)"
-          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb >/dev/null 2>&1
-      - {name: Play, run: ci/linux/smoke.sh /home/runner/dl/game.tar.gz /home/runner/pics}
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb gdb >/dev/null 2>&1
+      - {name: Play, run: 'ci/linux/smoke.sh /home/runner/dl/game.tar.gz /home/runner/pics "$MODE"'}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: smoke-pictures, path: /home/runner/pics, retention-days: 7}

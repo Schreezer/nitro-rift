@@ -13,6 +13,19 @@ run() { # name, seconds allowed, arguments...
   timeout --kill-after=20 "$lim" xvfb-run -a -s '-screen 0 1280x720x24' ./NitroRift.sh "$@" -nosound -unattended -stdout -ResultFile="$W/$n.json" >"$W/$n.log" 2>&1; s=$?
   echo "$n: exit $s after $((SECONDS - t)) s; $(tr -d '\n' <"$W/$n.json" 2>/dev/null | cut -c1-300)"; tail -5 "$W/$n.log" | cut -c1-300; return $s
 }
+# Where does the software-graphics run crash? Only the call stack is kept.
+if [[ "${3:-}" == debug ]]; then
+  export HOME; vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo|apiVersion'
+  for V in "" "-norhithread" "-onethread"; do
+    N="debug$V"
+    timeout 900 xvfb-run -a -s '-screen 0 1280x720x24' gdb -q -batch -ex 'set pagination off' -ex 'set print thread-events off' \
+      -ex 'handle SIGUSR1 SIGUSR2 SIGPIPE SIGXCPU nostop noprint pass' -ex run -ex 'printf "--- stack\n"' -ex 'bt 40' -ex 'printf "--- where\n"' \
+      -ex 'x/3i $pc' -ex 'info registers rip rax rcx rdx rdi rsi' -ex 'info sharedlibrary' -ex 'kill' --args \
+      $BIN NeonApex -vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=640 -ResY=360 -nosound -unattended -stdout $V -ApexQuitAfter=40 >"$PICS/$N.log" 2>&1
+    echo "::notice::$N: $(grep -m1 'received signal' "$PICS/$N.log")"
+  done
+  exit 0
+fi
 for T in neon_harbor solar_canyon; do
   run "nogfx_$T" 300 -nullrhi -ApexQuickRace -ApexTrack=$T -ApexAutoplay -ApexQuitAfter=60 \
     && echo "::notice::$T without graphics: ran and quit cleanly" || { echo "::error::$T without graphics failed"; FAIL=1; }
