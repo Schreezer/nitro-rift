@@ -115,6 +115,10 @@ Script. It asks you to save the open level first.
 
 ## Test runs, beauty shots and perf
 
+Unreal records every run to `~/UnrealEngine/UnrealTrace` by itself, about 220 MB each. The scripts here switch that off, and so does
+`scripts/editor_lock.sh` when it starts the editor directly. When you start the editor by hand, add `-traceautostart=0 -notraceserver`.
+To record on purpose, leave those two out and pass `-trace=cpu,gpu,frame -tracefile=<file>`.
+
 The game binary takes a few `-Apex*` flags (read by `AApexDirector`), so a race can run without the menus:
 
 ```bash

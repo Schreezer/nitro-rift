@@ -32,13 +32,13 @@ render() {
       "$EDITOR" "$REPO/Game/NeonApex.uproject" /Game/Maps/Race -game -windowed -ResX=2992 -ResY=1870 -ForceRes \
         -GameUserSettingsINI="$ini" -NSAppSleepDisabled YES -ApexAudioMute -ApexSaveSlot=trackpic -ApexTrack="$track" -ApexCar="$car" \
         -ApexQuickRace -ApexAutoplay -ApexVideoMode=3 -ApexKeys="$OUT/${track}_photos.txt" -ApexQuitAfter=240 \
-        -ExecCmds="apex.Video.DynamicRes 0" -nosplash -unattended >/dev/null 2>&1 || true
+        -ExecCmds="apex.Video.DynamicRes 0" -traceautostart=0 -notraceserver -nosplash -unattended >/dev/null 2>&1 || true
       continue
     fi
     "$EDITOR" "$REPO/Game/NeonApex.uproject" /Game/Maps/Race -game -windowed -ResX=2992 -ResY=1870 -ForceRes \
       -GameUserSettingsINI="$ini" -NSAppSleepDisabled YES -ApexAudioMute -ApexSaveSlot=trackpic -ApexTrack="$track" -ApexCar="$car" \
       -ApexVideoMode=3 -ApexBeautyShots -ApexBeautyOnly="$(sed -E 's/@[0-9]+,[0-9]+//g; s/ /,/g' <<<"$cams")" -ApexShotPrefix="$PREFIX" -ExecCmds="apex.Video.DynamicRes 0" \
-      -nosplash -unattended >/dev/null 2>&1 || true
+      -traceautostart=0 -notraceserver -nosplash -unattended >/dev/null 2>&1 || true
   done
 }
 
@@ -67,7 +67,7 @@ crop() {
 
 import_pictures() {
   "$EDITOR" "$REPO/Game/NeonApex.uproject" -run=pythonscript -script="$REPO/Game/Content/Python/apex_menu_pictures.py" \
-    -unattended -nosplash -nopause -nullrhi -stdout -FullStdOutLogOutput 2>&1 | grep -E "apex_menu_pictures|APEX_MENU_PICTURES|LogPython: Error" || true
+    -traceautostart=0 -notraceserver -unattended -nosplash -nopause -nullrhi -stdout -FullStdOutLogOutput 2>&1 | grep -E "apex_menu_pictures|APEX_MENU_PICTURES|LogPython: Error" || true
 }
 
 case "${1:-all}" in

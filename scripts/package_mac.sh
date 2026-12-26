@@ -56,6 +56,7 @@ echo "==> Packaging NeonApex ($CONFIG) -> $ARCHIVE_DIR/Mac"
   -build -cook -stage -pak -iostore -compressed \
   -archive -archivedirectory="$ARCHIVE_DIR" \
   -ubtargs="-MaxParallelActions=$MAX_ACTIONS" \
+  -AdditionalCookerOptions="-traceautostart=0 -notraceserver" \
   -nop4 -utf8output -unattended \
   ${UAT_ARGS[@]+"${UAT_ARGS[@]}"}
 
