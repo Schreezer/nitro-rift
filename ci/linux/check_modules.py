@@ -19,7 +19,8 @@ for p in rsp:
     text = open(p, errors="replace").read()
     for obj in re.findall(r'[^\s"]+\.(?:o|a|so)\b', text):
         g = re.search(r"/Shipping/([^/]+)/[^/]+\.o$", obj)
-        (linked if g else others).add(g.group(1) if g else obj)
+        # the linker runs in Engine/Source, and paths may be relative to it
+        (linked if g else others).add(g.group(1) if g else os.path.normpath(os.path.join(engine, "Engine", "Source", obj)))
 
 where = {}
 for base, _, files in os.walk(os.path.join(engine, "Engine")):
