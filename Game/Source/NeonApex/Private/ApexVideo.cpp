@@ -403,7 +403,10 @@ void UApexVideoSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		{
 			IFileManager::Get().Delete(*GpuCrashMarker());
 			GSafeSession = true;
-			IConsoleManager::Get().FindConsoleVariable(TEXT("apex.Video.MetalFX"))->Set(0, ECVF_SetByGameSetting);
+			if (IConsoleVariable* MetalFX = IConsoleManager::Get().FindConsoleVariable(TEXT("apex.Video.MetalFX")))   // Mac only
+			{
+				MetalFX->Set(0, ECVF_SetByGameSetting);
+			}
 			UE_LOG(LogApex, Warning, TEXT("ApexVideo: the last session ended in a Metal error: this one runs without MetalFX"));
 		}
 	}
@@ -570,7 +573,12 @@ void UApexVideoSubsystem::Migrate()
 static float OutputLinesFor(const ApexVideo::FModeSpec& M, const FIntPoint& Size)
 {
 	const float Lines = M.OutputLines > 0 ? FMath::Min(float(M.OutputLines), float(Size.Y)) : float(Size.Y);
-	return GSafeSession ? FMath::Min(Lines, 1440.f) : Lines;   // TSR costs twice what MetalFX does per pixel
+#if PLATFORM_MAC
+	const bool bCap = GSafeSession;
+#else
+	const bool bCap = GMode != EApexVideoMode::Ultra;   // always TSR here: a 4K screen would pay for 4K whatever the 3D size
+#endif
+	return bCap ? FMath::Min(Lines, 1440.f) : Lines;   // TSR costs twice what MetalFX does per pixel
 }
 
 float UApexVideoSubsystem::FullRenderLines(const FIntPoint& Size, float& OutFloor) const
@@ -579,7 +587,12 @@ float UApexVideoSubsystem::FullRenderLines(const FIntPoint& Size, float& OutFloo
 	const float OutLines = OutputLinesFor(M, Size);
 	// Small windows: never more than two thirds of the output (Ultra: all of it).
 	const float Full = FMath::Min(float(M.RenderLines), OutLines * (GMode == EApexVideoMode::Ultra ? 1.f : 0.67f));
+#if PLATFORM_MAC
 	OutFloor = FMath::Min(float(M.FloorLines), Full);
+#else
+	// The table's floors were measured on a 2234-line panel. On a 1080-line screen they lie above Full, which left nothing to give way.
+	OutFloor = FMath::Min(float(M.FloorLines), Full * 0.7f);
+#endif
 	return Full;
 }
 
@@ -802,6 +815,24 @@ void UApexVideoSubsystem::TickDynamicResolution(float RealDt)
 	SinceStep += RealDt;
 	SinceUp += RealDt;
 	SinceHitch += RealDt;
+#if !PLATFORM_MAC
+	// A weak graphics card can need more than that for every frame. That is no hitch: go to the smallest picture.
+	SlowFrames = RawMs > 45.f ? SlowFrames + 1 : 0;
+	if (SlowFrames >= 30)
+	{
+		SlowFrames = 0;
+		float Floor = 0.f;
+		const float Full = FullRenderLines(ApexVideo::ViewportSize(), Floor);
+		const float Smallest = Full > 0.f ? FMath::Min(1.f, Floor / Full) : 1.f;
+		if (LinesScale > Smallest + 0.01f)
+		{
+			LinesScale = Smallest;
+			SinceStep = 0.f;
+			Apply();
+		}
+		return;
+	}
+#endif
 	if (RawMs <= 0.5f || RawMs > 45.f || FrameMs > 70.f)
 	{
 		SinceHitch = 0.f;   // no reading, or a hitch that has nothing to do with the pixel count (loading, another program)

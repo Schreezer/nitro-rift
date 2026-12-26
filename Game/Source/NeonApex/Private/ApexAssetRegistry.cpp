@@ -499,7 +499,7 @@ void UApexAssetRegistry::Reload()
 	const TSharedPtr<FJsonObject>* GroupsObj = nullptr;
 	if (Root->TryGetObjectField(TEXT("groups"), GroupsObj) && GroupsObj && GroupsObj->IsValid())
 	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*GroupsObj)->Values)
+		for (const auto& It : (*GroupsObj)->Values)
 		{
 			Groups.Add(FName(*It.Key));
 		}
@@ -509,7 +509,7 @@ void UApexAssetRegistry::Reload()
 	if (Root->TryGetObjectField(TEXT("assets"), AssetsObj) && AssetsObj && AssetsObj->IsValid())
 	{
 		TArray<TPair<FName, FApexAssetEntry>> Scoped;   // "name@group" keys: also stored under the bare name if free
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*AssetsObj)->Values)
+		for (const auto& It : (*AssetsObj)->Values)
 		{
 			const TSharedPtr<FJsonObject> A = It.Value.IsValid() ? It.Value->AsObject() : nullptr;
 			if (!A.IsValid())
@@ -517,7 +517,7 @@ void UApexAssetRegistry::Reload()
 				continue;
 			}
 			FApexAssetEntry E;
-			FString Key = It.Key;
+			FString Key(*It.Key);
 			FString Bare = Key;
 			FString GroupFromKey;
 			const bool bScoped = Key.Split(TEXT("@"), &Bare, &GroupFromKey);
@@ -580,7 +580,7 @@ void UApexAssetRegistry::Reload()
 	const TSharedPtr<FJsonObject>* DataObj = nullptr;
 	if (Root->TryGetObjectField(TEXT("data_files"), DataObj) && DataObj && DataObj->IsValid())
 	{
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*DataObj)->Values)
+		for (const auto& It : (*DataObj)->Values)
 		{
 			const TSharedPtr<FJsonObject> D = It.Value.IsValid() ? It.Value->AsObject() : nullptr;
 			if (!D.IsValid())
@@ -590,7 +590,7 @@ void UApexAssetRegistry::Reload()
 			FDataFileRef Ref;
 			D->TryGetStringField(TEXT("staged"), Ref.Staged);
 			D->TryGetStringField(TEXT("source"), Ref.Source);
-			Side.DataFiles.Add(It.Key, Ref);
+			Side.DataFiles.Add(FString(*It.Key), Ref);
 		}
 	}
 

@@ -129,7 +129,9 @@ bool ApexPad::IsPlayStation()
 		if (Id.PrimaryDeviceType == EHardwareDevicePrimaryType::Gamepad)   // the keyboard in between changes nothing
 		{
 			const FString Name = Id.HardwareDeviceIdentifier.ToString() + Id.InputClassName.ToString();
-			bPlayStation = Name.Contains(TEXT("DualSense")) || Name.Contains(TEXT("DualShock"));
+			// Linux passes on SDL's name for the pad, which can be "PS4 Controller" or "PS5 Controller".
+			bPlayStation = Name.Contains(TEXT("DualSense")) || Name.Contains(TEXT("DualShock"))
+				|| Name.Contains(TEXT("PS4")) || Name.Contains(TEXT("PS5")) || Name.Contains(TEXT("PlayStation"));
 		}
 	}
 	return bPlayStation;

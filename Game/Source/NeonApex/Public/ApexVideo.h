@@ -100,6 +100,7 @@ private:
 	float SinceStep = 1000.f;
 	float SinceUp = 1000.f;
 	float SinceHitch = 0.f;
+	int32 SlowFrames = 0;        // in a row, too slow to be a hitch (weak graphics cards; not on the Mac)
 	float RoomTime = 0.f;          // how long the next size up would have fitted
 	float SteadyTime = 0.f;        // how long every frame made its slot
 	float RetryDelay = 4.f;        // seconds before a size that did not hold is tried again
