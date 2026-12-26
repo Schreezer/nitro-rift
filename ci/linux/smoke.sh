@@ -3,6 +3,7 @@
 # 1. libraries  2. both tracks without graphics  3. both tracks drawn by Mesa's software Vulkan driver (slow), with pictures
 # 1 and 2 must pass. 3 is reported; the software driver is not something players use.
 set -uo pipefail
+echo "::notice::$(. /etc/os-release; echo "$PRETTY_NAME"), $(vulkaninfo --summary 2>/dev/null | sed -n 's/^\s*driverInfo *= *//p' | head -1)"
 TAR="$1"; PICS="$2"; mkdir -p "$PICS"; W="$(mktemp -d)"; FAIL=0
 tar xzf "$TAR" -C "$W"; cd "$W/NitroRift-Linux-x64" || exit 1
 ls -la; BIN=NeonApex/Binaries/Linux/NeonApex-Linux-Shipping
