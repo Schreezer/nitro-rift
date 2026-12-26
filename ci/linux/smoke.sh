@@ -17,14 +17,20 @@ run() { # name, seconds allowed, arguments...
 # Where does the software-graphics run crash? Only the call stack is kept.
 if [[ "${3:-}" == debug ]]; then
   export HOME; vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverInfo|apiVersion'
-  for V in "" "-norhithread" "-onethread"; do
-    N="debug$V"
-    timeout 900 xvfb-run -a -s '-screen 0 1280x720x24' gdb -q -batch -ex 'set pagination off' -ex 'set print thread-events off' \
-      -ex 'handle SIGUSR1 SIGUSR2 SIGPIPE SIGXCPU nostop noprint pass' -ex run -ex 'printf "--- stack\n"' -ex 'bt 40' -ex 'printf "--- where\n"' \
-      -ex 'x/3i $pc' -ex 'info registers rip rax rcx rdx rdi rsi' -ex 'info sharedlibrary' -ex 'kill' --args \
-      $BIN NeonApex -vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=640 -ResY=360 -nosound -unattended -stdout $V -ApexQuitAfter=40 >"$PICS/$N.log" 2>&1
-    echo "::notice::$N: $(grep -m1 'received signal' "$PICS/$N.log")"
-  done
+  # Vulkan's own checker first: does the engine ask for anything invalid?
+  sudo apt-get install -y -qq vulkan-validationlayers >/dev/null 2>&1
+  export VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation VK_LAYER_ENABLES= VK_KHRONOS_VALIDATION_LOG_FILENAME=$PICS/validation.txt \
+    VK_KHRONOS_VALIDATION_DEBUG_ACTION=VK_DBG_LAYER_ACTION_LOG_MSG VK_KHRONOS_VALIDATION_REPORT_FLAGS=error,warn VK_LAYER_LOG_FILENAME=$PICS/validation.txt
+  A=(NeonApex -vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=640 -ResY=360 -nosound -unattended -stdout -onethread -ApexQuitAfter=40)
+  timeout 900 xvfb-run -a -s '-screen 0 1280x720x24' $BIN "${A[@]}" >"$PICS/validation-run.log" 2>&1; echo "validation run: exit $?"
+  echo "::notice::validation: $(cat "$PICS"/validation*.txt "$PICS/validation-run.log" 2>/dev/null | grep -oE '(VUID|UNASSIGNED|SYNC)-[A-Za-z0-9-]+' | sort | uniq -c | sort -rn | head -12 | tr '\n' ';')"
+  unset VK_INSTANCE_LAYERS
+  # then the stack, with the driver's debug symbols
+  timeout 900 xvfb-run -a -s '-screen 0 1280x720x24' env DEBUGINFOD_URLS=https://debuginfod.ubuntu.com gdb -q -batch -ex 'set debuginfod enabled on' \
+    -ex 'set pagination off' -ex 'set print thread-events off' -ex 'handle SIGUSR1 SIGUSR2 SIGPIPE SIGXCPU nostop noprint pass' -ex run \
+    -ex 'bt 8' -ex 'x/12i $pc-30' -ex 'info registers' -ex 'frame 0' -ex 'info args' -ex 'info locals' -ex 'frame 1' -ex 'info args' -ex 'info locals' -ex 'frame 2' -ex 'info locals' -ex kill \
+    --args $BIN "${A[@]}" >"$PICS/stack.log" 2>&1
+  echo "::notice::$(grep -m1 'received signal' "$PICS/stack.log")"
   exit 0
 fi
 for T in neon_harbor solar_canyon; do
