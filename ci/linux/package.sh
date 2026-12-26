@@ -16,11 +16,15 @@ t0=$SECONDS
 grep -E 'Packages Cooked|Peak Used physical|Cook command time|BUILD (SUCCESSFUL|FAILED)|ExitCode=' "$LOG" | cut -c1-200 | tail -8 || true
 echo "::notice::package: exit $S after $(( (SECONDS - t0) / 60 )) min"
 # Unreal ships a grey stand-in for a material that does not compile, and still calls the cook a success.
-if grep -E 'Failed to compile Material|Default Material will be used' "$LOG" | cut -c1-300 | sort -u | head -20 | grep .; then
-  echo "::error::materials failed to compile"; S=1
+M=0; "$REPO/ci/linux/material_errors.py" "$LOG" || M=1
+# Without the art (a rehearsal) materials miss their textures: look at the reasons above, but carry on.
+if [[ $M == 1 ]]; then
+  if [[ -d "$REPO/Game/Content/NeonApex/Imported" ]]; then echo "::error::materials failed to compile"; S=1; else echo "::notice::materials failed, rehearsal without the art"; fi
+  # The raw lines around the first three, in case the summary misses something.
+  grep -m3 -A6 'Failed to compile Material' "$LOG" | cut -c1-260 || true
 fi
 grep -oE 'dependency on package /Game/[^ ]+ which does not exist' "$LOG" | sort -u >"$CI_LOG_DIR/missing.txt" || true
-echo "references to missing game packages: $(wc -l <"$CI_LOG_DIR/missing.txt")"; cat "$CI_LOG_DIR/missing.txt"
+echo "references to missing game packages: $(wc -l <"$CI_LOG_DIR/missing.txt")"; head -50 "$CI_LOG_DIR/missing.txt"
 if [[ $S != 0 ]]; then
   echo "--- errors"; grep -E 'Error:|ERROR:|Exception|Killed|out of memory' "$LOG" | cut -c1-300 | sort -u | head -40
   # The packaging tool's own messages (no engine source): the last lines before it gave up.
@@ -47,4 +51,4 @@ rm -f "$D"/Manifest_*.txt
 BAD="$(find "$D" -type f \( -name '*.debug' -o -name '*.sym' -o -name '*.cpp' -o -name '*.h' -o -name '*.usf' -o -name '*.ush' \
   -o -name '*.cs' -o -name '*.a' -o -name '*.o' -o -name 'UnrealEditor*' -o -name 'libUnrealEditor*' \) | head)"
 [[ -z "$BAD" ]] || { echo "::error::files that must not ship:"; echo "$BAD"; exit 1; }
-echo "--- what ships"; find "$D" -type f -printf '%s %P\n' | sort -rn | head -40; du -sh "$D"
+echo "--- what ships"; find "$D" -type f -printf '%s %P\n' | sort -rn 2>/dev/null | sed -n 1,40p; du -sh "$D"
