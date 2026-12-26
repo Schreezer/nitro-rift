@@ -22,7 +22,10 @@ fi
 grep -oE 'dependency on package /Game/[^ ]+ which does not exist' "$LOG" | sort -u >"$CI_LOG_DIR/missing.txt" || true
 echo "references to missing game packages: $(wc -l <"$CI_LOG_DIR/missing.txt")"; cat "$CI_LOG_DIR/missing.txt"
 if [[ $S != 0 ]]; then
-  echo "--- errors"; grep -E 'Error:|ERROR:|Exception|Killed|out of memory' "$LOG" | cut -c1-300 | sort -u | head -40; exit 1
+  echo "--- errors"; grep -E 'Error:|ERROR:|Exception|Killed|out of memory' "$LOG" | cut -c1-300 | sort -u | head -40
+  # The packaging tool's own messages (no engine source): the last lines before it gave up.
+  echo "--- end of the packaging log ($(wc -l <"$LOG") lines)"; grep -vE '^Log[A-Z]|^\s*$' "$LOG" | tail -60 | cut -c1-300
+  echo "--- end of the cook log"; grep -hE '^(\[[^]]*\])*Log[A-Za-z]*: (Error|Warning|Fatal|Display)' "$LOG" | tail -15 | cut -c1-300; exit 1
 fi
 
 D="$OUT/NitroRift-Linux-x64"
