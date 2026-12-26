@@ -58,10 +58,6 @@
 			"Enabled": false
 		},
 		{
-			"Name": "WindowsDeviceProfileSelector",
-			"Enabled": false
-		},
-		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": false
 		},
@@ -141,6 +137,8 @@
 		}
 	],
 	"TargetPlatforms": [
-		"Mac"
+		"Mac",
+		"Windows",
+		"Linux"
 	]
 }
