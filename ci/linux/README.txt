@@ -24,6 +24,5 @@ LICENCE
   See LICENSE and THIRD_PARTY.md in this folder.
   NITRO RIFT uses Unreal(R) Engine. Unreal(R) is a trademark or registered trademark of Epic Games, Inc. in the United States
   of America and elsewhere. Unreal(R) Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
-  The Unreal Engine code in this game is provided "as is". To the extent the law allows, there are no representations,
-  warranties or conditions of any kind for it, and neither the maker of this game nor Epic Games is liable for any damage that
-  comes from its use.
+
+@@PLAYER_TERMS@@

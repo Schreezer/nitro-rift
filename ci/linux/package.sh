@@ -31,6 +31,13 @@ mv "$OUT/archive/Linux" "$D"
 mv "$D/NeonApex.sh" "$D/NitroRift.sh"
 cp "$REPO/LICENSE" "$REPO/THIRD_PARTY.md" "$D/"
 cp "$REPO/ci/linux/README.txt" "$D/README.txt"
+# The players' terms are Chirag's to approve: ci/linux/PLAYER_TERMS.txt holds his approved text. Until then the build says so and
+# must not be published (the publish workflow refuses it).
+if [[ -s "$REPO/ci/linux/PLAYER_TERMS.txt" ]]; then
+  sed -i -e "/@@PLAYER_TERMS@@/{r $REPO/ci/linux/PLAYER_TERMS.txt" -e 'd}' "$D/README.txt"
+else
+  echo "::warning::no approved player terms yet: this package must not be published"
+fi
 chmod +x "$D/NitroRift.sh" "$D/NeonApex/Binaries/Linux/NeonApex-Linux-Shipping"
 rm -f "$D"/Manifest_*.txt
 # Nothing but the game may leave this machine.
