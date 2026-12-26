@@ -31,15 +31,14 @@ report() {
 }
 trap report EXIT
 echo "::notice::$ROLE round for $(git log -1 --format='%h %s' | cut -c1-140)"
-# The name says what the executable was made from: the game's folder, the plugin list, the check it passed and the engine fix.
-TREE="exe-$(git rev-parse HEAD:Game HEAD:ci/linux/trim_plugins.py HEAD:ci/linux/check_modules.py HEAD:ci/linux/fix_engine.py | git hash-object --stdin | cut -c1-12)"; B=Game/Binaries/Linux; UP="$HOME/up"
+# The name says what the executable was made from: the game's folder, the plugin list, the check it passed, the engine fix and the build steps.
+TREE="exe-$(git rev-parse HEAD:Game HEAD:ci/linux/trim_plugins.py HEAD:ci/linux/check_modules.py HEAD:ci/linux/fix_engine.py HEAD:ci/linux/game.sh | git hash-object --stdin | cut -c1-12)"; B=Game/Binaries/Linux; UP="$HOME/up"
 rm -rf "$UP" "$HOME/out"; mkdir -p "$UP" "$B"
 ci/linux/trim_plugins.py "$PROJECT"
 finish() { echo "ok=1" >> "$GITHUB_OUTPUT"; [[ -f ci/linux/FINAL ]] && echo "final=1" >> "$GITHUB_OUTPUT"; exit 0; }
 
 if [[ "$ROLE" == game ]]; then
-  ci/linux/fix_engine.py "$UE" || exit 1
-  NAME=game ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT" || exit 1
+  ci/linux/game.sh || exit 1
   ci/linux/check_modules.py "$UE" Game || { echo "::error::module check: $?"; exit 1; }
   tar cf "$HOME/exe.tar" -C $B NeonApex-Linux-Shipping NeonApex-Linux-Shipping.target
   ci/linux/handoff.sh lock "$HOME/exe.tar" "$UP/exe.enc" && echo "name=$TREE" >> "$GITHUB_OUTPUT"

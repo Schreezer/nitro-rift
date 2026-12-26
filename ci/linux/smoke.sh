@@ -2,7 +2,7 @@
 # Start the finished download on a clean machine without a graphics card. Usage: ci/linux/smoke.sh <tar.gz> <pictures dir>
 # 1. libraries  2. both tracks without graphics  3. both tracks drawn by Mesa's software Vulkan driver (slow), with pictures
 # 1 and 2 must pass. 3 is reported; the software driver is not something players use.
-set -uo pipefail
+set -uo pipefail; HERE="$(cd "$(dirname "$0")" && pwd)"
 echo "::notice::$(. /etc/os-release; echo "$PRETTY_NAME"), $(vulkaninfo --summary 2>/dev/null | sed -n 's/^\s*driverInfo *= *//p' | head -1)"
 TAR="$1"; PICS="$2"; mkdir -p "$PICS"; W="$(mktemp -d)"; FAIL=0
 tar xzf "$TAR" -C "$W"; cd "$W/NitroRift-Linux-x64" || exit 1
@@ -32,6 +32,10 @@ if [[ "${3:-}" == debug ]]; then
     --args $BIN "${A[@]}" >"$PICS/stack.log" 2>&1
   echo "::notice::$(grep -m1 'received signal' "$PICS/stack.log")"
   exit 0
+fi
+if [[ "${3:-}" == fonts ]]; then   # experiment: the engine's fonts next to a package that lacks them
+  mkdir -p "$W/e/Engine/Build"; curl -fsSL -o "$W/e/Engine/Build/Commit.gitdeps.xml" https://raw.githubusercontent.com/UnrealEngine/UnrealEngine/5.9.0-release/Engine/Build/Commit.gitdeps.xml
+  "$HERE/get_dep_files.py" "$W/e" Engine/Content/Slate/Fonts; mkdir -p Engine/Content/Slate; cp -r "$W/e/Engine/Content/Slate/Fonts" Engine/Content/Slate/; ls Engine/Content/Slate/Fonts | wc -l
 fi
 for T in neon_harbor solar_canyon; do
   run "nogfx_$T" 300 -nullrhi -ApexQuickRace -ApexTrack=$T -ApexAutoplay -ApexQuitAfter=60 \
