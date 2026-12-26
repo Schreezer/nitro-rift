@@ -1,0 +1,31 @@
+# The game's Linux executable (Shipping), compiled with Epic's public UE 5.9 source on a free runner. No secrets.
+# What it hands on is only the executable that is in the download anyway; no engine file goes into an artifact or a log.
+name: Linux game executable
+on:
+  push:
+    branches: [linux-release]
+    paths: ['.github/workflows/linux-game.yml', 'Game/Source/**']
+permissions: {contents: read}
+concurrency: {group: linux-game, cancel-in-progress: true}
+env:
+  UE: /home/runner/ue
+  CI_LOG_DIR: /home/runner/logs
+  PROJECT: /home/runner/work/nitro-rift/nitro-rift/Game/NeonApex.uproject
+jobs:
+  game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - {name: Engine, run: 'mkdir -p "$CI_LOG_DIR"; ci/linux/get_engine.sh "$UE" compile; ci/linux/trim_plugins.py "$PROJECT"'}
+      - {name: The game's own C++, run: 'NAME=module ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT" -Module=NeonApex'}
+      - {name: Executable, run: 'NAME=game ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT"; ls -la Game/Binaries/Linux'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-executable
+          path: |
+            Game/Binaries/Linux/NeonApex-Linux-Shipping
+            Game/Binaries/Linux/NeonApex-Linux-Shipping.target
+          if-no-files-found: error
+          retention-days: 7
