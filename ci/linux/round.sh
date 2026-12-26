@@ -15,6 +15,17 @@ if [[ "$2" == wait ]]; then
   exec "$PWD/ci/linux/round.sh" "$ROLE" now
 fi
 git rev-parse HEAD > "$DONE"
+# GitHub shows a job's log and notices only when the whole job is over. So each round hands out what it printed (already
+# filtered: no engine text) as status.txt, also when it fails; then the "ok" output only means "there is something to upload".
+: > "$HOME/status.txt"; exec > >(tee -a "$HOME/status.txt") 2>&1
+report() {
+  local s=$?; echo "round ended with $s"; sleep 1; mkdir -p "$HOME/up"; cp "$HOME/status.txt" "$HOME/up/"
+  if [[ $s != 0 ]]; then
+    rm -f "$HOME"/up/*.enc "$HOME"/up/*.sha256
+    printf 'ok=1\nname=failed-%s-%s\n' "$ROLE" "$(date +%H%M%S)" >> "$GITHUB_OUTPUT"
+  fi
+}
+trap report EXIT
 echo "::notice::$ROLE round for $(git log -1 --format='%h %s' | cut -c1-140)"
 TREE="exe-$(git rev-parse HEAD:Game | cut -c1-12)"; B=Game/Binaries/Linux; UP="$HOME/up"
 rm -rf "$UP" "$HOME/out"; mkdir -p "$UP" "$B"
