@@ -1,5 +1,5 @@
 # The game's Linux executable (Shipping), compiled with Epic's public UE 5.9 source on a free runner. No secrets.
-# What it hands on is only the executable that is in the download anyway; no engine file goes into an artifact or a log.
+# A test only: nothing is uploaded, and no engine text goes into the log.
 name: Linux game executable
 on:
   push:
@@ -22,11 +22,3 @@ jobs:
       - {name: The game's own C++, run: 'NAME=module ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT" -Module=NeonApex'}
       - {name: Executable, run: 'NAME=game ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT"; ls -la Game/Binaries/Linux'}
       - {name: Nothing from the engine's Developer or Editor folders, run: 'ci/linux/check_modules.py "$UE" Game'}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-executable
-          path: |
-            Game/Binaries/Linux/NeonApex-Linux-Shipping
-            Game/Binaries/Linux/NeonApex-Linux-Shipping.target
-          if-no-files-found: error
-          retention-days: 7
