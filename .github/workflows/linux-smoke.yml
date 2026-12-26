@@ -1,0 +1,28 @@
+# Start a finished package on a clean machine. Starts when ci/linux/SMOKE changes: "<run id> <artifact name>".
+# Uploads only pictures and the game's own output.
+name: Linux smoke test
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/SMOKE']
+permissions: {contents: read, actions: read}
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Fetch
+        env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          read -r RUN NAME < ci/linux/SMOKE
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D /home/runner/dl
+          ci/linux/handoff.sh unlock /home/runner/dl/package.enc /home/runner/dl/game.tar.gz
+          echo "::notice::testing sha256 $(sha256sum /home/runner/dl/game.tar.gz | cut -d' ' -f1)"
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb >/dev/null 2>&1
+      - {name: Play, run: ci/linux/smoke.sh /home/runner/dl/game.tar.gz /home/runner/pics}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: smoke-pictures, path: /home/runner/pics, retention-days: 7}

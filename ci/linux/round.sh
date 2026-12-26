@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# One round of the long build jobs. The engine compiles once; later rounds pick up new commits on the branch, so the art, a
+# source fix or a cook setting never costs another engine compile (and the engine is never stored anywhere).
+#   round.sh game|package now|wait     "wait": first wait for a commit that this job has not built yet
+# Sets the step outputs ok=1 (a result is ready in $HOME/up) and final=1 (that commit has the file ci/linux/FINAL).
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+ROLE="$1"; DONE="$HOME/last_round"
+if [[ "$2" == wait ]]; then
+  while :; do
+    git fetch -q --depth 1 origin linux-release && [[ "$(git rev-parse FETCH_HEAD)" != "$(cat "$DONE")" ]] && break
+    sleep 30
+  done
+  git checkout -q -f FETCH_HEAD
+  exec "$PWD/ci/linux/round.sh" "$ROLE" now
+fi
+git rev-parse HEAD > "$DONE"
+echo "::notice::$ROLE round for $(git log -1 --format='%h %s' | cut -c1-140)"
+TREE="exe-$(git rev-parse HEAD:Game | cut -c1-12)"; B=Game/Binaries/Linux; UP="$HOME/up"
+rm -rf "$UP" "$HOME/out"; mkdir -p "$UP" "$B"
+ci/linux/trim_plugins.py "$PROJECT"
+finish() { echo "ok=1" >> "$GITHUB_OUTPUT"; [[ -f ci/linux/FINAL ]] && echo "final=1" >> "$GITHUB_OUTPUT"; exit 0; }
+
+if [[ "$ROLE" == game ]]; then
+  NAME=game ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT" || exit 1
+  ci/linux/check_modules.py "$UE" Game || { echo "::error::module check: $?"; exit 1; }
+  tar cf "$HOME/exe.tar" -C $B NeonApex-Linux-Shipping NeonApex-Linux-Shipping.target
+  ci/linux/handoff.sh lock "$HOME/exe.tar" "$UP/exe.enc" && echo "name=$TREE" >> "$GITHUB_OUTPUT"
+  finish
+fi
+
+NAME=tools ci/linux/ubt.sh ShaderCompileWorker Linux Development || exit 1
+NAME=pak ci/linux/ubt.sh UnrealPak Linux Development || exit 1
+NAME=editor ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT" || exit 1
+if [[ ! -f "$HOME/art_ok" ]]; then   # from the "art" job, once the art is on the release
+  for _ in $(seq 1 540); do
+    gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n art -D "$HOME/art" 2>/dev/null && break; sleep 30
+  done
+  ci/linux/handoff.sh unlock "$HOME/art/art.enc" "$HOME/art/art.zip" && unzip -q -o "$HOME/art/art.zip" -d . || { echo "::error::no art"; exit 1; }
+  rm -rf "$HOME/art"; find Game/Content -name '._*' -delete
+  N="$(find Game/Content/NeonApex/Imported -name '*.uasset' | wc -l)"
+  [[ "$N" -eq 1674 ]] || { echo "::error::$N art files, expected 1674"; exit 1; }
+  touch "$HOME/art_ok"
+fi
+rm -rf "$HOME/exe"; mkdir -p "$HOME/exe"
+for _ in $(seq 1 180); do
+  gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$TREE" -D "$HOME/exe" 2>/dev/null && break; sleep 30
+done
+ci/linux/handoff.sh unlock "$HOME/exe/exe.enc" "$HOME/exe/exe.tar" || { echo "::error::no executable $TREE"; exit 1; }
+tar xf "$HOME/exe/exe.tar" -C $B
+ci/linux/package.sh "$HOME/out" || exit 1
+cd "$HOME/out" && T=NitroRift-Linux-x64.tar.gz
+tar --owner=0 --group=0 --sort=name -cf - NitroRift-Linux-x64 | gzip -6 > $T
+S=$(stat -c %s $T); echo "::notice::$T $S bytes, sha256 $(sha256sum $T | cut -d' ' -f1)"
+[[ $S -lt 2147483648 ]] || { echo "::error::over GitHub's 2 GiB limit"; exit 1; }
+cd - >/dev/null
+ci/linux/handoff.sh lock "$HOME/out/$T" "$UP/package.enc" && finish

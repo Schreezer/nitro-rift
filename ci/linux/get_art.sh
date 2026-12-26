@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The imported art is not in git: take it from the release (NitroRift-ImportedArt.zip) and check it before use.
-# Needs GH_TOKEN. Usage: ci/linux/get_art.sh   (in the repo root)
+# The imported art is not in git: wait until it is on the release (NitroRift-ImportedArt.zip), check it, hand it on.
 set -euo pipefail
 SHA=7b8d13e4bd67d7091ec608d6255b7d8056491306d26a7786e7fafb1dba1d5227
-Z="${RUNNER_TEMP:-/tmp}/art.zip"
-gh release download v0.1.0 -R "$GITHUB_REPOSITORY" -p NitroRift-ImportedArt.zip -O "$Z" --clobber
-echo "$SHA  $Z" | sha256sum -c --quiet
-unzip -q -o "$Z" -d .
-rm -f "$Z"
-find Game/Content -name '._*' -delete
-N="$(find Game/Content/NeonApex/Imported -name '*.uasset' | wc -l)"
-[[ "$N" -eq 1674 ]] || { echo "::error::$N art files, expected 1674"; exit 1; }
-echo "art: $N files, checksum right"
+mkdir -p "$HOME/up"
+for _ in $(seq 1 330); do
+  if gh release download v0.1.0 -R "$GITHUB_REPOSITORY" -p NitroRift-ImportedArt.zip -O "$HOME/art.zip" --clobber 2>/dev/null &&
+     echo "$SHA  $HOME/art.zip" | sha256sum -c --quiet; then
+    ci/linux/handoff.sh lock "$HOME/art.zip" "$HOME/up/art.enc"
+    echo "::notice::art: checksum right"; exit 0
+  fi
+  sleep 60
+done
+echo "::error::the art never came"; exit 1
