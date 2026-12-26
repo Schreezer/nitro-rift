@@ -1,0 +1,38 @@
+# How long does compiling the public UE 5.9 source take on a free runner? No secrets, nothing uploaded.
+name: Linux engine compile probe
+on:
+  push:
+    branches: [linux-release]
+    paths: ['.github/workflows/linux-engine-probe.yml']
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env: {UE: /home/runner/ue, CI_LOG_DIR: /home/runner/logs}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" compile; wait
+          df -h / | tail -1; du -sh "$UE" "$UE/.git"
+      - name: Count the compile steps
+        run: |
+          sed -i 's/"Mac"$/"Mac", "Linux"/' Game/NeonApex.uproject
+          B="$UE/Engine/Build/BatchFiles/Linux/Build.sh"; P="$PWD/Game/NeonApex.uproject"
+          count() { local n=$1; shift; local t=$SECONDS
+            "$B" "$@" -WriteOutdatedActions=/tmp/$n.json > "$CI_LOG_DIR/$n.log" 2>&1 || { echo "== $n FAILED"; grep -iE 'error|exception|unable|missing' "$CI_LOG_DIR/$n.log" | cut -c1-300 | head -20; tail -5 "$CI_LOG_DIR/$n.log" | cut -c1-300; return 0; }
+            echo "== $n ($((SECONDS - t)) s)"; python3 ci/linux/count_actions.py /tmp/$n.json; }
+          count scw ShaderCompileWorker Linux Development
+          count editor NeonApexEditor Linux Development -project="$P"
+          count game NeonApex Linux Shipping -project="$P"
+      - name: Compile for 40 minutes
+        run: |
+          B="$UE/Engine/Build/BatchFiles/Linux/Build.sh"; P="$PWD/Game/NeonApex.uproject"
+          timeout --signal=INT --kill-after=60 40m "$B" NeonApexEditor Linux Development -project="$P" -NoUBA > "$CI_LOG_DIR/build.log" 2>&1 || true
+          grep -oE '^(@progress |)\[[0-9]+/[0-9]+\]' "$CI_LOG_DIR/build.log" | tail -1
+          grep -E 'Building [0-9]+ action|Determining max|parallel|Total time' "$CI_LOG_DIR/build.log" | cut -c1-200 | head
+          grep -cE 'error:' "$CI_LOG_DIR/build.log" || true
+          free -g | sed -n 2,3p; df -h / | tail -1
