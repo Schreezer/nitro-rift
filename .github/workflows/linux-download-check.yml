@@ -1,0 +1,23 @@
+# Do what a player does: download the published Linux file without signing in, check it, unpack it, start it (no graphics card
+# here, so without graphics). Starts when ci/linux/CHECK changes: "<sha256>". No token, no secrets.
+name: Linux download check
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/CHECK']
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Download and start
+        run: |
+          set -euo pipefail
+          SHA="$(cat ci/linux/CHECK)"; F=NitroRift-Linux-x64.tar.gz; cd "$(mktemp -d)"
+          curl -fsSL --retry 3 -o $F "https://github.com/Schreezer/nitro-rift/releases/download/v0.1.0/$F"
+          echo "$SHA  $F" | sha256sum -c; tar xzf $F; cd NitroRift-Linux-x64; ls
+          timeout 300 ./NitroRift.sh -nullrhi -ApexQuickRace -ApexTrack=neon_harbor -ApexAutoplay -ApexQuitAfter=30 -nosound -unattended
+          echo "::notice::downloaded signed out, checksum right, unpacked, started and quit cleanly"
