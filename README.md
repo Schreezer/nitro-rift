@@ -506,12 +506,19 @@ Unreal, run `python3 Game/Content/Python/apex_import_assets.py --dry-run`.
   `apex_setup.py`. Fix it and run the script again.
 - **The engine is not in the default location.** Run, for example, `ENGINE="$HOME/UE_5.9" scripts/build_editor.sh`.
 
+## License
+
+Nitro Rift's code is free to use, change and share for noncommercial purposes under the PolyForm Noncommercial License 1.0.0. Commercial use needs a separate written agreement with the owner, Chirag Aggarwal, which may include revenue sharing. To ask, open an issue on this repository. Unreal Engine code and third-party textures and fonts keep their own licenses.
+
+Full text: [LICENSE](LICENSE).
+
 ## Credits
 
 - Textures and skies: made for this game, partly from CC0 material by [ambientCG](https://ambientcg.com) and
   [Poly Haven](https://polyhaven.com).
 - Lettering uses Bungee, Chakra Petch, Kanit, Monoton, Neonderthaw, Pacifico and Righteous from
   [Google Fonts](https://fonts.google.com), all under the SIL Open Font License 1.1.
+- Every third-party texture, sky and font, with its source and license: [THIRD_PARTY.md](THIRD_PARTY.md).
 - Sound effects were generated with ChatGPT. The engine sound is synthesized in code.
 - The code and art were made with AI agents (Claude Code and Codex).
 
