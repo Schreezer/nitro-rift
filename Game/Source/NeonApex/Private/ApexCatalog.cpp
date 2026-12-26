@@ -249,7 +249,7 @@ namespace ApexCarImportParse
 		{
 			if (const FObj EB = GetObj(CJ, TEXT("exhaust_bones")))
 			{
-				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : EB->Values)
+				for (const auto& Pair : EB->Values)
 				{
 					const FObj E = Pair.Value.IsValid() ? Pair.Value->AsObject() : FObj();
 					FApexCarExhaust X;
@@ -325,7 +325,7 @@ namespace ApexCarImportParse
 		// ---- per-slot PBR values
 		if (const FObj Mats = GetObj(CJ, TEXT("materials")))
 		{
-			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Mats->Values)
+			for (const auto& Pair : Mats->Values)
 			{
 				const FObj M = Pair.Value.IsValid() ? Pair.Value->AsObject() : FObj();
 				if (!M)
@@ -342,7 +342,7 @@ namespace ApexCarImportParse
 				Def.bEmissive = HexToLinear(GetStr(M, TEXT("emission")), Def.Emission);
 				Def.Strength = GetNum(M, TEXT("strength"), Def.bEmissive ? 1.f : 0.f);
 				Def.BrakeStrength = GetNum(M, TEXT("brake_strength"), 0.f);
-				FString Slot = Pair.Key;
+				FString Slot(*Pair.Key);
 				Slot.RemoveFromStart(TEXT("M_"));
 				Car.Materials.Add(FName(*Slot), Def);
 			}
@@ -384,7 +384,7 @@ namespace ApexCarImportParse
 		}
 		if (const FObj Cars = GetObj(Root, TEXT("cars")))
 		{
-			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Cars->Values)
+			for (const auto& Pair : Cars->Values)
 			{
 				const FObj Entry = Pair.Value.IsValid() ? Pair.Value->AsObject() : FObj();
 				FApexCarImport Car;
