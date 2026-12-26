@@ -26,14 +26,19 @@ for base, _, files in os.walk(os.path.join(engine, "Engine")):
     if "/Intermediate" in base or "/Binaries" in base:
         continue
     for f in files:
-        if f.endswith(".Build.cs"):
-            where.setdefault(f[:-9], os.path.relpath(base, engine))
-bad = {m: where[m] for m in linked if re.search(r"(^|/)Source/(Developer|Editor)(/|$)", where.get(m, ""))}
-unknown = sorted(m for m in linked if m not in where and m != "NeonApex")
+        if f.lower().endswith(".build.cs"):
+            where.setdefault(f[:-9].lower(), os.path.relpath(base, engine))
+            short = re.search(r'ShortName\s*=\s*"([^"]+)"', open(os.path.join(base, f), errors="replace").read())
+            if short:
+                where.setdefault(short.group(1).lower(), os.path.relpath(base, engine))
+bad = {m: where[m.lower()] for m in linked if re.search(r"(^|/)Source/(Developer|Editor)(/|$)", where.get(m.lower(), ""))}
+unknown = sorted(m for m in linked if m.lower() not in where and m != "NeonApex")
 libs = sorted(o for o in others if re.search(r"/Source/(Developer|Editor)/", o))
 print(f"{len(linked)} modules linked from {len(rsp)} list(s), {len(others)} libraries; not matched to a folder: {unknown}")
 if len(linked) < 50:
     print("too few modules: the list was not read right"); sys.exit(2)
+if unknown:
+    print("::error::cannot place these modules:", ", ".join(unknown)); sys.exit(2)
 for m, p in sorted(bad.items()):
     print("::error::linked from a Developer or Editor folder:", m, p)
 for o in libs:
