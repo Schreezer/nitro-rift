@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Cook and package the game with the engine this runner has already built, then lay out the download folder.
+# Usage: ci/linux/package.sh <output dir>      gives <output dir>/NitroRift-Linux-x64/
+# Env: UE (engine), PROJECT (.uproject), CI_LOG_DIR
+set -euo pipefail
+OUT="$1"; mkdir -p "$OUT" "$CI_LOG_DIR"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+LOG="$CI_LOG_DIR/package.log"
+sed -i 's/bAutoStartServer=True/bAutoStartServer=False/' "$REPO/Game/Config/DefaultEditorPerProjectUserSettings.ini"
+export uebp_LogFolder="$CI_LOG_DIR/uat"
+t0=$SECONDS
+"$UE/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$PROJECT" -target=NeonApex -platform=Linux \
+  -clientconfig=Shipping -skipbuild -skipbuildeditor -cook -stage -pak -iostore -compressed -nodebuginfo \
+  -archive -archivedirectory="$OUT/archive" -AdditionalCookerOptions="-traceautostart=0 -notraceserver" \
+  -nop4 -utf8output -unattended >"$LOG" 2>&1 && S=0 || S=$?
+grep -E 'Packages Cooked|Peak Used physical|Cook command time|BUILD (SUCCESSFUL|FAILED)|ExitCode=' "$LOG" | cut -c1-200 | tail -8 || true
+echo "::notice::package: exit $S after $(( (SECONDS - t0) / 60 )) min"
+# Unreal ships a grey stand-in for a material that does not compile, and still calls the cook a success.
+if grep -E 'Failed to compile Material|Default Material will be used' "$LOG" | cut -c1-300 | sort -u | head -20 | grep .; then
+  echo "::error::materials failed to compile"; S=1
+fi
+grep -oE 'dependency on package /Game/[^ ]+ which does not exist' "$LOG" | sort -u >"$CI_LOG_DIR/missing.txt" || true
+echo "references to missing game packages: $(wc -l <"$CI_LOG_DIR/missing.txt")"; cat "$CI_LOG_DIR/missing.txt"
+if [[ $S != 0 ]]; then
+  echo "--- errors"; grep -E 'Error:|ERROR:|Exception|Killed|out of memory' "$LOG" | cut -c1-300 | sort -u | head -40; exit 1
+fi
+
+D="$OUT/NitroRift-Linux-x64"
+[[ -d "$OUT/archive/Linux" ]] || { echo "::error::no archive"; ls "$OUT/archive"; exit 1; }
+mv "$OUT/archive/Linux" "$D"
+mv "$D/NeonApex.sh" "$D/NitroRift.sh"
+cp "$REPO/LICENSE" "$REPO/THIRD_PARTY.md" "$D/"
+cp "$REPO/ci/linux/README.txt" "$D/README.txt"
+chmod +x "$D/NitroRift.sh" "$D/NeonApex/Binaries/Linux/NeonApex-Linux-Shipping"
+rm -f "$D"/Manifest_*.txt
+# Nothing but the game may leave this machine.
+BAD="$(find "$D" -type f \( -name '*.debug' -o -name '*.sym' -o -name '*.cpp' -o -name '*.h' -o -name '*.usf' -o -name '*.ush' \
+  -o -name '*.cs' -o -name '*.a' -o -name '*.o' -o -name 'UnrealEditor*' -o -name 'libUnrealEditor*' \) | head)"
+[[ -z "$BAD" ]] || { echo "::error::files that must not ship:"; echo "$BAD"; exit 1; }
+echo "--- what ships"; find "$D" -type f -printf '%s %P\n' | sort -rn | head -40; du -sh "$D"
