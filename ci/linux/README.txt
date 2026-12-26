@@ -8,8 +8,8 @@ TO PLAY
 
 YOU NEED
   - A 64-bit PC with a graphics card that supports Vulkan 1.3 and mesh shaders
-    (roughly: NVIDIA GTX 16 / RTX 20 or newer, AMD RX 6000 or newer)
-  - A recent driver: NVIDIA 570 or newer, or Mesa 25 or newer for AMD
+    (roughly: NVIDIA GTX 16 / RTX 20 or newer, AMD RX 6000 or newer, Intel Arc)
+  - A recent driver: NVIDIA 570 or newer, or Mesa 25 or newer for AMD and Intel
 
 CONTROLS
   Keyboard, Xbox or PlayStation controller. On Linux a PS5 controller rumbles, but its triggers and light bar stay plain.
