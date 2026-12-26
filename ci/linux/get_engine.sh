@@ -4,6 +4,7 @@
 # Usage: ci/linux/get_engine.sh <dir> [compile|full]
 #   compile  leaves out engine content (enough to compile)      full  also engine content (needed to cook)
 set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
 DIR="$1"; WHAT="${2:-full}"
 TAG=5.9.0-release
 LOG="${CI_LOG_DIR:-/tmp}/get_engine.log"
@@ -22,6 +23,7 @@ ARGS=(--force --no-cache --threads=16)
 for e in "${EX[@]}"; do ARGS+=("--exclude=$e"); done
 t0=$SECONDS
 Engine/Build/BatchFiles/Linux/GitDependencies.sh "${ARGS[@]}" >>"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+"$HERE/get_dep_files.py" "$PWD" Engine/Binaries/DotNET/EpicGames.Perforce.Native Engine/Source/Programs
 echo "dependencies: $((SECONDS - t0)) s"
 
 # Epic's compiler, unpacked while it downloads (no archive left on disk).

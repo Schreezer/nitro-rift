@@ -43,6 +43,7 @@ if [[ "$ROLE" == game ]]; then
   finish
 fi
 
+ci/linux/get_dep_files.py "$UE" Engine/Binaries/DotNET/EpicGames.Perforce.Native Engine/Source/Programs || exit 1
 NAME=tools ci/linux/ubt.sh ShaderCompileWorker Linux Development || exit 1
 NAME=pak ci/linux/ubt.sh UnrealPak Linux Development || exit 1
 NAME=editor ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT" || exit 1
