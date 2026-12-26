@@ -1,0 +1,78 @@
+# The whole Linux download, made on free runners from Epic's public UE 5.9 source. Starts when ci/linux/BUILD changes.
+# Public by nature: logs, artifacts and caches. Only the game leaves a runner: its executable and the finished package.
+# No secrets, no pull_request triggers. Publishing is a separate workflow.
+name: Linux package
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/BUILD']
+permissions: {contents: read, actions: read}
+env:
+  UE: /home/runner/ue
+  CI_LOG_DIR: /home/runner/logs
+  PROJECT: /home/runner/work/nitro-rift/nitro-rift/Game/NeonApex.uproject
+jobs:
+  executable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - {name: Engine, run: 'mkdir -p "$CI_LOG_DIR"; ci/linux/get_engine.sh "$UE" compile; ci/linux/trim_plugins.py "$PROJECT"'}
+      - {name: Executable, run: 'NAME=game ci/linux/ubt.sh NeonApex Linux Shipping -project="$PROJECT"'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-executable
+          path: |
+            Game/Binaries/Linux/NeonApex-Linux-Shipping
+            Game/Binaries/Linux/NeonApex-Linux-Shipping.target
+          if-no-files-found: error
+          retention-days: 7
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Art
+        run: ci/linux/get_art.sh
+      - name: Engine
+        run: |
+          mkdir -p "$CI_LOG_DIR"
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift &
+          ci/linux/get_engine.sh "$UE" full; wait
+          sudo fallocate -l 12G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
+      - {name: Package, id: p1, continue-on-error: true, run: ci/linux/attempt.sh now}
+      - {name: 'Package, second try after a fix', id: p2, if: "steps.p1.outcome == 'failure'", continue-on-error: true, run: ci/linux/attempt.sh wait}
+      - {name: 'Package, third try after a fix', id: p3, if: "steps.p2.outcome == 'failure'", continue-on-error: true, run: ci/linux/attempt.sh wait}
+      - {name: 'Package, fourth try after a fix', id: p4, if: "steps.p3.outcome == 'failure'", run: ci/linux/attempt.sh wait}
+      - name: Archive
+        run: |
+          cd "$HOME/out"
+          tar --owner=0 --group=0 --sort=name -cf - NitroRift-Linux-x64 | gzip -6 > NitroRift-Linux-x64.tar.gz
+          B=$(stat -c %s NitroRift-Linux-x64.tar.gz); H=$(sha256sum NitroRift-Linux-x64.tar.gz | cut -d' ' -f1)
+          echo "::notice::NitroRift-Linux-x64.tar.gz $B bytes, sha256 $H, from $(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)"
+          [ "$B" -lt 2147483648 ] || { echo "::error::over GitHub's 2 GiB limit"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NitroRift-Linux-x64
+          path: /home/runner/out/NitroRift-Linux-x64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+  smoke:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: NitroRift-Linux-x64, path: /home/runner/dl}
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb >/dev/null 2>&1
+          ci/linux/smoke.sh /home/runner/dl/NitroRift-Linux-x64.tar.gz /home/runner/pics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: smoke-pictures, path: /home/runner/pics, retention-days: 7}
