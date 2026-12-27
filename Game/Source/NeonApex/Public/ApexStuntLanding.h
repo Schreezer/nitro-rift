@@ -7,6 +7,13 @@ namespace ApexAir
 	constexpr float GrazeLimit = 0.10f;
 	constexpr float MaxReboundCms = 200.f;
 
+	// The drive step is capped for handling. Track hang time separately,
+	// only across measured unsupported intervals. Never credit a long stall.
+	inline float FlightInterval(float Elapsed, float DriveStep)
+	{
+		return Elapsed > 0.f && Elapsed <= 0.10f ? Elapsed : DriveStep;
+	}
+
 	enum class ELandingResult { Waiting, Rejected, Reward };
 
 	// Snapshot turns at first wheel contact, independently of the driving debounce.
@@ -35,6 +42,9 @@ namespace ApexAir
 			const float Dt = Started ? Elapsed : 0.f;
 			Started = true;
 			const bool Clean = Upright > 0.75f && Alignment > 0.5f;
+			// Count from the first missing contact through the returning sample.
+			// Otherwise a long frame on touchdown can hide an extended gap.
+			if (Separated && !Returned) { Gap += Dt; }
 			if (Wheels == 0)
 			{
 				if (!Clean || TwoWheelsSeen || Returned || (!Separated && Age + Dt > GrazeLimit))
@@ -42,7 +52,6 @@ namespace ApexAir
 					return Reject();
 				}
 				Separated = true;
-				Gap += Dt;
 			}
 			else if (Separated) { Returned = true; }
 			if (Separated && (Gap > GrazeLimit || !Clean)) { return Reject(); }
@@ -52,7 +61,11 @@ namespace ApexAir
 			if (Age > LandingGrace) { return Reject(); }
 
 			const bool Safe = Wheels >= 2 && Clean;
-			Stable = Safe && WasStable && Dt <= 0.05f ? Stable + Dt : 0.f;
+			// Require consecutive safe suspension samples. A short hitch spends
+			// grace but contributes no inferred contact time. Beyond the same
+			// interruption limit as a graze, discard the earlier observations.
+			if (!Safe || !WasStable || Dt > GrazeLimit) { Stable = 0.f; }
+			else if (Dt <= 0.05f) { Stable += Dt; }
 			WasStable = Safe;
 			if (Stable >= LandingStable)
 			{

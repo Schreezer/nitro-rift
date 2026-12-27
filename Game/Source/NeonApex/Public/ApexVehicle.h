@@ -175,7 +175,7 @@ public:
 	/** Live drift chain score (finished segments in the chain + the current drift). */
 	float GetDriftChainScore() const { return DriftChainScore + DriftSegmentScore * DriftChainMultiplier(); }
 	bool IsAirborne() const { return bIsAirborne; }
-	float GetAirTime() const { return bIsAirborne ? AirTime : 0.f; }
+	float GetAirTime() const { return bIsAirborne ? (UsesLegacyAirControl() ? AirTime : HangTime) : 0.f; }
 	bool IsWrecked() const { return bWrecked; }
 	bool IsGhosted() const { return bGhosted; }
 	float GetEngineRPM01() const { return EngineRPM01; }
@@ -502,7 +502,8 @@ private:
 	// ground / air
 	int32 NumWheelsOnGround = 0;
 	bool bIsAirborne = false;
-	float AirTime = 0.f;            // time with no wheels on the ground
+	float AirTime = 0.f;            // capped handling clock
+	float HangTime = 0.f;           // game seconds for HUD and Big Air
 	float GroundedTime = 0.f;
 	float AirRollAccum = 0.f, AirYawAccum = 0.f;
 	float AirSpinAssistTimer = 0.f;
@@ -527,7 +528,6 @@ private:
 	int32 AirCompletedRolls = 0;                    // provisional physical barrel rolls
 	ApexAir::FLanding StuntLanding;
 	FQuat PreviousAirPose = FQuat::Identity;
-	float TakeoffRollTilt = 0.f;
 	float AirRollTotal = 0.f;                       // signed roll this flight (deg), not wrapped
 	// air telemetry (-ApexSetPieceLog / -ApexAirLog)
 	struct FAirLog

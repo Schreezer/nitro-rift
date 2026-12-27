@@ -2,6 +2,7 @@
 // drifts, nitro, bumps into civilian cars and wrecks, with every frame of car and camera written to a CSV.
 //
 //   -ApexDrive=<script>  [-ApexDriveCsv=<file>]      with -ApexQuickRace, without -ApexAutoplay
+//   -ApexDriveHitch with -UseFixedTimeStep repeats four 33 ms frames then one 55 ms frame.
 //
 // Script, one command per line, '#' comments. Commands without a duration run at once, in order, from the green light on:
 //   at <metres> <km/h> [lane cm] [height cm] [bank deg]  put the car there (negative metres: from longest straight's start)
@@ -10,6 +11,7 @@
 //   rival <ahead m> <lane cm> <km/h>        the first AI car, relative to the player
 //   wreck | wreckrival                      wreck the player / that AI car
 //   feel <ai|keys|stick>                    steering response (default keys)
+//   key <Key> <down|up>                    inject a player-controller event; use player=1 to retain controller input on timed lines
 //   camera                                  next camera
 //   warm <0|1>                              WarmUpEffects off / on
 //   shot <name>                             screenshot <prefix>_<name>
@@ -24,6 +26,9 @@
 //   <seconds> [label=<text>] [thr=] [steer=] [brk=] [roll=] [hand=0|1] [nitro=0|1] [hold=<km/h>]      drive for that long
 #include "ApexDriveTest.h"
 
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
+#include "Misc/CoreDelegates.h"
 #include "ApexRaceGameMode.h"
 #include "ApexTrack.h"
 #include "ApexTrafficCar.h"
@@ -40,6 +45,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -55,7 +61,7 @@ namespace ApexDriveTest
 		int32 Next = 0;
 		float Left = 0.f, Clock = 0.f, SinceFlush = 0.f;
 		float Thr = 0.f, Steer = 0.f, Brk = 0.f, AirRoll = 0.f, Hold = -1.f;
-		bool bHand = false, bNitro = false, bLoaded = false, bDone = false;
+		bool bPlayerInput = false, bHand = false, bNitro = false, bLoaded = false, bDone = false;
 		FString Label = TEXT("start");
 		float StraightStart = -1.f;
 		TWeakObjectPtr<AApexVehicle> Rival;
@@ -67,6 +73,18 @@ namespace ApexDriveTest
 		void Load()
 		{
 			bLoaded = true;
+			// Actor ticks have a scoped time context. Set the next engine step at
+			// the frame boundary so Chaos and gameplay see the same elapsed time.
+			if (FParse::Param(FCommandLine::Get(), TEXT("UseFixedTimeStep"))
+				&& FParse::Param(FCommandLine::Get(), TEXT("ApexDriveHitch")))
+			{
+				FCoreDelegates::OnEndFrame.AddLambda([]()
+				{
+					static uint32 Step = 0;
+					FApp::SetUseFixedTimeStep(true);
+					FApp::SetFixedDeltaTime(++Step % 5 == 0 ? 0.055 : 0.033);
+				});
+			}
 			FFileHelper::LoadFileToStringArray(Lines, *ScriptFile);
 			if (!FParse::Value(FCommandLine::Get(), TEXT("ApexDriveCsv="), CsvFile)) { CsvFile = ScriptFile + TEXT(".csv"); }
 			if (!FParse::Value(FCommandLine::Get(), TEXT("ApexShotPrefix="), Prefix)) { Prefix = TEXT("drive"); }
@@ -438,6 +456,15 @@ namespace ApexDriveTest
 			}
 			else if (Cmd == TEXT("wreck")) { Car.Wreck(nullptr); }
 			else if (Cmd == TEXT("wreckrival")) { if (AApexVehicle* R = FindRival(World)) { R->Wreck(&Car); } }
+			else if (Cmd == TEXT("key") && W.Num() == 3 && (W[2] == TEXT("down") || W[2] == TEXT("up")))
+			{
+				if (APlayerController* PC = World->GetFirstPlayerController())
+				{
+					const bool bDown = W[2] == TEXT("down");
+					PC->InputKey(FInputKeyEventArgs::CreateSimulated(FKey(*W[1]),
+						bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f));
+				}
+			}
 			else if (Cmd == TEXT("camera")) { Car.CycleCamera(); }
 			else if (Cmd == TEXT("cmd")) { if (GEngine) { GEngine->Exec(World, *Line.RightChop(4)); } }
 			else if (Cmd == TEXT("warm")) { if (UApexVehicleFXComponent* FX = Car.GetFX()) { FX->WarmUpEffects(Num(1, 1.f) > 0.f); } }
@@ -493,13 +520,14 @@ namespace ApexDriveTest
 				Left += FCString::Atof(*Cmd);
 				Thr = Steer = Brk = AirRoll = 0.f;
 				Hold = -1.f;
-				bHand = bNitro = false;
+				bPlayerInput = bHand = bNitro = false;
 				for (int32 i = 1; i < W.Num(); ++i)
 				{
 					FString Key, Text;
 					if (!W[i].Split(TEXT("="), &Key, &Text)) { continue; }
 					const float V = FCString::Atof(*Text);
-					if (Key == TEXT("thr")) { Thr = V; }
+					if (Key == TEXT("player")) { bPlayerInput = V > 0.f; }
+					else if (Key == TEXT("thr")) { Thr = V; }
 					else if (Key == TEXT("steer")) { Steer = V; }
 					else if (Key == TEXT("brk")) { Brk = V; }
 					else if (Key == TEXT("roll")) { AirRoll = V; }
@@ -554,18 +582,14 @@ namespace ApexDriveTest
 		return b;
 	}
 
-	void Tick(AApexVehicle& Car, float Dt)
+	void Tick(AApexVehicle& Car, float Dt, float PlayerSteer, float PlayerRoll)
 	{
 		if (!bLoaded)
 		{
 			Load();
 			Car.ForceSteerFeel(EApexSteerFeel::Keys);
 		}
-		// GetBrake is 0 while the input is off, IsHandbrakeOn likewise: SetInputEnabled(true) is the green light.
-		Car.SetHandbrake(true);
-		const bool bGo = Car.IsHandbrakeOn();
-		Car.SetHandbrake(false);
-		if (!bGo && Clock <= 0.f)
+		if (!Car.IsInputEnabled() && Clock <= 0.f)
 		{
 			return;
 		}
@@ -606,12 +630,20 @@ namespace ApexDriveTest
 		}
 		Left -= Dt;
 		while (Left <= 0.f && Next < Lines.Num() && Command(Car, Lines[Next++])) {}
-		Car.SetThrottle(Thr);
-		Car.SetSteering(Steer);
-		Car.SetBrake(Brk);
-		Car.SetAirRoll(AirRoll);
-		Car.SetHandbrake(bHand);
-		Car.SetNitroHeld(bNitro);
+		if (bPlayerInput)
+		{
+			Steer = PlayerSteer;
+			AirRoll = PlayerRoll;
+		}
+		else
+		{
+			Car.SetThrottle(Thr);
+			Car.SetSteering(Steer);
+			Car.SetBrake(Brk);
+			Car.SetAirRoll(AirRoll);
+			Car.SetHandbrake(bHand);
+			Car.SetNitroHeld(bNitro);
+		}
 		if (Hold >= 0.f && !Car.IsWrecked())
 		{
 			const FVector V = Car.GetVelocity();

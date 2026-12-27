@@ -1,0 +1,19 @@
+at -10 140 0 2300 0
+0.20 player=1 label=coast
+key E down
+0.46 player=1 label=right
+key E up
+key Q down
+0.50 player=1 label=left
+key Q up
+1.9 player=1 label=release
+at -10 140 0 2300 0
+0.20 player=1 label=coast2
+key SpaceBar down
+key D down
+0.45 player=1 label=driftRoll
+key SpaceBar up
+1.00 player=1 label=holdD
+key D up
+1.20 player=1 label=release2
+quit

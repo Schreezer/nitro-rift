@@ -121,6 +121,59 @@ namespace
 		Check(Close(ApexAir::RollDelta(-0.5, std::sqrt(0.75)), 60.), "observe 60 degrees across a hitch");
 		Check(Close(ApexAir::RollDelta(0.5, -std::sqrt(0.75)), 60.), "quaternion sign is immaterial");
 		Check(Close(ApexAir::RollDelta(0., 0.), 0.), "singular swing gives no turn credit");
+		float Flight = 0.f;
+		for (int i = 0; i < 5; ++i)
+		{
+			const float Dt = i == 4 ? .055f : .033f;
+			Flight += ApexAir::FlightInterval(Dt, std::min(Dt, 1.f / 30.f));
+		}
+		Check(Close(Flight, .187f), "hang time follows the observed game cadence");
+		Check(Close(ApexAir::FlightInterval(.3f, 1.f / 30.f), 1.f / 30.f), "stall cannot inflate Big Air");
+		Check(Close(ApexAir::FlightInterval(.01f, .01f), .01f), "slow motion uses game time");
+		// First eight suspension samples of the Canyon 25 m manual drop. A
+		// 55 ms frame erased progress every fifth tick despite continuous support.
+		Landing Canyon{1};
+		const int Contact[] = {2, 3, 3, 4, 3, 3, 3, 4};
+		const float Rebound[] = {26.6f, 1.f, 19.2f, 28.5f, 43.9f, 34.7f, 6.5f, -24.2f};
+		for (int i = 0; i < 8; ++i)
+		{
+			const auto R = Canyon.Sample(i == 4 ? .055f : .033f, Contact[i], .983f, 1.f, Rebound[i], false);
+			Check(R == (i == 7 ? Result::Reward : Result::Waiting), "Canyon hitch payout timing");
+			if (i == 4) { Check(Close(Canyon.Stable, .099f), "unobserved interval adds no stability"); }
+		}
+		Check(Close(Canyon.Stable, .198f) && Close(Canyon.Age, .253f), "grace includes skipped frame");
+		for (int Phase = 0; Phase < 5; ++Phase)
+		{
+			Landing Clean{1}, Graze{1};
+			Graze.Sample(.033f, 1, 1, 1, 0, false);
+			Graze.Sample(.033f, 0, 1, 1, 40, false);
+			for (auto* State : {&Clean, &Graze})
+			{
+				auto R = Result::Waiting;
+				for (int i = 0; i < 16 && R == Result::Waiting; ++i)
+				{
+					R = State->Sample((i + Phase) % 5 == 4 ? .055f : .033f, 4, 1, 1, 0, false);
+				}
+				Check(R == Result::Reward && Close(State->Stable, .198f), "all cadence phases require six measured intervals");
+			}
+		}
+		for (int Wheels : {0, 1, 4})
+		{
+			Landing Unsafe{1};
+			for (int i = 0; i < 6; ++i) { Unsafe.Sample(.033f, 4, 1, 1, 0, false); }
+			const auto R = Unsafe.Sample(.055f, Wheels, 1, 1, Wheels == 4 ? 230.f : 0.f, false);
+			Check(Wheels == 1 ? R == Result::Waiting && Unsafe.Stable == 0.f : R == Result::Rejected,
+				"bad contact or rebound during a hitch still breaks stability");
+		}
+		Landing DelayedReturn{1};
+		DelayedReturn.Sample(.033f, 1, 1, 1, 0, false);
+		DelayedReturn.Sample(.033f, 0, 1, 1, 0, false);
+		Check(DelayedReturn.Sample(.12f, 4, 1, 1, 0, false) == Result::Rejected,
+			"the gap includes time before the returning contact");
+		Landing Stall{1};
+		for (int i = 0; i < 6; ++i) { Stall.Sample(.033f, 4, 1, 1, 0, false); }
+		Check(Stall.Sample(.16f, 4, 1, 1, 0, false) == Result::Waiting && Stall.Stable == 0.f,
+			"long stall discards prior observations");
 		for (const float Hz : {30.f, 60.f, 120.f})
 		{
 			const float Dt = 1.f / Hz;

@@ -34,11 +34,19 @@ retuned. The one-time ramp spin and airborne orientation controller are the scop
   observed before contact. Rebound above 200 cm/s along the surface normal,
   repeated separation, or lifting off after two wheels invalidates them.
   These thresholds need real ramp calibration. The game measures twist from
-  successive body orientations. A sample gap over 50 ms spends grace and
-  restarts the stable interval. A roof/side landing, backward landing, or wreck
-  does not pay; multiple actual turns can each pay once. Existing flat-spin,
-  airtime and other nitro rewards keep their payout semantics. Flat-spin
+  successive body orientations. Between safe suspension samples a hitch
+  over 50 ms and up to 100 ms spends grace without adding stability time. An interval over
+  100 ms or an unsafe sample resets stability. The separation clock runs
+  from the first zero-wheel observation through the returning contact.
+  Roof, side and backward landings and wrecks cannot pay. Multiple actual
+  turns can each pay once. Flat-spin and other nitro rewards keep their
+  payout semantics. Flat-spin
   angle now measures actual heading change instead of the rolling local up.
+
+- The HUD and Big Air score use game time from the first unsupported sample
+  through wheel contact. They exclude grounded intervals during a graze.
+  A delay over 100 ms receives only the original capped step. Steering,
+  suspension, air control and nitro rates keep the original physics clock.
 
 ## Verification
 
@@ -74,6 +82,18 @@ Example, with `E` pointing at UnrealEditor:
   `air_failure.drive`, and `air_flatspin.drive` independently. Inspect both
   video/feel and CSV/logs. `ApexAirReward` indicates committed/rejected barrel
   rewards when a turn was provisional.
+- Use `air_keys.drive` to send E/Q and Space+D press/release events through
+  the player controller and Enhanced Input. The `player=1` segments preserve
+  those inputs and log the resulting steer and roll commands. This bypasses
+  hardware and platform event delivery. Run with `-ApexOpponents=0 -ApexNoTraffic`.
+- Compare `air_hitch.drive` at `-UseFixedTimeStep -FPS=30` with the same run
+  plus `-ApexDriveHitch`. The latter changes the entire engine timestep at
+  frame boundaries to 33/33/33/33/55 ms. Check CSV dt and the player's
+  `ApexAirContact` lines for wheel count, rebound along the road normal,
+  forward alignment, age, observed stable time and terminal result. The
+  CSV is recorded before suspension updates. Use the contact log for payouts.
+  A wreck can trigger slow motion and shorten game deltas. Compare like
+  contacts, since changing the step also changes actual impact physics.
 - Sweep actual barrel ramp approaches on Neon Harbor and Solar Canyon on
   both sides at roughly 130, 200 and 280 km/h (and a nitro run); compare
   clean-landings/wrecks, apex height, time in air, trajectory and camera.

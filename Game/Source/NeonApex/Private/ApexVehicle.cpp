@@ -519,7 +519,7 @@ void AApexVehicle::ResetDynamicState()
 	SteerSmoothed = 0.f;
 	NumWheelsOnGround = 0;
 	bIsAirborne = false;
-	AirTime = 0.f;
+	AirTime = HangTime = 0.f;
 	GroundedTime = 0.f;
 	AirRollAccum = AirYawAccum = 0.f;
 	AirSpinAssistTimer = 0.f;
@@ -2069,7 +2069,7 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	}
 	if (bIsPlayer && ApexDriveTest::IsOn())
 	{
-		ApexDriveTest::Tick(*this, DeltaSeconds);
+		ApexDriveTest::Tick(*this, DeltaSeconds, SteerInput, AirRollInput);
 	}
 
 	const float Dt = FMath::Clamp(DeltaSeconds, 0.0005f, 1.f / 30.f);
@@ -2081,6 +2081,13 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	PreHitVelocity = F.Vel;
 	PreHitAngularVelocity = F.AngVelDeg;
 
+	// The preceding wheel sample describes the interval that just elapsed.
+	// Include the last flight step on touchdown, and skip any graze contact.
+	if (AirTime <= 0.f) { HangTime = 0.f; }
+	else if (NumWheelsOnGround == 0 && !bWrecked)
+	{
+		HangTime += ApexAir::FlightInterval(DeltaSeconds, Dt);
+	}
 	UpdateSuspension(F);
 	UpdateGhost(F);
 
@@ -2268,6 +2275,7 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 		AirCompletedRolls = 0;
 		bIsAirborne = false;
 		AirTime = 0.05f;
+		HangTime = 0.f;
 		bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
 		if (!UsesLegacyAirControl()) { AirSpinAssistTimer = 0.f; }
 		TakeoffClampTimer = 0.f;
@@ -2403,7 +2411,7 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 		const float Upright = FVector::DotProduct(F.Up, F.GroundN);
 		LastLandingSpeed = FMath::Max(0.f, -FVector::DotProduct(PrevVelocity, F.GroundN));
 		LastLandingTime = F.Now;
-		const float FlightTime = AirTime;
+		const float FlightTime = GetAirTime();
 
 		if (Upright > 0.5f)
 		{
@@ -2487,6 +2495,14 @@ void AApexVehicle::UpdateStuntLanding(const FApexDriveFrame& F, float Elapsed)
 	const float Upright = FVector::DotProduct(F.Up, Normal);
 	const auto Result = StuntLanding.Sample(Elapsed, NumWheelsOnGround, Upright, Alignment,
 		FVector::DotProduct(F.Vel, Normal), bWrecked || bRighting || DownTime > 0.1f);
+	if (bIsPlayer && ApexVeh::AirLogVerbose())
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexAirContact: t %.5f dt %.5f wheels %d up %.3f forward %.3f rebound %.1f turns %d age %.5f stable %.5f result %s"),
+			F.Now, Elapsed, NumWheelsOnGround, Upright, Alignment, FVector::DotProduct(F.Vel, Normal),
+			StuntLanding.Turns, StuntLanding.Age, StuntLanding.Stable,
+			Result == ApexAir::ELandingResult::Waiting ? TEXT("waiting") :
+			Result == ApexAir::ELandingResult::Reward ? TEXT("awarded") : TEXT("rejected"));
+	}
 	if (Result == ApexAir::ELandingResult::Waiting) { return; }
 	if (ApexVeh::AirLogOn() && StuntLanding.Turns > 0)
 	{
