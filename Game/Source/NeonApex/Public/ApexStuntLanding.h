@@ -5,6 +5,9 @@ namespace ApexAir
 	constexpr float LandingGrace = 0.45f;
 	constexpr float LandingStable = 0.18f;
 	constexpr float GrazeLimit = 0.10f;
+	// Three float steps at 30 Hz can sum to 0.100000009 s. Allow 100 ns
+	// of rounding only on the accumulated graze and gap clocks.
+	constexpr float GrazeTimeTolerance = 1.e-7f;
 	constexpr float MaxReboundCms = 200.f;
 
 	// The drive step is capped for handling. Track hang time separately,
@@ -47,14 +50,14 @@ namespace ApexAir
 			if (Separated && !Returned) { Gap += Dt; }
 			if (Wheels == 0)
 			{
-				if (!Clean || TwoWheelsSeen || Returned || (!Separated && Age + Dt > GrazeLimit))
+				if (!Clean || TwoWheelsSeen || Returned || (!Separated && Age + Dt > GrazeLimit + GrazeTimeTolerance))
 				{
 					return Reject();
 				}
 				Separated = true;
 			}
 			else if (Separated) { Returned = true; }
-			if (Separated && (Gap > GrazeLimit || !Clean)) { return Reject(); }
+			if (Separated && (Gap > GrazeLimit + GrazeTimeTolerance || !Clean)) { return Reject(); }
 			if (Wheels == 1 && !Clean && !TwoWheelsSeen) { return Reject(); }
 			TwoWheelsSeen |= Wheels >= 2;
 			Age += Dt;

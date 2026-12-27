@@ -94,6 +94,10 @@ Example, with `E` pointing at UnrealEditor:
   CSV is recorded before suspension updates. Use the contact log for payouts.
   A wreck can trigger slow motion and shorten game deltas. Compare like
   contacts, since changing the step also changes actual impact physics.
+- Before release, repeat clean landings at sustained 18–19 fps and compare
+  suspension logs with 30 fps on native hardware. Intervals over 50 ms earn
+  no stability time, so even steady support at those rates can time out.
+  Check actual contact and frame pacing before changing that policy.
 - Sweep actual barrel ramp approaches on Neon Harbor and Solar Canyon on
   both sides at roughly 130, 200 and 280 km/h (and a nitro run); compare
   clean-landings/wrecks, apex height, time in air, trajectory and camera.

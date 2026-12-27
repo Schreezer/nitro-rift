@@ -193,6 +193,20 @@ namespace
 			Check(Graze.Sample(Dt, 1, 1, 1, 0, false) == Result::Waiting, "one wheel starts observation");
 			Check(Graze.Sample(Dt, 0, 1, 1, 40, false) == Result::Waiting, "clean graze retained");
 			Check(Settle(Graze) == Result::Reward && Graze.Stable >= .18f, "graze then stable earns once");
+			// At each cadence the one-wheel phase and the single gap each last
+			// exactly 100 ms. Perturb only the final interval of either phase.
+			auto Boundary = [Dt, Hz, &Settle](float ExtraContact, float ExtraGap) {
+				Landing State{1};
+				const int Steps = static_cast<int>(Hz) / 10;
+				for (int i = 0; i < Steps; ++i) { State.Sample(Dt, 1, 1, 1, 0, false); }
+				State.Sample(Dt + ExtraContact, 0, 1, 1, 0, false);
+				for (int i = 1; i < Steps; ++i) { State.Sample(Dt, 0, 1, 1, 0, false); }
+				State.Sample(Dt + ExtraGap, 4, 1, 1, 0, false);
+				return Settle(State);
+			};
+			Check(Boundary(0.f, 0.f) == Result::Reward, "inclusive 100 ms graze and gap");
+			Check(Boundary(0.f, 1.e-6f) == Result::Rejected, "gap one microsecond over limit");
+			Check(Boundary(1.e-6f, 0.f) == Result::Rejected, "graze one microsecond over limit");
 			Landing PartialFlight{};
 			Check(Settle(PartialFlight) == Result::Rejected, "stable landing cannot complete partial trick");
 			Landing One{1};
