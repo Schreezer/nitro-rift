@@ -29,7 +29,13 @@ retuned. The one-time ramp spin and airborne orientation controller are the scop
   the real lip bank (not a generic 270-degree bonus). Complete turns pay the
   unchanged per-roll rewards only after at least 0.18 s of continuous
   wheels-down, upright, forward-travelling contact within a 0.45 s grace
-  window. A roof/side landing, bounce, backward landing, or immediate wreck
+  window measured from first wheel contact. One upright, forward one-wheel
+  graze of up to 100 ms followed by a gap of up to 100 ms can retain turns
+  observed before contact. Rebound above 200 cm/s along the surface normal,
+  repeated separation, or lifting off after two wheels invalidates them.
+  These thresholds need real ramp calibration. The game measures twist from
+  successive body orientations. A sample gap over 50 ms spends grace and
+  restarts the stable interval. A roof/side landing, backward landing, or wreck
   does not pay; multiple actual turns can each pay once. Existing flat-spin,
   airtime and other nitro rewards keep their payout semantics. Flat-spin
   angle now measures actual heading change instead of the rolling local up.

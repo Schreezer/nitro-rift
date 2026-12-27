@@ -126,6 +126,14 @@ namespace ApexAir
 		return std::clamp((0.45f - Seconds) / 0.30f, 0.f, 1.f);
 	}
 
+	// Signed twist of the observed relative attitude around local X. Quaternion
+	// signs are equivalent. Never infer unobserved full turns during a hitch.
+	inline float RollDelta(double X, double W)
+	{
+		if (X * X + W * W < 1.e-8) { return 0.f; }
+		return static_cast<float>(-std::remainder(2. * std::atan2(X, W), 6.283185307179586) * 57.29577951308232);
+	}
+
 	inline int ConsumeFullTurns(float& Remainder)
 	{
 		int Complete = 0;
@@ -144,23 +152,6 @@ namespace ApexAir
 		const float Progress = std::abs(Remainder);
 		const float Bank = bFirstRampTurn ? std::clamp(-TakeoffTilt * std::copysign(1.f, Remainder), 0.f, 45.f) : 0.f;
 		return Progress >= 350.f || (Progress >= 305.f && Progress + Bank >= 350.f);
-	}
-
-	constexpr float LandingGrace = 0.45f;
-	constexpr float LandingStable = 0.18f;
-	enum class ELandingResult { Waiting, Rejected, Reward };
-	inline ELandingResult LandingReward(float& Remaining, float& Stable, float Dt,
-		bool bContact, bool bTwoWheels, float Upright, float ForwardAlignment, bool bDisabled)
-	{
-		if (!bContact || bDisabled || Remaining <= 0.f) { return ELandingResult::Rejected; }
-		Remaining -= Dt;
-		if (bTwoWheels && Upright > 0.75f && ForwardAlignment > 0.5f)
-		{
-			Stable += Dt;
-			if (Stable >= LandingStable) { return ELandingResult::Reward; }
-		}
-		else { Stable = 0.f; }
-		return Remaining > 0.f ? ELandingResult::Waiting : ELandingResult::Rejected;
 	}
 
 	// A one-time ramp kick should account for the shell's drag over its

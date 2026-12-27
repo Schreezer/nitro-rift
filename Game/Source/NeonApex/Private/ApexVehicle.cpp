@@ -527,8 +527,9 @@ void AApexVehicle::ResetDynamicState()
 	PendingAirSpinTimer = 0.f;
 	bAirRollAssisted = false;
 	bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
-	AirCompletedRolls = LandingRolls = 0;
-	StuntLandingRemaining = StuntLandingStable = TakeoffRollTilt = 0.f;
+	AirCompletedRolls = 0;
+	StuntLanding = {};
+	TakeoffRollTilt = 0.f;
 	AirRollTotal = 0.f;
 	bAirSteerArmed = true;
 	LastGroundN = TakeoffN = FVector::UpVector;
@@ -1758,8 +1759,8 @@ void AApexVehicle::Wreck(AActor* InstigatorActor)
 		}
 	}
 	bWrecked = true;
-	AirCompletedRolls = LandingRolls = 0;
-	StuntLandingRemaining = StuntLandingStable = 0.f;
+	AirCompletedRolls = 0;
+	StuntLanding = {};
 	Grudge = Cast<AApexVehicle>(InstigatorActor);
 	StaggerTime = 0.f;
 	++Stats.Wrecks;
@@ -2093,8 +2094,8 @@ void AApexVehicle::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (!UsesLegacyAirControl()) { UpdateStuntLanding(F, DeltaSeconds); }
 	UpdateAirState(F);
-	if (!UsesLegacyAirControl()) { UpdateStuntLanding(F); }
 	UpdateNitro(F);
 
 	Stats.DriftTime += bDrifting ? Dt : 0.f;
@@ -2261,6 +2262,7 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 
 	if (NumWheelsOnGround == 0 && (bRighting || DownTime > 0.1f))
 	{
+		StuntLanding.Reject();
 		// On its roof, or being flipped off it: no flight, no stunt and no air clock.
 		AirRollAccum = AirYawAccum = 0.f;
 		AirCompletedRolls = 0;
@@ -2281,6 +2283,8 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 			TakeoffN = LastGroundN;
 			AirRollTotal = 0.f;
 			AirCompletedRolls = 0;
+			StuntLanding = {};
+			PreviousAirPose = F.TM.GetRotation();
 			TakeoffRollTilt = FMath::RadiansToDegrees(FMath::Atan2((float)F.Right.Z, (float)F.Up.Z));
 			bAirRollAssisted = false;
 			bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
@@ -2343,10 +2347,10 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 		// Integrate the actual motion; turns in the new controller remain provisional until a clean landing.
 		const float RollRate = -FVector::DotProduct(F.AngVelDeg, F.Fwd);
 		const float YawRate = FVector::DotProduct(F.AngVelDeg, F.Up);
-		AirRollAccum += RollRate * F.Dt;
-		AirRollTotal += RollRate * F.Dt;
 		if (UsesLegacyAirControl())
 		{
+			AirRollAccum += RollRate * F.Dt;
+			AirRollTotal += RollRate * F.Dt;
 			AirYawAccum += YawRate * F.Dt;
 		}
 		else
@@ -2423,23 +2427,6 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 					++AirLog.Rolls;
 				}
 			}
-			else
-			{
-				// No payout for a half-finished turn, a roof/side landing or
-				// a full turn ending in a wreck. The final banking and heading
-				// must settle on actual wheels before provisional rewards post.
-				if (ApexAir::NearCompleteRoll(AirRollAccum, TakeoffRollTilt, bAirRollAssisted && AirCompletedRolls == 0))
-				{
-					++AirCompletedRolls;
-					++AirLog.Rolls;
-				}
-				LandingRolls = AirCompletedRolls;
-				if (LandingRolls > 0)
-				{
-					StuntLandingRemaining = ApexAir::LandingGrace;
-					StuntLandingStable = 0.f;
-				}
-			}
 			// Preserve flat-spin scoring and the existing landing tolerance.
 			if (FMath::Abs(AirYawAccum) >= 300.f)
 			{
@@ -2471,31 +2458,50 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 	}
 }
 
-void AApexVehicle::UpdateStuntLanding(const FApexDriveFrame& F)
+void AApexVehicle::UpdateStuntLanding(const FApexDriveFrame& F, float Elapsed)
 {
-	if (LandingRolls == 0) { return; }
-	const FVector AlongRoad = FVector::VectorPlaneProject(F.Vel, F.GroundN).GetSafeNormal();
-	const float Alignment = FVector::DotProduct(AlongRoad, F.FwdG);
-	const ApexAir::ELandingResult Result = ApexAir::LandingReward(StuntLandingRemaining, StuntLandingStable,
-		F.Dt, NumWheelsOnGround > 0, NumWheelsOnGround >= 2, FVector::DotProduct(F.Up, F.GroundN),
-		Alignment, bWrecked || bRighting || DownTime > 0.1f);
+	// Run ahead of the general airborne debounce, including the final airborne
+	// interval. A graze may preserve a completed turn but cannot finish one.
+	if (!StuntLanding.Started && !StuntLanding.Finished && AirTime > 0.f)
+	{
+		const FQuat Delta = PreviousAirPose.Inverse() * F.TM.GetRotation();
+		PreviousAirPose = F.TM.GetRotation();
+		const float Turn = ApexAir::RollDelta(Delta.X, Delta.W);
+		AirRollAccum += Turn;
+		AirRollTotal += Turn;
+	}
+	if (StuntLanding.Finished) { return; }
+	if (!StuntLanding.Started)
+	{
+		if (!bIsAirborne || NumWheelsOnGround == 0) { return; }
+		const int32 FinalTurns = ApexAir::ConsumeFullTurns(AirRollAccum);
+		const bool Near = ApexAir::NearCompleteRoll(AirRollAccum, TakeoffRollTilt,
+			bAirRollAssisted && AirCompletedRolls + FinalTurns == 0);
+		StuntLanding.Turns = AirCompletedRolls + FinalTurns + (Near ? 1 : 0);
+		AirLog.Rolls += FinalTurns + (Near ? 1 : 0);
+	}
+	const FVector Normal = NumWheelsOnGround > 0 ? F.GroundN : LastGroundN;
+	const FVector AlongRoad = FVector::VectorPlaneProject(F.Vel, Normal).GetSafeNormal();
+	const FVector Facing = FVector::VectorPlaneProject(F.Fwd, Normal).GetSafeNormal();
+	const float Alignment = FVector::DotProduct(AlongRoad, Facing);
+	const float Upright = FVector::DotProduct(F.Up, Normal);
+	const auto Result = StuntLanding.Sample(Elapsed, NumWheelsOnGround, Upright, Alignment,
+		FVector::DotProduct(F.Vel, Normal), bWrecked || bRighting || DownTime > 0.1f);
 	if (Result == ApexAir::ELandingResult::Waiting) { return; }
-	if (ApexVeh::AirLogOn())
+	if (ApexVeh::AirLogOn() && StuntLanding.Turns > 0)
 	{
 		UE_LOG(LogApex, Log, TEXT("ApexAirReward: %d rolls %s after %.2f s stable; upright %.2f heading %.2f"),
-			LandingRolls, Result == ApexAir::ELandingResult::Reward ? TEXT("awarded") : TEXT("rejected"),
-			StuntLandingStable, FVector::DotProduct(F.Up, F.GroundN), Alignment);
+			StuntLanding.Turns, Result == ApexAir::ELandingResult::Reward ? TEXT("awarded") : TEXT("rejected"),
+			StuntLanding.Stable, Upright, Alignment);
 	}
 	if (Result == ApexAir::ELandingResult::Reward)
 	{
-		for (int32 i = 0; i < LandingRolls; ++i)
+		for (int32 i = 0; i < StuntLanding.Turns; ++i)
 		{
 			FireScore(EApexScoreEvent::BarrelRoll, 1.f);
 			AddNitro(ApexVeh::NitroBarrelRoll);
 		}
 	}
-	LandingRolls = 0;
-	StuntLandingRemaining = StuntLandingStable = 0.f;
 }
 
 void AApexVehicle::LogAirSample(const FApexDriveFrame& F, bool bTrickInput)
@@ -4896,6 +4902,12 @@ void AApexVehicle::HandleWorldHit(const FVector& NormalImpulse, const FHitResult
 	}
 	const FVector Up = GetActorUpVector();
 
+	// A body-first side/roof landing can precede any suspension contact.
+	if (!UsesLegacyAirControl() && (bIsAirborne || StuntLanding.Started)
+		&& N.Z > 0.5f && FVector::DotProduct(Up, N) <= 0.5f)
+	{
+		StuntLanding.Reject();
+	}
 	// Roof landing: a big impact while upside down wrecks us.
 	const float ImpactDv = NormalImpulse.Size() / FMath::Max(Mass, 1.f);
 	if (bRighting && N.Z > 0.3f)

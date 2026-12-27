@@ -13,6 +13,7 @@
 #include "GameFramework/Pawn.h"
 #include "CollisionQueryParams.h"
 #include "ApexTypes.h"
+#include "ApexStuntLanding.h"
 #include "ApexVehicle.generated.h"
 
 class UBoxComponent;
@@ -524,8 +525,9 @@ private:
 	float PreviousAirHeading = 0.f;
 	float TakeoffRollTilt = 0.f;
 	int32 AirCompletedRolls = 0;                    // provisional physical barrel rolls
-	int32 LandingRolls = 0;
-	float StuntLandingRemaining = 0.f, StuntLandingStable = 0.f;
+	ApexAir::FLanding StuntLanding;
+	FQuat PreviousAirPose = FQuat::Identity;
+	float TakeoffRollTilt = 0.f;
 	float AirRollTotal = 0.f;                       // signed roll this flight (deg), not wrapped
 	// air telemetry (-ApexSetPieceLog / -ApexAirLog)
 	struct FAirLog
@@ -536,7 +538,7 @@ private:
 		bool bTrick = false, bActive = false;
 		FVector Loc = FVector::ZeroVector;
 	} AirLog;
-	void UpdateStuntLanding(const FApexDriveFrame& F);
+	void UpdateStuntLanding(const FApexDriveFrame& F, float Elapsed);
 	void LogAirSample(const FApexDriveFrame& F, bool bTrickInput);
 	FVector SmoothedLocalAccel = FVector::ZeroVector;
 

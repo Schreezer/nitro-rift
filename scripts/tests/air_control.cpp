@@ -1,5 +1,6 @@
 // Standalone tests of the same air-control helper included by ApexVehicle.
 #include "ApexAirControl.h"
+#include "../../Game/Source/NeonApex/Public/ApexStuntLanding.h"
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -115,37 +116,69 @@ namespace
 		Check(!ApexAir::NearCompleteRoll(330.f, -25.f, false), "later/manual roll does not reuse first ramp bank");
 		Check(ApexAir::NearCompleteRoll(330.f, -25.f, true), "small real first ramp bank counts once");
 		Check(ApexAir::NearCompleteRoll(-355.f, 0.f, false), "near-full actual manual roll in either direction");
+		using Result = ApexAir::ELandingResult;
+		using Landing = ApexAir::FLanding;
+		Check(Close(ApexAir::RollDelta(-0.5, std::sqrt(0.75)), 60.), "observe 60 degrees across a hitch");
+		Check(Close(ApexAir::RollDelta(0.5, -std::sqrt(0.75)), 60.), "quaternion sign is immaterial");
+		Check(Close(ApexAir::RollDelta(0., 0.), 0.), "singular swing gives no turn credit");
 		for (const float Hz : {30.f, 60.f, 120.f})
 		{
 			const float Dt = 1.f / Hz;
-			float Remaining = ApexAir::LandingGrace, Stable = 0.f;
-			auto Result = ApexAir::ELandingResult::Waiting;
-			int Count = 0;
-			while (Result == ApexAir::ELandingResult::Waiting)
-			{
-				Result = ApexAir::LandingReward(Remaining, Stable, Dt, true, true, .95f, .9f, false);
-				++Count;
-			}
-			Check(Result == ApexAir::ELandingResult::Reward && Count * Dt >= ApexAir::LandingStable, "clean landing must be stable before reward");
-			Remaining = ApexAir::LandingGrace; Stable = 0.f;
-			Check(ApexAir::LandingReward(Remaining, Stable, Dt, false, false, .95f, .9f, false) == ApexAir::ELandingResult::Rejected, "bounce back into flight rejects");
-			Remaining = ApexAir::LandingGrace; Stable = 0.f;
-			Check(ApexAir::LandingReward(Remaining, Stable, Dt, true, true, .95f, .9f, true) == ApexAir::ELandingResult::Rejected, "wreck/righting rejects");
-			for (const float Upright : {-1.f, .4f, .95f})
-			{
-				Remaining = ApexAir::LandingGrace; Stable = 0.f; Result = ApexAir::ELandingResult::Waiting;
-				while (Result == ApexAir::ELandingResult::Waiting)
+			auto Settle = [Dt](Landing& State, int Wheels = 4) {
+				auto Outcome = Result::Waiting;
+				for (int i = 0; i < 100 && Outcome == Result::Waiting; ++i)
 				{
-					Result = ApexAir::LandingReward(Remaining, Stable, Dt, true, true, Upright, -.9f, false);
+					Outcome = State.Sample(Dt, Wheels, .95f, .9f, 0.f, false);
 				}
-				Check(Result == ApexAir::ELandingResult::Rejected, "backwards or unsafe attitude never earns a roll bonus");
-			}
-			Remaining = ApexAir::LandingGrace; Stable = 0.f; Result = ApexAir::ELandingResult::Waiting;
-			while (Result == ApexAir::ELandingResult::Waiting)
+				return Outcome;
+			};
+			Landing Clean{2};
+			Check(Settle(Clean) == Result::Reward && Clean.Stable >= ApexAir::LandingStable &&
+				Clean.Turns == 2 && Clean.Age <= ApexAir::LandingGrace, "clean repeat landing");
+			Check(Settle(Clean) == Result::Rejected, "no double payout");
+			Landing Graze{1};
+			Check(Graze.Sample(Dt, 1, 1, 1, 0, false) == Result::Waiting, "one wheel starts observation");
+			Check(Graze.Sample(Dt, 0, 1, 1, 40, false) == Result::Waiting, "clean graze retained");
+			Check(Settle(Graze) == Result::Reward && Graze.Stable >= .18f, "graze then stable earns once");
+			Landing PartialFlight{};
+			Check(Settle(PartialFlight) == Result::Rejected, "stable landing cannot complete partial trick");
+			Landing One{1};
+			Check(Settle(One, 1) == Result::Rejected, "one wheel never pays");
+			for (const int Wheels : {1, 2, 4})
 			{
-				Result = ApexAir::LandingReward(Remaining, Stable, Dt, true, false, 1.f, 1.f, false);
+				Landing Bounce{1};
+				Bounce.Sample(Dt, Wheels, 1, 1, 0, false);
+				Bounce.Sample(Dt, 0, 1, 1, Wheels == 1 ? 250.f : 10.f, false);
+				Check(Settle(Bounce) == Result::Rejected, "hard rebound or loss after two wheels");
 			}
-			Check(Result == ApexAir::ELandingResult::Rejected, "one wheel is not a stable landing");
+			Landing Twice{1};
+			for (int W : {1, 0, 1, 0}) { Twice.Sample(Dt, W, 1, 1, 0, false); }
+			Check(Settle(Twice) == Result::Rejected, "repeated separation");
+			Landing Gap{1};
+			Gap.Sample(Dt, 1, 1, 1, 0, false);
+			Gap.Sample(.12f, 0, 1, 1, 0, false);
+			Check(Settle(Gap) == Result::Rejected, "extended gap cannot pass");
+			for (const float Up : {-1.f, .4f, .95f})
+			{
+				Landing Failed{1};
+				Failed.Sample(Dt, 1, Up, Up > .5f ? -.9f : .95f, 0, false);
+				Check(Settle(Failed) == Result::Rejected, "roof, side or backwards contact");
+			}
+			Landing Wreck{1};
+			Wreck.Sample(Dt, 2, 1, 1, 0, true);
+			Check(Settle(Wreck) == Result::Rejected, "wreck/righting cannot recover a bonus");
+			Landing Impact{1};
+			Impact.Reject();
+			Check(Settle(Impact) == Result::Rejected, "body-first impact latched");
+			Landing Hitch{1};
+			Hitch.Sample(.3f, 2, 1, 1, 0, false);
+			Check(Hitch.Sample(.2f, 2, 1, 1, 0, false) == Result::Waiting && Hitch.Stable == 0.f,
+				"hitch consumes grace without proving stability");
+			Check(Settle(Hitch) == Result::Reward, "sufficient subsequent observed contact");
+			Landing Late{1};
+			Late.Sample(Dt, 2, 1, 1, 0, false);
+			Late.Sample(.28f, 2, 1, 1, 0, false);
+			Check(Settle(Late) == Result::Rejected, "crossing grace cannot pay on the same tick");
 		}
 	}
 }
