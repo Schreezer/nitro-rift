@@ -108,9 +108,14 @@ class InventoryTests(unittest.TestCase):
         self.ids = ("UUID: AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE (arm64) Nitro\n"
                     "UUID: AAAAAAAA-BBBB-CCCC-DDDD-FFFFFFFFFFFF (arm64e) Nitro\n")
         self.symbols = self.ids
+        self.sections = {arch: "__debug_info 57 (0.64%)\n__debug_line 91 (1.02%)" for arch in ("arm64", "arm64e")}
 
     def fake_tool(self, cmd, **kwargs):
-        if cmd[0] == "/usr/bin/xcrun":
+        if cmd[0] == "/usr/bin/xcrun" and "--show-section-sizes" in cmd:
+            self.assertEqual(cmd[1], "dwarfdump")
+            self.assertEqual(cmd[-1], str(self.dwarf))
+            out = self.sections[cmd[2].split("=")[1]]
+        elif cmd[0] == "/usr/bin/xcrun":
             self.assertEqual(cmd[1:3], ["dwarfdump", "--uuid"])
             self.assertIn(cmd[-1], [str(self.exe), str(self.dwarf)])
             out = self.ids if cmd[-1] == str(self.exe) else self.symbols
@@ -171,6 +176,13 @@ class InventoryTests(unittest.TestCase):
                 self.assertTrue(gate.symbol_errors(self.archive, self.exe))
             self.dwarf.rename(self.dwarf.with_name("AnotherBinary"))
             self.assertTrue(gate.symbol_errors(self.archive, self.exe))
+
+    def test_matching_uuid_without_debug_data(self):
+        with patch.object(subprocess, "run", side_effect=self.fake_tool):
+            for bad in ("__debug_abbrev 1", "__debug_info 57", "__debug_line 91",
+                        "__debug_line_str 67\n__debug_info 57", "__debug_info 0\n__debug_line 91"):
+                self.sections["arm64e"] = bad
+                self.assertIn("arm64e", gate.symbol_errors(self.archive, self.exe)[0])
 
     def test_distribution_checks_real_archive_paths(self):
         info = dict(valid_info(), CFBundleExecutable="Nitro")

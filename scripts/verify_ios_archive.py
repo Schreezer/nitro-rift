@@ -162,14 +162,33 @@ def binary_uuids(binary):
     return {(arch, uuid.lower()) for uuid, arch in re.findall(pattern, result.stdout, re.I | re.M)}
 
 
+def has_debug_sections(dwarf, arch):
+    # dsymutil can emit a UUID-matching shell when the linked objects have
+    # disappeared. Inspect section sizes per slice without dumping the full game.
+    result = subprocess.run(["/usr/bin/xcrun", "dwarfdump", "--arch=" + arch,
+                             "--show-section-sizes", str(dwarf)],
+                            text=True, capture_output=True, check=False)
+    if result.returncode:
+        return False
+    sections = set(re.findall(r"^\s*(__debug_info|__debug_line)\s+[1-9]\d*\b",
+                              result.stdout, re.M))
+    return sections == {"__debug_info", "__debug_line"}
+
+
 def symbol_errors(archive, exe):
     expected = binary_uuids(exe)
     if not expected:
         return ["no readable UUIDs for the app executable"]
+    incomplete = set()
     for folder in (archive / "dSYMs").glob("*.dSYM"):
         dwarf = folder / "Contents/Resources/DWARF" / exe.name
         if dwarf.is_file() and dwarf.stat().st_size and expected == binary_uuids(dwarf):
-            return []
+            missing = {arch for arch, _ in expected if not has_debug_sections(dwarf, arch)}
+            if not missing:
+                return []
+            incomplete.update(missing)
+    if incomplete:
+        return ["matching app dSYM lacks readable debug info or line data for " + ", ".join(sorted(incomplete))]
     return ["no app dSYM matches executable UUIDs for every architecture"]
 
 
