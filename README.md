@@ -74,7 +74,7 @@ open **Options** before you install:
 - Keep **Core Components**. Mac is the host platform, so it is always included.
 - Untick **Starter Content**, **Templates and Feature Packs** and **Engine Source**. The project uses none of them.
 - Untick **Editor symbols for debugging** unless you need to debug the engine. They take tens of GB.
-- Under Target Platforms, untick everything (iOS, tvOS, Android, Linux, Windows). This project ships Mac only.
+- For Mac-only development, omit optional target platforms. To prepare an iOS package, also install the iOS platform component; see [iOS release readiness](docs/IOS_RELEASE.md).
 
 ## Build and run
 

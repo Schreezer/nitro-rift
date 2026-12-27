@@ -34,7 +34,7 @@ namespace
 	const TCHAR* GSection = TEXT("ApexVideo");
 	const TCHAR* GFullscreenKey = TEXT("Fullscreen");
 	constexpr int32 GVideoVersion = 3;
-	constexpr int32 GDefaultQuality = 2;   // High
+	constexpr int32 GDefaultQuality = PLATFORM_IOS ? 1 : 2;   // iOS starts at the mobile Medium candidate; desktop High
 
 	TAutoConsoleVariable<float> CVarMotionBlur(TEXT("apex.Video.MotionBlur"), 0.f,
 		TEXT("Player motion blur, 0 (off, default) to 1. Even at 1 it is a short shutter; the frame's outer edge blur is separate."));
@@ -54,7 +54,7 @@ namespace
 	 */
 	TAutoConsoleVariable<int32> CVarAllowLumen(TEXT("apex.Video.AllowLumen"), 0, TEXT("1: the Epic preset lights the race with Lumen (GPU hangs, see ApexVideo.cpp). 0: every preset uses the fast lighting."));
 
-	EApexVideoMode GMode = EApexVideoMode::Sharp;
+	EApexVideoMode GMode = PLATFORM_IOS ? EApexVideoMode::Performance : EApexVideoMode::Sharp;
 	int32 GQuality = GDefaultQuality;
 	TWeakObjectPtr<UApexVideoSubsystem> GSubsystem;
 
@@ -222,6 +222,10 @@ namespace
  */
 static void SaveForWindowedStart(UGameUserSettings* Settings)
 {
+#if PLATFORM_IOS
+	Settings->SaveSettings();
+	return;
+#endif
 	const EWindowMode::Type Mode = Settings->GetFullscreenMode();
 	Settings->SetFullscreenMode(EWindowMode::Windowed);
 	Settings->SaveSettings();
@@ -272,6 +276,9 @@ EApexVideoMode ApexVideo::GetMode()
 
 void ApexVideo::SetMode(EApexVideoMode Mode)
 {
+#if PLATFORM_IOS
+	return; // mobile device profile, no desktop trial mode
+#endif
 	GMode = EApexVideoMode(FMath::Clamp(int32(Mode), 0, int32(EApexVideoMode::Num) - 1));
 	SaveInt(TEXT("Mode"), int32(GMode));
 	if (UApexVideoSubsystem* Sub = GSubsystem.Get())
@@ -292,11 +299,12 @@ void ApexVideo::SetQuality(int32 Level)
 	if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 	{
 		Settings->SetOverallScalabilityLevel(GQuality);
-		if (GQuality == 2)
+		if (GQuality == 2 && !PLATFORM_IOS)
 		{
 			Settings->SetTextureQuality(3);   // the shipping High preset keeps Epic textures: 32 GB of unified memory
 		}
-		Settings->ApplySettings(false);
+		if (PLATFORM_IOS) { Settings->ApplyNonResolutionSettings(); }
+		else { Settings->ApplySettings(false); }
 		SaveForWindowedStart(Settings);
 	}
 	if (UApexVideoSubsystem* Sub = GSubsystem.Get())
@@ -315,6 +323,9 @@ void ApexVideo::SetQuality(int32 Level)
 
 void ApexVideo::SetFullscreen(bool bOn)
 {
+#if PLATFORM_IOS
+	return; // UIKit owns the surface; never request a desktop window size.
+#endif
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings)
 	{
@@ -346,6 +357,9 @@ bool ApexVideo::IsFrameRateCapped()
 
 void ApexVideo::SetFrameRateCapped(bool bCapped)
 {
+#if PLATFORM_IOS
+	bCapped = true; // leave higher refresh and thermal tuning to a measured device pass
+#endif
 	if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
 	{
 		Settings->SetVSyncEnabled(true);
@@ -421,7 +435,7 @@ void UApexVideoSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Migrate();
 	int32 Wanted = 1;
 	GConfig->GetInt(GSection, GFullscreenKey, Wanted, GGameUserSettingsIni);
-	bEnterFullscreen = Wanted != 0 && !GIsEditor && !HasCommandLineWindow();
+	bEnterFullscreen = !PLATFORM_IOS && Wanted != 0 && !GIsEditor && !HasCommandLineWindow();
 	const TCHAR* Cmd = FCommandLine::Get();
 	const bool bCapped = FParse::Param(Cmd, TEXT("ApexPerfCapped"));
 	if (bCapped || FParse::Param(Cmd, TEXT("ApexPerfLog")) || FCString::Stristr(Cmd, TEXT("ApexPerfAB=")))
@@ -508,6 +522,9 @@ void UApexVideoSubsystem::Deinitialize()
 
 void UApexVideoSubsystem::Migrate()
 {
+#if PLATFORM_IOS
+	return; // do not migrate iOS settings as if they came from a desktop display
+#endif
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings || GIsEditor || HasCommandLineWindow())
 	{
@@ -625,6 +642,9 @@ void UApexVideoSubsystem::Levels(const FIntPoint& Size, TArray<float, TInlineAll
 
 void UApexVideoSubsystem::SetPercentages(const FIntPoint& Size)
 {
+#if PLATFORM_IOS
+	return; // the Metal mobile device profile selects resolution, not the desktop TSR/MetalFX line targets
+#endif
 	const ApexVideo::FModeSpec& M = ApexVideo::Spec(GMode);
 	const float OutLines = OutputLinesFor(M, Size);
 	float Floor = 0.f;
@@ -680,7 +700,7 @@ void UApexVideoSubsystem::Tick(float DeltaTime)
 	}
 	ApexThreads::Tick();
 	TickToggle();
-	TickDynamicResolution(FApp::GetDeltaTime());
+	if (!PLATFORM_IOS) { TickDynamicResolution(FApp::GetDeltaTime()); }
 	if (GCycle.Variants.Num() > 0)
 	{
 		GCycle.Tick(GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr);
