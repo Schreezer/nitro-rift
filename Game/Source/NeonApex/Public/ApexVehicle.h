@@ -132,7 +132,8 @@ public:
 	void TeleportTo(const FTransform& T, bool bKeepSpeed = false);
 	void AddNitro(float Amount01);                     // pickups, rewards
 	void ApplyBoostPad(float ExtraSpeedKmh, float Seconds);
-	void AddAirSpin(const FVector& AngularVelDeg);     // world-space deg/s added to the body
+	void AddAirSpin(const FVector& AngularVelDeg);     // world-space ramp spin; projected about the long axis
+	bool UsesLegacyAirControl() const;                 // baseline air-rotation comparison switch
 	void SetInputEnabled(bool b);                      // false during countdown/finish (AI uses too)
 	bool IsInputEnabled() const { return bInputEnabled; }
 	/** Velocity this frame before the physics step: what a hit callback should judge by (GetVelocity is already the bounce). */
@@ -348,6 +349,8 @@ private:
 	void EndDrift(bool bPayout);
 	void FlushDriftChain(bool bPayout);
 	void ApplyAirControl(const FApexDriveFrame& F);
+	void ApplyAirRotation(const FApexDriveFrame& F);
+	FVector RampSpinForBody(const FVector& WorldSpin, const FVector& Forward) const;
 	void ApplyIdleHold(const FApexDriveFrame& F);
 	void UpdateProximity(const FApexDriveFrame& F);
 	void RefreshProximityList(const FApexDriveFrame& F);
@@ -515,6 +518,14 @@ private:
 	FVector PendingAirSpin = FVector::ZeroVector;   // ramp-trigger spin that arrived while wheels still touched
 	float PendingAirSpinTimer = 0.f;
 	bool bAirRollAssisted = false;                  // a ramp-trigger spin was applied in this flight
+	bool bAirRampMomentum = false;                  // carry only the lip impulse, never force completion
+	bool bAirRollManeuver = false;                   // hysteresis gate separating roll from flat spin
+	bool bAirHeadingValid = false;
+	float PreviousAirHeading = 0.f;
+	float TakeoffRollTilt = 0.f;
+	int32 AirCompletedRolls = 0;                    // provisional physical barrel rolls
+	int32 LandingRolls = 0;
+	float StuntLandingRemaining = 0.f, StuntLandingStable = 0.f;
 	float AirRollTotal = 0.f;                       // signed roll this flight (deg), not wrapped
 	// air telemetry (-ApexSetPieceLog / -ApexAirLog)
 	struct FAirLog
@@ -525,6 +536,7 @@ private:
 		bool bTrick = false, bActive = false;
 		FVector Loc = FVector::ZeroVector;
 	} AirLog;
+	void UpdateStuntLanding(const FApexDriveFrame& F);
 	void LogAirSample(const FApexDriveFrame& F, bool bTrickInput);
 	FVector SmoothedLocalAccel = FVector::ZeroVector;
 

@@ -1,6 +1,7 @@
 // NEON APEX — arcade vehicle (system 1). See ApexVehicle.h and docs/ARCHITECTURE.md section 1.
 #include "ApexVehicle.h"
 
+#include "ApexAirControl.h"
 #include "ApexCarGround.h"
 #include "ApexCatalog.h"
 #include "ApexDriveTest.h"
@@ -217,6 +218,12 @@ namespace ApexVeh
 		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexOldLaunchAB"));
 		return b;
 	}
+	// Baseline A/B: keep this separate from the older launch-geometry switch.
+	bool OldAirControlAll()
+	{
+		static const bool b = FParse::Param(FCommandLine::Get(), TEXT("ApexOldAirControl"));
+		return b;
+	}
 	/** -ApexOldStance: the pre-fix wheel / shell placement for every car; -ApexOldStanceAB: for every other car. */
 	bool OldStanceAll()
 	{
@@ -277,7 +284,7 @@ AApexVehicle::AApexVehicle()
 	Body->SetGenerateOverlapEvents(true);
 	Body->SetUseCCD(true);
 	Body->SetLinearDamping(0.01f);
-	Body->SetAngularDamping(0.3f);
+	Body->SetAngularDamping(ApexAir::BodyAngularDamping);
 	Body->SetCanEverAffectNavigation(false);
 	Body->BodyInstance.InertiaTensorScale = FVector(1.5f, 1.25f, 1.0f); // resists collision-induced rolls
 	Body->SetHiddenInGame(true);
@@ -519,6 +526,9 @@ void AApexVehicle::ResetDynamicState()
 	TakeoffClampTimer = 0.f;
 	PendingAirSpinTimer = 0.f;
 	bAirRollAssisted = false;
+	bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
+	AirCompletedRolls = LandingRolls = 0;
+	StuntLandingRemaining = StuntLandingStable = TakeoffRollTilt = 0.f;
 	AirRollTotal = 0.f;
 	bAirSteerArmed = true;
 	LastGroundN = TakeoffN = FVector::UpVector;
@@ -1553,6 +1563,18 @@ void AApexVehicle::ApplyBoostPad(float ExtraSpeedKmh, float Seconds)
 	FireScore(EApexScoreEvent::BoostPad, ExtraSpeedKmh);
 }
 
+bool AApexVehicle::UsesLegacyAirControl() const
+{
+	return bOldLaunch || ApexVeh::OldAirControlAll();
+}
+
+FVector AApexVehicle::RampSpinForBody(const FVector& WorldSpin, const FVector& Forward) const
+{
+	// The ramp gives a world-space impulse along its direction. Only the
+	// component about the actual car's long axis is a barrel roll.
+	return UsesLegacyAirControl() ? WorldSpin : Forward * FVector::DotProduct(WorldSpin, Forward);
+}
+
 void AApexVehicle::AddAirSpin(const FVector& AngularVelDeg)
 {
 	if (bPreviewMode || bWrecked || !Body || !Body->IsSimulatingPhysics())
@@ -1573,8 +1595,9 @@ void AApexVehicle::AddAirSpin(const FVector& AngularVelDeg)
 		return;
 	}
 	AirSpinAssistTimer = 1.6f; // suspend air auto-levelling / damping so the spin carries through
-	Body->SetPhysicsAngularVelocityInDegrees(AngularVelDeg, true);
+	Body->SetPhysicsAngularVelocityInDegrees(RampSpinForBody(AngularVelDeg, Body->GetComponentTransform().GetRotation().GetForwardVector()), true);
 	bAirRollAssisted = NumWheelsOnGround == 0;
+	bAirRampMomentum = bAirRollAssisted && !UsesLegacyAirControl();
 	if (bAirRollAssisted)
 	{
 		TakeoffClampTimer = 0.f; // ramp rolls keep the ramp's own launch (see UpdateAirState)
@@ -1735,6 +1758,8 @@ void AApexVehicle::Wreck(AActor* InstigatorActor)
 		}
 	}
 	bWrecked = true;
+	AirCompletedRolls = LandingRolls = 0;
+	StuntLandingRemaining = StuntLandingStable = 0.f;
 	Grudge = Cast<AApexVehicle>(InstigatorActor);
 	StaggerTime = 0.f;
 	++Stats.Wrecks;
@@ -2069,6 +2094,7 @@ void AApexVehicle::Tick(float DeltaSeconds)
 	}
 
 	UpdateAirState(F);
+	if (!UsesLegacyAirControl()) { UpdateStuntLanding(F); }
 	UpdateNitro(F);
 
 	Stats.DriftTime += bDrifting ? Dt : 0.f;
@@ -2237,8 +2263,11 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 	{
 		// On its roof, or being flipped off it: no flight, no stunt and no air clock.
 		AirRollAccum = AirYawAccum = 0.f;
+		AirCompletedRolls = 0;
 		bIsAirborne = false;
 		AirTime = 0.05f;
+		bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
+		if (!UsesLegacyAirControl()) { AirSpinAssistTimer = 0.f; }
 		TakeoffClampTimer = 0.f;
 		return;
 	}
@@ -2251,7 +2280,10 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 			AirYawAccum = 0.f;
 			TakeoffN = LastGroundN;
 			AirRollTotal = 0.f;
+			AirCompletedRolls = 0;
+			TakeoffRollTilt = FMath::RadiansToDegrees(FMath::Atan2((float)F.Right.Z, (float)F.Up.Z));
 			bAirRollAssisted = false;
+			bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
 			const float RampDeg = SurfacePitchDeg(TakeoffN, FVector(F.Vel.X, F.Vel.Y, 0.f).GetSafeNormal());
 			if (PendingAirSpinTimer > 0.f)
 			{
@@ -2259,9 +2291,16 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 				// half a second and took it off the next bump: a full roll out of a 20 cm hop, landing on the roof at 300 km/h.
 				if (RampDeg >= RollRampMinDeg || bOldLaunch)
 				{
-					Body->SetPhysicsAngularVelocityInDegrees(PendingAirSpin, true);
+					Body->SetPhysicsAngularVelocityInDegrees(RampSpinForBody(PendingAirSpin, F.Fwd), true);
 					AirSpinAssistTimer = 1.6f;
 					bAirRollAssisted = true;
+					bAirRampMomentum = !UsesLegacyAirControl();
+					if (bAirRampMomentum)
+					{
+						// The steering/stunt update below must see the velocity
+						// just applied, not the pre-trigger frame snapshot.
+						F.AngVelDeg = Body->GetPhysicsAngularVelocityInDegrees();
+					}
 				}
 				PendingAirSpinTimer = 0.f;
 			}
@@ -2301,17 +2340,37 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 			bIsAirborne = true;
 		}
 
-		// Stunts: integrate spin about the car's own axes. Each full turn pays out immediately.
+		// Integrate the actual motion; turns in the new controller remain provisional until a clean landing.
 		const float RollRate = -FVector::DotProduct(F.AngVelDeg, F.Fwd);
 		const float YawRate = FVector::DotProduct(F.AngVelDeg, F.Up);
 		AirRollAccum += RollRate * F.Dt;
 		AirRollTotal += RollRate * F.Dt;
-		AirYawAccum += YawRate * F.Dt;
-		while (FMath::Abs(AirRollAccum) >= 360.f)
+		if (UsesLegacyAirControl())
 		{
-			AirRollAccum -= FMath::Sign(AirRollAccum) * 360.f;
-			FireScore(EApexScoreEvent::BarrelRoll, 1.f);
-			AddNitro(NitroBarrelRoll);
+			AirYawAccum += YawRate * F.Dt;
+		}
+		else
+		{
+			// A flat spin is actual heading change, not spin about the shell's
+			// rolled local up vector. Ignore heading across a vertical tumble.
+			const ApexAir::FAxisFrame Axes = ApexAir::MakeAxisFrame({F.Fwd.X, F.Fwd.Y, F.Fwd.Z});
+			if (Axes.bValid)
+			{
+				const float Heading = FMath::RadiansToDegrees(FMath::Atan2((float)F.Fwd.Y, (float)F.Fwd.X));
+				if (bAirHeadingValid) { AirYawAccum += FMath::FindDeltaAngleDegrees(PreviousAirHeading, Heading); }
+				PreviousAirHeading = Heading;
+			}
+			bAirHeadingValid = Axes.bValid;
+		}
+		const int32 CompletedRolls = ApexAir::ConsumeFullTurns(AirRollAccum);
+		for (int32 i = 0; i < CompletedRolls; ++i)
+		{
+			if (UsesLegacyAirControl())
+			{
+				FireScore(EApexScoreEvent::BarrelRoll, 1.f);
+				AddNitro(NitroBarrelRoll);
+			}
+			else { ++AirCompletedRolls; }
 			++AirLog.Rolls;
 		}
 		while (FMath::Abs(AirYawAccum) >= 360.f)
@@ -2327,7 +2386,7 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 		}
 		if (AirLogOn())
 		{
-			const bool bTrick = AirSpinAssistTimer > 0.f || (bInputEnabled && (FMath::Abs(AirRollInput) > 0.1f || (bAirSteerArmed && FMath::Abs(SteerInput) > 0.1f)));
+			const bool bTrick = AirSpinAssistTimer > 0.f || bAirRampMomentum || (bInputEnabled && (FMath::Abs(AirRollInput) > 0.1f || (bAirSteerArmed && FMath::Abs(SteerInput) > 0.1f)));
 			LogAirSample(F, bTrick);
 		}
 		return;
@@ -2354,13 +2413,34 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 				Body->SetPhysicsLinearVelocity(F.Vel - F.GroundN * (IntoGround * 0.35f));
 			}
 
-			// Forgiving stunt completion: landing upright after 270+ degrees means the rotation was basically done.
-			if (FMath::Abs(AirRollAccum) >= 270.f)
+			if (UsesLegacyAirControl())
 			{
-				FireScore(EApexScoreEvent::BarrelRoll, 1.f);
-				AddNitro(NitroBarrelRoll);
-				++AirLog.Rolls;
+				// Baseline: prior forgiving completion and immediate rewards.
+				if (FMath::Abs(AirRollAccum) >= 270.f)
+				{
+					FireScore(EApexScoreEvent::BarrelRoll, 1.f);
+					AddNitro(NitroBarrelRoll);
+					++AirLog.Rolls;
+				}
 			}
+			else
+			{
+				// No payout for a half-finished turn, a roof/side landing or
+				// a full turn ending in a wreck. The final banking and heading
+				// must settle on actual wheels before provisional rewards post.
+				if (ApexAir::NearCompleteRoll(AirRollAccum, TakeoffRollTilt, bAirRollAssisted && AirCompletedRolls == 0))
+				{
+					++AirCompletedRolls;
+					++AirLog.Rolls;
+				}
+				LandingRolls = AirCompletedRolls;
+				if (LandingRolls > 0)
+				{
+					StuntLandingRemaining = ApexAir::LandingGrace;
+					StuntLandingStable = 0.f;
+				}
+			}
+			// Preserve flat-spin scoring and the existing landing tolerance.
 			if (FMath::Abs(AirYawAccum) >= 300.f)
 			{
 				FireScore(EApexScoreEvent::FlatSpin, 1.f);
@@ -2381,11 +2461,41 @@ void AApexVehicle::UpdateAirState(FApexDriveFrame& F)
 		}
 		bIsAirborne = false;
 		AirRollAccum = AirYawAccum = 0.f;
+		AirCompletedRolls = 0;
 	}
 	if (!bIsAirborne)
 	{
 		AirTime = 0.f;
+		bAirRampMomentum = bAirRollManeuver = bAirHeadingValid = false;
+		if (!UsesLegacyAirControl()) { AirSpinAssistTimer = 0.f; } // restore normal grounded damping at contact
 	}
+}
+
+void AApexVehicle::UpdateStuntLanding(const FApexDriveFrame& F)
+{
+	if (LandingRolls == 0) { return; }
+	const FVector AlongRoad = FVector::VectorPlaneProject(F.Vel, F.GroundN).GetSafeNormal();
+	const float Alignment = FVector::DotProduct(AlongRoad, F.FwdG);
+	const ApexAir::ELandingResult Result = ApexAir::LandingReward(StuntLandingRemaining, StuntLandingStable,
+		F.Dt, NumWheelsOnGround > 0, NumWheelsOnGround >= 2, FVector::DotProduct(F.Up, F.GroundN),
+		Alignment, bWrecked || bRighting || DownTime > 0.1f);
+	if (Result == ApexAir::ELandingResult::Waiting) { return; }
+	if (ApexVeh::AirLogOn())
+	{
+		UE_LOG(LogApex, Log, TEXT("ApexAirReward: %d rolls %s after %.2f s stable; upright %.2f heading %.2f"),
+			LandingRolls, Result == ApexAir::ELandingResult::Reward ? TEXT("awarded") : TEXT("rejected"),
+			StuntLandingStable, FVector::DotProduct(F.Up, F.GroundN), Alignment);
+	}
+	if (Result == ApexAir::ELandingResult::Reward)
+	{
+		for (int32 i = 0; i < LandingRolls; ++i)
+		{
+			FireScore(EApexScoreEvent::BarrelRoll, 1.f);
+			AddNitro(ApexVeh::NitroBarrelRoll);
+		}
+	}
+	LandingRolls = 0;
+	StuntLandingRemaining = StuntLandingStable = 0.f;
 }
 
 void AApexVehicle::LogAirSample(const FApexDriveFrame& F, bool bTrickInput)
@@ -3183,6 +3293,14 @@ void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 	}
 	Body->AddForce(AirGuide, NAME_None, true);
 
+	if (!UsesLegacyAirControl())
+	{
+		ApplyAirRotation(F);
+		return;
+	}
+
+	// Comparison path: -ApexOldAirControl restores the previous rotation
+	// controller, while -ApexOldLaunch also restores the older launch model.
 	const FVector W = F.AngVelDeg;
 	const bool bOld = bOldLaunch;
 	// Steering held over the lip is the ground line, not a trick: it only spins the car once it has been
@@ -3320,6 +3438,90 @@ void AApexVehicle::ApplyAirControl(const FApexDriveFrame& F)
 		}
 	}
 
+	Body->AddTorqueInDegrees(Torque, NAME_None, true);
+}
+
+// Only orientation control changes. Launch linear velocity, air gravity, road
+// guide, camera, landing response and all grounded driving code are unchanged.
+void AApexVehicle::ApplyAirRotation(const FApexDriveFrame& F)
+{
+	const FVector W = F.AngVelDeg;
+	const float RollInput = bInputEnabled ? AirRollInput : 0.f;
+	const float RollRate = -FVector::DotProduct(W, F.Fwd);
+	const float Tilt = FMath::RadiansToDegrees(FMath::Atan2((float)F.Right.Z, (float)F.Up.Z));
+	const ApexAir::FRollResult Roll = ApexAir::Roll(RollInput, RollRate, Tilt, AirRollTotal,
+		bAirRampMomentum, bAirRollManeuver);
+	bAirRampMomentum = Roll.bRampMomentum;
+	bAirRollManeuver = Roll.bRollManeuver;
+	if (!bAirRampMomentum) { AirSpinAssistTimer = 0.f; }
+
+	bAirSteerArmed = ApexAir::SteeringArmed(bAirSteerArmed, bAirRollManeuver, SteerInput);
+	const float Steer = bInputEnabled && bAirSteerArmed && ApexAir::HasInput(SteerInput) ? SteerSmoothed : 0.f;
+
+	const ApexAir::FAxisFrame Axes = ApexAir::MakeAxisFrame({F.Fwd.X, F.Fwd.Y, F.Fwd.Z});
+	FVector Torque = -F.Fwd * Roll.Acceleration;
+	if (!Axes.bValid)
+	{
+		// Near vertical there is no well-defined heading. Brake the two
+		// unwanted axes instead of choosing an arbitrary yaw direction.
+		Torque -= (W - F.Fwd * FVector::DotProduct(W, F.Fwd)).GetClampedToMaxSize(300.f) * 2.f;
+		Body->AddTorqueInDegrees(Torque, NAME_None, true);
+		return;
+	}
+
+	const FVector PitchAxis(Axes.Pitch.X, Axes.Pitch.Y, Axes.Pitch.Z);
+	const FVector YawAxis(Axes.Yaw.X, Axes.Yaw.Y, Axes.Yaw.Z);
+	const float YawRate = FVector::DotProduct(W, YawAxis);
+	const float PitchRate = -FVector::DotProduct(W, PitchAxis);
+
+	// Deliberate flat spins remain when upright. During a barrel roll yaw is
+	// damped in a stable frame, so rolling cannot turn steering into pitch.
+	float AutoYaw = 0.f;
+	if (!bAirRollManeuver && !ApexAir::HasInput(Steer) && F.Speed > 1500.f && F.Up.Z > 0.5f)
+	{
+		const FVector Fv(F.Vel.X, F.Vel.Y, 0.f), Ff(F.Fwd.X, F.Fwd.Y, 0.f);
+		if (Fv.SizeSquared() > 1.f && Ff.SizeSquared() > 0.25)
+		{
+			const float Off = FMath::FindDeltaAngleDegrees((float)Ff.Rotation().Yaw, (float)Fv.Rotation().Yaw);
+			AutoYaw = FMath::Clamp(Off / FMath::Max(TimeToGround(F) - 0.15f, 0.12f), -190.f, 190.f);
+		}
+	}
+	Torque += YawAxis * ApexAir::YawAcceleration(Steer, YawRate, AutoYaw, bAirRollManeuver);
+
+	// Pitch follows the ballistic path rather than the rolling shell's axle.
+	const float CurrentPitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp((float)F.Fwd.Z, -1.f, 1.f)));
+	const float TargetPitch = F.Speed > 500.f ? FMath::Clamp(
+		FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp((float)(F.Vel.Z / F.Speed), -1.f, 1.f))), -35.f, 25.f)
+		: CurrentPitch;
+	float PitchAccel = ApexAir::PitchAcceleration(TargetPitch, CurrentPitch, PitchRate, bAirRollManeuver);
+	float RollAccel = Roll.Acceleration;
+
+	// Landing assistance is proportional, late, and only when the driver has
+	// let go. A committed roll or flat spin is never overwritten by a snap.
+	if (!ApexAir::HasInput(RollInput) && !ApexAir::HasInput(Steer) && F.Vel.Z < -50.f)
+	{
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, F.Loc, F.Loc - FVector(0.f, 0.f, 1500.f), ECC_Visibility, TraceParams) && Hit.ImpactNormal.Z > 0.35f)
+		{
+			const float Upright = FVector::DotProduct(F.Up, Hit.ImpactNormal);
+			const float Clearance = FMath::Max((float)Hit.Distance + GroundZ, 0.f);
+			const float Seconds = Clearance / FMath::Max((float)-F.Vel.Z, 50.f);
+			const float Blend = ApexAir::ImpactBlend(Seconds, Upright, true, false,
+				bAirRampMomentum && FMath::Abs(RollRate) > 65.f);
+			if (Blend > 0.f)
+			{
+				const FVector Axis = FVector::CrossProduct(F.Up, Hit.ImpactNormal);
+				const float Len = Axis.Size();
+				const float Angle = FMath::RadiansToDegrees(FMath::Atan2(Len, Upright));
+				const FVector Desired = Len > KINDA_SMALL_NUMBER ? (Axis / Len) * Angle * 4.f : FVector::ZeroVector;
+				const float WantRoll = ApexAir::Limit(-(float)FVector::DotProduct(Desired, F.Fwd), 120.f);
+				const float WantPitch = ApexAir::Limit(-(float)FVector::DotProduct(Desired, PitchAxis), 90.f);
+				RollAccel = FMath::Lerp(RollAccel, ApexAir::Limit((WantRoll - RollRate) * 5.f, ApexAir::MaxRollAcceleration), Blend);
+				PitchAccel = FMath::Lerp(PitchAccel, ApexAir::Limit((WantPitch - PitchRate) * 5.f, ApexAir::MaxPitchAcceleration), Blend);
+			}
+		}
+	}
+	Torque = YawAxis * FVector::DotProduct(Torque, YawAxis) - F.Fwd * RollAccel - PitchAxis * PitchAccel;
 	Body->AddTorqueInDegrees(Torque, NAME_None, true);
 }
 

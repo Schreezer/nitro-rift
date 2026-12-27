@@ -1,4 +1,5 @@
 #include "ApexTrackPieces.h"
+#include "ApexAirControl.h"
 #include "ApexVehicle.h"
 #include "ApexCatalog.h"
 #include "ApexTypes.h"
@@ -289,7 +290,10 @@ void AApexRampTrigger::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Ot
 
 	// Finish the roll with ~15% of the flight to spare so the car lands upright and the vehicle auto-levels it.
 	const float RollNeeded = FMath::Max(360.f - NaturalRollDeg, 90.f);
-	const float Assist = FMath::Clamp(RollNeeded / FMath::Max(AirTime * 0.85f, 0.4f) - NaturalRollRateDeg, MinAssistDegPerSec, MaxAssistDegPerSec);
+	// The new air controller carries this initial spin instead of chasing a
+	// guaranteed full turn in flight. Size the lip impulse for shell damping.
+	const float SpinTime = Vehicle->UsesLegacyAirControl() ? FMath::Max(AirTime * 0.85f, 0.4f) : ApexAir::EffectiveSpinTime(AirTime);
+	const float Assist = FMath::Clamp(RollNeeded / SpinTime - NaturalRollRateDeg, MinAssistDegPerSec, MaxAssistDegPerSec);
 
 	// World-space angular velocity about the travel direction. +Forward lifts the right side (v = w x r).
 	// CONTRACT-REQUEST: the contract does not say which space AddAirSpin uses; ApexVehicle.h documents world-space

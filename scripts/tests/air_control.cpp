@@ -1,0 +1,156 @@
+// Standalone tests of the same air-control helper included by ApexVehicle.
+#include "ApexAirControl.h"
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace
+{
+	int Checks = 0;
+	void Check(bool Passed, const std::string& What)
+	{
+		++Checks;
+		if (!Passed) { std::cerr << "FAIL: " << What << '\n'; std::exit(1); }
+	}
+	bool Close(double A, double B, double Epsilon = 1.e-5) { return std::abs(A - B) < Epsilon; }
+	float Bank(float Angle) { return -std::remainder(Angle, 360.f); }
+
+	void TestAxes()
+	{
+		const double Pi = 3.141592653589793;
+		for (double Heading : {0., 0.7, 1.6, 3.0}) for (double Pitch : {-0.5, 0., 0.4})
+		{
+			const ApexAir::FAxis F{std::cos(Pitch) * std::cos(Heading), std::cos(Pitch) * std::sin(Heading), std::sin(Pitch)};
+			const auto A = ApexAir::MakeAxisFrame(F);
+			Check(A.bValid && Close(ApexAir::Dot(F, A.Pitch), 0.) && Close(ApexAir::Dot(F, A.Yaw), 0.), "pitch/yaw never act about the roll axis");
+			Check(Close(ApexAir::Dot(A.Pitch, A.Yaw), 0.) && Close(ApexAir::Dot(A.Pitch, A.Pitch), 1.) && Close(ApexAir::Dot(A.Yaw, A.Yaw), 1.), "orthonormal air frame");
+			Check(A.Yaw.Z > 0. && Close(A.Pitch.Z, 0.), "heading axis stays up through shell inversion");
+			for (double BankDeg : {0., 90., 180., 270.})
+			{
+				// Rotate the shell's right/up axes, not the forward direction.
+				const double B = BankDeg * Pi / 180.;
+				const ApexAir::FAxis ShellUp{A.Yaw.X * std::cos(B) - A.Pitch.X * std::sin(B),
+					A.Yaw.Y * std::cos(B) - A.Pitch.Y * std::sin(B),
+					A.Yaw.Z * std::cos(B) - A.Pitch.Z * std::sin(B)};
+				Check(Close(ApexAir::Dot(ShellUp, A.Yaw), std::cos(B)) && A.Yaw.Z > 0.,
+					"stable yaw doesn't become pitch or flip with rolled shell");
+			}
+		}
+		Check(!ApexAir::MakeAxisFrame({0., 0., 1.}).bValid, "vertical orientation uses damping fallback");
+		Check(!ApexAir::MakeAxisFrame({0., 0., -1.}).bValid, "downward vertical orientation uses damping fallback");
+	}
+	void TestInputs()
+	{
+		const auto Manual = ApexAir::Roll(1.f, 0.f, 0.f, 0.f, false, false);
+		Check(Manual.Acceleration > 0.f && Manual.bRollManeuver, "direct roll input");
+		const auto Counter = ApexAir::Roll(-1.f, 250.f, -110.f, 110.f, true, true);
+		Check(Counter.Acceleration < 0.f && !Counter.bRampMomentum, "opposite stick takes ownership from the ramp");
+		const auto Released = ApexAir::Roll(0.f, 300.f, -100.f, 100.f, false, true);
+		Check(Released.Acceleration < 0.f && !Released.bRampMomentum, "released manual roll brakes; never forces completion");
+		Check(!ApexAir::SteeringArmed(true, true, 0.f), "rolling disarms yaw even on neutral");
+		Check(!ApexAir::SteeringArmed(false, false, 1.f), "held steer after roll cannot start accidental flat spin");
+		Check(ApexAir::SteeringArmed(false, false, 0.f), "neutral re-arms steering");
+		Check(ApexAir::SteeringArmed(true, false, 1.f), "fresh steer can intentionally flat spin");
+		Check(Close(ApexAir::YawAcceleration(1.f, 0.f, 190.f, true), 0.f), "no yaw target during barrel roll");
+		Check(ApexAir::YawAcceleration(0.f, 120.f, 0.f, true) < 0.f, "unwanted yaw is damped");
+		Check(ApexAir::YawAcceleration(1.f, 0.f, 0.f, false) > 0.f, "flat spin input remains");
+		Check(ApexAir::PitchAcceleration(5.f, 0.f, 100.f, true) < 0.f, "excessive pitch is damped during roll");
+		Check(Close(ApexAir::ImpactBlend(.1f, 1.f, false, false, false), 0.f), "no landing correction on ascent");
+		Check(Close(ApexAir::ImpactBlend(.1f, 1.f, true, true, false), 0.f), "no landing correction while input held");
+		Check(Close(ApexAir::ImpactBlend(.1f, 1.f, true, false, true), 0.f), "no landing correction during fast ramp spin");
+		Check(Close(ApexAir::ImpactBlend(.1f, -.5f, true, false, false), 0.f), "inversion stays a failed landing, not a snap");
+		Check(ApexAir::ImpactBlend(.3f, .9f, true, false, false) > 0.f, "small late error is helped");
+		Check(Close(ApexAir::ImpactBlend(.1f, .45f, true, false, false), 0.f), "large attitude error is not auto-saved");
+	}
+	void TestMotion()
+	{
+		for (const float Hz : {30.f, 60.f, 120.f}) for (const float Sign : {-1.f, 1.f})
+		{
+			const float Dt = 1.f / Hz;
+			float Angle = 100.f * Sign, Rate = 300.f * Sign;
+			bool bRoll = true;
+			for (int i = 0; i < (int)Hz; ++i)
+			{
+				const auto R = ApexAir::Roll(0.f, Rate, Bank(Angle), Angle, false, bRoll);
+				Check(R.Acceleration * Rate <= 1.e-3f, "released manual roll does not add forward momentum");
+				bRoll = R.bRollManeuver;
+				Rate += (R.Acceleration - ApexAir::BodyAngularDamping * Rate) * Dt;
+				Angle += Rate * Dt;
+			}
+			Check(std::abs(Angle) < 190.f && std::abs(Rate) < 10.f, "early release can leave a failed partial roll");
+			for (const float Flight : {1.35f, 2.2f, 3.6f})
+			{
+				float Turned = 0.f;
+				Angle = 25.f * Sign;
+				Rate = (335.f / ApexAir::EffectiveSpinTime(Flight)) * Sign;
+				bool bCarry = true;
+				bRoll = true;
+				for (int i = 0; i < (int)(Flight * Hz); ++i)
+				{
+					const auto R = ApexAir::Roll(0.f, Rate, Bank(Angle), Turned, bCarry, bRoll);
+					if (bCarry) { Check(R.Acceleration * Rate <= 1.e-3f, "ramp never accelerates existing spin in flight"); }
+					bCarry = R.bRampMomentum;
+					bRoll = R.bRollManeuver;
+					Rate += (R.Acceleration - ApexAir::BodyAngularDamping * Rate) * Dt;
+					Turned += Rate * Dt; Angle += Rate * Dt;
+				}
+				Check(std::abs(Angle - 360.f * Sign) < 25.f && std::abs(Rate) < 125.f,
+					"nominal damped ramp kick reaches a near-upright pass with no completion motor");
+				Check(ApexAir::NearCompleteRoll(Turned, -25.f * Sign, true),
+					"physical roll plus lip bank earns a provisional completion");
+			}
+		}
+	}
+	void TestRewards()
+	{
+		float Two = 730.f;
+		Check(ApexAir::ConsumeFullTurns(Two) == 2 && Close(Two, 10.f), "two real complete turns count twice");
+		Check(ApexAir::ConsumeFullTurns(Two) == 0, "completed turns cannot be counted again");
+		float Reverse = -725.f;
+		Check(ApexAir::ConsumeFullTurns(Reverse) == 2 && Close(Reverse, -5.f), "repeat opposite-direction turns count");
+		float Partial = 290.f;
+		Check(ApexAir::ConsumeFullTurns(Partial) == 0 && Close(Partial, 290.f), "partial turn has no full-turn credit");
+		Check(!ApexAir::NearCompleteRoll(270.f, -45.f, true), "270-degree roll is not completed by forgiveness");
+		Check(!ApexAir::NearCompleteRoll(330.f, 25.f, true), "wrong-way lip bank is not credited");
+		Check(!ApexAir::NearCompleteRoll(330.f, -25.f, false), "later/manual roll does not reuse first ramp bank");
+		Check(ApexAir::NearCompleteRoll(330.f, -25.f, true), "small real first ramp bank counts once");
+		Check(ApexAir::NearCompleteRoll(-355.f, 0.f, false), "near-full actual manual roll in either direction");
+		for (const float Hz : {30.f, 60.f, 120.f})
+		{
+			const float Dt = 1.f / Hz;
+			float Remaining = ApexAir::LandingGrace, Stable = 0.f;
+			auto Result = ApexAir::ELandingResult::Waiting;
+			int Count = 0;
+			while (Result == ApexAir::ELandingResult::Waiting)
+			{
+				Result = ApexAir::LandingReward(Remaining, Stable, Dt, true, true, .95f, .9f, false);
+				++Count;
+			}
+			Check(Result == ApexAir::ELandingResult::Reward && Count * Dt >= ApexAir::LandingStable, "clean landing must be stable before reward");
+			Remaining = ApexAir::LandingGrace; Stable = 0.f;
+			Check(ApexAir::LandingReward(Remaining, Stable, Dt, false, false, .95f, .9f, false) == ApexAir::ELandingResult::Rejected, "bounce back into flight rejects");
+			Remaining = ApexAir::LandingGrace; Stable = 0.f;
+			Check(ApexAir::LandingReward(Remaining, Stable, Dt, true, true, .95f, .9f, true) == ApexAir::ELandingResult::Rejected, "wreck/righting rejects");
+			for (const float Upright : {-1.f, .4f, .95f})
+			{
+				Remaining = ApexAir::LandingGrace; Stable = 0.f; Result = ApexAir::ELandingResult::Waiting;
+				while (Result == ApexAir::ELandingResult::Waiting)
+				{
+					Result = ApexAir::LandingReward(Remaining, Stable, Dt, true, true, Upright, -.9f, false);
+				}
+				Check(Result == ApexAir::ELandingResult::Rejected, "backwards or unsafe attitude never earns a roll bonus");
+			}
+			Remaining = ApexAir::LandingGrace; Stable = 0.f; Result = ApexAir::ELandingResult::Waiting;
+			while (Result == ApexAir::ELandingResult::Waiting)
+			{
+				Result = ApexAir::LandingReward(Remaining, Stable, Dt, true, false, 1.f, 1.f, false);
+			}
+			Check(Result == ApexAir::ELandingResult::Rejected, "one wheel is not a stable landing");
+		}
+	}
+}
+int main()
+{
+	TestAxes(); TestInputs(); TestMotion(); TestRewards();
+	std::cout << "PASS " << Checks << " air-axis, rate, synthetic integration and landing assertions\n";
+}

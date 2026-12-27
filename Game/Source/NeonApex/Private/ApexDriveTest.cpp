@@ -4,7 +4,8 @@
 //   -ApexDrive=<script>  [-ApexDriveCsv=<file>]      with -ApexQuickRace, without -ApexAutoplay
 //
 // Script, one command per line, '#' comments. Commands without a duration run at once, in order, from the green light on:
-//   at <metres> <km/h> [lane cm]            put the car there (negative metres: from the longest straight's start)
+//   at <metres> <km/h> [lane cm] [height cm] [bank deg]  put the car there (negative metres: from longest straight's start)
+//                                           optional height/bank is a controlled synthetic airborne case
 //   traffic <ahead m> <lane cm> <km/h> [0|1|2]   a civilian car (van, box truck), cruising, relative to the player
 //   rival <ahead m> <lane cm> <km/h>        the first AI car, relative to the player
 //   wreck | wreckrival                      wreck the player / that AI car
@@ -20,7 +21,7 @@
 //                                           wanders. "race" = to the flag, then the result of every car, then quit
 //   torture                                 throws all eight cars into every state a race can leave a car in, all round the lap, and
 //                                           counts the seconds until each is driving again (-ApexSetPieceLog logs the recoveries)
-//   <seconds> [label=<text>] [thr=] [steer=] [brk=] [hand=0|1] [nitro=0|1] [hold=<km/h>]      drive for that long
+//   <seconds> [label=<text>] [thr=] [steer=] [brk=] [roll=] [hand=0|1] [nitro=0|1] [hold=<km/h>]      drive for that long
 #include "ApexDriveTest.h"
 
 #include "ApexRaceGameMode.h"
@@ -53,7 +54,7 @@ namespace ApexDriveTest
 		TArray<FString> Rows;
 		int32 Next = 0;
 		float Left = 0.f, Clock = 0.f, SinceFlush = 0.f;
-		float Thr = 0.f, Steer = 0.f, Brk = 0.f, Hold = -1.f;
+		float Thr = 0.f, Steer = 0.f, Brk = 0.f, AirRoll = 0.f, Hold = -1.f;
 		bool bHand = false, bNitro = false, bLoaded = false, bDone = false;
 		FString Label = TEXT("start");
 		float StraightStart = -1.f;
@@ -69,7 +70,7 @@ namespace ApexDriveTest
 			FFileHelper::LoadFileToStringArray(Lines, *ScriptFile);
 			if (!FParse::Value(FCommandLine::Get(), TEXT("ApexDriveCsv="), CsvFile)) { CsvFile = ScriptFile + TEXT(".csv"); }
 			if (!FParse::Value(FCommandLine::Get(), TEXT("ApexShotPrefix="), Prefix)) { Prefix = TEXT("drive"); }
-			Rows.Add(TEXT("t,dt,label,kmh,steer_in,steer,yawrate,slip,lat_cms,vz,roll,pitch,ground,airborne,wrecked,x,y,z,cam_x,cam_y,cam_z,cam_yaw,cam_pitch,cam_roll,fov,car_sx,car_sy,slip_rl,max_yaw"));
+			Rows.Add(TEXT("t,dt,label,kmh,steer_in,steer,yawrate,slip,lat_cms,vz,roll,pitch,ground,airborne,wrecked,x,y,z,cam_x,cam_y,cam_z,cam_yaw,cam_pitch,cam_roll,fov,car_sx,car_sy,slip_rl,max_yaw,roll_in,roll_rate,pitch_rate,heading"));
 			UE_LOG(LogApex, Log, TEXT("ApexDrive: %d lines from %s"), Lines.Num(), *ScriptFile);
 		}
 
@@ -114,12 +115,14 @@ namespace ApexDriveTest
 			return Rival.Get();
 		}
 
-		void Place(AApexVehicle& Car, const AApexTrack& Track, float D, float Lane, float Kmh)
+		void Place(AApexVehicle& Car, const AApexTrack& Track, float D, float Lane, float Kmh, float Height = 0.f, float Bank = 0.f)
 		{
 			FTransform T = Track.GetTransformAtDistance(D, Lane);
-			T.SetLocation(T.GetLocation() + T.GetRotation().GetUpVector() * (5.f - Car.GetGroundLocalZ()));
+			const FQuat Road = T.GetRotation();
+			T.SetLocation(T.GetLocation() + Road.GetUpVector() * (5.f - Car.GetGroundLocalZ() + Height));
+			if (!FMath::IsNearlyZero(Bank)) { T.SetRotation(Road * FRotator(0.f, 0.f, Bank).Quaternion()); }
 			Car.TeleportTo(T);
-			Car.GetBody()->SetPhysicsLinearVelocity(T.GetRotation().GetForwardVector() * Kmh * ApexConst::KmhToCms);
+			Car.GetBody()->SetPhysicsLinearVelocity(Road.GetForwardVector() * Kmh * ApexConst::KmhToCms);
 		}
 
 		// ------------------------------------------------------------------------------------------- a person at the keyboard
@@ -413,7 +416,7 @@ namespace ApexDriveTest
 					if (StraightStart < 0.f) { StraightStart = FindStraight(*Track); }
 					D = StraightStart - D;
 				}
-				Place(Car, *Track, D, Num(3, 0.f), Num(2, 0.f));
+				Place(Car, *Track, D, Num(3, 0.f), Num(2, 0.f), Num(4, 0.f), Num(5, 0.f));
 			}
 			else if (Cmd == TEXT("traffic") && Track)
 			{
@@ -488,7 +491,7 @@ namespace ApexDriveTest
 			else if (FChar::IsDigit(Cmd[0]) || Cmd[0] == TEXT('.'))
 			{
 				Left += FCString::Atof(*Cmd);
-				Thr = Steer = Brk = 0.f;
+				Thr = Steer = Brk = AirRoll = 0.f;
 				Hold = -1.f;
 				bHand = bNitro = false;
 				for (int32 i = 1; i < W.Num(); ++i)
@@ -499,6 +502,7 @@ namespace ApexDriveTest
 					if (Key == TEXT("thr")) { Thr = V; }
 					else if (Key == TEXT("steer")) { Steer = V; }
 					else if (Key == TEXT("brk")) { Brk = V; }
+					else if (Key == TEXT("roll")) { AirRoll = V; }
 					else if (Key == TEXT("hold")) { Hold = V; }
 					else if (Key == TEXT("hand")) { bHand = V > 0.f; }
 					else if (Key == TEXT("nitro")) { bNitro = V > 0.f; }
@@ -519,7 +523,10 @@ namespace ApexDriveTest
 			const FVector V = Car.GetVelocity();
 			const FVector VL = X.InverseTransformVectorNoScale(V);
 			const FRotator R = X.Rotator();
-			const float Yaw = (float)FVector::DotProduct(Car.GetBody()->GetPhysicsAngularVelocityInDegrees(), X.GetUnitAxis(EAxis::Z));
+			const FVector W = Car.GetBody()->GetPhysicsAngularVelocityInDegrees();
+			const float Yaw = (float)FVector::DotProduct(W, X.GetUnitAxis(EAxis::Z));
+			const float RollRate = -(float)FVector::DotProduct(W, X.GetUnitAxis(EAxis::X));
+			const float PitchRate = -(float)FVector::DotProduct(W, X.GetUnitAxis(EAxis::Y));
 			const float Slip = V.Size() > 200.f ? FMath::RadiansToDegrees(FMath::Atan2((float)VL.Y, (float)VL.X)) : 0.f;
 			FVector C = FVector::ZeroVector;
 			FRotator CR = FRotator::ZeroRotator;
@@ -534,10 +541,10 @@ namespace ApexDriveTest
 				if (P.X > 1.f) { Sx = (float)(P.Y / P.X) / T * 960.f; Sy = (float)(-P.Z / P.X) / T * 960.f; }   // pixels of a 1920 frame from its centre
 			}
 			const FVector L = X.GetLocation();
-			Rows.Add(FString::Printf(TEXT("%.4f,%.5f,%s,%.2f,%.3f,%.4f,%.3f,%.3f,%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.3f,%.2f"),
+			Rows.Add(FString::Printf(TEXT("%.4f,%.5f,%s,%.2f,%.3f,%.4f,%.3f,%.3f,%.1f,%.1f,%.2f,%.2f,%d,%d,%d,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.3f,%.2f,%.3f,%.2f,%.2f,%.2f"),
 				Clock, Dt, *Label, Car.GetSpeedKmh(), Steer, Car.GetSteering(), Yaw, Slip, VL.Y, V.Z, R.Roll, R.Pitch, Car.GetNumWheelsOnGround(),
 				Car.IsAirborne() ? 1 : 0, Car.IsWrecked() ? 1 : 0, L.X, L.Y, L.Z, C.X, C.Y, C.Z, CR.Yaw, CR.Pitch, CR.Roll, Fov, Sx, Sy,
-				Car.GetWheelMotion() ? Car.GetWheelMotion()->GetSlipRatio(2) : 0.f, FMath::RadiansToDegrees(Car.GetMaxYawRateRad())));
+				Car.GetWheelMotion() ? Car.GetWheelMotion()->GetSlipRatio(2) : 0.f, FMath::RadiansToDegrees(Car.GetMaxYawRateRad()), AirRoll, RollRate, PitchRate, R.Yaw));
 		}
 	}
 
@@ -573,6 +580,8 @@ namespace ApexDriveTest
 		Clock += Dt;
 		if (Human.bOn || Torture.bOn)
 		{
+			AirRoll = 0.f;
+			Car.SetAirRoll(0.f);
 			const AApexTrack* Track = AApexTrack::Get(&Car);
 			if (Track)
 			{
@@ -600,6 +609,7 @@ namespace ApexDriveTest
 		Car.SetThrottle(Thr);
 		Car.SetSteering(Steer);
 		Car.SetBrake(Brk);
+		Car.SetAirRoll(AirRoll);
 		Car.SetHandbrake(bHand);
 		Car.SetNitroHeld(bNitro);
 		if (Hold >= 0.f && !Car.IsWrecked())
