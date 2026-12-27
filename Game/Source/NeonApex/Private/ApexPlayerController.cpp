@@ -304,13 +304,12 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
 		}
 		if (MobileControls->Consume(C::Camera)) { OnCameraPressed(FInputActionValue()); }
 		if (MobileControls->Consume(C::Reset)) { OnRespawnPressed(FInputActionValue()); }
-		const ApexMobile::Inputs Touch = MobileControls->Read();
-		Throttle = FMath::Max(Throttle, Touch.Throttle);
-		Brake = FMath::Max(Brake, Touch.Brake);
-		Steer = FMath::Clamp(Steer + Touch.Steer, -1.f, 1.f);
-		bHandbrake |= Touch.Drift;
-		bNitro |= Touch.Nitro;
-		if (Touch.Brake > 0.f) { Throttle = 0.f; }
+		const ApexMobile::Inputs Combined = MobileControls->Read({Throttle, Brake, Steer, bHandbrake, bNitro});
+		Throttle = Combined.Throttle;
+		Brake = Combined.Brake;
+		Steer = Combined.Steer;
+		bHandbrake = Combined.Drift;
+		bNitro = Combined.Nitro;
 	}
 	else
 	{

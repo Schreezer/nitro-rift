@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 // Deliberately independent of UE: every input is an ordinary existing vehicle input. Keeping the state
 // here makes held-button chords, cancellation and one-shot commands testable without Unreal or an iPhone.
 namespace ApexMobile
@@ -24,6 +26,7 @@ namespace ApexMobile
 	struct State
 	{
 		unsigned Held = 0, Armed = 0, Commands = 0, NitroPulse = 0;
+		bool NitroBlocked = false;
 
 		constexpr void Press(Control C)
 		{
@@ -45,19 +48,29 @@ namespace ApexMobile
 			Commands &= ~Bit(C);
 			return bWasSet;
 		}
-		constexpr void Clear() { Held = Armed = Commands = NitroPulse = 0; }
+		constexpr void Clear() { Held = Armed = Commands = NitroPulse = 0; NitroBlocked = false; }
 
-		constexpr Inputs Read()
+		constexpr Inputs Read(Inputs Result = {})
 		{
-			Inputs Result;
-			Result.Steer = float(IsHeld(Control::Right)) - float(IsHeld(Control::Left));
-			Result.Brake = IsHeld(Control::Brake) ? 1.f : 0.f;
-			Result.Drift = IsHeld(Control::Drift);
-			// Preserve a rapid nitro tap between ticks (perfect-window timing); clear after this sample.
-			Result.Nitro = IsHeld(Control::Nitro) || NitroPulse != 0;
+			const float TouchSteer = float(IsHeld(Control::Right)) - float(IsHeld(Control::Left));
+			Result.Steer = std::clamp(Result.Steer + TouchSteer, -1.f, 1.f);
+			if (IsHeld(Control::Brake)) { Result.Brake = 1.f; }
+			const bool TouchDrift = IsHeld(Control::Drift);
+			Result.Drift |= TouchDrift;
+			const bool TouchNitro = IsHeld(Control::Nitro) || NitroPulse != 0;
 			NitroPulse = 0;
-			// Drift or nitro can replace the gas button on a two-thumb screen. Brake always wins.
-			Result.Throttle = !Result.Brake && (IsHeld(Control::Gas) || Result.Drift || Result.Nitro) ? 1.f : 0.f;
+
+			// Resolve every source together. Never replay a suppressed pulse or turn
+			// a held boost into a fresh shockwave when the brake is released.
+			const bool Requested = Result.Nitro || TouchNitro;
+			const bool Braking = Result.Brake > 0.f;
+			NitroBlocked = Requested && (Braking || NitroBlocked);
+			Result.Nitro = Requested && !NitroBlocked;
+			if (Braking) { Result.Throttle = 0.f; }
+			else if (IsHeld(Control::Gas) || TouchDrift || (TouchNitro && Result.Nitro))
+			{
+				Result.Throttle = 1.f;
+			}
 			return Result;
 		}
 	};

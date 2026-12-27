@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Read-only check of a local Unreal iOS .xcarchive, not an App Store validation or upload."""
 import argparse
+import json
+import os
 import plistlib
 import re
 import subprocess
@@ -75,7 +77,103 @@ def privacy_errors(manifest):
     return errors
 
 
-def verify(archive, bundle_id, distribution):
+CONTENT = Path(__file__).resolve().parents[1] / "Game/Content"
+CORE = {"Maps/MainMenu.umap", "Maps/Race.umap", "NeonApex/Materials/M_Apex_Paint.uasset"}
+
+
+def required_inventory(content):
+    """Content-relative source filenames, also used to audit the packaged IoStore."""
+    manifest = json.loads((content / "NeonApex/Data/imported_assets.json").read_text(encoding="utf-8-sig"))
+    if not isinstance(manifest, dict) or manifest.get("schema") != 2:
+        raise ValueError("invalid imported art schema")
+    assets, cars = manifest.get("assets"), manifest.get("cars")
+    if not isinstance(assets, dict) or not assets or not isinstance(cars, dict) or not cars:
+        raise ValueError("empty imported asset or car manifest")
+    packages = set(CORE)
+    paths = set()
+    for key, asset in assets.items():
+        path = asset.get("path") if isinstance(asset, dict) else None
+        if not isinstance(path, str) or not re.fullmatch(r"/Game/NeonApex/Imported/(?:\w+/)*(\w+)\.\1", path):
+            raise ValueError(f"invalid imported package path for {key}")
+        paths.add(path)
+        packages.add(path[len("/Game/"):].split(".")[0] + ".uasset")
+    for name, car in cars.items():
+        if not isinstance(car, dict) or not car.get("body") or not car.get("wheel_front"):
+            raise ValueError(f"missing body or wheel mapping for {name}")
+        for field in ("body", "wheel_front", "wheel_front_r", "wheel_rear", "wheel_rear_r"):
+            value = car.get(field)
+            if value is not None and (not isinstance(value, str) or value not in paths):
+                raise ValueError(f"unknown {field} package for {name}")
+    return packages
+
+
+def missing_errors(label, missing):
+    if not missing:
+        return []
+    return [f"{label}: {len(missing)} missing or invalid, including " + ", ".join(sorted(missing)[:4])]
+
+
+def source_errors(content):
+    missing = []
+    for relative in required_inventory(content):
+        path = content / relative
+        if not path.is_file() or not path.stat().st_size:
+            missing.append(relative)
+            continue
+        with path.open("rb") as stream:
+            if stream.read(48).startswith(b"version https://git-lfs.github.com/spec/"):
+                missing.append(relative)
+    return missing_errors("source packages", missing)
+
+
+# Check package entries in the actual .app. Never trust a prior staging report
+# or a matching basename elsewhere. Unknown tool output fails closed.
+PACKAGE = re.compile(r"""(?:^|["'\s,])(?:\.\./\.\./\.\./NeonApex/Content/|/Game/|NeonApex/Content/)([\w/]+\.(?:uasset|umap))(?=$|["'\s,])""", re.I)
+
+
+def cooked_errors(catalogs, required, unrealpak):
+    found = set()
+    errors = []
+    for catalog in catalogs:
+        data = catalog.with_suffix(".ucas")
+        if not catalog.stat().st_size or not data.is_file() or not data.stat().st_size:
+            errors.append(f"missing or empty IoStore pair for {catalog.name}")
+            continue
+        if catalog.stem.lower() == "global":
+            continue
+        result = subprocess.run([str(unrealpak), str(catalog), "-List", "-unattended", "-stdout"],
+                                text=True, capture_output=True, check=False)
+        if result.returncode:
+            errors.append(f"UnrealPak failed to list {catalog.name}")
+            continue
+        for line in result.stdout.splitlines():
+            for match in PACKAGE.finditer(line.replace("\\", "/")):
+                found.add(match.group(1).casefold())
+    missing = [path for path in required if path.casefold() not in found]
+    return errors + missing_errors("archived IoStore packages (check UnrealPak listing format)", missing)
+
+
+def binary_uuids(binary):
+    result = subprocess.run(["/usr/bin/xcrun", "dwarfdump", "--uuid", str(binary)],
+                            text=True, capture_output=True, check=False)
+    if result.returncode:
+        return set()
+    pattern = r"^UUID:\s+([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\s+\(([^)]+)\)"
+    return {(arch, uuid.lower()) for uuid, arch in re.findall(pattern, result.stdout, re.I | re.M)}
+
+
+def symbol_errors(archive, exe):
+    expected = binary_uuids(exe)
+    if not expected:
+        return ["no readable UUIDs for the app executable"]
+    for folder in (archive / "dSYMs").glob("*.dSYM"):
+        dwarf = folder / "Contents/Resources/DWARF" / exe.name
+        if dwarf.is_file() and dwarf.stat().st_size and expected == binary_uuids(dwarf):
+            return []
+    return ["no app dSYM matches executable UUIDs for every architecture"]
+
+
+def verify(archive, bundle_id, distribution, unrealpak=None):
     errors = []
     apps = list((archive / "Products/Applications").glob("*.app"))
     if len(apps) != 1:
@@ -88,13 +186,23 @@ def verify(archive, bundle_id, distribution):
         return ["unreadable app Info.plist"]
     if not isinstance(info, dict):
         return errors
-    exe = app / str(info.get("CFBundleExecutable", ""))
+    name = info.get("CFBundleExecutable")
+    if not isinstance(name, str) or not name or Path(name).name != name or name == "..":
+        return errors + ["invalid app executable name"]
+    exe = app / name
     if not exe.is_file() or not exe.stat().st_size:
         errors.append("app executable missing")
     # IoStore containers must reach the actual app, not merely an external staged cook directory.
-    catalogs = [p for p in app.rglob("*.utoc") if p.is_file() and p.stat().st_size]
-    if not any(p.with_suffix(".ucas").is_file() and p.with_suffix(".ucas").stat().st_size for p in catalogs):
-        errors.append("missing a cooked IoStore .utoc/.ucas pair in the app bundle")
+    catalogs = [p for p in app.rglob("*.utoc") if p.is_file()]
+    if not catalogs:
+        errors.append("no IoStore catalogs in the app bundle")
+    else:
+        try:
+            engine = Path(os.environ.get("ENGINE", "/Users/Shared/Epic Games/UE_5.9"))
+            tool = unrealpak or engine / "Engine/Binaries/Mac/UnrealPak"
+            errors.extend(cooked_errors(catalogs, required_inventory(CONTENT), tool))
+        except (OSError, ValueError) as exc:
+            errors.append(f"could not verify cooked inventory: {exc}")
     if distribution:
         if not any(app.rglob("Assets.car")):
             errors.append("compiled app asset catalog is missing")
@@ -103,8 +211,10 @@ def verify(archive, bundle_id, distribution):
             errors.extend(privacy_errors(plistlib.loads(privacy.read_bytes())))
         except (OSError, plistlib.InvalidFileException, ValueError):
             errors.append("root app privacy manifest missing or unreadable; review actual UE/SDK privacy report")
-        if not list((archive / "dSYMs").glob("*.dSYM")):
-            errors.append("distribution archive does not contain crash symbol dSYM")
+        try:
+            errors.extend(symbol_errors(archive, exe))
+        except OSError as exc:
+            errors.append(f"could not verify dSYM UUIDs: {exc}")
     # Verify actual signature locally. Never print key/certificate metadata or entitlements.
     try:
         signed = subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)],
@@ -129,15 +239,30 @@ def verify(archive, bundle_id, distribution):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
-    parser.add_argument("--bundle-id", required=True)
+    parser.add_argument("archive", type=Path, nargs="?")
+    parser.add_argument("--check-source", action="store_true", help="check local content before cooking")
+    parser.add_argument("--unrealpak", type=Path, help="UnrealPak from the exact cooking engine")
+    parser.add_argument("--bundle-id")
     parser.add_argument("--distribution", action="store_true")
     args = parser.parse_args()
-    errors = verify(args.archive, args.bundle_id, args.distribution)
+    if args.check_source:
+        if args.archive or args.bundle_id or args.distribution or args.unrealpak:
+            parser.error("--check-source is a separate preflight")
+        try:
+            errors = source_errors(CONTENT)
+        except (OSError, ValueError) as exc:
+            errors = [f"could not verify source inventory: {exc}"]
+    else:
+        if not args.archive or not args.bundle_id:
+            parser.error("archive and --bundle-id are required")
+        errors = verify(args.archive.resolve(), args.bundle_id, args.distribution, args.unrealpak)
     if errors:
         for error in errors:
             print(f"FAIL: {error}")
         return 1
+    if args.check_source:
+        print("Source package inventory passed.")
+        return 0
     print("Local archive checks passed. Xcode Organizer, current privacy report, physical-device tests and ASC validation remain.")
     return 0
 

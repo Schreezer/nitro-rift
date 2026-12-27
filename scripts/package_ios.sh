@@ -42,13 +42,11 @@ SDK="$(xcrun --sdk iphoneos --show-sdk-version)" || fail "iPhoneOS SDK missing"
 (( ${XCODE%%.*} >= 26 && ${SDK%%.*} >= 26 )) || fail "App Store uploads require Xcode 26+ and iOS 26+ SDK"
 command -v python3 >/dev/null || fail "python3 is required for the archive gate"
 [[ -f "$UPROJECT" ]] || fail "missing Unreal project"
-[[ -f "$REPO/Game/Content/Maps/MainMenu.umap" && -f "$REPO/Game/Content/Maps/Race.umap" ]] || fail "required maps are missing"
-[[ -f "$REPO/Game/Content/NeonApex/Materials/M_Apex_Paint.uasset" ]] || fail "generated materials missing (see setup_content.sh)"
-[[ -d "$REPO/Game/Content/NeonApex/Imported" && -s "$REPO/Game/Content/NeonApex/Data/imported_assets.json" ]] || fail "import the matching NitroRift-ImportedArt.zip; no fallback-car release"
+python3 "$REPO/scripts/verify_ios_archive.py" --check-source
 if ! python3 - "$UPROJECT" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1]))
-assert "IOS" in p.get("TargetPlatforms", []), "missing IOS target"
+if "IOS" not in p.get("TargetPlatforms", []): raise SystemExit("missing IOS target")
 PY
 then fail "project does not declare IOS"; fi
 EXPECTED_BUNDLE="$(awk -F= '/^\[\/Script\/IOSRuntimeSettings\.IOSRuntimeSettings\]/{active=1;next} /^\[/{active=0} active&&$1=="BundleIdentifier"{print $2}' "$REPO/Game/Config/DefaultEngine.ini")"
@@ -57,14 +55,17 @@ if [[ -n "${APEX_IOS_EXPECTED_BUNDLE_ID:-}" && "$EXPECTED_BUNDLE" != "$APEX_IOS_
   fail "source bundle identity differs from expected existing record; reconcile the local branch before building"
 fi
 if (( DISTRIBUTION )); then
+  UNREALPAK="$ENGINE/Engine/Binaries/Mac/UnrealPak"
+  [[ -x "$UNREALPAK" ]] || fail "matching UnrealPak missing; cannot verify archived IoStore content"
+  xcrun --find dwarfdump >/dev/null || fail "dwarfdump required for executable/dSYM matching"
   if ! python3 - "$UPROJECT" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1]))
-assert p.get("DisableEnginePluginsByDefault") is True, "distribution needs a throwaway worktree with the release plugin trim applied"
+if p.get("DisableEnginePluginsByDefault") is not True: raise SystemExit("release plugin trim missing")
 allowed={"EnhancedInput", "ProceduralMeshComponent", "Niagara", "TextureFormatOodle", "PlatformCrypto", "ACLPlugin"}
 for plugin in p.get("Plugins", []):
     if plugin.get("Enabled") and plugin.get("TargetAllowList") != ["Editor"]:
-        assert plugin.get("Name") in allowed, "unexpected runtime plugin: " + str(plugin.get("Name"))
+        if plugin.get("Name") not in allowed: raise SystemExit("unexpected runtime plugin: " + str(plugin.get("Name")))
 PY
   then fail "run scripts/trim_plugins.py on an isolated release checkout, not your editor worktree"; fi
   [[ "${APEX_IOS_RELEASE_REVIEWED:-0}" == 1 ]] || fail "review release gates in docs/IOS_RELEASE.md before setting APEX_IOS_RELEASE_REVIEWED=1"
@@ -92,7 +93,7 @@ ARGS=(
 if (( DISTRIBUTION )); then
   ARCHIVE="$(find "$ARCHIVE_DIR" -type d -name '*.xcarchive' -prune -print -quit)"
   [[ -n "$ARCHIVE" ]] || fail "UAT returned success but no new .xcarchive in this run's destination; check Xcode Organizer and validate the exact archive manually"
-  python3 "$REPO/scripts/verify_ios_archive.py" "$ARCHIVE" --bundle-id "$EXPECTED_BUNDLE" --distribution
+  python3 "$REPO/scripts/verify_ios_archive.py" "$ARCHIVE" --bundle-id "$EXPECTED_BUNDLE" --distribution --unrealpak "$UNREALPAK"
   printf 'Local distribution archive candidate: %s\n' "$ARCHIVE"
   printf 'No upload occurred; Organizer validation / TestFlight / physical-device gates remain.\n'
 else

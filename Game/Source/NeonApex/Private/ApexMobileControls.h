@@ -12,7 +12,7 @@ public:
 	SLATE_END_ARGS()
 	void Construct(const FArguments& InArgs);
 	void Clear() { State.Clear(); }
-	ApexMobile::Inputs Read() { return State.Read(); }
+	ApexMobile::Inputs Read(ApexMobile::Inputs Physical) { return State.Read(Physical); }
 	bool Consume(ApexMobile::Control C) { return State.Consume(C); }
 
 private:
