@@ -130,6 +130,62 @@ namespace
 		Check(Close(Flight, .187f), "hang time follows the observed game cadence");
 		Check(Close(ApexAir::FlightInterval(.3f, 1.f / 30.f), 1.f / 30.f), "stall cannot inflate Big Air");
 		Check(Close(ApexAir::FlightInterval(.01f, .01f), .01f), "slow motion uses game time");
+		// First safe sample only starts observation. Verify exact payout step,
+		// even when every interval exceeds the old 50 ms cutoff.
+		for (const int Hz : {18, 19, 20, 30, 60, 120})
+		{
+			const float Dt = 1.f / Hz;
+			const int Steps = (Hz * 18 + 99) / 100;
+			Landing Steady{1}, Grazed{1};
+			Grazed.Sample(Dt, 1, 1, 1, 0, false);
+			Grazed.Sample(Dt, 0, 1, 1, 40, false);
+			for (Landing* State : {&Steady, &Grazed})
+			{
+				for (int i = 0; i <= Steps; ++i)
+				{
+					const auto R = State->Sample(Dt, 2, .95f, .9f, 0, false);
+					Check(R == (i == Steps ? Result::Reward : Result::Waiting), "exact steady or grazed reward step");
+					Check(Close(State->Stable, i * std::min(Dt, .05f)), "bounded credit only between safe samples");
+				}
+				Check(State->Sample(Dt, 4, 1, 1, 0, false) == Result::Rejected, "no duplicate at any cadence");
+			}
+
+			Landing Lost{1}, Rebound{1}, Intermittent{1}, Repeated{1}, Stalled{1};
+			for (int i = 0; i < Steps; ++i)
+			{
+				for (Landing* State : {&Lost, &Rebound, &Stalled})
+				{
+					State->Sample(Dt, 4, 1, 1, 0, false);
+				}
+			}
+			Check(Lost.Sample(Dt, 0, 1, 1, 0, false) == Result::Rejected, "support lost on payout frame");
+			Check(Rebound.Sample(Dt, 4, 1, 1, 201, false) == Result::Rejected, "rebound on payout frame");
+			Check(Stalled.Sample(.12f, 4, 1, 1, 0, false) == Result::Waiting && Stalled.Stable == 0.f,
+				"stall on payout frame clears observed time");
+			for (int Wheels : {1, 0, 1, 0}) { Repeated.Sample(Dt, Wheels, 1, 1, 0, false); }
+			Check(Repeated.Sample(Dt, 4, 1, 1, 0, false) == Result::Rejected, "second separation stays rejected");
+			for (int i = 0; i < Hz && !Intermittent.Finished; ++i)
+			{
+				Check(Intermittent.Sample(Dt, i % 2 ? 1 : 4, 1, 1, 0, false) != Result::Reward,
+					"alternating wheel support never builds stability");
+			}
+			Check(Intermittent.Finished && Intermittent.Stable == 0.f, "interrupted support times out");
+		}
+		Landing Isolated{1};
+		for (int i = 0; i < 6; ++i) { Isolated.Sample(.033f, 4, 1, 1, 0, false); }
+		Check(Isolated.Sample(.055f, 4, 1, 1, 0, false) == Result::Waiting && Close(Isolated.Stable, .165f),
+			"isolated hitch cannot pay even just before threshold");
+		Check(Isolated.Sample(.055f, 4, 1, 1, 0, false) == Result::Reward && Close(Isolated.Stable, .215f),
+			"second slow sample credits one capped interval without backfill");
+		for (float Duration : {.061f, .08f, .10f, .12f})
+		{
+			Landing Sparse{1};
+			for (int i = 0; i < 10 && !Sparse.Finished; ++i)
+			{
+				Check(Sparse.Sample(Duration, 4, 1, 1, 0, false) != Result::Reward, "sparse samples cannot buy a reward");
+			}
+			Check(Sparse.Finished && Sparse.Stable == 0.f, "large repeated hitches consume grace");
+		}
 		// First eight suspension samples of the Canyon 25 m manual drop. A
 		// 55 ms frame erased progress every fifth tick despite continuous support.
 		Landing Canyon{1};

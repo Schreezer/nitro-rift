@@ -4,6 +4,8 @@ namespace ApexAir
 {
 	constexpr float LandingGrace = 0.45f;
 	constexpr float LandingStable = 0.18f;
+	constexpr float MaxStableCredit = 0.050f;
+	constexpr float SlowFrameLimit = 0.060f;
 	constexpr float GrazeLimit = 0.10f;
 	// Three float steps at 30 Hz can sum to 0.100000009 s. Allow 100 ns
 	// of rounding only on the accumulated graze and gap clocks.
@@ -25,7 +27,7 @@ namespace ApexAir
 	{
 		int Turns = 0;
 		bool Started = false, Finished = false, Separated = false, Returned = false;
-		bool TwoWheelsSeen = false, WasStable = false;
+		bool TwoWheelsSeen = false, WasStable = false, PreviousSlowSample = false;
 		float Age = 0.f, Gap = 0.f, Stable = 0.f;
 
 		ELandingResult Reject()
@@ -64,11 +66,14 @@ namespace ApexAir
 			if (Age > LandingGrace) { return Reject(); }
 
 			const bool Safe = Wheels >= 2 && Clean;
-			// Require consecutive safe suspension samples. A short hitch spends
-			// grace but contributes no inferred contact time. Beyond the same
-			// interruption limit as a graze, discard the earlier observations.
+			// Two adjacent safe samples at a slow cadence distinguish sustained
+			// 18–19 fps from a lone 55 ms hitch. The first sample can establish
+			// cadence only. Credit at most 50 ms and never backfill a missed step.
+			const bool SlowSample = Elapsed > MaxStableCredit && Elapsed <= SlowFrameLimit;
 			if (!Safe || !WasStable || Dt > GrazeLimit) { Stable = 0.f; }
-			else if (Dt <= 0.05f) { Stable += Dt; }
+			else if (Dt <= MaxStableCredit) { Stable += Dt; }
+			else if (SlowSample && PreviousSlowSample) { Stable += MaxStableCredit; }
+			PreviousSlowSample = Safe && SlowSample;
 			WasStable = Safe;
 			if (Stable >= LandingStable)
 			{

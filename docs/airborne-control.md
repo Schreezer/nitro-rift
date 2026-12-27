@@ -34,9 +34,13 @@ retuned. The one-time ramp spin and airborne orientation controller are the scop
   observed before contact. Rebound above 200 cm/s along the surface normal,
   repeated separation, or lifting off after two wheels invalidates them.
   These thresholds need real ramp calibration. The game measures twist from
-  successive body orientations. Between safe suspension samples a hitch
-  over 50 ms and up to 100 ms spends grace without adding stability time. An interval over
-  100 ms or an unsafe sample resets stability. The separation clock runs
+  successive body orientations. At 18–19 fps every frame exceeds
+  50 ms. Two consecutive safe samples with frame times above 50 ms and up to
+  60 ms earn 50 ms for the interval between them. First contact earns zero.
+  This caps credit even at a steady slow cadence. An isolated 55 ms hitch
+  earns zero, and its time is never added back. Intervals over 60 ms through
+  100 ms spend grace without earning credit. Intervals over 100 ms or unsafe
+  support reset stability. The separation clock runs
   from the first zero-wheel observation through the returning contact.
   Roof, side and backward landings and wrecks cannot pay. Multiple actual
   turns can each pay once. Flat-spin and other nitro rewards keep their
@@ -94,10 +98,12 @@ Example, with `E` pointing at UnrealEditor:
   CSV is recorded before suspension updates. Use the contact log for payouts.
   A wreck can trigger slow motion and shorten game deltas. Compare like
   contacts, since changing the step also changes actual impact physics.
-- Before release, repeat clean landings at sustained 18–19 fps and compare
-  suspension logs with 30 fps on native hardware. Intervals over 50 ms earn
-  no stability time, so even steady support at those rates can time out.
-  Check actual contact and frame pacing before changing that policy.
+- Replay the seven previously timed-out native landings at 18 and 19 fps.
+  Check the same drops at 20, 30, 60 and 120 fps and compare actual contacts
+  and rewards with the prior build. With continuous safe support from first
+  contact, expect one payout after 4, 4, 4, 6, 11 and 22 intervals respectively.
+  Recheck the 33/33/33/33/55 ms traces, graze, rebound and repeated separation.
+  A frame longer than 100 ms must reset progress even on the payout frame.
 - Sweep actual barrel ramp approaches on Neon Harbor and Solar Canyon on
   both sides at roughly 130, 200 and 280 km/h (and a nitro run); compare
   clean-landings/wrecks, apex height, time in air, trajectory and camera.
