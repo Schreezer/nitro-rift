@@ -112,3 +112,25 @@ Example, with `E` pointing at UnrealEditor:
 
 Do not infer on-device feel or land-success rates from the portable helper.
 The native cases above are a release gate, not claimed results.
+
+### Mac gameplay regression cases
+
+Run the following in UE 5.9 with the imported art available. Use the example
+above with `-nullrhi -nosound -ApexOpponents=0 -ApexNoTraffic`, Vanta,
+`-ApexTrack=solar_canyon -UseFixedTimeStep -FPS=30 -ApexAirLog` and
+`scripts/tests/air_graze.drive`. These are physical drops at the ramp edge
+with no injected wheel counts. Check the player contact log in order.
+
+1. Wheels 1 → 0 → 1 → 1 → 2. After 0.20 s of stable support the roll paid
+   once, 0.333 s after the first contact.
+2. Wheels 1 → 0 → 0 → 1 → 0. The second separation rejected the roll.
+3. A 258.5 cm/s outward rebound rejected the roll.
+
+In a separate Canyon sweep at 33/33/33/33/55 ms, the old stability reset
+rejected all 26 provisional rolls. The same contact sequences through the
+decision yielded 14 awards, 11 excessive rebounds and one timeout with
+interrupted support. This is a regression sample, not a success-rate target.
+On Harbor's 2377 m ramp the 280 km/h approach logged 3.11 s for 3.52 s
+without wheel support. The new hang-time clock recorded 3.52 s without
+changing the car's trajectory. Rendering, physical controls and mobile
+performance require separate checks.
