@@ -13,6 +13,7 @@
 #include "GameFramework/Pawn.h"
 #include "CollisionQueryParams.h"
 #include "ApexTypes.h"
+#include "ApexStuntLanding.h"
 #include "ApexVehicle.generated.h"
 
 class UBoxComponent;
@@ -132,7 +133,8 @@ public:
 	void TeleportTo(const FTransform& T, bool bKeepSpeed = false);
 	void AddNitro(float Amount01);                     // pickups, rewards
 	void ApplyBoostPad(float ExtraSpeedKmh, float Seconds);
-	void AddAirSpin(const FVector& AngularVelDeg);     // world-space deg/s added to the body
+	void AddAirSpin(const FVector& AngularVelDeg);     // world-space ramp spin; projected about the long axis
+	bool UsesLegacyAirControl() const;                 // baseline air-rotation comparison switch
 	void SetInputEnabled(bool b);                      // false during countdown/finish (AI uses too)
 	bool IsInputEnabled() const { return bInputEnabled; }
 	/** Velocity this frame before the physics step: what a hit callback should judge by (GetVelocity is already the bounce). */
@@ -173,7 +175,7 @@ public:
 	/** Live drift chain score (finished segments in the chain + the current drift). */
 	float GetDriftChainScore() const { return DriftChainScore + DriftSegmentScore * DriftChainMultiplier(); }
 	bool IsAirborne() const { return bIsAirborne; }
-	float GetAirTime() const { return bIsAirborne ? AirTime : 0.f; }
+	float GetAirTime() const { return bIsAirborne ? (UsesLegacyAirControl() ? AirTime : HangTime) : 0.f; }
 	bool IsWrecked() const { return bWrecked; }
 	bool IsGhosted() const { return bGhosted; }
 	float GetEngineRPM01() const { return EngineRPM01; }
@@ -348,6 +350,8 @@ private:
 	void EndDrift(bool bPayout);
 	void FlushDriftChain(bool bPayout);
 	void ApplyAirControl(const FApexDriveFrame& F);
+	void ApplyAirRotation(const FApexDriveFrame& F);
+	FVector RampSpinForBody(const FVector& WorldSpin, const FVector& Forward) const;
 	void ApplyIdleHold(const FApexDriveFrame& F);
 	void UpdateProximity(const FApexDriveFrame& F);
 	void RefreshProximityList(const FApexDriveFrame& F);
@@ -498,7 +502,8 @@ private:
 	// ground / air
 	int32 NumWheelsOnGround = 0;
 	bool bIsAirborne = false;
-	float AirTime = 0.f;            // time with no wheels on the ground
+	float AirTime = 0.f;            // capped handling clock
+	float HangTime = 0.f;           // game seconds for HUD and Big Air
 	float GroundedTime = 0.f;
 	float AirRollAccum = 0.f, AirYawAccum = 0.f;
 	float AirSpinAssistTimer = 0.f;
@@ -515,6 +520,14 @@ private:
 	FVector PendingAirSpin = FVector::ZeroVector;   // ramp-trigger spin that arrived while wheels still touched
 	float PendingAirSpinTimer = 0.f;
 	bool bAirRollAssisted = false;                  // a ramp-trigger spin was applied in this flight
+	bool bAirRampMomentum = false;                  // carry only the lip impulse, never force completion
+	bool bAirRollManeuver = false;                   // hysteresis gate separating roll from flat spin
+	bool bAirHeadingValid = false;
+	float PreviousAirHeading = 0.f;
+	float TakeoffRollTilt = 0.f;
+	int32 AirCompletedRolls = 0;                    // provisional physical barrel rolls
+	ApexAir::FLanding StuntLanding;
+	FQuat PreviousAirPose = FQuat::Identity;
 	float AirRollTotal = 0.f;                       // signed roll this flight (deg), not wrapped
 	// air telemetry (-ApexSetPieceLog / -ApexAirLog)
 	struct FAirLog
@@ -525,6 +538,7 @@ private:
 		bool bTrick = false, bActive = false;
 		FVector Loc = FVector::ZeroVector;
 	} AirLog;
+	void UpdateStuntLanding(const FApexDriveFrame& F, float Elapsed);
 	void LogAirSample(const FApexDriveFrame& F, bool bTrickInput);
 	FVector SmoothedLocalAccel = FVector::ZeroVector;
 

@@ -1,0 +1,7 @@
+# Partial manual roll: release while steering is still held. Do not auto-spin.
+at -10 140 0 1600 0
+0.20 label=coast
+0.35 roll=1 steer=1 label=roll_tap
+1.60 steer=1 label=release_steer_held
+1.00 label=settle
+quit

@@ -1,0 +1,17 @@
+# Solar Canyon, Vanta, fixed 30 Hz, no traffic or rivals. Land near the 3035 m ramp edge.
+# One clean wheel graze, then stable support.
+at 2946 140 185 2000 0
+0.20 label=graze_in
+0.97 roll=1 label=graze_roll
+2.23 label=graze_land
+# Same inputs five metres farther along: separation after returning must reject.
+at 2951 140 185 2000 0
+0.20 label=repeat_in
+0.97 roll=1 label=repeat_roll
+2.23 label=repeat_land
+# A rebound over the limit cannot pay.
+at 2950 140 130 2000 0
+0.20 label=bounce_in
+0.97 roll=1 label=bounce_roll
+2.23 label=bounce_land
+quit
