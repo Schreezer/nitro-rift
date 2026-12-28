@@ -8,6 +8,11 @@
 #include "ApexHUD.h"
 #include "ApexRaceGameMode.h"
 #include "ApexRaceGameState.h"
+#if PLATFORM_IOS
+#include "ApexMobileControls.h"
+#include "Engine/GameViewportClient.h"
+#include "Misc/CoreDelegates.h"
+#endif
 
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -47,6 +52,10 @@ void AApexPlayerController::EnsureInputConfig()
 void AApexPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+#if PLATFORM_IOS
+	FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this, &AApexPlayerController::ResetMobileInput);
+	FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(this, &AApexPlayerController::ResetMobileInput);
+#endif
 	EnsureInputConfig();
 	AddMappingContext();
 	if (IsLocalController() && Vehicle)
@@ -118,6 +127,7 @@ void AApexPlayerController::OnPossess(APawn* InPawn)
 
 void AApexPlayerController::OnUnPossess()
 {
+	RemoveMobileControls();
 	if (Vehicle)
 	{
 		// leave the car in a neutral state
@@ -139,14 +149,94 @@ void AApexPlayerController::SetRaceInputMode(bool bRace)
 		bShowMouseCursor = false;
 		FInputModeGameOnly Mode;
 		SetInputMode(Mode);
+		EnsureMobileControls();
 	}
 	else
 	{
+		ResetMobileInput();
 		bShowMouseCursor = true;
 		FInputModeGameAndUI Mode;
 		Mode.SetHideCursorDuringCapture(false);
 		SetInputMode(Mode);
 	}
+}
+
+void AApexPlayerController::EnsureMobileControls()
+{
+#if PLATFORM_IOS
+	if (!MobileControls.IsValid() && IsLocalController() && Vehicle)
+	{
+		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			TWeakObjectPtr<AApexPlayerController> WeakThis(this);
+			SAssignNew(MobileControls, SApexMobileControls)
+				.Visibility_Lambda([WeakThis]() {
+					const AApexPlayerController* PC = WeakThis.Get();
+					return PC && PC->CanUseMobileControls() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+				});
+			Viewport->AddViewportWidgetContent(MobileControls.ToSharedRef(), 20);
+		}
+	}
+#endif
+}
+
+bool AApexPlayerController::CanUseMobileControls() const
+{
+#if PLATFORM_IOS
+	if (!IsLocalController() || !Vehicle || Vehicle->IsPreviewMode() || IsPaused())
+	{
+		return false;
+	}
+	if (const AApexHUD* HUD = GetHUD<AApexHUD>())
+	{
+		if (HUD->IsPauseMenuOpen() || HUD->IsResultsOpen()) { return false; }
+	}
+	if (const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this))
+	{
+		if (GM->GetPhase() != EApexRacePhase::Countdown && GM->GetPhase() != EApexRacePhase::Racing) { return false; }
+		if (const AApexRaceGameState* GS = GM->GetRaceGameState())
+		{
+			if (const FApexRacerStanding* Me = GS->GetPlayerStanding(); Me && Me->bFinished) { return false; }
+		}
+	}
+	return true;
+#else
+	return false;
+#endif
+}
+
+void AApexPlayerController::ResetMobileInput()
+{
+#if PLATFORM_IOS
+	if (MobileControls.IsValid())
+	{
+		MobileControls->Clear();
+		if (Vehicle)
+		{
+			Vehicle->SetThrottle(0.f);
+			Vehicle->SetBrake(0.f);
+			Vehicle->SetSteering(0.f);
+			Vehicle->SetHandbrake(false);
+			Vehicle->SetNitroHeld(false);
+			Vehicle->SetAirRoll(0.f);
+		}
+	}
+#endif
+}
+
+void AApexPlayerController::RemoveMobileControls()
+{
+#if PLATFORM_IOS
+	ResetMobileInput();
+	if (MobileControls.IsValid())
+	{
+		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+		{
+			Viewport->RemoveViewportWidgetContent(MobileControls.ToSharedRef());
+		}
+		MobileControls.Reset();
+	}
+#endif
 }
 
 float AApexPlayerController::GetAxis(const UInputAction* Action) const
@@ -190,15 +280,42 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
 
 	if (!Vehicle || !InputConfig || IsPaused())
 	{
+		ResetMobileInput();
 		return;
 	}
 
-	const float Throttle = FMath::Clamp(GetAxis(InputConfig->Throttle), 0.f, 1.f);
-	const float Brake = FMath::Clamp(GetAxis(InputConfig->Brake), 0.f, 1.f);
+	float Throttle = FMath::Clamp(GetAxis(InputConfig->Throttle), 0.f, 1.f);
+	float Brake = FMath::Clamp(GetAxis(InputConfig->Brake), 0.f, 1.f);
 	float Steer = FMath::Clamp(GetAxis(InputConfig->Steer), -1.f, 1.f);
-	const bool bHandbrake = GetButton(InputConfig->Handbrake);
-	const bool bNitro = GetButton(InputConfig->Nitro);
+	bool bHandbrake = GetButton(InputConfig->Handbrake);
+	bool bNitro = GetButton(InputConfig->Nitro);
 	float Roll = FMath::Clamp(GetAxis(InputConfig->AirRoll), -1.f, 1.f);
+
+#if PLATFORM_IOS
+	EnsureMobileControls();
+	if (MobileControls.IsValid() && CanUseMobileControls())
+	{
+		using C = ApexMobile::Control;
+		if (MobileControls->Consume(C::Pause))
+		{
+			ResetMobileInput();
+			OnPausePressed(FInputActionValue());
+			return;
+		}
+		if (MobileControls->Consume(C::Camera)) { OnCameraPressed(FInputActionValue()); }
+		if (MobileControls->Consume(C::Reset)) { OnRespawnPressed(FInputActionValue()); }
+		const ApexMobile::Inputs Combined = MobileControls->Read({Throttle, Brake, Steer, bHandbrake, bNitro});
+		Throttle = Combined.Throttle;
+		Brake = Combined.Brake;
+		Steer = Combined.Steer;
+		bHandbrake = Combined.Drift;
+		bNitro = Combined.Nitro;
+	}
+	else
+	{
+		ResetMobileInput();
+	}
+#endif
 
 	// In the air, handbrake + steer becomes a roll (keyboard players have A/D under their fingers already).
 	if (bHandbrake && Vehicle->IsAirborne())
@@ -398,6 +515,11 @@ void AApexPlayerController::UpdateTriggers(float Dt)
 
 void AApexPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 {
+#if PLATFORM_IOS
+	FCoreDelegates::ApplicationWillDeactivateDelegate.RemoveAll(this);
+	FCoreDelegates::ApplicationWillEnterBackgroundDelegate.RemoveAll(this);
+#endif
+	RemoveMobileControls();
 	ApexPadMac::Release();   // no stiff triggers in the menus, and none left behind when the game quits
 	Super::EndPlay(Reason);
 }
