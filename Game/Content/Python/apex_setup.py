@@ -534,7 +534,12 @@ if (edge > 0.004)
     {
         float k = (i + j * 0.8) / 9.0;
         float g = 1.0 - 0.75 * k;
+#if SHADING_PATH_MOBILE
+        // UE 5.9 exposes only the pixel-parameter overload on mobile.
+        sum += SceneTextureLookup(Parameters, ViewportUVToSceneTextureUV(UV - pull * k, 14), 14, true).rgb * g;
+#else
         sum += SceneTextureLookup(ViewportUVToSceneTextureUV(UV - pull * k, 14), 14, true).rgb * g;
+#endif
         weight += g;
     }
     col = sum / weight;
