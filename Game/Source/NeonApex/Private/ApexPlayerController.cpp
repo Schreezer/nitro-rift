@@ -4,6 +4,10 @@
 #include "ApexEngineAudioComponent.h"
 #include "ApexGameInstance.h"
 #include "ApexPadMac.h"
+#if PLATFORM_MAC
+#include "ApexPadMacPolicy.h"
+#include "Framework/Application/SlateApplication.h"
+#endif
 #include "ApexVehicle.h"
 #include "ApexHUD.h"
 #include "ApexRaceGameMode.h"
@@ -52,6 +56,20 @@ void AApexPlayerController::EnsureInputConfig()
 void AApexPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+#if PLATFORM_MAC
+	if (IsLocalController() && FSlateApplication::IsInitialized())
+	{
+		// The game may stop ticking on focus loss. Restore the pad immediately.
+		FSlateApplication::Get().OnApplicationActivationStateChanged().AddWeakLambda(this, [](bool bActive)
+		{
+			if (!bActive)
+			{
+				ApexPadMac::SetDriving(false);
+				ApexPadMac::Release();
+			}
+		});
+	}
+#endif
 #if PLATFORM_IOS
 	FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(this, &AApexPlayerController::ResetMobileInput);
 	FCoreDelegates::ApplicationWillEnterBackgroundDelegate.AddUObject(this, &AApexPlayerController::ResetMobileInput);
@@ -127,6 +145,13 @@ void AApexPlayerController::OnPossess(APawn* InPawn)
 
 void AApexPlayerController::OnUnPossess()
 {
+#if PLATFORM_MAC
+	if (IsLocalController())
+	{
+		ApexPadMac::SetDriving(false);
+		ApexPadMac::Release();
+	}
+#endif
 	RemoveMobileControls();
 	if (Vehicle)
 	{
@@ -334,6 +359,10 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
 
 bool AApexPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+#if PLATFORM_MAC
+	bPadInHand = ApexPadMac::UsingPad(bPadInHand, Params.Key.IsGamepadKey(), Params.Key.IsMouseButton(),
+		Params.Key.IsAnalog(), Params.Event == IE_Pressed, Params.AmountDepressed);
+#else
 	if (!Params.Key.IsGamepadKey())
 	{
 		bPadInHand = bPadInHand && Params.Key.IsMouseButton();
@@ -342,6 +371,7 @@ bool AApexPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	{
 		bPadInHand = true;
 	}
+#endif
 	return Super::InputKey(Params);
 }
 
@@ -360,8 +390,21 @@ void AApexPlayerController::UpdateRumble()
 	RumbleLeftLow = RumbleRightLow = RumbleLeftHigh = RumbleRightHigh = 0.f;
 	const UApexGameInstance* GI = UApexGameInstance::Get(this);
 	const int32 Mode = CVarRumble.GetValueOnGameThread();
-	if (!Vehicle || IsPaused() || Vehicle->IsPreviewMode() || Mode == 0 || (GI && !GI->IsRumbleOn()) || (!bPadInHand && Mode < 2))
+	bool bDriving = Vehicle && !IsPaused() && !Vehicle->IsPreviewMode();
+#if PLATFORM_MAC
+	const AApexRaceGameMode* Race = AApexRaceGameMode::Get(this);
+	bDriving = bDriving && IsLocalController() && !bShowMouseCursor && FSlateApplication::IsInitialized()
+		&& FSlateApplication::Get().IsActive() && Race
+		&& (Race->GetPhase() == EApexRacePhase::Countdown || Race->GetPhase() == EApexRacePhase::Racing);
+	// Driving controls remain direct even if the player turned off vibration.
+	ApexPadMac::SetDriving(bDriving && bPadInHand);
+#endif
+	if (!bDriving || Mode == 0 || (GI && !GI->IsRumbleOn()) || (!bPadInHand && Mode < 2))
 	{
+#if PLATFORM_MAC
+		// Keep sampling releases while muted. Re-arm the next ignition, without replaying a held boost on resume.
+		RumbleTier = Vehicle ? (uint8)Vehicle->GetNitroTier() : 0;
+#endif
 		RumbleKickL = RumbleKickR = RumbleNitroKick = 0.f;
 		RumbleVelocity = Vehicle ? Vehicle->GetVelocity() : FVector::ZeroVector;
 		RumbleLocation = Vehicle ? Vehicle->GetActorLocation() : FVector::ZeroVector;
@@ -424,6 +467,9 @@ void AApexPlayerController::UpdateRumble()
 		Buzz = FMath::Max(Buzz, 0.35f);
 	}
 
+#if PLATFORM_MAC
+	Buzz = ApexPadMac::NitroAccent(Buzz, RumbleNitroKick);
+#endif
 	RumbleLeftLow = FMath::Clamp(FMath::Max3(RumbleKickL, RumbleNitroKick, Push), 0.f, 1.f);
 	RumbleRightLow = FMath::Clamp(FMath::Max3(RumbleKickR, RumbleNitroKick, Push), 0.f, 1.f);
 	RumbleLeftHigh = FMath::Clamp(FMath::Max(Buzz, RumbleKickL * 0.6f), 0.f, 1.f);
@@ -515,6 +561,13 @@ void AApexPlayerController::UpdateTriggers(float Dt)
 
 void AApexPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 {
+#if PLATFORM_MAC
+	if (FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().OnApplicationActivationStateChanged().RemoveAll(this);
+	}
+	ApexPadMac::SetDriving(false);
+#endif
 #if PLATFORM_IOS
 	FCoreDelegates::ApplicationWillDeactivateDelegate.RemoveAll(this);
 	FCoreDelegates::ApplicationWillEnterBackgroundDelegate.RemoveAll(this);
