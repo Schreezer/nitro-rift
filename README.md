@@ -74,7 +74,7 @@ open **Options** before you install:
 - Keep **Core Components**. Mac is the host platform, so it is always included.
 - Untick **Starter Content**, **Templates and Feature Packs** and **Engine Source**. The project uses none of them.
 - Untick **Editor symbols for debugging** unless you need to debug the engine. They take tens of GB.
-- Under Target Platforms, untick everything (iOS, tvOS, Android, Linux, Windows). This project ships Mac only.
+- For Mac-only development, omit optional target platforms. To prepare an iOS package, also install the iOS platform component; see [iOS release readiness](docs/IOS_RELEASE.md).
 
 ## Build and run
 
@@ -114,6 +114,10 @@ You can also run `Game/Content/Python/apex_setup.py` from inside the editor with
 Script. It asks you to save the open level first.
 
 ## Test runs, beauty shots and perf
+
+Unreal records every run to `~/UnrealEngine/UnrealTrace` by itself, about 220 MB each. The scripts here switch that off, and so does
+`scripts/editor_lock.sh` when it starts the editor directly. When you start the editor by hand, add `-traceautostart=0 -notraceserver`.
+To record on purpose, leave those two out and pass `-trace=cpu,gpu,frame -tracefile=<file>`.
 
 The game binary takes a few `-Apex*` flags (read by `AApexDirector`), so a race can run without the menus:
 
@@ -281,6 +285,10 @@ scripts/package_mac.sh Shipping      # release build
 scripts/run_game.sh                  # open Packaged/Mac/NeonApex.app
 scripts/run_game.sh --log -windowed -ResX=1600 -ResY=900   # run in the terminal with log output
 ```
+
+The public downloads are Shipping builds from a clean clone, after `python3 scripts/trim_plugins.py Game/NeonApex.uproject` (it
+rewrites the project file, so do not commit the result). It leaves out engine plugins the game does not use, and with them the
+engine's Developer and Editor code, which Epic's license treats differently.
 
 Packaging runs UAT `BuildCookRun` (build, cook, stage, pak, IoStore, archive) into `Packaged/Mac/`. It
 builds the editor first if it is out of date, because cooking needs it. A first package takes about 25 minutes

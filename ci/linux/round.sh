@@ -57,6 +57,7 @@ if [[ ! -f "$HOME/art_ok" ]] && has_art; then   # from the "art" job, once the a
   [[ "$N" -eq 1674 ]] || { echo "::error::$N art files, expected 1674"; exit 1; }
   touch "$HOME/art_ok"
 fi
+[[ -f "$HOME/art_ok" ]] || { echo "::error::release art is required"; exit 1; }
 if [[ ! -f "$HOME/art_ok" && -f ci/linux/PARTIAL_ART ]]; then   # rehearsal with the pieces of the art that are up already
   for _ in $(seq 1 20); do
     P="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/linux-partial-art.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id // empty')"
@@ -79,5 +80,6 @@ cd "$HOME/out" && T=NitroRift-Linux-x64.tar.gz
 tar --owner=0 --group=0 --sort=name -cf - NitroRift-Linux-x64 | gzip -6 > $T
 S=$(stat -c %s $T); echo "::notice::$T $S bytes, sha256 $(sha256sum $T | cut -d' ' -f1)"
 [[ $S -lt 2147483648 ]] || { echo "::error::over GitHub's 2 GiB limit"; exit 1; }
+echo "sha=$(sha256sum "$T" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 cd - >/dev/null
 ci/linux/handoff.sh lock "$HOME/out/$T" "$UP/package.enc" && finish

@@ -58,6 +58,9 @@ namespace ApexEnvLocal
 
 	bool WantsLumen()
 	{
+#if PLATFORM_IOS
+		return false;
+#endif
 		const int32 Mode = CVarFullGI.GetValueOnGameThread();
 		return Mode < 0 ? ApexVideo::GetQuality() >= 3 : Mode > 0;
 	}
@@ -366,7 +369,7 @@ void AApexEnvironment::ApplyLightingPath()
 		S.bOverride_ReflectionMethod = true;
 		// By day nothing stands in water and the paint reads the sky from the captured dome: side by side the ray march changed no pixel
 		// worth its 0.3 ms. The low sun on the asphalt is the sun's own highlight and stays.
-		S.ReflectionMethod = bLumen ? EReflectionMethod::Lumen : (Applied.bNight ? EReflectionMethod::ScreenSpace : EReflectionMethod::None);
+		S.ReflectionMethod = PLATFORM_IOS ? EReflectionMethod::None : (bLumen ? EReflectionMethod::Lumen : (Applied.bNight ? EReflectionMethod::ScreenSpace : EReflectionMethod::None));
 		S.bOverride_ScreenSpaceReflectionIntensity = true;
 		S.ScreenSpaceReflectionIntensity = 100.f;
 		S.bOverride_ScreenSpaceReflectionQuality = true;

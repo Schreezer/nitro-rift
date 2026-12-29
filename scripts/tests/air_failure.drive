@@ -1,0 +1,5 @@
+# Inadequate hang-time: holding a roll into the road must not force a success.
+at -10 140 0 280 0
+0.75 roll=1 label=too_little_air
+2.80 label=impact_and_recover
+quit

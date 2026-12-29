@@ -218,6 +218,8 @@ private:
 	float Dt = 0.f;
 	float W = 1920.f;
 	float H = 1080.f;
+	// Pixels in the platform safe frame; zero on desktop. Keep projected world tags full-screen.
+	float SafeLeft = 0.f, SafeRight = 0.f, SafeTop = 0.f, SafeBottom = 0.f;
 	float S = 1.f;
 	bool bFirstFrame = true;
 

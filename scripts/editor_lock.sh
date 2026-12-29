@@ -59,6 +59,10 @@ kill_tree() {
   for c in $(pgrep -P "$1"); do kill_tree "$c" "$2"; done
   kill "-$2" "$1" 2>/dev/null
 }
+# Unreal records every run to ~/UnrealEngine/UnrealTrace by itself (about 220 MB each). Off unless the run asks for a trace.
+if [[ "${1##*/}" == UnrealEditor* && "$*" != *-trace=* ]]; then
+  set -- "$@" -traceautostart=0 -notraceserver
+fi
 "$@" <&0 &
 CMD=$!
 trap 'kill_tree "$CMD" TERM; exit 130' INT TERM HUP

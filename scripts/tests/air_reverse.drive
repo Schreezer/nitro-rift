@@ -1,0 +1,7 @@
+# Oppose the roll, then release. The sign must reverse without a compulsory turn.
+at -10 140 0 2000 0
+0.20 label=coast
+0.45 roll=1 label=roll_right
+0.50 roll=-1 label=counter_roll
+1.70 label=settle
+quit

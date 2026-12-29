@@ -139,6 +139,7 @@
 	"TargetPlatforms": [
 		"Mac",
 		"Windows",
-		"Linux"
+		"Linux",
+		"IOS"
 	]
 }

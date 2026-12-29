@@ -1,5 +1,6 @@
 #include "ApexHUD.h"
 #include "ApexInputConfig.h"
+#include "ApexPlayerController.h"
 #include "ApexVehicle.h"
 #include "ApexTrack.h"
 #include "ApexRaceGameMode.h"
@@ -843,6 +844,19 @@ void AApexHUD::DrawHUD()
 
 	W = Canvas->ClipX;
 	H = Canvas->ClipY;
+#if PLATFORM_IOS
+	SafeLeft = SafeRight = SafeTop = SafeBottom = 0.f;
+	if (UGameViewportClient* Viewport = World->GetGameViewport())
+	{
+		if (APlayerController* PC = GetOwningPlayerController())
+		{
+			if (ULocalPlayer* LP = PC->GetLocalPlayer())
+			{
+				Viewport->CalculateDeadZoneForAllSides(LP, Canvas, SafeTop, SafeBottom, SafeLeft, SafeRight, true);
+			}
+		}
+	}
+#endif
 	if (TextList.IsValid())
 	{
 		TextList->Begin(GFrameCounter);
@@ -1343,7 +1357,7 @@ void AApexHUD::DrawPositionBlock(const FApexRacerStanding* Me, int32 NumRacers, 
 		const bool bRecent = PT >= 0.f && PT < 0.9f;
 		const float Punch = bRecent ? 1.f + 0.28f * FMath::Exp(-PT * 7.f) * FMath::Cos(PT * 18.f) : 1.f;
 		const int32 Pos = FMath::Max(1, Me->Position);
-		const FVector2D BadgeC(Sx(116), Sy(74));
+		const FVector2D BadgeC(SafeLeft + Sx(116), SafeTop + Sy(74));
 		constexpr float KitScale = 0.76f;
 		if (bRecent)
 		{
@@ -1370,32 +1384,32 @@ void AApexHUD::DrawPositionBlock(const FApexRacerStanding* Me, int32 NumRacers, 
 			DrawTexCentered(Pos <= 8 ? TexPos1 + Pos - 1 : TexPosBlank, BadgeC, KitScale * Punch, FLinearColor(1.f, 1.f, 1.f, 0.6f * Flash));
 		}
 		FCString::Snprintf(Buf, UE_ARRAY_COUNT(Buf), TEXT("/%d"), NumRacers);
-		AddSkewRect(Sx(200), Sy(84), Sx(46), Sy(32), Sx(6), WithA(ApexUI::HudNight, 0.62f));
+		AddSkewRect(SafeLeft + Sx(200), SafeTop + Sy(84), Sx(46), Sy(32), Sx(6), WithA(ApexUI::HudNight, 0.62f));
 		FlushTris();
-		DrawAscii(Buf, FontTag, Sx(212), Sy(100), ApexUI::TextDim, 0.f, 0.5f);
+		DrawAscii(Buf, FontTag, SafeLeft + Sx(212), SafeTop + Sy(100), ApexUI::TextDim, 0.f, 0.5f);
 
 		// Lap frame (baked LAP label); value cell holds "2/3". Final lap glows magenta.
-		const FVector2D LapC(Sx(141), Sy(150));
+		const FVector2D LapC(SafeLeft + Sx(141), SafeTop + Sy(150));
 		DrawTexCentered(TexLapFrame, LapC, KitScale, FLinearColor::White);
 		const bool bFinalLap = Laps > 1 && LapNow == Laps;
 		const FLinearColor LapCol = bFinalLap ? FLinearColor::LerpUsingHSV(ApexUI::HudMagenta, FLinearColor::White, ApexUI::Pulse(Now, 1.5f, 0.f, 0.4f)) : FLinearColor::White;
 		FCString::Snprintf(Buf, UE_ARRAY_COUNT(Buf), TEXT("%d"), LapNow);
-		const float ValueX = Sx(131);
-		const float ValueY = Sy(151);
+		const float ValueX = SafeLeft + Sx(131);
+		const float ValueY = SafeTop + Sy(151);
 		const float NumW = DrawAscii(Buf, FontPopup, ValueX, ValueY, LapCol, 0.f, 0.5f);
 		FCString::Snprintf(Buf, UE_ARRAY_COUNT(Buf), TEXT("/%d"), Laps);
 		DrawAscii(Buf, FontTag, ValueX + NumW + Sx(3), ValueY + Sy(4), ApexUI::TextDim, 0.f, 0.5f);
 		if (bFinalLap && !Me->bFinished)
 		{
-			AddSkewRect(Sx(226), Sy(134), Sx(20) + float(MeasureText(Str.FinalLap, FontSmall).X), Sy(32), Sx(6), WithA(ApexUI::HudNight, 0.62f));
+			AddSkewRect(SafeLeft + Sx(226), SafeTop + Sy(134), Sx(20) + float(MeasureText(Str.FinalLap, FontSmall).X), Sy(32), Sx(6), WithA(ApexUI::HudNight, 0.62f));
 			FlushTris();
-			DrawTextAt(Str.FinalLap, FontSmall, Sx(236), Sy(150), WithA(ApexUI::HudMagenta, ApexUI::Pulse(Now, 1.5f, 0.6f, 1.f)), 0.f, 0.5f);
+			DrawTextAt(Str.FinalLap, FontSmall, SafeLeft + Sx(236), SafeTop + Sy(150), WithA(ApexUI::HudMagenta, ApexUI::Pulse(Now, 1.5f, 0.6f, 1.f)), 0.f, 0.5f);
 		}
 		return;
 	}
 
-	const float X0 = Sx(40);
-	const float Y0 = Sy(34);
+	const float X0 = SafeLeft + Sx(40);
+	const float Y0 = SafeTop + Sy(34);
 	AddSkewRect(X0, Y0, Sx(270), Sy(132), Sx(16), WithA(ApexUI::PanelNavy, 0.6f));
 	AddSkewRect(X0 - Sx(12), Y0, Sx(6), Sy(132), Sx(16), ApexUI::Magenta);
 	AddSkewRect(X0, Y0 + Sy(142), Sx(200), Sy(60), Sx(8), WithA(ApexUI::PanelNavy, 0.6f));
@@ -1432,10 +1446,10 @@ void AApexHUD::DrawPositionBlock(const FApexRacerStanding* Me, int32 NumRacers, 
 void AApexHUD::DrawTimeBlock(const FApexRacerStanding* Me, float RaceTime)
 {
 	// Night-glass plate leaning with the kit art: soft fade on the left, cyan hairlines, magenta tab.
-	const float RX = W - Sx(Margin);
+	const float RX = W - SafeRight - Sx(Margin);
 	const float PW = Sx(286);
 	const float LX = RX - PW;
-	const float Y0 = Sy(28);
+	const float Y0 = SafeTop + Sy(28);
 	const float PH = Sy(88);
 	const float Skew = Sx(16);
 	// Dark enough to read over a lit shop sign, gone within a hand's width to the left.
@@ -1507,8 +1521,8 @@ void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
 	const int32 Laps = FMath::Max(1, TotalLaps);
 	const float Total = ProgressLapLength * float(Laps);
 	const float BarW = Sx(520);
-	const float X0 = W * 0.5f - BarW * 0.5f;
-	const float Y = Sy(46);
+	const float X0 = (W + SafeLeft - SafeRight) * 0.5f - BarW * 0.5f;
+	const float Y = SafeTop + Sy(46);
 	const float BH = Sy(6);
 	const float Skew = Sx(4);
 	auto Frac = [Total](const FApexRacerStanding& St) { return St.bFinished ? 1.f : FMath::Clamp(St.TotalProgress / Total, 0.f, 1.f); };
@@ -1574,7 +1588,7 @@ void AApexHUD::DrawMinimap(AApexVehicle* V)
 	{
 		return;
 	}
-	const FVector2D C(Sx(Margin + 100.f), Sy(304));
+	const FVector2D C(SafeLeft + Sx(Margin + 100.f), SafeTop + Sy(304));
 	const float R = Sx(104);
 	const FVector2D Me(C.X, C.Y + R * 0.38f);
 	// Zoom out with speed so you can see what is coming.
@@ -1774,10 +1788,11 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 	if (Tier == EApexNitroTier::Perfect) { Col = ApexUI::HudCyan; }
 	else if (Tier == EApexNitroTier::Shockwave || (!bBurn && bFull)) { Col = ApexUI::HudMagenta; }
 
-	const float RX = W - Sx(Margin);
+	const float RX = W - SafeRight - Sx(Margin);
 	const float PW = Sx(318);
 	const float LX = RX - PW;
-	const float Bottom = H - Sy(Margin);
+	// iOS has a two-row pedal cluster in the safe bottom-right corner. Keep speed/nitro above it.
+	const float Bottom = H - SafeBottom - Sy(Margin) - (PLATFORM_IOS ? H * 0.40f : 0.f);
 	const float BarH = Sy(15);
 	const float BarY = Bottom - BarH;
 	const float TickH = Sy(8);
@@ -2386,8 +2401,26 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "ROLL IN THE AIR") },
 	};
 	const FLine& L = Lines[HintNow];
-	const FText K1 = bHintPad ? ApexPad::Label(L.Pad) : L.Key;
-	const FText K2 = bHintPad ? ApexPad::Label(L.Pad2) : L.Key2;
+	FText K1 = bHintPad ? ApexPad::Label(L.Pad) : L.Key;
+	FText K2 = bHintPad ? ApexPad::Label(L.Pad2) : L.Key2;
+#if PLATFORM_IOS
+	if (!bHintPad)
+	{
+		switch (HintNow)
+		{
+		case HintStart: K1 = LOCTEXT("TouchGas", "GAS"); break;
+		case HintDrift:
+		case HintRoll:
+			K1 = LOCTEXT("TouchDrift", "DRIFT / ROLL");
+			K2 = LOCTEXT("TouchSteer", "LEFT / RIGHT");
+			break;
+		case HintNitro:
+		case HintPerfect:
+		case HintShock: K1 = LOCTEXT("TouchNitro", "NITRO"); break;
+		default: break;
+		}
+	}
+#endif
 	const bool bDone = HintDoneAge >= 0.f;
 	const float A = Saturate(HintAge / 0.18f) * (bDone ? Saturate((0.9f - HintDoneAge) / 0.25f) : 1.f);
 	const float PadX = Sx(20), Gap = Sx(10), Cap = Sy(28), CapPad = Sx(11);
@@ -2396,7 +2429,7 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	const float W2 = K2.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K2, FontSmall).X) + 2.f * CapPad, Cap);
 	const float Full = 2.f * PadX + TW + (W1 > 0.f ? W1 + Gap : 0.f) + (W2 > 0.f ? W2 + Gap + Sx(16) : 0.f);
 	// (On the grid at the foot of the picture: up there it lay across the START board and its lights.)
-	const float PH = Sy(44), CY = (HintNow == HintStart ? H - Sy(96) : Sy(164)) + (1.f - Saturate(HintAge / 0.18f)) * Sy(8);
+	const float PH = Sy(44), CY = (HintNow == HintStart ? H - SafeBottom - Sy(96) : SafeTop + Sy(164)) + (1.f - Saturate(HintAge / 0.18f)) * Sy(8);
 	float X = W * 0.5f - Full * 0.5f;
 	const FLinearColor Edge = bDone ? ApexUI::Success : ApexUI::HudCyan;
 	AddSkewRect(X, CY - PH * 0.5f, Full, PH, PH * 0.2f, WithA(ApexUI::HudNight, 0.8f * A));
@@ -2658,6 +2691,9 @@ void AApexHUD::SetUIInput(TSharedPtr<SWidget> Focus)
 {
 	if (APlayerController* PC = GetOwningPlayerController())
 	{
+#if PLATFORM_IOS
+		if (AApexPlayerController* ApexPC = Cast<AApexPlayerController>(PC)) { ApexPC->ResetMobileInput(); }
+#endif
 		FInputModeUIOnly Mode;
 		Mode.SetWidgetToFocus(Focus);
 		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);

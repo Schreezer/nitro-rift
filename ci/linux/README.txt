@@ -1,4 +1,4 @@
-NITRO RIFT for Linux (x86_64), version 0.1.0
+NITRO RIFT for Linux (x86_64), version 0.1.1
 
 EXPERIMENTAL: this build was made and started on a cloud machine without a graphics card. Nobody has played it on a real
 Linux PC yet. Please report what you see: https://github.com/Schreezer/nitro-rift/issues

@@ -67,7 +67,7 @@ run_python() {
   local status=0
   "$EDITOR_CMD" "$UPROJECT" \
     -run=pythonscript -script="$script" \
-    -unattended -nosplash -nopause -NoSound -stdout -FullStdOutLogOutput \
+    -traceautostart=0 -notraceserver -unattended -nosplash -nopause -NoSound -stdout -FullStdOutLogOutput \
     "${RHI_ARGS[@]}" 2>&1 | tee "$log" || status=$?
   if grep -q "${sentinel}: FAILED" "$log"; then
     echo "error: $name reported failures (see $log)" >&2

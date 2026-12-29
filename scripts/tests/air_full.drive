@@ -1,0 +1,6 @@
+# Enough room to complete a manual roll; compare actual angular path and landing reward.
+at -10 140 0 2200 0
+0.20 label=coast
+0.94 roll=1 label=roll
+1.80 label=release_and_land
+quit

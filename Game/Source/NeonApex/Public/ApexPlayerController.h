@@ -9,6 +9,7 @@
 class AApexVehicle;
 class UApexInputConfig;
 class UInputAction;
+class SApexMobileControls;
 struct FInputActionValue;
 
 UCLASS()
@@ -26,6 +27,10 @@ public:
 	/** Race: hidden cursor, game-only input. Off: cursor visible, game + UI input (results / pause screens). */
 	void SetRaceInputMode(bool bRace);
 
+	/** UI-only input, backgrounding and possession changes must cancel touch holds. */
+	void ResetMobileInput();
+	bool CanUseMobileControls() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -37,6 +42,9 @@ protected:
 
 private:
 	void EnsureInputConfig();
+	void EnsureMobileControls();
+	void RemoveMobileControls();
+	TSharedPtr<SApexMobileControls> MobileControls;
 	void AddMappingContext();
 	void OnRespawnPressed(const FInputActionValue& Value);
 	void OnCameraPressed(const FInputActionValue& Value);

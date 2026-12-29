@@ -1,0 +1,6 @@
+# Solar Canyon controlled drop. Compare -FPS=30 against -ApexDriveHitch with -UseFixedTimeStep.
+at -10 140 0 2500 0
+0.2 label=manual_start
+1.0 roll=1 label=manual_roll
+2.3 label=manual_land
+quit

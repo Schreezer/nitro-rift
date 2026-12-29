@@ -33,6 +33,11 @@ if [[ ! -f "$PROJECT_DIR/Content/NeonApex/Materials/M_Apex_Paint.uasset" ]]; the
   echo "      or Tools > Execute Python Script > Game/Content/Python/apex_setup.py inside the editor." >&2
 fi
 
+# Unreal records every session to ~/UnrealEngine/UnrealTrace by itself. Off unless a trace is asked for with -trace=<channels>.
+if [[ "$*" != *-trace=* ]]; then
+  set -- "$@" -traceautostart=0 -notraceserver
+fi
+
 if [[ $WAIT -eq 1 ]]; then
   exec "$EDITOR_APP/Contents/MacOS/UnrealEditor" "$UPROJECT" "$@"
 fi

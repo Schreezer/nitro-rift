@@ -15,11 +15,9 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   art:
-    # The release is a draft until its notes are approved, and only a token that may write can see drafts. This job only reads.
     runs-on: ubuntu-24.04
     environment: linux-build
     timeout-minutes: 345
-    permissions: {contents: write}
     env: {GH_TOKEN: '${{ github.token }}'}
     steps:
       - uses: actions/checkout@v4
@@ -41,35 +39,12 @@ jobs:
           ci/linux/get_engine.sh "$UE" compile; wait
           sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
           df -h / | tail -1
-      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh game now}
-      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r1.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r2.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 3, id: r3, if: "steps.r2.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r3.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r3.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 4, id: r4, if: "steps.r3.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r4.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r4.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 5, id: r5, if: "steps.r4.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r5.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r5.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 6, id: r6, if: "steps.r5.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r6.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r6.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 7, id: r7, if: "steps.r6.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r7.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r7.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 8, id: r8, if: "steps.r7.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r8.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r8.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 9, id: r9, if: "steps.r8.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r9.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r10.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r11.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r12.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r13.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh game wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: '${{ steps.r14.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 1, id: r1, run: ci/linux/round.sh game now}
+      - {uses: actions/upload-artifact@v4, if: "always() && steps.r1.outputs.ok == '1'", with: {name: '${{ steps.r1.outputs.name }}', path: /home/runner/up, compression-level: 0, retention-days: 3}}
   package:
+    outputs:
+      sha: ${{ steps.r1.outputs.sha }}
+    needs: art
     runs-on: ubuntu-24.04
     environment: linux-build
     timeout-minutes: 358
@@ -84,31 +59,59 @@ jobs:
           ci/linux/get_engine.sh "$UE" full; wait
           sudo fallocate -l 8G /swap2; sudo chmod 600 /swap2; sudo mkswap /swap2 >/dev/null; sudo swapon /swap2
           df -h / | tail -1
-      - {name: Round 1, id: r1, continue-on-error: true, run: ci/linux/round.sh package now}
-      - {uses: actions/upload-artifact@v4, if: "steps.r1.outputs.ok == '1'", continue-on-error: true, with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 2, id: r2, if: "steps.r1.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r2.outputs.ok == '1'", continue-on-error: true, with: {name: package-2, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 3, id: r3, if: "steps.r2.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r3.outputs.ok == '1'", continue-on-error: true, with: {name: package-3, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 4, id: r4, if: "steps.r3.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r4.outputs.ok == '1'", continue-on-error: true, with: {name: package-4, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 5, id: r5, if: "steps.r4.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r5.outputs.ok == '1'", continue-on-error: true, with: {name: package-5, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 6, id: r6, if: "steps.r5.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r6.outputs.ok == '1'", continue-on-error: true, with: {name: package-6, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 7, id: r7, if: "steps.r6.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r7.outputs.ok == '1'", continue-on-error: true, with: {name: package-7, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 8, id: r8, if: "steps.r7.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r8.outputs.ok == '1'", continue-on-error: true, with: {name: package-8, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 9, id: r9, if: "steps.r8.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r9.outputs.ok == '1'", continue-on-error: true, with: {name: package-9, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 10, id: r10, if: "steps.r9.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r10.outputs.ok == '1'", continue-on-error: true, with: {name: package-10, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 11, id: r11, if: "steps.r10.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r11.outputs.ok == '1'", continue-on-error: true, with: {name: package-11, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 12, id: r12, if: "steps.r11.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r12.outputs.ok == '1'", continue-on-error: true, with: {name: package-12, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 13, id: r13, if: "steps.r12.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r13.outputs.ok == '1'", continue-on-error: true, with: {name: package-13, path: /home/runner/up, compression-level: 0, retention-days: 3}}
-      - {name: Round 14, id: r14, if: "steps.r13.outputs.final != '1'", continue-on-error: true, run: ci/linux/round.sh package wait}
-      - {uses: actions/upload-artifact@v4, if: "steps.r14.outputs.ok == '1'", continue-on-error: true, with: {name: package-14, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+      - {name: Round 1, id: r1, run: ci/linux/round.sh package now}
+      - {uses: actions/upload-artifact@v4, if: "always() && steps.r1.outputs.ok == '1'", with: {name: package-1, path: /home/runner/up, compression-level: 0, retention-days: 3}}
+  smoke:
+    needs: [game, package]
+    strategy: {fail-fast: false, matrix: {os: [ubuntu-24.04, ubuntu-26.04]}}
+    runs-on: ${{ matrix.os }}
+    environment: linux-build
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Fetch
+        env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          RUN=$GITHUB_RUN_ID; NAME=package-1
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D /home/runner/dl
+          grep -qx with-art /home/runner/dl/kind.txt
+          ci/linux/handoff.sh unlock /home/runner/dl/package.enc /home/runner/dl/game.tar.gz
+          echo "${{ needs.package.outputs.sha }}  /home/runner/dl/game.tar.gz" | sha256sum -c
+          echo "::notice::testing sha256 $(sha256sum /home/runner/dl/game.tar.gz | cut -d' ' -f1)"
+          . /etc/os-release; echo "$PRETTY_NAME"
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb gdb >/dev/null 2>&1
+      - {name: Play, run: 'ci/linux/smoke.sh /home/runner/dl/game.tar.gz /home/runner/pics'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'smoke-${{ matrix.os }}', path: /home/runner/pics, retention-days: 7}
+  attach-to-draft:
+    needs: [game, package, smoke]
+    runs-on: ubuntu-24.04
+    environment: linux-build
+    timeout-minutes: 45
+    permissions: {contents: write, actions: read}
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Attach
+        env: {HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          set -euo pipefail
+          F=NitroRift-Linux-x64.tar.gz; W=/home/runner/w; mkdir -p "$W"
+          [ -s ci/linux/PLAYER_TERMS.txt ] || { echo "::error::the player terms are not approved yet"; exit 1; }
+          RUN=$GITHUB_RUN_ID; NAME=package-1; SHA="${{ needs.package.outputs.sha }}"
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$W"
+          grep -qx with-art "$W/kind.txt" || { echo "::error::a rehearsal without the art"; exit 1; }
+          ci/linux/handoff.sh unlock "$W/package.enc" "$W/$F"
+          echo "$SHA  $W/$F" | sha256sum -c
+          # The very file that was tested goes up. Only check that the papers inside are the current ones.
+          D=NitroRift-Linux-x64; tar xzf "$W/$F" -C "$W" "$D/README.txt" "$D/LICENSE" "$D/THIRD_PARTY.md"
+          cmp LICENSE "$W/$D/LICENSE"; cmp THIRD_PARTY.md "$W/$D/THIRD_PARTY.md"
+          sed -e "/@@PLAYER_TERMS@@/{r ci/linux/PLAYER_TERMS.txt" -e 'd}' ci/linux/README.txt | cmp - "$W/$D/README.txt"
+          if grep -q '@@' "$W/$D/README.txt"; then exit 1; fi
+          [ "$(stat -c %s "$W/$F")" -lt 2147483648 ]
+          test "$(gh release view v0.1.1 -R "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq '.isDraft and .targetCommitish == "8f1cbcab8bba1c06b6e3280fcf259b55f42f3623"')" = true
+          gh release upload v0.1.1 -R "$GITHUB_REPOSITORY" "$W/$F"
+          echo "::notice::attached $F, $(stat -c %s "$W/$F") bytes, sha256 $(sha256sum "$W/$F" | cut -d' ' -f1)"

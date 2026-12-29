@@ -14,6 +14,8 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SSpacer.h"
+#include "Widgets/Layout/SSafeZone.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Input/SButton.h"
@@ -203,6 +205,24 @@ namespace
 	}
 
 	FSlateColor SC(const FLinearColor& C) { return FSlateColor(C); }
+
+	// Fixed-size desktop menus must fit inside the landscape safe frame on a phone/tablet.
+	// Keep desktop composition untouched. Physical touch-target and crop checks remain mandatory.
+	TSharedRef<SWidget> MobileSafeMenu(const TSharedRef<SWidget>& Content)
+	{
+#if PLATFORM_IOS
+		return SNew(SSafeZone).IsTitleSafe(true)
+		[
+			SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+			[
+				SNew(SBox).WidthOverride(1920.f).HeightOverride(1080.f)
+				[ Content ]
+			]
+		];
+#else
+		return Content;
+#endif
+	}
 
 	TSharedRef<SWidget> MakeKicker(const FText& Text, const FLinearColor& Color)
 	{
@@ -463,7 +483,13 @@ public:
 		SLATE_ARGUMENT(TArray<FApexHint>, Hints)
 	SLATE_END_ARGS()
 
-	void Construct(const FArguments& InArgs) { SetHints(InArgs._Hints); }
+	void Construct(const FArguments& InArgs)
+	{
+#if PLATFORM_IOS
+		SetVisibility(TAttribute<EVisibility>::CreateLambda([]() { return GLastInputWasPad ? EVisibility::HitTestInvisible : EVisibility::Collapsed; }));
+#endif
+		SetHints(InArgs._Hints);
+	}
 
 	void SetHints(const TArray<FApexHint>& Hints)
 	{
@@ -775,7 +801,7 @@ public:
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.f, 110.f, 0.f, 0.f))
 				[
 					SNew(STextBlock)
-					.Text_Lambda([]() { return GLastInputWasPad ? LOCTEXT("PressStartPad", "PRESS A") : LOCTEXT("PressStart", "PRESS ENTER"); })
+					.Text_Lambda([]() { return GLastInputWasPad ? LOCTEXT("PressStartPad", "PRESS A") : (PLATFORM_IOS ? LOCTEXT("TouchStart", "TAP TO START") : LOCTEXT("PressStart", "PRESS ENTER")); })
 					.Font(ApexUI::FontEx(EApexFont::Bold, 28, 380))
 					.ColorAndOpacity_Lambda([this]()
 					{
@@ -877,10 +903,10 @@ public:
 
 		const FText Labels[NumItems] = {
 			LOCTEXT("MainRace", "RACE"), LOCTEXT("MainGarage", "GARAGE"),
-			LOCTEXT("MainSettings", "SETTINGS"), LOCTEXT("MainQuit", "QUIT") };
+			LOCTEXT("MainSettings", "SETTINGS"), PLATFORM_IOS ? LOCTEXT("MainTitle", "TITLE") : LOCTEXT("MainQuit", "QUIT") };
 		const FText Subs[NumItems] = {
 			LOCTEXT("MainRaceSub", "PICK A TRACK"), LOCTEXT("MainGarageSub", "CARS + PAINT"),
-			LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
+			LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
 
 		TSharedRef<SVerticalBox> Items = SNew(SVerticalBox);
 		for (int32 i = 0; i < NumItems; ++i)
@@ -1133,6 +1159,10 @@ private:
 		case 1: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Garage); break;
 		case 2: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Settings); break;
 		case ItemQuit:
+#if PLATFORM_IOS
+			Root->PlayBackSound();
+			Root->GoTo(EApexMenuScreen::Title);
+#else
 			// Quitting asks twice, so a stray Enter on QUIT does not drop you to the desktop.
 			if (IsQuitArmed())
 			{
@@ -1144,6 +1174,7 @@ private:
 				Root->PlayErrorSound();
 				QuitArmedUntil = Now() + 2.5;
 			}
+#endif
 			break;
 		default: break;
 		}
@@ -2510,6 +2541,7 @@ public:
 		// 3D resolution: how many pixels the world is drawn with. HUD and menus are always at the display's own pixels.
 		const FText DetailNames[4] = { LOCTEXT("DFast", "FAST"), LOCTEXT("DBal", "MEDIUM"), LOCTEXT("DSharp", "SHARP"), LOCTEXT("DUltra", "ULTRA") };
 		TSharedRef<SHorizontalBox> DetailChips = SNew(SHorizontalBox);
+		if (PLATFORM_IOS) { DetailChips->SetVisibility(EVisibility::Collapsed); }
 		for (int32 q = 0; q < 4; ++q)
 		{
 			DetailChips->AddSlot().AutoWidth().Padding(FMargin(4.f, 0.f))
@@ -2663,7 +2695,7 @@ public:
 							]
 							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 							[
-								RateChips
+								SNew(SBox).IsEnabled(!PLATFORM_IOS) [ RateChips ]
 							],
 							64.f, 700.f)
 					]
@@ -2681,7 +2713,7 @@ public:
 							]
 							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 							[
-								FullscreenChips
+								SNew(SBox).IsEnabled(!PLATFORM_IOS) [ FullscreenChips ]
 							],
 							64.f, 700.f)
 					]
@@ -2731,10 +2763,10 @@ public:
 		bCapped = ApexVideo::IsFrameRateCapped();
 		// The window's real mode: a -windowed launch (or a mode the saved settings did not get to apply) can differ
 		// from the saved setting, and the chips should show what is on screen.
-		bFullscreen = Settings ? Settings->GetFullscreenMode() != EWindowMode::Windowed : true;
+		bFullscreen = PLATFORM_IOS || !Settings || Settings->GetFullscreenMode() != EWindowMode::Windowed;
 		if (GEngine && GEngine->GameViewport && GEngine->GameViewport->GetWindow().IsValid())
 		{
-			bFullscreen = GEngine->GameViewport->GetWindow()->GetWindowMode() != EWindowMode::Windowed;
+			bFullscreen = PLATFORM_IOS || GEngine->GameViewport->GetWindow()->GetWindowMode() != EWindowMode::Windowed;
 		}
 		Selected = RowVolume;
 		RefreshTexts();
@@ -2918,6 +2950,9 @@ private:
 
 	void SetDetail(int32 Level)
 	{
+#if PLATFORM_IOS
+		return;
+#endif
 		Level = FMath::Clamp(Level, 0, 3);
 		if (Level == Detail)
 		{
@@ -2956,6 +2991,9 @@ private:
 
 	void SetCapped(bool bOn)
 	{
+#if PLATFORM_IOS
+		return;
+#endif
 		if (bOn == bCapped)
 		{
 			return;
@@ -2967,6 +3005,10 @@ private:
 
 	void SetFullscreen(bool bOn)
 	{
+#if PLATFORM_IOS
+		// UIKit owns its surface: there is no windowed display mode on iOS.
+		return;
+#endif
 		if (bOn == bFullscreen)
 		{
 			return;
@@ -2988,6 +3030,10 @@ private:
 	/** "1664x1040  >  2992x1870": what the choice means on this display. Follows window changes and dynamic resolution. */
 	void RefreshDetailText()
 	{
+#if PLATFORM_IOS
+		DetailText = LOCTEXT("MobileDetail", "AUTO (DEVICE PROFILE)");
+		return;
+#endif
 		FIntPoint Render, Output;
 		ApexVideo::CurrentSizes(Render, Output);
 		if (Render == ShownRender && Output == ShownOutput)
@@ -3038,7 +3084,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SOverlay)
+		MobileSafeMenu(SNew(SOverlay)
 		// Track select: the track's own pictures fill the window (and the showroom behind them is not drawn).
 		+ SOverlay::Slot()
 		[
@@ -3129,11 +3175,32 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 		[
 			SAssignNew(HintBar, SApexHintBar)
 		]
+#if PLATFORM_IOS
+		// The keyboard Back hint is not interactive. Touch needs its own Back target on every deeper screen.
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(96.f, 0.f, 0.f, 12.f))
+		[
+			SNew(SButton)
+			.ButtonStyle(&ApexUI::InvisibleButtonStyle())
+			.ContentPadding(FMargin(0.f)).IsFocusable(false)
+			.Visibility_Lambda([this]() { return Current == EApexMenuScreen::Title || Current == EApexMenuScreen::Main || LaunchT >= 0.f ? EVisibility::Collapsed : EVisibility::Visible; })
+			.OnClicked_Lambda([this]() { RouteNav(EApexNav::Back); return FReply::Handled(); })
+			[
+				SNew(SBox).WidthOverride(200.f).HeightOverride(90.f)
+				[
+					SNew(SBorder).BorderImage(ApexUI::SmallRoundedBrush())
+					.HAlign(HAlign_Center).VAlign(VAlign_Center)
+					.BorderBackgroundColor(SC(FLinearColor(0.02f, 0.06f, 0.13f, 0.94f)))
+					[ SNew(STextBlock).Text(LOCTEXT("TouchBack", "BACK")).Font(ApexUI::Font(EApexFont::Bold, 28)).ColorAndOpacity(SC(ApexUI::White)) ]
+				]
+			]
+		]
+#endif
 		// Race launch: the loading cover (BeginRaceLaunch puts it here).
 		+ SOverlay::Slot()
 		[
 			SAssignNew(CoverSlot, SBox).Visibility(EVisibility::HitTestInvisible)
 		]
+		)
 	];
 
 	Screens.SetNum(int32(EApexMenuScreen::Count));
@@ -3362,6 +3429,16 @@ FReply SApexMenuRoot::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	return FReply::Handled().SetUserFocus(SharedThis(this), EFocusCause::Mouse);
 }
 
+FReply SApexMenuRoot::OnTouchStarted(const FGeometry& MyGeometry, const FPointerEvent& TouchEvent)
+{
+	if (Current == EApexMenuScreen::Title)
+	{
+		RouteNav(EApexNav::Confirm);
+		return FReply::Handled();
+	}
+	return FReply::Unhandled();
+}
+
 void SApexMenuRoot::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
 	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
@@ -3460,7 +3537,7 @@ void SApexPauseMenu::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SOverlay)
+		MobileSafeMenu(SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
 			SNew(SImage)
@@ -3529,6 +3606,7 @@ void SApexPauseMenu::Construct(const FArguments& InArgs)
 				]
 			]
 		]
+		)
 	];
 	ResetForShow(FText::GetEmpty());
 }
@@ -3722,7 +3800,7 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SOverlay)
+		MobileSafeMenu(SNew(SOverlay)
 		+ SOverlay::Slot()
 		[
 			SNew(SImage)
@@ -3918,6 +3996,7 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 				]
 			]
 		]
+		)
 	];
 
 	SetResult(InArgs._Result, InArgs._TotalCredits);

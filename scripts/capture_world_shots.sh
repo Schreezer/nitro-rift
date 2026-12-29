@@ -73,7 +73,7 @@ run_game() {
   local log="$1"
   shift
   echo "==> UnrealEditor -game $*"
-  "$EDITOR_BIN" "$UPROJECT" -game -windowed -ResX=2560 -ResY=1440 -nosplash -stdout -FullStdOutLogOutput "$@" > "$log" 2>&1 &
+  "$EDITOR_BIN" "$UPROJECT" -game -windowed -ResX=2560 -ResY=1440 -traceautostart=0 -notraceserver -nosplash -stdout -FullStdOutLogOutput "$@" > "$log" 2>&1 &
   local pid=$!
   local waited=0
   while kill -0 "$pid" 2> /dev/null; do
