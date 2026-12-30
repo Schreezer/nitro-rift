@@ -1,4 +1,4 @@
-"""Run two real, muted Unreal -game clients against a staging-only queue.
+"""Run muted Unreal games against staging, or use --local for isolated poor-link QA.
 Run under editor_lock.sh after building NeonApexEditor. Does not access player saves.
 """
 import argparse
@@ -12,6 +12,7 @@ import time
 
 p = argparse.ArgumentParser()
 p.add_argument("output", type=Path)
+p.add_argument("--local",action="store_true",help="One Unreal game and seven scripted rivals on loopback only")
 p.add_argument("--field",action="store_true",help="One Unreal driver and seven Node staging peers")
 p.add_argument("--engine", type=Path, default=Path(os.getenv("ENGINE", "/Users/Shared/Epic Games/UE_5.9")))
 args = p.parse_args()
@@ -21,23 +22,37 @@ out.mkdir(parents=True, exist_ok=True)
 pool = f"{secrets.randbelow(100000000):08d}"
 keys = out / "duel.keys"
 keys.write_text("wait online 20\nwait racing 90\nsave\n")
-instances = 1 if args.field else 2
+instances = 1 if args.field or args.local else 2
 clients = []
 peers = None
 try:
+    network="-ApexOnlineStage"
+    if args.local:
+        portfile=out/"fixture.port"
+        if portfile.exists():
+            raise RuntimeError("use a fresh test output directory")
+        with (out/"peers.json").open("wb") as report:
+            peers=subprocess.Popen(["node",root/"online/test/poor-link.mjs",portfile],
+                env={**os.environ,"NITRO_TEST_POOL":pool},stdout=report)
+        deadline=time.monotonic()+10
+        while not portfile.exists() or not portfile.stat().st_size:
+            if peers.poll() is not None or time.monotonic()>deadline:
+                raise RuntimeError("local room did not start")
+            time.sleep(.05)
+        network=f"-ApexLoopback={int(portfile.read_text())}"
     for i in range(instances):
         log = out / f"client{i}.log"
         cmd = [args.engine/"Engine/Binaries/Mac/UnrealEditor-Cmd", root/"Game/NeonApex.uproject",
                "-game", "-nullrhi", "-unattended", "-nosound", "-ApexNoMusic", "-ApexAudioMute",
                "-NoSplash", "-NoP4", "-NoCrashDialog", "-notraceserver", "-traceautostart=0",
                "-corelimit=2", "-NoSaveConfig", "-NoWrite", "-NoLiveCoding", "-DisablePlugins=ModelContextProtocol",
-               "-ApexOnlineStage", "-ApexPool="+pool, "-ApexMenuScreen=online",
+               network, "-ApexPool="+pool, "-ApexMenuScreen=online",
                "-ApexTestQuickMatch", "-ApexAutoplay", "-ApexQuitAtFinish", "-ApexQuitAfter=360",
                f"-ApexSaveSlot=OnlineQA_{pool}_{i}", f"-ApexKeys={keys}",
                f"-abslog={log}", "-stdout", "-FullStdOutLogOutput", "-FORCELOGFLUSH"]
         with (out / f"client{i}.stdout").open("wb") as stream:
             clients.append(subprocess.Popen(cmd,stdout=stream,stderr=subprocess.STDOUT))
-        if args.field:
+        if args.field and not args.local:
             # Open the scripted sockets only once Unreal actually has the first seat.
             deadline = time.monotonic() + 80
             while "ApexOnline: seat 0 connected" not in (out/"client0.stdout").read_text(errors="replace"):
@@ -47,14 +62,14 @@ try:
             with (out/"peers.json").open("wb") as report:
                 peers=subprocess.Popen(["node",root/"online/test/scale.mjs","--native"],
                     env={**os.environ,"NITRO_TEST_POOL":pool},stdout=report)
-        elif not i:
+        elif not i and not args.local:
             time.sleep(6)
             assert clients[0].poll() is None, "first game exited before pairing"
     start = time.monotonic()
     while any(c.poll() is None for c in clients):
         elapsed = time.monotonic()-start
         if peers and peers.poll() not in (None,0):
-            raise RuntimeError("staging peer failure")
+            raise RuntimeError("scripted peer failure")
         for i in range(instances):
             text = (out / f"client{i}.stdout").read_text(errors="replace")
             if elapsed > 100 and "ApexDuel: GO offset_ms" not in text:
@@ -69,6 +84,13 @@ try:
         assert peers.wait(timeout=20)==0
         report=json.loads((out/"peers.json").read_text())
         text=(out/"client0.stdout").read_text(errors="replace")
+        if args.local:
+            assert report["counters"]["resumed"]==2 and report["idle"]
+            assert text.count("ApexOnline: seat 0 connected")==3
+            before_go=text.split("ApexDuel: GO offset_ms=",1)
+            assert len(before_go)==2
+            assert any(1000 < int(t) < 1500 for t in re.findall(r"ApexOnline: RTT (\d+) ms",before_go[0])), "slow probe missed before GO"
+            assert "ApexLink: t=" in text and "ApexLink: idle seat reserved" in text
         rivals=set(map(int,re.findall(r"ApexDuel: received rival transform .* slot=([1-7])",text)))
         assert len(rivals)==7 and "player=1 ghost=7" in text
         assert "ApexKeys: reached 'racing'" in text and "checkpoint lap completed" in text

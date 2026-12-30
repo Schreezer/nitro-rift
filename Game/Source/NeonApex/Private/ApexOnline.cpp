@@ -20,8 +20,22 @@ namespace
 		for (TCHAR C : S) { if (C < '0' || C > '9') return false; }
 		return true;
 	}
+	bool LocalRequested()
+	{
+		return FCString::Stristr(FCommandLine::Get(), TEXT("-ApexLoopback=")) != nullptr;
+	}
 	FString Endpoint()
 	{
+		if (LocalRequested())
+		{
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+			int32 Port = 0;
+			if (FApexOnline::LocalQA() && FParse::Value(FCommandLine::Get(), TEXT("ApexLoopback="), Port)
+				&& Port >= 1024 && Port <= 65535)
+				return FString::Printf(TEXT("ws://127.0.0.1:%d/v2/"), Port);
+#endif
+			return FString();
+		}
 #if !UE_BUILD_SHIPPING
 		if (FApexOnline::UsesGrid())
 			return TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/");
@@ -52,7 +66,7 @@ void FApexOnline::Quick()
 	FString Path(TEXT("quick"));
 #if !UE_BUILD_SHIPPING
 	FString Pool;
-	if (FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage")) &&
+	if (UsesGrid() &&
 		FParse::Value(FCommandLine::Get(), TEXT("ApexPool="), Pool) && RoomCode(Pool))
 		Path += TEXT("?pool=") + Pool;
 #endif
@@ -67,10 +81,20 @@ void FApexOnline::Join(const FString& Digits)
 	Open(TEXT("join/") + Digits);
 }
 
+bool FApexOnline::LocalQA()
+{
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+	return LocalRequested() && FParse::Param(FCommandLine::Get(), TEXT("nullrhi"))
+		&& FParse::Param(FCommandLine::Get(), TEXT("ApexTestQuickMatch"));
+#else
+	return false;
+#endif
+}
+
 bool FApexOnline::UsesGrid()
 {
 #if !UE_BUILD_SHIPPING
-	return FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
+	return LocalQA() || FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
 #else
 	return false;
 #endif
@@ -79,7 +103,7 @@ bool FApexOnline::UsesGrid()
 bool FApexOnline::StagingQA()
 {
 #if UE_BUILD_DEVELOPMENT
-	return FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
+	return LocalQA() || FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
 #else
 	return false;
 #endif
@@ -107,7 +131,9 @@ void FApexOnline::Open(const FString& Path)
 	TMap<FString,FString> Headers;
 	if (Path.Split(TEXT("/"), &Route, &Invite)) Headers.Add(TEXT("X-Nitro-Room"), Invite);
 	else Route = Path;
-	Socket = FWebSocketsModule::Get().CreateWebSocket(Endpoint() + Route, FString(UsesGrid() ? TEXT("nitrorift.v2") : TEXT("nitrorift.v1")), Headers);
+	const FString Base = Endpoint();
+	if (Base.IsEmpty()) { Fail(TEXT("Local fixture unavailable")); return; }
+	Socket = FWebSocketsModule::Get().CreateWebSocket(Base + Route, FString(UsesGrid() ? TEXT("nitrorift.v2") : TEXT("nitrorift.v1")), Headers);
 	Socket->SetTextMessageMemoryLimit(4096);
 	// Libwebsockets dispatches UE delegates on its game-thread tick. Ignore late
 	// events after cancelling, leaving or replacing a connection.
@@ -135,6 +161,7 @@ void FApexOnline::Drop()
 {
 	++Generation;
 	bWelcomed = false;
+	PendingPings = {};
 	for (FDriver& D : Drivers) { D.bHasPose = false; }
 	bSentFinish = false;
 	if (Socket) { Socket->Close(); Socket.Reset(); }
@@ -210,7 +237,8 @@ void FApexOnline::Send(const FString& Text)
 void FApexOnline::Ping()
 {
 	LastPing = Clock();
-	Send(FString::Printf(TEXT("{\"type\":\"ping\",\"id\":%d}"), ++PingId));
+	PendingPings.Sent(++PingId, LastPing);
+	Send(FString::Printf(TEXT("{\"type\":\"ping\",\"id\":%d}"), PingId));
 }
 void FApexOnline::Ready()
 {
@@ -231,6 +259,16 @@ void FApexOnline::Message(const FString& Text)
 	{
 		FString Why;
 		Obj->TryGetStringField(TEXT("reason"), Why);
+		if (Why == TEXT("idle") && bWelcomed && IsBusy() && !Secret.IsEmpty())
+		{
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+			if (LocalQA()) UE_LOG(LogApex, Display, TEXT("ApexLink: idle seat reserved, reconnecting"));
+#endif
+			// The room reserves a disconnected seat. Never retry an explicit
+			// rejection, expired race or a connection replaced elsewhere.
+			Lost();
+			return;
+		}
 		if (Why == TEXT("timeout") || Why == TEXT("expired")) Fail(TEXT("Race timed out. Try again."));
 		else if (Why == TEXT("cancelled")) Fail(TEXT("Too few drivers. Try again."));
 		else if (Why == TEXT("room_unavailable")) Fail(TEXT("Room full or unavailable. Check the code."));
@@ -265,9 +303,9 @@ void FApexOnline::Message(const FString& Text)
 	if (Type == TEXT("pong"))
 	{
 		int32 Id;
-		if (Obj->TryGetNumberField(TEXT("id"), Id) && Id == PingId)
+		double Trip;
+		if (Obj->TryGetNumberField(TEXT("id"), Id) && PendingPings.Reply(Id, Now, Trip))
 		{
-			const double Trip = Now - LastPing;
 			// Keep slow samples visible in diagnostics even when excluded from clock alignment.
 			TimeSync.Observe(Now, Trip, Timestamp / 1000.);
 			const int32 SampleMs = FMath::RoundToInt32(Trip * 1000.);
@@ -374,11 +412,18 @@ void FApexOnline::Message(const FString& Text)
 		D.Received = Now;
 		D.Pose = FTransform(Rotation,Position);
 		D.Fraction = FMath::Clamp(float(Obj->GetNumberField(TEXT("progress"))),0.f,1.f);
-		D.bHasPose = true;
+		D.bHasPose = D.bSeen = true;
 	}
 }
 
 double FApexOnline::SecondsToStart() const { return Start > 0 ? Start - Clock() - TimeSync.Offset : 999.; }
+bool FApexOnline::ShowStartingCar(int32 Index) const
+{
+	if (!Drivers.IsValidIndex(Index) || Index == Seat || bRetry || Start <= 0.) return false;
+	const FDriver& D = Drivers[Index];
+	return ApexNetTiming::ShowGrid(D.bConnected && D.Time == 0., D.bSeen, -SecondsToStart());
+}
+
 bool FApexOnline::OpponentConnected(int32 Index) const
 {
 	if (!Drivers.IsValidIndex(Index) || Index == Seat) return false;

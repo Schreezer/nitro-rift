@@ -927,7 +927,8 @@ void AApexRaceGameMode::UpdateOnlineRivals(const FApexOnline& Online, float Delt
 				At.Z = PlayerCar->GetActorLocation().Z + R.GridHeightDelta;
 				Car->SetActorLocation(At);
 			}
-			if (Car->IsHidden() != S.bOnlineStale) { Car->SetActorHiddenInGame(S.bOnlineStale); }
+			const bool bHideStale = S.bOnlineStale && !Online.ShowStartingCar(Slot);
+			if (Car->IsHidden() != bHideStale) { Car->SetActorHiddenInGame(bHideStale); }
 			R.bRivalPoseReceived = false;
 			continue;
 		}
@@ -938,7 +939,20 @@ void AApexRaceGameMode::UpdateOnlineRivals(const FApexOnline& Online, float Delt
 		const FTransform From = Car->GetActorTransform();
 		const bool bJump = !R.bRivalPoseReceived || FVector::DistSquared(From.GetLocation(), Target.GetLocation()) > FMath::Square(4000.f);
 		FTransform Pose;
-		Pose.Blend(From, Target, bJump ? 1.f : 1.f - FMath::Exp(-14.f * DeltaSeconds));
+		const double ErrorCm = FVector::Distance(From.GetLocation(), Target.GetLocation());
+		Pose.Blend(From, Target, bJump ? 1.f : float(ApexNetTiming::BlendAlpha(ErrorCm, DeltaSeconds)));
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+		// Shadow the prior filter on the very same target stream, without moving
+		// the actual rival twice. Distances measure filter error, not wire delay.
+		if (Slot == 1 && Online.LocalQA())
+		{
+			const FVector Goal = Target.GetLocation();
+			const bool bReset = !R.bRivalPoseReceived || FVector::DistSquared(R.LabReference, Goal) > FMath::Square(4000.f);
+			R.LabReference = bReset ? Goal : FMath::Lerp(R.LabReference, Goal, 1.f - FMath::Exp(-14.f * DeltaSeconds));
+			UE_LOG(LogApex, Log, TEXT("ApexLink: t=%.3f dt=%.4f old_cm=%.1f new_cm=%.1f reset=%d"),
+				RaceTime, DeltaSeconds, FVector::Distance(Goal, R.LabReference), FVector::Distance(Goal, Pose.GetLocation()), int32(bJump || bReset));
+		}
+#endif
 		Car->SetActorTransform(Pose, false, nullptr, ETeleportType::TeleportPhysics);
 
 		// Always show the local car. If ghosts coincide, keep the first visible
