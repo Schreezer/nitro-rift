@@ -20,6 +20,7 @@ struct FApexCareerCheck
 		{
 			UGameplayStatics::DeleteGameInSlot(Slot, 0);
 			UGameplayStatics::DeleteGameInSlot(Backup, 0);
+			UGameplayStatics::DeleteGameInSlot(Slot + TEXT("_Pending"), 0);
 		};
 		auto Open = [&]()
 		{
@@ -28,7 +29,16 @@ struct FApexCareerCheck
 			Instance->LoadProfile(Slot, false, 0);
 			return Instance;
 		};
+		// Interrupted seed, then an interrupted first primary write with intact seed.
+		const TArray<uint8> Partial = { 1, 2, 3 };
+		if (!UGameplayStatics::SaveDataToSlot(Partial, Backup, 0)) { return false; }
 		auto* GI = Open();
+		if (GI->IsProfileProtected() || GI->PendingBackup.IsEmpty() ||
+			!UGameplayStatics::SaveDataToSlot(GI->PendingBackup, Backup, 0) ||
+			!UGameplayStatics::SaveDataToSlot(Partial, Slot, 0)) { return false; }
+		GI = Open();
+		if (!GI->bRecovered || GI->IsProfileProtected()) { return false; }
+		UE_LOG(LogApex, Display, TEXT("CareerCheck: interrupted first save recovered"));
 		if (GI->GetCredits() != 5000 || GI->GetNumOwnedCars() != 2 || GI->ChooseEvent(1)) { return false; }
 		UE_LOG(LogApex, Display, TEXT("CareerCheck: stock=%d"), GI->GetCredits());
 		const int32 Expected[] = { 6950, 8560, 10370 };
@@ -107,6 +117,12 @@ struct FApexCareerCheck
 			if (GI->PendingBackup.IsEmpty() || !GI->SaveProgress()) { return false; }
 			GI = Open();
 			if (GI->GetCredits() != 12345 || !GI->GetSelectedPaint().Equals(FLinearColor::Blue)) { return false; }
+			// A validated but uncommitted candidate must never become a purchase after a reopen.
+			GI->Save->Credits -= 8000;
+			GI->Save->OwnedCars.AddUnique(TEXT("kestrel"));
+			if (!UGameplayStatics::SaveGameToSlot(GI->Save, Slot + TEXT("_Pending"), 0)) { return false; }
+			GI = Open();
+			if (GI->GetCredits() != 12345 || GI->IsCarOwned(2)) { return false; }
 			GI->SlotName.Reset(); // reject an empty destination without touching any other file
 			if (GI->BuyCar(2) || GI->FitPart(0, Part::Engine) || !GI->bWriteFailed || GI->GetCredits() != 12345 ||
 				GI->IsCarOwned(2) || GI->GetTier(0, Part::Engine) != 0) { return false; }

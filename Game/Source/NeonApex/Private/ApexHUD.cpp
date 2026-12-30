@@ -2379,13 +2379,15 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		FlushTris();
 		DrawAscii(Goal, FontSmall, X, Y, Progress >= Stage.Goal ? ApexUI::Success : ApexUI::Gold, .5f, .5f);
 	}
+	const bool bSpinLesson = ApexCareer::Valid(GI->ActiveEvent()) &&
+		ApexCareer::Tour[GI->ActiveEvent()].Target == ApexCareer::Skill::Spin;
 	const uint32 Before = Learnt;
 	Learnt |= GM && GM->GetPlayerDriftPoints() > 0 ? 1u << HintDrift : 0u;
 	Learnt |= Tier == EApexNitroTier::Normal ? 1u << HintNitro : 0u;
 	Learnt |= Tier == EApexNitroTier::Perfect ? 1u << HintPerfect : 0u;
 	Learnt |= Tier == EApexNitroTier::Shockwave ? (1u << HintShock) | (1u << HintNitro) : 0u;
 	Learnt |= V->Stats.Takedowns > 0 ? 1u << HintTakedown : 0u;
-	Learnt |= GM && GM->GetPlayerBarrelRolls() > 0 ? 1u << HintRoll : 0u;
+	Learnt |= GM && (bSpinLesson ? GM->CampaignProgress(GI->ActiveEvent()) : GM->GetPlayerBarrelRolls()) > 0 ? 1u << HintRoll : 0u;
 
 	if (HintNow >= 0)
 	{
@@ -2457,11 +2459,15 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "FULL ROLL   /   LAND UPRIGHT") },
 	};
 #if PLATFORM_IOS
-	FLine L = Lines[HintNow];
 	if (const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC); Driver && Driver->UsingTouchDrive()) { bHintPad = false; }
-#else
-	const FLine& L = Lines[HintNow];
 #endif
+	FLine L = Lines[HintNow];
+	if (bSpinLesson && HintNow == HintRoll)
+	{
+		L.Key = LOCTEXT("HKeyAD", "A / D");
+		L.Pad = LOCTEXT("HPadLS", "STICK");
+		L.Text = LOCTEXT("SpinHint", "CENTRE THEN STEER AGAIN TO SPIN");
+	}
 	FText K1 = bHintPad ? ApexPad::Label(L.Pad) : L.Key;
 	FText K2 = bHintPad ? ApexPad::Label(L.Pad2) : L.Key2;
 #if PLATFORM_IOS
@@ -2479,6 +2485,13 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 			K1 = HintNow == HintDrift ? LOCTEXT("MobileDrift", "DRIFT") : LOCTEXT("MobileRoll", "ROLL");
 			const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC);
 			K2 = Driver && Driver->UsingTilt() ? LOCTEXT("TiltHint", "TILT") : LOCTEXT("ArrowHint", "ARROW");
+			if (HintNow == HintRoll && bSpinLesson)
+			{
+				K1 = K2;
+				K2 = FText::GetEmpty();
+				L.Text = LOCTEXT("TouchSpin", "CENTRE THEN STEER   /   NO ROLL");
+				break;
+			}
 			L.Text = HintNow == HintDrift ? LOCTEXT("DriftHint", "HOLD THROUGH A TURN") : LOCTEXT("RollHint", "ROLL AND LAND UPRIGHT");
 			break;
 		}

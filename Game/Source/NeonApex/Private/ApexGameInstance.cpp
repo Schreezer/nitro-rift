@@ -7,6 +7,8 @@
 #include "ApexMenuWidgets.h"
 #include "ApexMenuGameMode.h"
 #include "Misc/Crc.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 #include "ApexRaceGameMode.h"
 #include "ApexRaceGameState.h"
 #include "ApexVehicle.h"
@@ -28,6 +30,16 @@ namespace
 {
 	const TCHAR* GApexDefaultSlot = TEXT("ApexProfile");
 	constexpr int32 GApexSaveVersion = 3;
+
+	bool EncodeProfile(UApexSaveGame* Profile, TArray<uint8>& Bytes)
+	{
+		if (!UGameplayStatics::SaveGameToMemory(Profile, Bytes) || Bytes.Num() < 32) { return false; }
+		// Append a trailer so Unreal readers still see a standard GVAS archive.
+		const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
+		Bytes.Append(reinterpret_cast<const uint8*>("NRC3"), 4);
+		Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
+		return true;
+	}
 }
 
 bool UApexGameInstance::IsFlowTest()
@@ -337,13 +349,16 @@ void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Gran
 			FMemory::Memcpy(&Expected, Bytes.GetData() + Size + 4, sizeof(Expected));
 			if (FCrc::MemCrc32(Bytes.GetData(), Size) != Expected) { return nullptr; }
 		}
-		else if (FMemory::Memcmp(Bytes.GetData() + Bytes.Num() - 5, "None", 5) != 0)
-		{
-			// Legacy UObject archives terminate with the None property name.
-			return nullptr;
-		}
 		UApexSaveGame* Profile = Cast<UApexSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
-		return Profile && Profile->SaveVersion == GApexSaveVersion && !bChecked ? nullptr : Profile;
+		if (!Profile || bChecked) { return Profile; }
+		if (Profile->SaveVersion == GApexSaveVersion) { return nullptr; } // lost the trailer
+		// Legacy archives have no checksum. Confirm that Unreal can consume the full
+		// property stream without a read error, including engine-version-specific trailers.
+		FMemoryReader Reader = UGameplayStatics::StripSaveGameHeader(Bytes);
+		FObjectAndNameAsStringProxyArchive Archive(Reader, false);
+		UApexSaveGame* Legacy = NewObject<UApexSaveGame>();
+		Legacy->Serialize(Archive);
+		return Reader.IsError() || Archive.IsError() ? nullptr : Legacy;
 	};
 	TArray<uint8> PrimaryBytes, RecoveryBytes;
 	Save = bPrimary ? LoadSlot(SlotName, PrimaryBytes) : nullptr;
@@ -357,7 +372,8 @@ void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Gran
 		PendingBackup = MoveTemp(PrimaryBytes);
 	}
 	const bool bLoaded = Save != nullptr;
-	bReadOnly = Save ? Save->SaveVersion > GApexSaveVersion : (bPrimary || bBackup);
+	// An incomplete backup alone can be the interrupted seed of a brand-new profile.
+	bReadOnly = Save ? Save->SaveVersion > GApexSaveVersion : bPrimary;
 	if (bReadOnly) { UE_LOG(LogApex, Warning, TEXT("ApexSave: protected unreadable or newer profile")); }
 	if (bRecovered) { UE_LOG(LogApex, Display, TEXT("ApexSave: recovered from backup")); }
 	if (!Save)
@@ -402,6 +418,9 @@ void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Gran
 		UE_LOG(LogApex, Display, TEXT("ApexSave: -ApexGrantCredits added %d"), Grant);
 	}
 
+	// Seed recovery from the starting state before the first mutation ever reaches disk.
+	if (!bPrimary && !bLoaded && !EncodeProfile(Save, PendingBackup)) { bReadOnly = true; }
+
 	// Race setup from the last menu race.
 	NumOpponents = FMath::Clamp(Save->NumOpponents, 0, 7);
 	bTrafficEnabled = Save->bTraffic;
@@ -442,6 +461,7 @@ FString UApexGameInstance::SaveNotice() const
 bool UApexGameInstance::SaveProgress()
 {
 	if (!Save || bReadOnly) { return false; }
+	if (SlotName.IsEmpty()) { bWriteFailed = true; return false; }
 	auto WriteVerified = [](const FString& Slot, const TArray<uint8>& Payload)
 	{
 		TArray<uint8> Verify;
@@ -461,14 +481,14 @@ bool UApexGameInstance::SaveProgress()
 	}
 	Save->SaveVersion = GApexSaveVersion;
 	TArray<uint8> Bytes;
-	bWriteFailed = !UGameplayStatics::SaveGameToMemory(Save, Bytes) || Bytes.Num() < 32;
+	const FString Staging = SlotName + TEXT("_Pending");
+	// Verify the candidate in a disposable slot first. The successful primary write
+	// is the commit point. A later recovery read failure must never undo a charge in RAM.
+	bWriteFailed = !EncodeProfile(Save, Bytes);
 	if (!bWriteFailed)
 	{
-		// Append a trailer so existing Unreal readers still see a standard GVAS archive.
-		const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
-		Bytes.Append(reinterpret_cast<const uint8*>("NRC3"), 4);
-		Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
-		bWriteFailed = !WriteVerified(SlotName, Bytes);
+		bWriteFailed = !WriteVerified(Staging, Bytes) || !UGameplayStatics::SaveDataToSlot(Bytes, SlotName, 0);
+		UGameplayStatics::DeleteGameInSlot(Staging, 0);
 	}
 	if (bWriteFailed)
 	{

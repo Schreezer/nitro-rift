@@ -24,7 +24,7 @@ public:
 			{
 				Content = MakeSelectorContent(i, i == Stage ? LOCTEXT("TourEvent", "EVENT") : LOCTEXT("TourCar", "RIDE"),
 					TAttribute<FText>::CreateLambda([this, i]() { return RowLabels[i]; }),
-					[this](int32 Dir) { Step(Dir); }, 418.f);
+					[this](int32 Dir) { Step(Dir); }, PLATFORM_IOS ? 350.f : 418.f, PLATFORM_IOS ? 38.f : 14.f);
 			}
 			Rows->AddSlot().AutoHeight().Padding(FMargin(0, 3))[ MakeRow(i, Content, PLATFORM_IOS ? 82.f : 73.f) ];
 		}
@@ -159,7 +159,7 @@ private:
 		if (Now() >= ArmedUntil)
 		{
 			ArmedUntil = Now() + 4.0;
-			Status = FText::FromString(FString::Printf(TEXT("CONFIRM AGAIN   /   %d CR LEFT AFTER FITTING"), GI->GetCredits() - Cost));
+			Status = FText::FromString(FString::Printf(TEXT("CONFIRM %d CR    /    %d CR LEFT"), Cost, GI->GetCredits() - Cost));
 			Root->PlayMoveSound();
 			return;
 		}
@@ -250,13 +250,13 @@ private:
 			const float Stat = Row == GripRow ? Spec.Handling : Spec.Nitro;
 			const bool bMax = Tier >= 3 || (Row != EngineRow && Stat >= 1.f);
 			const int32 Need = ApexCareer::RequiredClears(Tier);
-			const FString Price = bMax ? FString(TEXT("MAX")) : Clears < Need ? FString::Printf(TEXT("CLEAR %d EVENTS"), Need) :
+			const FString Price = bMax ? FString(TEXT("MAX")) : Clears < Need ? FString::Printf(TEXT("NEED %d CLEARS"), Need) :
 				FString::Printf(TEXT("%d CR"), ApexCareer::Cost(Tier));
 			FString Detail;
 			if (Row == EngineRow)
 			{
-				Detail = FString::Printf(TEXT("ENGINE %d   /   %.0f KM/H  %.2f S"), Tier, Spec.TopSpeedKmh, Spec.Accel0To100);
-				if (!bMax) { Detail += TEXT("   +5 KM/H  -3%"); }
+				Detail = FString::Printf(TEXT("ENGINE %d   /   %.0f KM/H"), Tier, Spec.TopSpeedKmh);
+				if (!bMax) { Detail += TEXT("   +5"); }
 			}
 			else
 			{
@@ -278,6 +278,12 @@ private:
 		const FString Notice = GI->SaveNotice();
 		Status = FText::FromString(!Notice.IsEmpty() ? Notice : Clears == ApexCareer::Count ?
 			TEXT("TOUR COMPLETE   /   REPLAY FOR MISSING STARS") : TEXT("FINISH TO ADVANCE   /   EXTRA STARS ARE OPTIONAL"));
+		if (Selected == EngineRow && Notice.IsEmpty() && GI->GetTier(Car, ApexCareer::Part::Engine) < 3)
+		{
+			const auto& Stock = ApexCatalog::GetCar(Car);
+			Status = FText::FromString(FString::Printf(TEXT("0-100 KM/H    %.2f S   >   %.2f S    /    +5 KM/H"),
+				Spec.Accel0To100, ApexCareer::AccelTime(Stock.Accel0To100, GI->GetTier(Car, ApexCareer::Part::Engine) + 1)));
+		}
 		UE_LOG(LogApex, Display, TEXT("ApexTour: view=%d clears=%d stars=%d ride=%s credits=%d"), Index, Clears, GI->GetCampaignStars(), *Spec.Id.ToString(), GI->GetCredits());
 	}
 };

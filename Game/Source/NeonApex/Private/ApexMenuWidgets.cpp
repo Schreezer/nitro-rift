@@ -643,11 +643,11 @@ protected:
 			];
 	}
 
-	TSharedRef<SWidget> MakeArrow(bool bLeft, TFunction<void()> OnClick)
+	TSharedRef<SWidget> MakeArrow(bool bLeft, TFunction<void()> OnClick, float Inset = 10.f)
 	{
 		return SNew(SButton)
 			.ButtonStyle(&ApexUI::InvisibleButtonStyle())
-			.ContentPadding(FMargin(10.f, 0.f))
+			.ContentPadding(FMargin(Inset, 0.f))
 			.IsFocusable(false)
 			.OnClicked_Lambda([OnClick]() { if (OnClick) { OnClick(); } return FReply::Handled(); })
 			[
@@ -681,7 +681,7 @@ protected:
 	}
 
 	/** Row content: label on the left, "<  value  >" on the right. */
-	TSharedRef<SWidget> MakeSelectorContent(int32 RowIndex, const FText& Label, TAttribute<FText> Value, TFunction<void(int32)> OnStep, float ValueWidth = 120.f)
+	TSharedRef<SWidget> MakeSelectorContent(int32 RowIndex, const FText& Label, TAttribute<FText> Value, TFunction<void(int32)> OnStep, float ValueWidth = 120.f, float Inset = 10.f)
 	{
 		return SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
@@ -693,7 +693,7 @@ protected:
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				MakeArrow(true, [this, RowIndex, OnStep]() { SetSelected(RowIndex, false); OnStep(-1); })
+				MakeArrow(true, [this, RowIndex, OnStep]() { SetSelected(RowIndex, false); OnStep(-1); }, Inset)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
@@ -710,7 +710,7 @@ protected:
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 			[
-				MakeArrow(false, [this, RowIndex, OnStep]() { SetSelected(RowIndex, false); OnStep(+1); })
+				MakeArrow(false, [this, RowIndex, OnStep]() { SetSelected(RowIndex, false); OnStep(+1); }, Inset)
 			];
 	}
 
@@ -946,7 +946,7 @@ public:
 							return SC(i == Selected ? ApexUI::Cyan : ApexUI::TextFaint);
 						})
 					],
-					PLATFORM_IOS ? 106.f : 61.f, PLATFORM_IOS ? 696.f : 540.f)
+					PLATFORM_IOS ? 106.f : 66.f, PLATFORM_IOS ? 696.f : 540.f)
 			];
 		}
 
@@ -1158,7 +1158,7 @@ public:
 			if (LabelBlocks[i].IsValid() && (FMath::Abs(Prev - Offset[i]) > 0.01f || !bInit))
 			{
 				LabelBlocks[i]->SetRenderTransformPivot(FVector2D(0.f, 1.f));
-				LabelBlocks[i]->SetRenderTransform(ApexUI::MakeTransform(1.f, 10.f, FVector2D(Offset[i], 0.f)));
+				LabelBlocks[i]->SetRenderTransform(ApexUI::MakeTransform(1.f, 10.f, FVector2D(Offset[i], PLATFORM_IOS ? 0.f : -10.f)));
 			}
 		}
 		bInit = true;
@@ -3293,7 +3293,14 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Track, SApexTrackScreen).Root(this) ]
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Settings, SApexSettingsScreen).Root(this) ]
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Online, SApexOnlineScreen).Root(this) ]
-			+ SWidgetSwitcher::Slot() [ SAssignNew(Career, SApexCareerScreen).Root(this) ]
+			+ SWidgetSwitcher::Slot()
+			[
+				SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+				[
+					SNew(SBox).WidthOverride(1920.f).HeightOverride(1080.f)
+					[ SAssignNew(Career, SApexCareerScreen).Root(this) ]
+				]
+			]
 		]
 		// Credits chip, top right.
 		+ SOverlay::Slot()

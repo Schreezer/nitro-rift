@@ -59,7 +59,7 @@ A complete three-part tune costs at most 20,700 CR per car. Even the floor cover
 
 ## Persistence and verification
 
-Profiles keep the existing ApexProfile slot. Version 3 adds per-event flags and per-car tiers. An integrity trailer covers the serialized profile. Before replacing an older profile the game writes and reads back a recovery copy. Successful writes refresh that copy. The game tries recovery if the primary fails validation and protects unreadable or newer profiles against writes. Rejected purchases and failed race writes roll back in memory. Use a separate save slot when switching development branches. Older builds do not understand progression.
+Profiles keep the existing ApexProfile slot. Version 3 adds per-event flags and per-car tiers. An integrity trailer covers the serialized profile. The game verifies a recovery copy before the first mutation and before replacing a legacy profile. It verifies new data in a temporary slot before committing to the primary. Successful writes refresh the recovery copy. The game tries recovery if the primary fails validation and protects unreadable or newer profiles against writes. Rejected purchases and failed race writes roll back in memory. Use a separate save slot when switching development branches. Older builds do not understand progression.
 
 1. Run `scripts/test_career.sh` for freestanding policy checks. It uses the configured temporary directory.
 2. Run a Development game on its normal menu map with `-ApexSaveSlot=CareerQACheck -ApexKeys=<absolute path to scripts/tests/career_check.keys>`. Look for `CareerCheck: PASS`. The console self-check uses a separate unique temporary slot for synthetic settlements and recovery checks.
