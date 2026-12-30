@@ -87,6 +87,9 @@ try:
         if args.local:
             assert report["counters"]["resumed"]==2 and report["idle"]
             assert text.count("ApexOnline: seat 0 connected")==3
+            before_go=text.split("ApexDuel: GO offset_ms=",1)
+            assert len(before_go)==2
+            assert any(1000 < int(t) < 1500 for t in re.findall(r"ApexOnline: RTT (\d+) ms",before_go[0])), "slow probe missed before GO"
             assert "ApexLink: t=" in text and "ApexLink: idle seat reserved" in text
         rivals=set(map(int,re.findall(r"ApexDuel: received rival transform .* slot=([1-7])",text)))
         assert len(rivals)==7 and "player=1 ghost=7" in text

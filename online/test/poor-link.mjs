@@ -38,6 +38,11 @@ const returns=[];
 // deliberate application pose omission. Never drop a control or finish frame.
 function link(){
   let last=0,i=0;
+  const queue=[];
+  function drain(){
+    while(queue.length && queue[0].due<=now())queue.shift().deliver();
+    if(queue.length)setTimeout(drain,Math.max(1,queue[0].due-now()));
+  }
   return (raw,deliver)=>{
     const t=elapsed(),m=JSON.parse(raw);
     const pose=m.type==='pose'&&m.progress<1;
@@ -52,7 +57,8 @@ function link(){
     if(t>=92000&&t<100000)delay+=Math.ceil(t/(1000/15))*(1000/15)-t;
     const at=now();
     last=Math.max(last,at+delay);
-    setTimeout(deliver,last-at);
+    queue.push({due:last,deliver});
+    if(queue.length===1)setTimeout(drain,Math.max(1,last-at));
   };
 }
 function socket(send,close){
@@ -83,8 +89,13 @@ function createField(s){
   }
 }
 const server=new WebSocketServer({host:'127.0.0.1',port:0,maxPayload:1024,perMessageDeflate:false,
-  verifyClient:({req})=>!req.headers.origin && req.headers['sec-websocket-protocol']==='nitrorift.v2'
-    && (req.url==='/v2/quick?pool='+pool||req.url==='/v2/resume')});
+  verifyClient:({req})=>{
+    const origin=req.headers.origin;
+    if(origin && !/^(?:https?:\/\/)?127\.0\.0\.1(?::[0-9]+)?$/.test(origin))return false;
+    return req.headers['sec-websocket-protocol']==='nitrorift.v2' &&
+      (req.url==='/v2/quick?pool='+pool ||
+       (req.url==='/v2/resume' && room.r && req.headers['x-nitro-room']===room.r.code));
+  }});
 server.on('listening',()=>writeFileSync(process.argv[2],String(server.address().port),{flag:'wx'}));
 let game;
 server.on('connection',(ws,req)=>{
