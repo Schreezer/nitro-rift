@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import {grid,lobby,withdraw,MAX_DRIVERS} from './grid.js';
 import { localWindow } from './routing.js';
 import { fresh, seat, begin, advance, state, end, acceptPose, abandonedQuick, unconfirmedFinish, REJOIN } from './race.js';
 
@@ -21,22 +22,24 @@ export default {
     const url = new URL(req.url);
     const colo=req.cf?.colo ?? 'local', region=regionFor(req.cf);
     if (req.method!=='GET') return deny(405);
-    if (url.pathname==='/health') return Response.json({ok:true,protocol:1,colo,region,placement:"auto"});
-    const match=/^\/v1\/(?:(quick|create)|(join|resume)(?:\/(\d{8}))?)$/.exec(url.pathname);
+    if (url.pathname==='/health') return Response.json({ok:true,protocol:1,protocols:env.STAGING==='1'?[1,2]:[1],colo,region,placement:"auto"});
+    const multi=env.STAGING==='1' && url.pathname.startsWith('/v2/');
+    const version=multi?'2':'1';
+    const match=/^\/v1\/(?:(quick|create)|(join|resume)(?:\/(\d{8}))?)$/.exec(multi?'/v1/'+url.pathname.slice(4):url.pathname);
     if (!match) return deny(404);
     if (req.headers.get('Upgrade')?.toLowerCase()!=='websocket') return deny(426);
     const mode=match[1] ?? match[2];
     // New clients keep the invite out of URLs. Legacy path support is staging only.
     const code=req.headers.get('X-Nitro-Room') ?? match[3];
-    if ((match[3] && env.STAGING!=='1') || (match[2] && !/^\d{8}$/.test(code))) return deny(400);
+    if ((match[3] && (multi||env.STAGING!=='1')) || (match[2] && !/^\d{8}$/.test(code))) return deny(400);
     // A staging client can compare the original IP hint with first-ingress placement.
-    const probe=env.STAGING==='1' && (
+    const probe=!multi && env.STAGING==='1' && (
       (mode==='create' && /^\?probe=(auto|geo)$/.test(url.search)) ||
       (mode==='join' && url.search==='?probe=join'));
     if (url.search && !probe && !(mode==='quick' && env.STAGING==='1' && /^\?pool=\d{8}$/.test(url.search)))
       return deny(400);
     const offered=req.headers.get('Sec-WebSocket-Protocol');
-    if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v1')) return deny(400);
+    if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v'+version)) return deny(400);
     const ip=req.headers.get('CF-Connecting-IP') ?? 'local';
     if (!(await env.LIMITER.limit({key:ip})).success) return deny(429);
     // The coarse region is for matching, not an instruction to place the
@@ -47,10 +50,10 @@ export default {
     // Skip abandoned seats. A cross-region match can wait once, outside the broker.
     for (let attempt=0; attempt<3; attempt++) {
       const pool=url.searchParams.get('pool') || 'global';
-      let ticket=await queue.book(mode,code,placement,pool,attempt===0);
+      let ticket=await queue.book(mode,code,placement,pool,attempt===0,multi);
       if (ticket?.waitMs) {
         await scheduler.wait(ticket.waitMs);
-        ticket=await queue.book(mode,code,placement,pool,false);
+        ticket=await queue.book(mode,code,placement,pool,false,multi);
       }
       if (!ticket) return deny(404);
       if (ticket.full) return deny(429);
@@ -69,9 +72,10 @@ export default {
       }
       const response=await room.fetch('https://room.internal/',{headers:{
         Upgrade:'websocket', mode, code:ticket.code, region:policy, colo,
-        hops:hops.join(','), protocol:offered?'1':'0', created:String(ticket.created)
+        hops:hops.join(','), version,protocol:offered?version:'0', created:String(ticket.created)
       }});
       if (mode!=='quick' || response.status!==409) return response;
+      if (multi) await queue.retire(ticket.id,ticket.code);
     }
     return deny(503);
   }
@@ -89,11 +93,17 @@ export class Queue extends DurableObject {
     this.db.exec('CREATE INDEX IF NOT EXISTS open_rooms ON tickets(pool,waiting)');
     this.db.exec('CREATE INDEX IF NOT EXISTS ticket_age ON tickets(created)');
   }
-  async book(mode,code,region,pool,canWait) {
+  async retire(id,code) {
+    this.db.exec('UPDATE tickets SET waiting=0 WHERE code=? AND id=? AND waiting>0',code,id);
+  }
+  async book(mode,code,region,pool,canWait,multi=false) {
+    // One allocation budget across protocols. Only v2 pools use a prefix.
+    if (multi) pool='grid:'+pool;
     const now=Date.now();
     if (mode==='join' || mode==='resume') {
       const [row]=this.db.exec('SELECT * FROM tickets WHERE code=? AND created>?',code,now-960000);
-      if (row && (mode==='resume' || !row.pool)) return row;
+      if (row && !!row.pool?.startsWith('grid:')===multi &&
+          (mode==='resume' || !row.pool || row.pool==='grid:private')) return row;
       return null;
     }
     if (mode==='quick') {
@@ -101,7 +111,7 @@ export class Queue extends DurableObject {
       if (row) {
         const waitMs=localWindow(row,region,now,canWait);
         if (waitMs>0) return {waitMs};
-        this.db.exec('UPDATE tickets SET waiting=0 WHERE code=?',row.code);
+        if (!multi) this.db.exec('UPDATE tickets SET waiting=0 WHERE code=?',row.code);
         return row;
       }
     }
@@ -118,7 +128,7 @@ export class Queue extends DurableObject {
       const next=String(digits%100000000).padStart(8,'0');
       const quick=mode==='quick';
       const [ticket]=this.db.exec('INSERT OR IGNORE INTO tickets VALUES(?,?,?,?,?,?) RETURNING *',
-        next,id,region,now,quick?pool:null,quick?now+120000:0);
+        next,id,region,now,quick?pool:multi?'grid:private':null,quick?now+120000:0);
       if (!ticket) continue;
       this.ctx.storage.kv.put('budget',{day,used:used+1});
       if (await this.ctx.storage.getAlarm()===null) await this.ctx.storage.setAlarm(now+960000);
@@ -164,18 +174,31 @@ export class Room extends DurableObject {
     return a?.slot!=null && this.r?.players[a.slot]?.connection===a.id;
   }
   broadcast(frame,except) {
+    const payload=JSON.stringify(frame);
     for (const socket of this.ctx.getWebSockets())
-      if (socket!==except && this.owns(socket.deserializeAttachment())) send(socket,frame);
+      if (socket!==except && socket.readyState===1 && this.owns(socket.deserializeAttachment())) socket.send(payload);
   }
   save(now) {
     this.kv.put('race',this.r);
-    this.broadcast(state(this.r,now));
+    const frame=state(this.r,now);
+    if (!this.r.places) this.broadcast(frame);
+    else for (const socket of this.ctx.getWebSockets()) {
+      const a=socket.deserializeAttachment();
+      if (a.slot===null || socket.readyState!==1) continue;
+      // Lobby withdrawals can compact indices. Connection identity remains
+      // authoritative and is rebound before any next message is handled.
+      const slot=this.r.players.findIndex(p=>p.connection===a.id);
+      if (slot<0) continue;
+      if (a.slot!==slot) socket.serializeAttachment({...a,slot});
+      send(socket,{...frame,slot});
+    }
     this.schedule(now);
   }
   schedule(now) {
     const r=this.r;
     if (!r) return;
     let due=r.phase==='results' ? r.deadline : Math.min(r.deadline,r.photoUntil ?? Infinity);
+    if (r.lockAt) due=Math.min(due,r.lockAt);
     if (r.phase==='countdown') due=Math.min(due,r.startAt);
     for (const p of r.players) {
       if (r.phase!=='results' && p?.absentUntil) due=Math.min(due,p.absentUntil);
@@ -198,10 +221,10 @@ export class Room extends DurableObject {
   }
   sync(now) {
     if (!this.r) return;
-    const last=this.r.phase;
+    const last=this.r.phase,revision=this.r.rev;
     const reason=advance(this.r,now);
     if (reason) this.dispose(reason);
-    else if (this.r.phase!==last) this.save(now);
+    else if (this.r.phase!==last || this.r.rev!==revision) this.save(now);
   }
   welcome(ws,a,now) {
     const r=this.r;
@@ -210,25 +233,29 @@ export class Room extends DurableObject {
     ws.serializeAttachment({...a,sample:p.sample});
     send(ws,{type:'welcome',code:r.code,slot:a.slot,token:p.token,
       colo:a.colo,region:r.region,now,diagnostics:a.hops});
+    if (r.places) lobby(r,now);
     begin(r,now);
     this.save(now);
   }
   fetch(req) {
     const now=Date.now();
     this.sync(now);
-    const mode=req.headers.get('mode');
+    const mode=req.headers.get('mode'),multi=req.headers.get('version')==='2';
     if (!this.r) {
       // Both quick requests may race to this object. Only the broker can
       // authorize allocation. A join or resume never creates new state.
       if ((mode!=='create' && mode!=='quick') || this.kv.get('closed')
         || now-Number(req.headers.get('created'))>120000) return deny(409);
-      this.r=fresh(req.headers.get('code'),req.headers.get('region'),now);
+      const create=multi?grid:fresh;
+      this.r=create(req.headers.get('code'),req.headers.get('region'),now,mode==='quick');
     }
+    if (!!this.r.places!==multi) return deny(409);
     if (abandonedQuick(this.r,mode)) {
-      this.dispose('cancelled');
+      if (!multi) this.dispose('cancelled');
       return deny(409);
     }
-    if ((mode!=='resume' && this.r.phase!=='waiting') || this.ctx.getWebSockets().length>=6)
+    if ((mode!=='resume' && (this.r.phase!=='waiting' || (multi && this.r.players.length>=MAX_DRIVERS))) ||
+        this.ctx.getWebSockets().length>=(multi?MAX_DRIVERS*2:6))
       return deny(409);
     const hops=req.headers.get('hops');
     const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10};
@@ -241,7 +268,7 @@ export class Room extends DurableObject {
       a.slot=seat(this.r,a.id,newId(),now);
       this.welcome(server,a,now);
     }
-    const headers=req.headers.get('protocol')==='1'?{'Sec-WebSocket-Protocol':'nitrorift.v1'}:{};
+    const headers=req.headers.get('protocol')!=='0'?{'Sec-WebSocket-Protocol':multi?'nitrorift.v2':'nitrorift.v1'}:{};
     return new Response(null,{status:101,webSocket:client,headers});
   }
   webSocketMessage(ws,data) {
@@ -280,12 +307,18 @@ export class Room extends DurableObject {
     if (m.type==='ping' && Number.isFinite(m.id)) return send(ws,{type:'pong',now,id:m.id});
     if (r.phase==='results') return;
     if (m.type==='leave') {
+      if (r.places) {
+        const reason=withdraw(r,[a.slot],'leave',now);
+        if (reason) return this.dispose(reason);
+        this.save(now);
+        return close(ws,'left');
+      }
       if (!r.startAt) return this.dispose('cancelled');
       end(r,1-a.slot,now);
       return this.save(now);
     }
     if (m.type==='ready') {
-      if (r.phase==='loading' && !r.ready[a.slot]) {
+      if (r.phase==='loading' && r.times[a.slot]===0 && !r.ready[a.slot]) {
         r.ready[a.slot]=true;
         begin(r,now);
         this.save(now);
@@ -308,7 +341,8 @@ export class Room extends DurableObject {
     const now=Date.now();
     const p=this.r.players[a.slot];
     p.connection=null;
-    p.absentUntil=now+REJOIN;
+    p.absentUntil=this.r.times[a.slot]===0?now+REJOIN:0;
+    if (this.r.places) lobby(this.r,now);
     this.save(now);
   }
   webSocketError(ws) {
