@@ -8,6 +8,7 @@
 #include "InputCoreTypes.h"
 #include "ApexRaceGameMode.generated.h"
 
+class FApexOnline;
 class AApexVehicle;
 class AApexTrack;
 class AApexRaceGameState;
@@ -121,6 +122,15 @@ private:
 	void InitRacerTracking();
 	void SpawnOrbitCamera();
 	void PossessPlayerCar(APlayerController* PC);
+
+	// Online duels share the local drive simulation, never the career result path.
+	bool bOnlineRace = false;
+	bool bGridReady = false;
+	bool bRivalPoseReceived = false;
+	UPROPERTY(Transient) TObjectPtr<AApexVehicle> OnlineRival;
+	FTransform FinishPose = FTransform::Identity;
+	void UpdateOnlineRival(const FApexOnline& Online, float DeltaSeconds);
+	void SettleOnlineRace(const FApexOnline& Online);
 
 	// Flow
 	void EnterPhase(EApexRacePhase NewPhase);

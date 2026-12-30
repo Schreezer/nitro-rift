@@ -1,0 +1,297 @@
+import { DurableObject } from 'cloudflare:workers';
+import { fresh, seat, begin, advance, state, end, acceptPose, REJOIN } from './race.js';
+
+const encoder = new TextEncoder();
+const deny = status => new Response(null,{status});
+const regionFor = cf => {
+  switch(cf?.continent) {
+    case 'NA': return Number(cf.longitude)<-100 ? 'wnam':'enam';
+    case 'SA': return 'sam';
+    case 'AF': return 'afr';
+    case 'AS': return 'apac';
+    case 'OC': return 'oc';
+    case 'EU': return Number(cf.longitude)>20 ? 'eeur':'weur';
+    default: return 'enam';
+  }
+};
+
+export default {
+  async fetch(req,env) {
+    const url = new URL(req.url);
+    const colo=req.cf?.colo ?? 'local', region=regionFor(req.cf);
+    if (req.method!=='GET') return deny(405);
+    if (url.pathname==='/health') return Response.json({ok:true,protocol:1,colo,region});
+    const match=/^\/v1\/(?:(quick|create)|(join|resume)\/(\d{8}))$/.exec(url.pathname);
+    if (!match) return deny(404);
+    if (req.headers.get('Upgrade')?.toLowerCase()!=='websocket') return deny(426);
+    const mode=match[1] ?? match[2];
+    if (url.search && !(mode==='quick' && env.STAGING==='1' && /^\?pool=\d{8}$/.test(url.search)))
+      return deny(400);
+    const offered=req.headers.get('Sec-WebSocket-Protocol');
+    if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v1')) return deny(400);
+    const ip=req.headers.get('CF-Connecting-IP') ?? 'local';
+    if (!(await env.LIMITER.limit({key:ip})).success) return deny(429);
+    const queue=env.QUEUE.getByName('v1');
+    // Retry one stale quick ticket (a player who explicitly left the queue).
+    for (let attempt=0; attempt<2; attempt++) {
+      const ticket=await queue.book(mode,match[3],region,url.searchParams.get('pool') || 'global');
+      if (!ticket) return deny(404);
+      if (ticket.full) return deny(429);
+      const room=env.ROOMS.getByName(ticket.id,{locationHint:ticket.region});
+      const response=await room.fetch('https://room.internal/',{headers:{
+        Upgrade:'websocket', mode, code:ticket.code, region:ticket.region, colo,
+        protocol:offered?'1':'0', created:String(ticket.created)
+      }});
+      if (mode!=='quick' || response.status!==409) return response;
+    }
+    return deny(503);
+  }
+};
+
+// The one global object handles admission only. A code lookup can never
+// instantiate an arbitrary room. Short-lived registry rows contain no tokens.
+export class Queue extends DurableObject {
+  constructor(ctx,env) {
+    super(ctx,env);
+    this.db=ctx.storage.sql;
+    this.db.exec(`CREATE TABLE IF NOT EXISTS tickets(
+      code TEXT PRIMARY KEY, id TEXT, region TEXT, created INTEGER, pool TEXT, waiting INTEGER
+    )`);
+    this.db.exec('CREATE INDEX IF NOT EXISTS open_rooms ON tickets(pool,waiting)');
+    this.db.exec('CREATE INDEX IF NOT EXISTS ticket_age ON tickets(created)');
+  }
+  async book(mode,code,region,pool) {
+    const now=Date.now();
+    if (mode==='join' || mode==='resume') {
+      const [row]=this.db.exec('SELECT * FROM tickets WHERE code=? AND created>?',code,now-960000);
+      if (row && (mode==='resume' || !row.pool)) return row;
+      return null;
+    }
+    if (mode==='quick') {
+      const [row]=this.db.exec('SELECT * FROM tickets WHERE pool=? AND waiting>? LIMIT 1',pool,now);
+      if (row) {
+        this.db.exec('UPDATE tickets SET waiting=0 WHERE code=?',row.code);
+        return row;
+      }
+    }
+    // Openings only: never block an existing room's second seat or a resume
+    // just because the allocation budget filled. Keep one day counter.
+    const day=Math.floor(now/86400000);
+    const count=this.ctx.storage.kv.get('budget');
+    const used=count?.day===day ? count.used : 0;
+    const [active]=this.db.exec('SELECT COUNT(*) AS n FROM tickets WHERE created>?',now-960000);
+    if (used>=200 || active.n>=50) return {full:true};
+    const id=crypto.randomUUID();
+    for (let i=0;i<5;i++) {
+      const digits=crypto.getRandomValues(new Uint32Array(1))[0];
+      const next=String(digits%100000000).padStart(8,'0');
+      const quick=mode==='quick';
+      const [ticket]=this.db.exec('INSERT OR IGNORE INTO tickets VALUES(?,?,?,?,?,?) RETURNING *',
+        next,id,region,now,quick?pool:null,quick?now+120000:0);
+      if (!ticket) continue;
+      this.ctx.storage.kv.put('budget',{day,used:used+1});
+      if (await this.ctx.storage.getAlarm()===null) await this.ctx.storage.setAlarm(now+960000);
+      return ticket;
+    }
+    return null;
+  }
+  async alarm() {
+    const now=Date.now();
+    this.db.exec('DELETE FROM tickets WHERE created<=?',now-960000);
+    const [pending]=this.db.exec('SELECT created FROM tickets ORDER BY created LIMIT 1');
+    if (pending) await this.ctx.storage.setAlarm(Math.max(now+60000,pending.created+960000));
+  }
+}
+
+const send=(ws,frame)=>{
+  if (ws.readyState===1) ws.send(JSON.stringify(frame));
+};
+const close=(ws,reason)=>{
+  if (ws.readyState===1) {
+    send(ws,{type:'error',reason});
+    ws.close(4000,reason);
+  }
+};
+const newId=()=>crypto.randomUUID();
+const timeout=r=>r.phase==='loading'?120000:20000;
+
+export class Room extends DurableObject {
+  constructor(ctx,env) {
+    super(ctx,env);
+    this.kv=ctx.storage.kv;
+    this.r=this.kv.get('race');
+    // Hibernation keeps accepted sockets and their most recent verified pose.
+    // Only membership and outcome transitions need SQLite writes.
+    for (const ws of ctx.getWebSockets()) {
+      const a=ws.deserializeAttachment();
+      if (a?.sample && this.owns(a)) this.r.players[a.slot].sample=a.sample;
+    }
+  }
+
+  owns(a) {
+    return a?.slot!=null && this.r?.players[a.slot]?.connection===a.id;
+  }
+  broadcast(frame,except) {
+    for (const socket of this.ctx.getWebSockets())
+      if (socket!==except && this.owns(socket.deserializeAttachment())) send(socket,frame);
+  }
+  save(now) {
+    this.kv.put('race',this.r);
+    this.broadcast(state(this.r,now));
+    this.schedule(now);
+  }
+  schedule(now) {
+    const r=this.r;
+    if (!r) return;
+    let due=r.deadline;
+    if (r.phase==='countdown') due=Math.min(due,r.startAt);
+    for (const p of r.players) {
+      if (r.phase!=='results' && p?.absentUntil) due=Math.min(due,p.absentUntil);
+    }
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState!==1) continue;
+      const a=ws.deserializeAttachment();
+      if (a.slot===null) due=Math.min(due,a.seen+5000);
+      else if (this.owns(a) && r.phase!=='results') due=Math.min(due,a.seen+timeout(r));
+    }
+    this.ctx.waitUntil(this.ctx.storage.setAlarm(Math.max(now+1,due)));
+  }
+  dispose(reason) {
+    this.r=null;
+    this.kv.delete('race');
+    // A brief tombstone lets the broker discard a stale open ticket.
+    this.kv.put('closed',true);
+    this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+125000));
+    for (const socket of this.ctx.getWebSockets()) close(socket,reason);
+  }
+  sync(now) {
+    if (!this.r) return;
+    const last=this.r.phase;
+    const reason=advance(this.r,now);
+    if (reason) this.dispose(reason);
+    else if (this.r.phase!==last) this.save(now);
+  }
+  welcome(ws,a,now) {
+    const r=this.r;
+    const p=r.players[a.slot];
+    if (p.sample) p.sample.seq=-1;
+    ws.serializeAttachment({...a,sample:p.sample});
+    send(ws,{type:'welcome',code:r.code,slot:a.slot,token:p.token,
+      colo:a.colo,region:r.region,now});
+    begin(r,now);
+    this.save(now);
+  }
+  fetch(req) {
+    const now=Date.now();
+    this.sync(now);
+    const mode=req.headers.get('mode');
+    if (!this.r) {
+      // Both quick requests may race to this object. Only the broker can
+      // authorize allocation. A join or resume never creates new state.
+      if ((mode!=='create' && mode!=='quick') || this.kv.get('closed')
+        || now-Number(req.headers.get('created'))>120000) return deny(409);
+      this.r=fresh(req.headers.get('code'),req.headers.get('region'),now);
+    }
+    if ((mode!=='resume' && this.r.phase!=='waiting') || this.ctx.getWebSockets().length>=6)
+      return deny(409);
+    const a={id:newId(),colo:req.headers.get('colo'),slot:null,seen:now,allow:10};
+    const [client,server]=Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    if (mode==='resume') {
+      server.serializeAttachment(a);
+      this.schedule(now);
+    } else {
+      a.slot=seat(this.r,a.id,newId(),now);
+      this.welcome(server,a,now);
+    }
+    const headers=req.headers.get('protocol')==='1'?{'Sec-WebSocket-Protocol':'nitrorift.v1'}:{};
+    return new Response(null,{status:101,webSocket:client,headers});
+  }
+  webSocketMessage(ws,data) {
+    const now=Date.now();
+    this.sync(now);
+    const r=this.r;
+    if (!r || ws.readyState!==1) return;
+    const a=ws.deserializeAttachment();
+    if (typeof data!=='string' || data.length>1024 || encoder.encode(data).length>1024)
+      return close(ws,'protocol');
+    let m;
+    try { m=JSON.parse(data); } catch { return close(ws,'protocol'); }
+    if (!m || typeof m!=='object') return close(ws,'protocol');
+
+    if (a.slot===null) {
+      if (m.type!=='resume' || now-a.seen>=5000 || typeof m.token!=='string'
+          || !/^[0-9a-f-]{36}$/.test(m.token)) return close(ws,'invalid_resume');
+      const token=encoder.encode(m.token);
+      const slot=r.players.findIndex(p=>p && crypto.subtle.timingSafeEqual(encoder.encode(p.token),token));
+      if (slot===-1) return close(ws,'invalid_resume');
+      const p=r.players[slot];
+      for (const old of this.ctx.getWebSockets()) {
+        if (old.deserializeAttachment()?.id===p.connection) close(old,'replaced');
+      }
+      a.slot=slot;
+      a.seen=now;
+      p.connection=a.id;
+      p.absentUntil=0;
+      return this.welcome(ws,a,now);
+    }
+    if (!this.owns(a)) return close(ws,'replaced');
+    a.allow=Math.min(10,a.allow+Math.max(0,now-a.seen)*.015)-1;
+    if (a.allow<0) return close(ws,'rate_limit');
+    a.seen=now;
+    ws.serializeAttachment(a);
+    if (m.type==='ping' && Number.isFinite(m.id)) return send(ws,{type:'pong',now,id:m.id});
+    if (r.phase==='results') return;
+    if (m.type==='leave') {
+      if (!r.startAt) return this.dispose('cancelled');
+      end(r,1-a.slot,now);
+      return this.save(now);
+    }
+    if (m.type==='ready') {
+      if (r.phase==='loading' && !r.ready[a.slot]) {
+        r.ready[a.slot]=true;
+        begin(r,now);
+        this.save(now);
+      }
+      return;
+    }
+    if (m.type!=='pose') return close(ws,'protocol');
+    const out=acceptPose(r,a.slot,m,now);
+    if (out) {
+      ws.serializeAttachment({...a,sample:r.players[a.slot].sample});
+      this.broadcast(out,ws);
+      if (r.phase==='results') this.save(now);
+    }
+  }
+  webSocketClose(ws) {
+    const a=ws.deserializeAttachment();
+    if (!this.owns(a)) return;
+    const now=Date.now();
+    const p=this.r.players[a.slot];
+    p.connection=null;
+    p.absentUntil=now+REJOIN;
+    this.save(now);
+  }
+  webSocketError(ws) {
+    this.webSocketClose(ws);
+    if (ws.readyState===1) ws.close(1011,'transport');
+  }
+  alarm() {
+    if (!this.r) {
+      this.kv.delete('closed');
+      return;
+    }
+    const now=Date.now();
+    this.sync(now);
+    if (!this.r) return;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a=ws.deserializeAttachment();
+      if (a.slot===null && now-a.seen>=5000) close(ws,'invalid_resume');
+      else if (this.owns(a) && this.r.phase!=='results' && now-a.seen>=timeout(this.r)) {
+        this.webSocketClose(ws);
+        close(ws,'idle');
+      }
+    }
+    this.schedule(now);
+  }
+}

@@ -33,6 +33,7 @@ enum class EApexMenuScreen : uint8
 	Garage,
 	TrackSelect,
 	Settings,
+	Online,
 	Count
 };
 
@@ -55,6 +56,9 @@ DECLARE_DELEGATE_OneParam(FOnApexMenuScreenChanged, EApexMenuScreen /*NewScreen*
 
 namespace ApexMenu
 {
+	/** Race overlays for online play never pause simulation or offer a restart. */
+	TSharedRef<SWidget> DuelPanel(const FText& Title, const FText& Detail, const FText& Action, FSimpleDelegate Leave, FSimpleDelegate Resume = FSimpleDelegate(), FSimpleDelegate Reset = FSimpleDelegate());
+
 	/** Key -> navigation intent (keyboard + gamepad buttons; the left stick arrives as OnNavigation). */
 	NEONAPEX_API EApexNav NavFromKey(const FKey& Key);
 	/** Slate navigation event (stick / unhandled arrows) -> intent. */

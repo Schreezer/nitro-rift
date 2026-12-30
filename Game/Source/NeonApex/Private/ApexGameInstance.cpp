@@ -1,5 +1,6 @@
 #include "ApexGameInstance.h"
 #include "ApexSaveGame.h"
+#include "ApexOnline.h"
 #include "ApexAssetRegistry.h"
 #include "ApexCatalog.h"
 #include "ApexHUD.h"
@@ -36,6 +37,8 @@ bool UApexGameInstance::IsFlowTest()
 void UApexGameInstance::Init()
 {
 	Super::Init();
+	Session = MakeShared<FApexOnline>();
+	Session->Init(this);
 	LoadOrCreate();
 
 	FString ScriptFile;
@@ -50,6 +53,7 @@ void UApexGameInstance::Init()
 void UApexGameInstance::Shutdown()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(KeyScriptHandle);
+	if (Session) { Session->Shutdown(); }
 	Super::Shutdown();
 }
 
@@ -465,6 +469,7 @@ bool UApexGameInstance::BuyCar(int32 CarIndex)
 
 FName UApexGameInstance::GetSelectedTrack() const
 {
+	if (Session && Online().IsOnlineRace()) { return TEXT("neon_harbor"); }
 	return Save ? ApexCatalog::GetTrack(Save->SelectedTrack).Id : ApexCatalog::GetTracks()[0].Id;
 }
 
@@ -542,6 +547,8 @@ void UApexGameInstance::PrepareNextRace()
 
 void UApexGameInstance::ReturnToMenu()
 {
+	bReturningFromOnline = Online().IsOnlineRace();
+	Online().Leave();
 	bReturningFromRace = true;
 	++TimesBack;
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/MainMenu")));
@@ -553,6 +560,7 @@ EApexMenuScreen UApexGameInstance::ConsumeMenuEntryScreen()
 	bReturningFromRace = false;
 	const bool bToTracks = bNextRace;
 	bNextRace = false;
+	if (bReturningFromOnline) { bReturningFromOnline = false; return EApexMenuScreen::Online; }
 	return bFromRace ? (bToTracks ? EApexMenuScreen::TrackSelect : EApexMenuScreen::Garage) : EApexMenuScreen::Title;
 }
 
@@ -625,6 +633,7 @@ int32 UApexGameInstance::XPForResult(const FApexRaceResult& Result)
 
 void UApexGameInstance::SubmitRaceResult(const FApexRaceResult& Result)
 {
+	if (Online().IsOnlineRace()) { return; }
 	LastResult = Result;
 	LastResult.bValid = true;
 	if (!Save)

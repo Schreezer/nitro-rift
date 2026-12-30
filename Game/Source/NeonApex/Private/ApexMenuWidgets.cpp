@@ -4,6 +4,7 @@
 #include "ApexVideo.h"
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
+#include "ApexOnline.h"
 #include "ApexSfx.h"
 #include "ApexTrackShow.h"
 #include "ApexRaceGameMode.h"
@@ -147,6 +148,7 @@ const TCHAR* ApexMenu::ScreenName(EApexMenuScreen Screen)
 	case EApexMenuScreen::Garage:      return TEXT("garage");
 	case EApexMenuScreen::TrackSelect: return TEXT("track");
 	case EApexMenuScreen::Settings:    return TEXT("settings");
+	case EApexMenuScreen::Online:      return TEXT("online");
 	default:                           return TEXT("?");
 	}
 }
@@ -531,6 +533,7 @@ class SApexMenuScreen : public SCompoundWidget
 {
 public:
 	virtual bool HandleNav(EApexNav Nav) { return false; }
+	virtual bool HandleKey(const FKeyEvent& Event) { return false; }
 	virtual void OnShown() {}
 	const TArray<FApexHint>& GetHints() const { return Hints; }
 
@@ -891,8 +894,8 @@ public:
 		SLATE_ARGUMENT(SApexMenuRoot*, Root)
 	SLATE_END_ARGS()
 
-	static constexpr int32 NumItems = 4;
-	static constexpr int32 ItemQuit = 3;
+	static constexpr int32 NumItems = 5;
+	static constexpr int32 ItemQuit = 4;
 
 	void Construct(const FArguments& InArgs)
 	{
@@ -903,10 +906,10 @@ public:
 
 		const FText Labels[NumItems] = {
 			LOCTEXT("MainRace", "RACE"), LOCTEXT("MainGarage", "GARAGE"),
-			LOCTEXT("MainSettings", "SETTINGS"), PLATFORM_IOS ? LOCTEXT("ReturnToTitle", "TITLE") : LOCTEXT("MainQuit", "QUIT") };
+			LOCTEXT("MainSettings", "SETTINGS"), LOCTEXT("MainOnline", "ONLINE"), PLATFORM_IOS ? LOCTEXT("ReturnToTitle", "TITLE") : LOCTEXT("MainQuit", "QUIT") };
 		const FText Subs[NumItems] = {
 			LOCTEXT("MainRaceSub", "PICK A TRACK"), LOCTEXT("MainGarageSub", "CARS + PAINT"),
-			PLATFORM_IOS ? LOCTEXT("MainSettingsMobile", "CONTROLS + AUDIO") : LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
+			PLATFORM_IOS ? LOCTEXT("MainSettingsMobile", "CONTROLS + AUDIO") : LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), LOCTEXT("MainOnlineSub", "1V1  /  LIVE"), PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
 
 		TSharedRef<SVerticalBox> Items = SNew(SVerticalBox);
 		for (int32 i = 0; i < NumItems; ++i)
@@ -939,7 +942,7 @@ public:
 							return SC(i == Selected ? ApexUI::Cyan : ApexUI::TextFaint);
 						})
 					],
-					PLATFORM_IOS ? 126.f : 78.f, PLATFORM_IOS ? 696.f : 540.f)
+					PLATFORM_IOS ? 126.f : 72.f, PLATFORM_IOS ? 696.f : 540.f)
 			];
 		}
 
@@ -963,7 +966,16 @@ public:
 					[
 						Items
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 34.f, 0.f, 0.f))
+#if PLATFORM_IOS
+				]
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(0.f, 0.f, 96.f, 48.f))
+			[
+				SNew(SBox).WidthOverride(696.f)
+				[
+					SNew(SVerticalBox)
+#endif
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 22.f, 0.f, 0.f))
 					[
 						SNew(SBorder)
 						.BorderImage(ApexUI::PanelBrush())
@@ -1158,6 +1170,7 @@ private:
 		case 0: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::TrackSelect); break;
 		case 1: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Garage); break;
 		case 2: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Settings); break;
+		case 3: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Online); break;
 		case ItemQuit:
 #if PLATFORM_IOS
 			Root->PlayBackSound();
@@ -1197,6 +1210,8 @@ private:
 	FText CareerText;
 	float XPProgress = 0.f;
 };
+
+#include "ApexOnlineMenu.inl"
 
 // =================================================================================================
 // Garage
@@ -3231,6 +3246,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 
 	TSharedPtr<SApexTitleScreen> Title;
 	TSharedPtr<SApexMainScreen> Main;
+	TSharedPtr<SApexOnlineScreen> Online;
 	TSharedPtr<SApexGarageScreen> Garage;
 	TSharedPtr<SApexTrackScreen> Track;
 	TSharedPtr<SApexSettingsScreen> Settings;
@@ -3262,6 +3278,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Garage, SApexGarageScreen).Root(this) ]
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Track, SApexTrackScreen).Root(this) ]
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Settings, SApexSettingsScreen).Root(this) ]
+			+ SWidgetSwitcher::Slot() [ SAssignNew(Online, SApexOnlineScreen).Root(this) ]
 		]
 		// Credits chip, top right.
 		+ SOverlay::Slot()
@@ -3328,17 +3345,16 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 		[
 			SAssignNew(HintBar, SApexHintBar)
 		]
-#if PLATFORM_IOS
-		// The keyboard Back hint is not interactive. Touch needs its own Back target on every deeper screen.
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(96.f, 0.f, 0.f, 12.f))
+		// Keep the online lobby navigable with a mouse as well as a phone.
+		+ SOverlay::Slot().HAlign(PLATFORM_IOS ? HAlign_Left : HAlign_Right).VAlign(VAlign_Bottom).Padding(FMargin(96.f, 0.f, 96.f, 12.f))
 		[
 			SNew(SButton)
 			.ButtonStyle(&ApexUI::InvisibleButtonStyle())
 			.ContentPadding(FMargin(0.f)).IsFocusable(false)
-			.Visibility_Lambda([this]() { return Current == EApexMenuScreen::Title || Current == EApexMenuScreen::Main || LaunchT >= 0.f ? EVisibility::Collapsed : EVisibility::Visible; })
+			.Visibility_Lambda([this]() { return (!PLATFORM_IOS && Current != EApexMenuScreen::Online) || Current == EApexMenuScreen::Title || Current == EApexMenuScreen::Main || LaunchT >= 0.f ? EVisibility::Collapsed : EVisibility::Visible; })
 			.OnClicked_Lambda([this]() { RouteNav(EApexNav::Back); return FReply::Handled(); })
 			[
-				SNew(SBox).WidthOverride(240.f).HeightOverride(120.f)
+				SNew(SBox).WidthOverride(PLATFORM_IOS ? 240.f : 170.f).HeightOverride(PLATFORM_IOS ? 120.f : 64.f)
 				[
 					SNew(SBorder).BorderImage(ApexUI::SmallRoundedBrush())
 					.HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -3347,7 +3363,6 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 				]
 			]
 		]
-#endif
 		// Race launch: the loading cover (BeginRaceLaunch puts it here).
 		+ SOverlay::Slot()
 		[
@@ -3362,6 +3377,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 	Screens[int32(EApexMenuScreen::Garage)] = Garage;
 	Screens[int32(EApexMenuScreen::TrackSelect)] = Track;
 	Screens[int32(EApexMenuScreen::Settings)] = Settings;
+	Screens[int32(EApexMenuScreen::Online)] = Online;
 
 	Current = InArgs._InitialScreen;
 	if (Current == EApexMenuScreen::Count)
@@ -3548,6 +3564,10 @@ bool SApexMenuRoot::RouteNav(EApexNav Nav)
 FReply SApexMenuRoot::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
 	NoteInput(InKeyEvent.GetKey());
+	if (TransitionT >= 0.12f && LaunchT < 0.f && Screens[int32(Current)]->HandleKey(InKeyEvent))
+	{
+		return FReply::Handled();
+	}
 	EApexNav Nav = ApexMenu::NavFromKey(InKeyEvent.GetKey());
 	if (Current == EApexMenuScreen::Title && Nav == EApexNav::None && !InKeyEvent.IsRepeat())
 	{

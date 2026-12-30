@@ -52,6 +52,7 @@ namespace
 		{
 		// Garage: the car sits in the free area right of the 640 px panel (x 760..1890, y 110..930 at 1080p).
 		case EApexMenuScreen::Garage:      return { -40.8f, 6.f, 30.f, FVector2D(0.38f, 0.04f), FVector2D(0.58f, 0.74f), 900.f };
+		case EApexMenuScreen::Online:
 		case EApexMenuScreen::Main:        return { -40.8f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
 		case EApexMenuScreen::TrackSelect: return { -15.5f, 30.f, 40.f, FVector2D(-0.28f, 0.1f), FVector2D(0.5f, 0.5f), 1380.f };
 		case EApexMenuScreen::Settings:    return { -40.8f, 7.f, 32.f, FVector2D(0.46f, 0.f), FVector2D(0.5f, 0.62f), 1000.f };
@@ -102,6 +103,7 @@ void AApexMenuGameMode::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("ApexMenuScreen="), ScreenArg))
 	{
 		TestScreen = ScreenArg.Equals(TEXT("main"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Main
+			: ScreenArg.Equals(TEXT("online"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Online
 			: ScreenArg.Equals(TEXT("garage"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Garage
 			: ScreenArg.StartsWith(TEXT("track"), ESearchCase::IgnoreCase) ? EApexMenuScreen::TrackSelect
 			: ScreenArg.Equals(TEXT("settings"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Settings

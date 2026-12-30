@@ -7,6 +7,7 @@
 #include "ApexTypes.h"
 #include "ApexGameInstance.generated.h"
 
+class FApexOnline;
 class UApexSaveGame;
 enum class EApexMenuScreen : uint8;
 
@@ -30,6 +31,7 @@ class NEONAPEX_API UApexGameInstance : public UGameInstance
 {
 	GENERATED_BODY()
 public:
+	FApexOnline& Online() const { return *Session; }
 	virtual void Init() override;
 	virtual void Shutdown() override;
 
@@ -144,6 +146,8 @@ private:
 	FApexRaceRewards LastRewards;
 	/** Set by ReturnToMenu, read by ConsumeMenuEntryScreen. */
 	bool bReturningFromRace = false;
+	bool bReturningFromOnline = false;
+	TSharedPtr<FApexOnline> Session;
 	bool bNextRace = false;
 	int32 TimesBack = 0;
 	/** Track of the last race this session (its assets are released when another one starts). */

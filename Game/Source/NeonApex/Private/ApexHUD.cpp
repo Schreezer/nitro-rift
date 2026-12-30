@@ -6,6 +6,7 @@
 #include "ApexRaceGameMode.h"
 #include "ApexRaceGameState.h"
 #include "ApexGameInstance.h"
+#include "ApexOnline.h"
 #include "ApexCatalog.h"
 #include "ApexUIStyle.h"
 #include "ApexMenuWidgets.h"
@@ -140,6 +141,8 @@ void AApexHUD::BeginPlay()
 void AApexHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindAll();
+	RemoveOverlay(DuelOverlay);
+	DuelOverlay.Reset();
 	RemoveOverlay(PauseMenu);
 	RemoveOverlay(ResultsScreen);
 	RemoveOverlay(TextLayer);
@@ -838,7 +841,7 @@ void AApexHUD::DrawHUD()
 	}
 	else
 	{
-		const float RealDelta = bPauseOpen ? 0.f : FMath::Clamp(float(RT - LastRealTime), 0.f, 0.5f);
+		const float RealDelta = (bPauseOpen && !DuelOverlay.IsValid()) ? 0.f : FMath::Clamp(float(RT - LastRealTime), 0.f, 0.5f);
 		Now += RealDelta;
 		Dt = FMath::Min(RealDelta, 0.1f);
 	}
@@ -898,16 +901,23 @@ void AApexHUD::DrawHUD()
 	const float RaceTime = GS ? GS->RaceTime : (GM ? GM->GetRaceTime() : 0.f);
 	AApexVehicle* V = BoundVehicle.Get();
 
+	const UApexGameInstance* SessionOwner = UApexGameInstance::Get(this);
+	const FApexOnline* Duel = SessionOwner && SessionOwner->Online().IsOnlineRace() ? &SessionOwner->Online() : nullptr;
 	// Another app came to the front: hold the race. Scripted runs (any -Apex flag) work in the background and go on.
 	static const bool bScripted = FCString::Stristr(FCommandLine::Get(), TEXT("-Apex")) != nullptr;
 	const bool bActive = FSlateApplication::IsInitialized() && FSlateApplication::Get().IsActive();
-	if (!bScripted && bWasActive && !bActive && !bPauseOpen && !bResultsOpen && Phase != EApexRacePhase::Finished)
+	if (!Duel && !bScripted && bWasActive && !bActive && !bPauseOpen && !bResultsOpen && Phase != EApexRacePhase::Finished)
 	{
 		OpenPause();
 	}
 	bWasActive = bActive;
 
 	UpdateRaceState(Me, Phase, TotalLaps);
+	if (Duel)
+	{
+		UpdateOnlinePanel(*Duel, Phase, Me && Me->bFinished);
+		if (DuelOverlay.IsValid()) { return; }
+	}
 	UpdateWrongWay(V, Me, Phase);
 	TickDemo(Phase);
 
@@ -934,6 +944,7 @@ void AApexHUD::DrawHUD()
 		}
 	}
 	DrawPreRace(Phase);
+	if (Duel) { DrawOnlineStatus(*Duel); }
 	if (Phase != EApexRacePhase::PreRace)
 	{
 		DrawPositionBlock(Me, NumRacers, TotalLaps);
@@ -2749,6 +2760,55 @@ void AApexHUD::SetGameInput()
 	}
 }
 
+void AApexHUD::DrawOnlineStatus(const FApexOnline& Net)
+{
+	if (Now >= RefreshOnlineAt)
+	{
+		RefreshOnlineAt = Now + 0.25;
+		const int32 Ping = Net.PingMs();
+		const FString Delay = Ping < 0 ? FString() : FString::Printf(TEXT("    /    %d MS"), Ping);
+		const FString State = Net.OpponentConnected() && GetPhase() == EApexRacePhase::Racing
+			? FString::Printf(TEXT("RIVAL    %d%%"), FMath::RoundToInt(100.f * Net.OpponentProgress()))
+			: Net.Status().ToUpper();
+		OnlineLabel = FText::FromString(State + Delay);
+	}
+	const float X = (W + SafeLeft - SafeRight) * 0.5f;
+	const float Y = SafeTop + Sy(GetPhase() == EApexRacePhase::PreRace ? 56.f : 94.f);
+	const float Scale = FMath::Min(1.f, Sx(600.f) / FMath::Max(1.f, float(MeasureText(OnlineLabel, FontSmall).X)));
+	AddSkewRect(X - Sx(314.f), Y - Sy(20.f), Sx(628.f), Sy(40.f), Sx(10.f), WithA(ApexUI::HudNight, .76f));
+	FlushTris();
+	DrawTextAt(OnlineLabel, FontSmall, X, Y, Net.OpponentConnected() ? ApexUI::Cyan : ApexUI::Gold, .5f, .5f, Scale);
+}
+
+void AApexHUD::UpdateOnlinePanel(const FApexOnline& Net, EApexRacePhase Phase, bool bHome)
+{
+	if (Net.IsFailed() || Net.IsComplete())
+	{
+		ShowResults();
+		return;
+	}
+	if (bPauseOpen || bResultsOpen || bLeaving) { return; }
+	// The mobile driving overlay is hidden on the grid and after crossing the line.
+	// Keep a route out if the other driver takes longer to load or finish.
+	const bool bWaiting = Phase == EApexRacePhase::PreRace && Now - PhaseStartTime > 7.0 && Net.SecondsToStart() > 4.;
+	if ((bWaiting || bHome) && !DuelOverlay.IsValid())
+	{
+		DuelOverlay = ApexMenu::DuelPanel(
+			bHome ? LOCTEXT("DuelFinishWait", "FINISH LINE") : LOCTEXT("DuelGrid", "ON THE GRID"),
+			bHome ? LOCTEXT("DuelAwaitingResult", "Waiting for the official result. Leave now to forfeit.")
+				: LOCTEXT("DuelAwaitingGrid", "Waiting for both drivers to load. The countdown will start automatically."),
+			LOCTEXT("DuelLeave", "LEAVE RACE"), FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
+		AddOverlay(DuelOverlay.ToSharedRef(), 30);
+		SetUIInput(DuelOverlay);
+	}
+	else if (!bWaiting && !bHome && DuelOverlay.IsValid())
+	{
+		RemoveOverlay(DuelOverlay);
+		DuelOverlay.Reset();
+		SetGameInput();
+	}
+}
+
 void AApexHUD::TogglePause()
 {
 	if (PlayerOwner)
@@ -2777,6 +2837,29 @@ void AApexHUD::OpenPause()
 	}
 	if (bLeaving)
 	{
+		return;
+	}
+	if (const UApexGameInstance* GI = UApexGameInstance::Get(this); GI && GI->Online().IsOnlineRace())
+	{
+		if (DuelOverlay.IsValid() || bResultsOpen) { return; }
+		FSimpleDelegate Reset;
+#if PLATFORM_IOS
+		if (GetPhase() == EApexRacePhase::Racing)
+		{
+			Reset = FSimpleDelegate::CreateWeakLambda(this, [this]()
+			{
+				ClosePause();
+				if (AApexPlayerController* Driver = Cast<AApexPlayerController>(GetOwningPlayerController())) { Driver->ResetCar(); }
+			});
+		}
+#endif
+		DuelOverlay = ApexMenu::DuelPanel(LOCTEXT("DuelLive", "RACE IN PROGRESS"),
+			LOCTEXT("DuelRun", "The clock keeps running. Leaving forfeits the race."),
+			LOCTEXT("DuelLeave", "LEAVE RACE"), FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed),
+			FSimpleDelegate::CreateUObject(this, &AApexHUD::ClosePause), Reset);
+		AddOverlay(DuelOverlay.ToSharedRef(), 30);
+		SetUIInput(DuelOverlay);
+		bPauseOpen = true;
 		return;
 	}
 	if (!PauseMenu.IsValid())
@@ -2809,6 +2892,14 @@ void AApexHUD::ClosePause()
 {
 	if (!bPauseOpen || bLeaving)
 	{
+		return;
+	}
+	if (DuelOverlay.IsValid())
+	{
+		RemoveOverlay(DuelOverlay);
+		DuelOverlay.Reset();
+		SetGameInput();
+		bPauseOpen = false;
 		return;
 	}
 	RemoveOverlay(SettingsScreen);
@@ -2951,8 +3042,12 @@ void AApexHUD::BeginLeave(ELeave Where)
 		ShowCover(true, true, LOCTEXT("CoverNext", "NEXT RACE"), FText::GetEmpty());
 		break;
 	default:
-		ShowCover(true, false, LOCTEXT("CoverKicker", "LOADING"), LOCTEXT("CoverGarage", "GARAGE"));
+	{
+		const UApexGameInstance* GI = UApexGameInstance::Get(this);
+		ShowCover(true, false, LOCTEXT("CoverKicker", "LOADING"), GI && GI->Online().IsOnlineRace()
+			? LOCTEXT("DuelReturn", "ONLINE") : LOCTEXT("CoverGarage", "GARAGE"));
 		break;
+	}
 	}
 }
 
@@ -3019,6 +3114,40 @@ void AApexHUD::ShowResults()
 {
 	if (bResultsOpen || bLeaving)
 	{
+		return;
+	}
+	if (const UApexGameInstance* OwnerGI = UApexGameInstance::Get(this); OwnerGI && OwnerGI->Online().IsOnlineRace())
+	{
+		const FApexOnline& Net = OwnerGI->Online();
+		if (!Net.IsComplete() && !Net.IsFailed()) { return; }
+		RemoveOverlay(DuelOverlay);
+		bPauseOpen = false;
+		bResultsOpen = true;
+		FText Title = LOCTEXT("DuelEnded", "RACE INTERRUPTED");
+		FText Detail = FText::FromString(Net.Status());
+		if (Net.IsComplete())
+		{
+			const int32 Seat = Net.Slot();
+			Title = Net.Winner() < 0 ? LOCTEXT("DuelTied", "NO WINNER")
+				: Net.Winner() == Seat ? LOCTEXT("DuelWon", "VICTORY") : LOCTEXT("DuelLost", "RIVAL WINS");
+			auto TimeText = [](double Seconds)
+			{
+				return Seconds > 0 ? ApexUI::FormatRaceTime(float(Seconds)) : LOCTEXT("DuelDNF", "DNF");
+			};
+			if (Net.Winner() >= 0 && Net.TimeFor(Net.Winner()) <= 0.)
+			{
+				Detail = Net.Winner() == Seat ? LOCTEXT("DuelWonForfeit", "Your rival forfeited the race.")
+					: LOCTEXT("DuelLostForfeit", "You forfeited the race.");
+			}
+			else
+			{
+				Detail = FText::Format(LOCTEXT("DuelTimes", "YOU     {0}       /       RIVAL     {1}"), TimeText(Net.TimeFor(Seat)), TimeText(Net.TimeFor(1 - Seat)));
+			}
+		}
+		DuelOverlay = ApexMenu::DuelPanel(Title, Detail, LOCTEXT("DuelLobby", "BACK TO ONLINE"),
+			FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
+		AddOverlay(DuelOverlay.ToSharedRef(), 110); // an error must remain actionable even behind the loading cover
+		SetUIInput(DuelOverlay);
 		return;
 	}
 	if (bPauseOpen)

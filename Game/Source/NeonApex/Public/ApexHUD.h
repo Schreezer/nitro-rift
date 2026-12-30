@@ -10,6 +10,7 @@
 #include "ApexTypes.h"
 #include "ApexHUD.generated.h"
 
+class FApexOnline;
 class AApexVehicle;
 class AApexTrack;
 class AApexRaceGameMode;
@@ -186,6 +187,8 @@ private:
 	void AddTextRun(const FString& Text, const FApexHudFont& F, float X, float Y, const FVector2D& Size, const FLinearColor& Color, float Scale, bool bShadow);
 
 	// --- Overlays ---
+	void UpdateOnlinePanel(const FApexOnline& Net, EApexRacePhase Phase, bool bHome);
+	void DrawOnlineStatus(const FApexOnline& Net);
 	void OpenPause();
 	void ClosePause();
 	void SetUIInput(TSharedPtr<SWidget> Focus);
@@ -359,6 +362,9 @@ private:
 	float WreckGameTime = 0.f;
 
 	// --- Overlays ---
+	TSharedPtr<SWidget> DuelOverlay;
+	FText OnlineLabel;
+	double RefreshOnlineAt = -1.0;
 	TSharedPtr<SApexPauseMenu> PauseMenu;
 	TSharedPtr<SApexResultsScreen> ResultsScreen;
 	TSharedPtr<SApexMenuRoot> SettingsScreen;   // over the pause menu
