@@ -31,6 +31,17 @@ namespace
 	const TCHAR* GApexDefaultSlot = TEXT("ApexProfile");
 	constexpr int32 GApexSaveVersion = 3;
 
+	// Only a successfully read, incomplete initial seed with no primary may start over.
+	// An I/O failure must not turn the sole surviving copy into a writable starter save.
+	constexpr bool ProtectProfile(bool bReadError, bool bPrimary, bool bLoaded, int32 Version)
+	{
+		return bReadError || (bLoaded ? Version > GApexSaveVersion : bPrimary);
+	}
+	static_assert(ProtectProfile(true, false, false, 0));  // unreadable recovery only
+	static_assert(ProtectProfile(true, true, true, 3));    // transient primary failure, older backup
+	static_assert(!ProtectProfile(false, false, false, 0)); // incomplete first seed
+	static_assert(ProtectProfile(false, true, false, 0));  // both copies damaged
+
 	bool EncodeProfile(UApexSaveGame* Profile, TArray<uint8>& Bytes)
 	{
 		if (!UGameplayStatics::SaveGameToMemory(Profile, Bytes) || Bytes.Num() < 32) { return false; }
@@ -336,9 +347,15 @@ void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Gran
 
 	const bool bPrimary = UGameplayStatics::DoesSaveGameExist(SlotName, 0);
 	const bool bBackup = UGameplayStatics::DoesSaveGameExist(Backup, 0);
-	auto LoadSlot = [](const FString& Slot, TArray<uint8>& Bytes) -> UApexSaveGame*
+	bool bReadError = false;
+	auto LoadSlot = [&bReadError](const FString& Slot, TArray<uint8>& Bytes) -> UApexSaveGame*
 	{
-		if (!UGameplayStatics::LoadDataFromSlot(Bytes, Slot, 0) || Bytes.Num() < 32) { return nullptr; }
+		if (!UGameplayStatics::LoadDataFromSlot(Bytes, Slot, 0))
+		{
+			bReadError = true;
+			return nullptr;
+		}
+		if (Bytes.Num() < 32) { return nullptr; }
 		// Verify the whole v3 payload before deserializing. A partial UObject can look like a fresh profile.
 		if (FMemory::Memcmp(Bytes.GetData(), "GVAS", 4) != 0) { return nullptr; }
 		const int32 Size = Bytes.Num() - 8;
@@ -373,7 +390,7 @@ void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Gran
 	}
 	const bool bLoaded = Save != nullptr;
 	// An incomplete backup alone can be the interrupted seed of a brand-new profile.
-	bReadOnly = Save ? Save->SaveVersion > GApexSaveVersion : bPrimary;
+	bReadOnly = ProtectProfile(bReadError, bPrimary, bLoaded, Save ? Save->SaveVersion : 0);
 	if (bReadOnly) { UE_LOG(LogApex, Warning, TEXT("ApexSave: protected unreadable or newer profile")); }
 	if (bRecovered) { UE_LOG(LogApex, Display, TEXT("ApexSave: recovered from backup")); }
 	if (!Save)
@@ -419,7 +436,7 @@ void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Gran
 	}
 
 	// Seed recovery from the starting state before the first mutation ever reaches disk.
-	if (!bPrimary && !bLoaded && !EncodeProfile(Save, PendingBackup)) { bReadOnly = true; }
+	if (!bReadOnly && !bPrimary && !bLoaded && !EncodeProfile(Save, PendingBackup)) { bReadOnly = true; }
 
 	// Race setup from the last menu race.
 	NumOpponents = FMath::Clamp(Save->NumOpponents, 0, 7);
