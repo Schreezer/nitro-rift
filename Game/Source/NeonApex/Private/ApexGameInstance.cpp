@@ -714,6 +714,27 @@ void UApexGameInstance::SetMasterVolume(float V)
 	}
 }
 
+bool UApexGameInstance::IsTiltSteering() const
+{
+	return Save && Save->bTiltSteering;
+}
+
+int32 UApexGameInstance::GetTiltSensitivity() const
+{
+	return Save ? FMath::Clamp(Save->TiltSensitivity, 0, 2) : 1;
+}
+
+void UApexGameInstance::SetMobileSteering(bool bTilt, int32 Sensitivity)
+{
+	Sensitivity = FMath::Clamp(Sensitivity, 0, 2);
+	if (Save && (Save->bTiltSteering != bTilt || Save->TiltSensitivity != Sensitivity))
+	{
+		Save->bTiltSteering = bTilt;
+		Save->TiltSensitivity = Sensitivity;
+		SaveProgress();
+	}
+}
+
 bool UApexGameInstance::IsRumbleOn() const
 {
 	return !Save || Save->bRumble;

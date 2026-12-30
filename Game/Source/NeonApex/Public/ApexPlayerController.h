@@ -29,7 +29,13 @@ public:
 
 	/** UI-only input, backgrounding and possession changes must cancel touch holds. */
 	void ResetMobileInput();
+	void ResetCar();
 	bool CanUseMobileControls() const;
+#if PLATFORM_IOS
+	bool UsingTilt() const;
+	bool UsingTouchDrive() const;
+	bool MobileLaunchPressed() const;
+#endif
 
 protected:
 	virtual void BeginPlay() override;
@@ -45,6 +51,9 @@ private:
 	void EnsureMobileControls();
 	void RemoveMobileControls();
 	TSharedPtr<SApexMobileControls> MobileControls;
+#if PLATFORM_IOS
+	TSharedPtr<SWidget> MobileRoot;
+#endif
 	void AddMappingContext();
 	void OnRespawnPressed(const FInputActionValue& Value);
 	void OnCameraPressed(const FInputActionValue& Value);

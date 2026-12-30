@@ -187,13 +187,16 @@ public:
 	SLATE_BEGIN_ARGS(SApexPauseMenu) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<UObject>, WorldContext)
 		SLATE_EVENT(FSimpleDelegate, OnResume)
+		SLATE_EVENT(FSimpleDelegate, OnResetCar)
 		SLATE_EVENT(FSimpleDelegate, OnRestart)
 		SLATE_EVENT(FSimpleDelegate, OnSettings)
 		SLATE_EVENT(FSimpleDelegate, OnQuit)
 	SLATE_END_ARGS()
 
-	static constexpr int32 NumItems = 4;
-	static constexpr int32 ItemSettings = 2;
+	static constexpr int32 ItemRestart = PLATFORM_IOS ? 2 : 1;
+	static constexpr int32 ItemSettings = ItemRestart + 1;
+	static constexpr int32 ItemQuit = ItemSettings + 1;
+	static constexpr int32 NumItems = ItemQuit + 1;
 
 	void Construct(const FArguments& InArgs);
 	/** Entrance animation restarted (call each time it is shown). InInfo: where the race stands ("NEON HARBOR  ·  LAP 2/3"). */
@@ -213,6 +216,7 @@ private:
 
 	TWeakObjectPtr<UObject> WorldContext;
 	FSimpleDelegate OnResume;
+	FSimpleDelegate OnResetCar;
 	FSimpleDelegate OnRestart;
 	FSimpleDelegate OnQuit;
 	FSimpleDelegate OnSettings;

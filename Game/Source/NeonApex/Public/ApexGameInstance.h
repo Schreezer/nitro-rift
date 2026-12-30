@@ -109,6 +109,9 @@ public:
 	UFUNCTION(BlueprintCallable) float GetMusicVolume() const;
 	UFUNCTION(BlueprintCallable) void SetMusicVolume(float V);
 	/** Gamepad vibration. */
+	bool IsTiltSteering() const;
+	int32 GetTiltSensitivity() const;
+	void SetMobileSteering(bool bTilt, int32 Sensitivity);
 	bool IsRumbleOn() const;
 	void SetRumbleOn(bool bOn);
 

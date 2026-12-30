@@ -60,9 +60,10 @@ namespace ApexEnvLocal
 	{
 #if PLATFORM_IOS
 		return false;
-#endif
+#else
 		const int32 Mode = CVarFullGI.GetValueOnGameThread();
 		return Mode < 0 ? ApexVideo::GetQuality() >= 3 : Mode > 0;
+#endif
 	}
 	void OnLightingPathChanged(IConsoleVariable*)
 	{

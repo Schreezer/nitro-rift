@@ -33,6 +33,9 @@ struct FApexHudTextList
 	int32 Num = 0;             // runs used this frame (the array keeps its strings, so steady HUDs do not allocate)
 	uint64 Frame = 0;          // GFrameCounter of the last DrawHUD
 	float ShadowDrop = 1.5f;   // pixels
+#if PLATFORM_IOS
+	FVector2f CanvasOrigin = FVector2f::ZeroVector;
+#endif
 
 	void Begin(uint64 InFrame) { Num = 0; Frame = InFrame; }
 	FApexHudTextRun& Add()

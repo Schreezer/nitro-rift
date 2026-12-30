@@ -10,6 +10,9 @@
 #include "ApexUIStyle.h"
 #include "ApexMenuWidgets.h"
 #include "ApexHudText.h"
+#if PLATFORM_IOS
+#include "ApexMobileDrive.h"
+#endif
 #include "ApexTrackShow.h"
 
 #include "Engine/Canvas.h"
@@ -846,6 +849,7 @@ void AApexHUD::DrawHUD()
 	H = Canvas->ClipY;
 #if PLATFORM_IOS
 	SafeLeft = SafeRight = SafeTop = SafeBottom = 0.f;
+	const FVector CanvasOrigin = Canvas->Canvas ? Canvas->Canvas->GetTransform().GetOrigin() : FVector::ZeroVector;
 	if (UGameViewportClient* Viewport = World->GetGameViewport())
 	{
 		if (APlayerController* PC = GetOwningPlayerController())
@@ -853,6 +857,14 @@ void AApexHUD::DrawHUD()
 			if (ULocalPlayer* LP = PC->GetLocalPlayer())
 			{
 				Viewport->CalculateDeadZoneForAllSides(LP, Canvas, SafeTop, SafeBottom, SafeLeft, SafeRight, true);
+				FVector2D ScreenSize = FVector2D::ZeroVector;
+				Viewport->GetViewportSize(ScreenSize);
+				const ApexMobile::HudAxis Horizontal{float(CanvasOrigin.X), W, float(ScreenSize.X)};
+				const ApexMobile::HudAxis Vertical{float(CanvasOrigin.Y), H, float(ScreenSize.Y)};
+				SafeLeft = Horizontal.Leading(SafeLeft);
+				SafeRight = Horizontal.Trailing(SafeRight);
+				SafeTop = Vertical.Leading(SafeTop);
+				SafeBottom = Vertical.Trailing(SafeBottom);
 			}
 		}
 	}
@@ -860,6 +872,9 @@ void AApexHUD::DrawHUD()
 	if (TextList.IsValid())
 	{
 		TextList->Begin(GFrameCounter);
+#if PLATFORM_IOS
+		TextList->CanvasOrigin = FVector2f(float(CanvasOrigin.X), float(CanvasOrigin.Y));
+#endif
 		TextList->ShadowDrop = FMath::Max(1.f, 1.4f * H / 1080.f);
 	}
 	if (W < 16.f || H < 16.f)
@@ -1791,8 +1806,8 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 	const float RX = W - SafeRight - Sx(Margin);
 	const float PW = Sx(318);
 	const float LX = RX - PW;
-	// iOS has a two-row pedal cluster in the safe bottom-right corner. Keep speed/nitro above it.
-	const float Bottom = H - SafeBottom - Sy(Margin) - (PLATFORM_IOS ? H * 0.40f : 0.f);
+	// Stack speed under the race clock, clear of the road and the thumb controls.
+	const float Bottom = PLATFORM_IOS ? SafeTop + Sy(266) : H - SafeBottom - Sy(Margin);
 	const float BarH = Sy(15);
 	const float BarY = Bottom - BarH;
 	const float TickH = Sy(8);
@@ -1801,12 +1816,13 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 
 	// Soft shade behind the block only, gone towards the road.
 	{
-		const float SY0 = TickY - Sy(170);
+		const float SY0 = TickY - Sy(PLATFORM_IOS ? 95 : 170);
+		const float SY1 = PLATFORM_IOS ? Bottom + Sy(12) : H;
 		const FVector2D Mid(LX + PW * 0.45f, 0.f);
 		const FLinearColor Deep = WithA(ApexUI::HudNight, 0.62f);
 		const FLinearColor Clear = WithA(ApexUI::HudNight, 0.f);
-		AddQuadGradient(FVector2D(LX - Sx(60), SY0), FVector2D(Mid.X, SY0), FVector2D(Mid.X, H), FVector2D(LX - Sx(60), H), Clear, Clear, Deep, Clear);
-		AddQuadGradient(FVector2D(Mid.X, SY0), FVector2D(W, SY0), FVector2D(W, H), FVector2D(Mid.X, H), Clear, Clear, Deep, Deep);
+		AddQuadGradient(FVector2D(LX - Sx(60), SY0), FVector2D(Mid.X, SY0), FVector2D(Mid.X, SY1), FVector2D(LX - Sx(60), SY1), Clear, Clear, Deep, Clear);
+		AddQuadGradient(FVector2D(Mid.X, SY0), FVector2D(W, SY0), FVector2D(W, SY1), FVector2D(Mid.X, SY1), Clear, Clear, Deep, Deep);
 	}
 
 	// Speed strip: thin leaning ticks, lit up to the current speed, the last fifth in magenta.
@@ -2054,7 +2070,7 @@ void AApexHUD::DrawRivalTags(AApexVehicle* V, const FApexRacerStanding* Me)
 	if (BehindAlpha > 0.03f && BehindPos > 0)
 	{
 		const float A = BehindAlpha;
-		const FVector2D At(W * 0.5f + FMath::Clamp(BehindX / 600.f, -1.f, 1.f) * Sx(300), H - Sy(30));
+		const FVector2D At(W * 0.5f + FMath::Clamp(BehindX / 600.f, -1.f, 1.f) * Sx(300), PLATFORM_IOS ? H - SafeBottom - Sy(246) : H - Sy(30));
 		const FLinearColor Col = FLinearColor::LerpUsingHSV(ApexUI::Danger, FLinearColor(0.8f, 0.87f, 1.f), Saturate((BehindGap - 700.f) / 1500.f));
 		const float BW = Sx(74), BH = Sy(23);
 		AddSkewRect(float(At.X) - BW * 0.5f - BH * 0.14f, float(At.Y) - BH * 0.5f, BW, BH, BH * 0.28f, WithA(ApexUI::HudNight, 0.7f * A));
@@ -2108,7 +2124,7 @@ void AApexHUD::DrawDriftAndAir(AApexVehicle* V)
 	if (DriftAlpha > 0.02f)
 	{
 		const float CX = W * 0.5f;
-		const float CY = H - Sy(94);
+		const float CY = PLATFORM_IOS ? H - SafeBottom - Sy(302) : H - Sy(94);
 		const FLinearColor DriftCol = ApexUI::HudViolet;
 		const FLinearColor Hot = FLinearColor::LerpUsingHSV(ApexUI::HudViolet, ApexUI::HudMagenta, 0.5f);
 
@@ -2161,7 +2177,7 @@ void AApexHUD::DrawDriftAndAir(AApexVehicle* V)
 	if (AirAlpha > 0.02f)
 	{
 		const float CX = W * 0.5f;
-		const float CY = H - Sy(100);
+		const float CY = PLATFORM_IOS ? H - SafeBottom - Sy(302) : H - Sy(100);
 		const bool bBig = LastAirTime > 1.2f;
 		const FLinearColor Col = bBig ? ApexUI::HudAmber : ApexUI::HudCyan;
 		// Arc that fills over the first 2 s of hang time.
@@ -2274,7 +2290,7 @@ void AApexHUD::DrawMinorPopups()
 	}
 
 	// Right-edge chips under the timer: slide in from the edge, fade out.
-	const float RX = W - Sx(Margin);
+	const float RX = W - SafeRight - Sx(Margin);
 	for (int32 i = 0; i < NumMinor; ++i)
 	{
 		FApexHudPopup& P = Minor[i];
@@ -2286,7 +2302,7 @@ void AApexHUD::DrawMinorPopups()
 		const float ChipW = float(TS.X) + Sx(44);
 		const float ChipH = Sy(34);
 		const float X = RX - ChipW + (1.f - In) * Sx(140) + (1.f - FadeOut) * Sx(30);
-		const float Y = Sy(P.Y);
+		const float Y = Sy(P.Y) + (PLATFORM_IOS ? SafeTop + Sy(145) : 0.f);
 		AddSkewRect(X, Y - ChipH * 0.5f, ChipW, ChipH, Sx(10), WithA(ApexUI::HudNight, 0.78f * Alpha));
 		AddSkewRect(X + Sx(4), Y - ChipH * 0.5f, Sx(5), ChipH, Sx(10), WithA(P.Color, Alpha));
 		FlushTris();
@@ -2400,7 +2416,12 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		{ FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintTakedown", "SWERVE INTO A RIVAL'S DOOR TO TAKE IT OUT") },
 		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "ROLL IN THE AIR") },
 	};
+#if PLATFORM_IOS
+	FLine L = Lines[HintNow];
+	if (const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC); Driver && Driver->UsingTouchDrive()) { bHintPad = false; }
+#else
 	const FLine& L = Lines[HintNow];
+#endif
 	FText K1 = bHintPad ? ApexPad::Label(L.Pad) : L.Key;
 	FText K2 = bHintPad ? ApexPad::Label(L.Pad2) : L.Key2;
 #if PLATFORM_IOS
@@ -2408,12 +2429,19 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	{
 		switch (HintNow)
 		{
-		case HintStart: K1 = LOCTEXT("TouchGas", "GAS"); break;
+		case HintStart:
+			K1 = LOCTEXT("MobileStartButton", "START");
+			L.Text = LOCTEXT("MobileLaunchHint", "TAP ON GO FOR A BOOST");
+			break;
 		case HintDrift:
 		case HintRoll:
-			K1 = LOCTEXT("TouchDrift", "DRIFT / ROLL");
-			K2 = LOCTEXT("TouchSteer", "LEFT / RIGHT");
+		{
+			K1 = HintNow == HintDrift ? LOCTEXT("MobileDrift", "DRIFT") : LOCTEXT("MobileRoll", "ROLL");
+			const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC);
+			K2 = Driver && Driver->UsingTilt() ? LOCTEXT("TiltHint", "TILT") : LOCTEXT("ArrowHint", "ARROW");
+			L.Text = HintNow == HintDrift ? LOCTEXT("DriftHint", "HOLD THROUGH A TURN") : LOCTEXT("RollHint", "HOLD IN THE AIR");
 			break;
+		}
 		case HintNitro:
 		case HintPerfect:
 		case HintShock: K1 = LOCTEXT("TouchNitro", "NITRO"); break;
@@ -2423,13 +2451,14 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 #endif
 	const bool bDone = HintDoneAge >= 0.f;
 	const float A = Saturate(HintAge / 0.18f) * (bDone ? Saturate((0.9f - HintDoneAge) / 0.25f) : 1.f);
-	const float PadX = Sx(20), Gap = Sx(10), Cap = Sy(28), CapPad = Sx(11);
-	const float TW = float(MeasureText(L.Text, FontSmall).X);
-	const float W1 = K1.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K1, FontSmall).X) + 2.f * CapPad, Cap);
-	const float W2 = K2.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K2, FontSmall).X) + 2.f * CapPad, Cap);
+	const float HintScale = PLATFORM_IOS ? 1.45f : 1.f;
+	const float PadX = Sx(20), Gap = Sx(10), Cap = Sy(28)*HintScale, CapPad = Sx(11);
+	const float TW = float(MeasureText(L.Text, FontSmall).X)*HintScale;
+	const float W1 = K1.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K1, FontSmall).X)*HintScale + 2.f * CapPad, Cap);
+	const float W2 = K2.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K2, FontSmall).X)*HintScale + 2.f * CapPad, Cap);
 	const float Full = 2.f * PadX + TW + (W1 > 0.f ? W1 + Gap : 0.f) + (W2 > 0.f ? W2 + Gap + Sx(16) : 0.f);
 	// (On the grid at the foot of the picture: up there it lay across the START board and its lights.)
-	const float PH = Sy(44), CY = (HintNow == HintStart ? H - SafeBottom - Sy(96) : SafeTop + Sy(164)) + (1.f - Saturate(HintAge / 0.18f)) * Sy(8);
+	const float PH = Sy(44)*HintScale, CY = (HintNow == HintStart ? H - SafeBottom - Sy(PLATFORM_IOS ? 296 : 96) : SafeTop + Sy(PLATFORM_IOS ? 200 : 164)) + (1.f - Saturate(HintAge / 0.18f)) * Sy(8);
 	float X = W * 0.5f - Full * 0.5f;
 	const FLinearColor Edge = bDone ? ApexUI::Success : ApexUI::HudCyan;
 	AddSkewRect(X, CY - PH * 0.5f, Full, PH, PH * 0.2f, WithA(ApexUI::HudNight, 0.8f * A));
@@ -2441,14 +2470,14 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		AddRect(X, CY - Cap * 0.5f, KW, Cap, WithA(CapCol, 0.92f * A));
 		AddRect(X + Sx(1.5f), CY - Cap * 0.5f + Sx(1.5f), KW - Sx(3), Cap - Sx(5), FLinearColor(0.02f, 0.03f, 0.06f, 0.96f * A));
 		FlushTris();
-		DrawTextAt(K, FontSmall, X + KW * 0.5f, CY - Sy(1), WithA(CapCol, A), 0.5f, 0.5f, 1.f, false);
+		DrawTextAt(K, FontSmall, X + KW * 0.5f, CY - Sy(1), WithA(CapCol, A), 0.5f, 0.5f, HintScale, false);
 		X += KW + Gap;
 	};
 	FlushTris();
 	if (W1 > 0.f) { DrawCap(K1, W1); }
 	if (W2 > 0.f)
 	{
-		DrawTextAt(LOCTEXT("HintPlus", "+"), FontSmall, X + Sx(3), CY, WithA(FLinearColor::White, A), 0.5f, 0.5f);
+		DrawTextAt(LOCTEXT("HintPlus", "+"), FontSmall, X + Sx(3), CY, WithA(FLinearColor::White, A), 0.5f, 0.5f, HintScale);
 		X += Sx(16);
 		DrawCap(K2, W2);
 	}
@@ -2755,6 +2784,16 @@ void AApexHUD::OpenPause()
 		SAssignNew(PauseMenu, SApexPauseMenu)
 			.WorldContext(this)
 			.OnResume(FSimpleDelegate::CreateUObject(this, &AApexHUD::ClosePause))
+#if PLATFORM_IOS
+			.OnResetCar(FSimpleDelegate::CreateWeakLambda(this, [this]()
+			{
+				ClosePause();
+				if (AApexPlayerController* Driver = Cast<AApexPlayerController>(GetOwningPlayerController()))
+				{
+					Driver->ResetCar();
+				}
+			}))
+#endif
 			.OnRestart(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnRestartPressed))
 			.OnSettings(FSimpleDelegate::CreateUObject(this, &AApexHUD::OpenSettings))
 			.OnQuit(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));

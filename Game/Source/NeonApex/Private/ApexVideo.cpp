@@ -225,11 +225,12 @@ static void SaveForWindowedStart(UGameUserSettings* Settings)
 #if PLATFORM_IOS
 	Settings->SaveSettings();
 	return;
-#endif
+#else
 	const EWindowMode::Type Mode = Settings->GetFullscreenMode();
 	Settings->SetFullscreenMode(EWindowMode::Windowed);
 	Settings->SaveSettings();
 	Settings->SetFullscreenMode(Mode);
+#endif
 }
 
 static FAutoConsoleCommand GVideoSetCommand(TEXT("apex.Video.Set"),
@@ -278,13 +279,14 @@ void ApexVideo::SetMode(EApexVideoMode Mode)
 {
 #if PLATFORM_IOS
 	return; // mobile device profile, no desktop trial mode
-#endif
+#else
 	GMode = EApexVideoMode(FMath::Clamp(int32(Mode), 0, int32(EApexVideoMode::Num) - 1));
 	SaveInt(TEXT("Mode"), int32(GMode));
 	if (UApexVideoSubsystem* Sub = GSubsystem.Get())
 	{
 		Sub->Apply();
 	}
+#endif
 }
 
 int32 ApexVideo::GetQuality()
@@ -325,7 +327,7 @@ void ApexVideo::SetFullscreen(bool bOn)
 {
 #if PLATFORM_IOS
 	return; // UIKit owns the surface; never request a desktop window size.
-#endif
+#else
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings)
 	{
@@ -347,6 +349,7 @@ void ApexVideo::SetFullscreen(bool bOn)
 	Settings->ConfirmVideoMode();
 	SaveInt(GFullscreenKey, bOn ? 1 : 0);
 	SaveForWindowedStart(Settings);
+#endif
 }
 
 bool ApexVideo::IsFrameRateCapped()
@@ -524,7 +527,7 @@ void UApexVideoSubsystem::Migrate()
 {
 #if PLATFORM_IOS
 	return; // do not migrate iOS settings as if they came from a desktop display
-#endif
+#else
 	UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr;
 	if (!Settings || GIsEditor || HasCommandLineWindow())
 	{
@@ -585,6 +588,7 @@ void UApexVideoSubsystem::Migrate()
 	SaveInt(GFullscreenKey, bWindowed ? 0 : 1);
 	SaveForWindowedStart(Settings);
 	SaveInt(TEXT("Version"), GVideoVersion);
+#endif
 }
 
 static float OutputLinesFor(const ApexVideo::FModeSpec& M, const FIntPoint& Size)
@@ -644,13 +648,14 @@ void UApexVideoSubsystem::SetPercentages(const FIntPoint& Size)
 {
 #if PLATFORM_IOS
 	return; // the Metal mobile device profile selects resolution, not the desktop TSR/MetalFX line targets
-#endif
+#else
 	const ApexVideo::FModeSpec& M = ApexVideo::Spec(GMode);
 	const float OutLines = OutputLinesFor(M, Size);
 	float Floor = 0.f;
 	const float Full = FullRenderLines(Size, Floor);
 	SetCVar(TEXT("r.SecondaryScreenPercentage.GameViewport"), 100.f * OutLines / float(Size.Y));
 	SetCVar(TEXT("r.ScreenPercentage"), FMath::Clamp(100.f * FMath::Max(Full * LinesScale, Floor) / OutLines, 40.f, 100.f));
+#endif
 }
 
 void UApexVideoSubsystem::Apply()

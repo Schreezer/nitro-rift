@@ -56,6 +56,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Race") int32 GetCountdownNumber() const;
 	UFUNCTION(BlueprintCallable, Category = "Race") EApexRacePhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintCallable, Category = "Race") void RestartRace();
+	bool IsLaunchWindowOpen() const
+	{
+		return !bPerfectStartResolved && ((Phase == EApexRacePhase::Countdown && PhaseTime >= CountdownDuration - PerfectStartWindow)
+			|| (Phase == EApexRacePhase::Racing && RaceTime <= PerfectStartWindow));
+	}
 	UFUNCTION(BlueprintCallable, Category = "Race") void QuitToMenu();
 	UFUNCTION(BlueprintCallable, Category = "Race") int32 GetTotalLaps() const { return TotalLaps; }
 

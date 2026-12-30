@@ -1033,6 +1033,13 @@ bool AApexRaceGameMode::IsPlayerThrottleHeld() const
 			return true;
 		}
 	}
+	#if PLATFORM_IOS
+	// Auto acceleration is never a timed start. Only a real press can earn the bonus.
+	if (const AApexPlayerController* PC = Cast<AApexPlayerController>(GetPlayerController()); PC && PC->UsingTouchDrive())
+	{
+		return PC->MobileLaunchPressed();
+	}
+#endif
 	// CONTRACT-REQUEST: AApexVehicle::GetThrottle() should report the raw throttle input even while SetInputEnabled(false),
 	// so a rebinding in AApexPlayerController still counts for the perfect start.
 	return PlayerCar && PlayerCar->GetThrottle() > 0.5f;

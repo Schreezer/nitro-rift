@@ -38,4 +38,6 @@ public:
 	UPROPERTY() float MasterVolume = 1.f;
 	UPROPERTY() float MusicVolume = 0.8f;
 	UPROPERTY() bool bRumble = true;
+	UPROPERTY() bool bTiltSteering = false;
+	UPROPERTY() int32 TiltSensitivity = 1;
 };
