@@ -35,6 +35,7 @@ enum class EApexMenuScreen : uint8
 	TrackSelect,
 	Settings,
 	Online,
+	Campaign,
 	Count
 };
 

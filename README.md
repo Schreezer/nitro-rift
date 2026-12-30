@@ -27,6 +27,13 @@ You need a Mac with Apple silicon and macOS 14 or later. It has only been tested
 
 This is a work in progress: expect rough edges.
 
+## Campaign (development)
+
+Choose **Campaign** from the main menu to start First Lights. Finishing opens the next event. Each event
+shows a driving lesson, its minimum payout and two optional challenges. Fit parts for the current ride
+or open the garage from the same screen. **Race** still lets you choose your own track and rules.
+All credits come from playing. See the [tour, rewards and save guide](docs/campaign.md).
+
 ## Online duels (development)
 
 See [Online setup and play](online/README.md) for two-player Quick Match, private rooms and reconnect behavior. Existing v0.1.1 downloads are offline only.
@@ -159,7 +166,7 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `human <s\|race> [skill]` | command in an `-ApexDrive` script: a simulated person at the keyboard drives for that long, or to the flag. Keys are down or up, 0.15-0.3 s late, on a line that wanders; skill 0..1. Logs `ApexHuman:` (places, wrecks, wall hits, drifts, takedowns). |
 | `torture` / `throw <0..13>` | commands in an `-ApexDrive` script: throw all eight cars into every state a race can leave a car in (roof, side, over the wall, under the road, ...) all round the lap and time each recovery (`ApexTorture:`) / put the player's car into one of those states |
 | `cmd <console command>` / `traffic <m> <lane cm> <km/h> [0\|1\|2]` | commands in an `-ApexDrive` script: run a console command at that point / a civilian car (sedan, van, box truck) that far ahead of the player |
-| `-ApexKeys=<file>` | plays the whole game from a text file with real key, gamepad and mouse events: `key Enter`, `key Gamepad_DPad_Down`, `click 0.2 0.5` (fractions of the window), `wait racing` (or `title`, `main`, `garage`, `track`, `settings`, `prerace`, `countdown`, `paused`, `finished`, `results`), `sleep 1.5`, `shot <name>`, `burst <name> 8` (eight frames in a row), `until 1200` (metres driven), `photo <name> ...` (a picture of the race without HUD from a place beside the car), `cmd <console command>`, `save`, `quit`. The log says how long every wait took. The format is at the top of the block in `ApexGameInstance.cpp`; the system's own mouse pointer is not touched. |
+| `-ApexKeys=<file>` | plays the whole game from a text file with real key, gamepad and mouse events: `key Enter`, `key Gamepad_DPad_Down`, `click 0.2 0.5` (fractions of the window), `wait racing` (or `title`, `main`, `campaign`, `garage`, `track`, `settings`, `prerace`, `countdown`, `paused`, `finished`, `results`), `sleep 1.5`, `shot <name>`, `burst <name> 8` (eight frames in a row), `until 1200` (metres driven), `photo <name> ...` (a picture of the race without HUD from a place beside the car), `cmd <console command>`, `save`, `quit`. The log says how long every wait took. The format is at the top of the block in `ApexGameInstance.cpp`; the system's own mouse pointer is not touched. |
 | `-ApexSaveSlot=<name>` / `-ApexFreshSave` / `-ApexGrantCredits=<n>` | use another save slot than the player's / start it from scratch / add credits once at boot. Give every scripted run its own slot. |
 | `-ApexTimeDilation=<x>` | run the game faster or slower (soak tests) |
 | `-ApexRain` | start with rain on (`apex.World.Rain` -1 honours it) |
@@ -171,7 +178,7 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexSampleTest` / `-ApexSampleToggle=<s>` | in a race: play every recorded sound of this track once, alone, one after the other / switch between recorded and synthesized sounds every s seconds |
 | `-ApexAudioLog` | log every one-shot, engine voice start and stop, and every 2 s the voice counts, render cost and master peak |
 | `-ApexAudioMute` / `-ApexNoMusic` / `-ApexMusicVolume=<x>` | silence the device (capture still works) / no music / music level |
-| `-ApexMenuScreen=<main\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
+| `-ApexMenuScreen=<main\|campaign\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
 | `-ApexGarageCycle=<s>` | menu map, on the garage screen: step to the next car every few seconds |
 
 A menu screenshot run looks like this: `-ApexMenuScreen=garage -ApexGarageCycle=3 -ApexShotEvery=3 -ApexQuitAfter=40`.

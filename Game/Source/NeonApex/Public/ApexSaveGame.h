@@ -14,6 +14,9 @@ public:
 	 *  has no SaveVersion, so it loads as 0), then stamped with the current version. */
 	UPROPERTY() int32 SaveVersion = 0;
 
+	// v3. A completed event has bit 0 plus independently earned place/skill stars.
+	UPROPERTY() TMap<FName, int32> EventStars;
+	UPROPERTY() TMap<FName, int32> PartsByCar; // car id + part name -> tier 1..3
 	UPROPERTY() int32 Credits = 5000;
 	UPROPERTY() TArray<FName> OwnedCars;
 	UPROPERTY() FName SelectedCar = "sparrow";

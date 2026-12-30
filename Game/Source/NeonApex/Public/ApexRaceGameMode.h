@@ -85,6 +85,7 @@ public:
 	int32 GetPlayerDriftPoints() const { return PlayerDriftPoints; }
 	int32 GetPlayerBestDrift() const { return PlayerBestDrift; }
 	float GetPlayerBestAir() const { return PlayerBestAir; }
+	int32 CampaignProgress(int32 EventIndex) const;
 	int32 GetPlayerBarrelRolls() const { return PlayerBarrelRolls; }
 	int32 GetPlayerOvertakes() const { return PlayerOvertakes; }
 	int32 GetPlayerSmashes() const { return PlayerSmashes; }
@@ -229,6 +230,9 @@ private:
 	int32 PlayerBestDrift = 0;
 	float PlayerBestAir = 0.f;
 	int32 PlayerBarrelRolls = 0;
+	int32 PlayerSpins = 0;
+	int32 PlayerNitroCombos = 0;
+	int32 PlayerBigAir = 0;
 	int32 PlayerOvertakes = 0;
 	int32 PlayerSmashes = 0;
 	int32 LapWallHits = 0, LapWrecks = 0;   // car counters at the start of the lap: a clean lap pays

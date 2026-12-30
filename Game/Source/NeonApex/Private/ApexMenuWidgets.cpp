@@ -150,6 +150,7 @@ const TCHAR* ApexMenu::ScreenName(EApexMenuScreen Screen)
 	case EApexMenuScreen::TrackSelect: return TEXT("track");
 	case EApexMenuScreen::Settings:    return TEXT("settings");
 	case EApexMenuScreen::Online:      return TEXT("online");
+	case EApexMenuScreen::Campaign:    return TEXT("campaign");
 	default:                           return TEXT("?");
 	}
 }
@@ -895,8 +896,8 @@ public:
 		SLATE_ARGUMENT(SApexMenuRoot*, Root)
 	SLATE_END_ARGS()
 
-	static constexpr int32 NumItems = 5;
-	static constexpr int32 ItemQuit = 4;
+	static constexpr int32 NumItems = 6;
+	static constexpr int32 ItemQuit = 5;
 
 	void Construct(const FArguments& InArgs)
 	{
@@ -906,11 +907,13 @@ public:
 			{ LOCTEXT("KeyBack", "ESC"), LOCTEXT("PadBack", "B"), LOCTEXT("ActBack", "BACK") } };
 
 		const FText Labels[NumItems] = {
-			LOCTEXT("MainRace", "RACE"), LOCTEXT("MainGarage", "GARAGE"),
-			LOCTEXT("MainSettings", "SETTINGS"), LOCTEXT("MainOnline", "ONLINE"), PLATFORM_IOS ? LOCTEXT("ReturnToTitle", "TITLE") : LOCTEXT("MainQuit", "QUIT") };
+			LOCTEXT("MainTour", "CAMPAIGN"), LOCTEXT("MainRace", "RACE"), LOCTEXT("MainGarage", "GARAGE"),
+			LOCTEXT("MainOnline", "ONLINE"), LOCTEXT("MainSettings", "SETTINGS"), PLATFORM_IOS ? LOCTEXT("ReturnToTitle", "TITLE") : LOCTEXT("MainQuit", "QUIT") };
 		const FText Subs[NumItems] = {
-			LOCTEXT("MainRaceSub", "PICK A TRACK"), LOCTEXT("MainGarageSub", "CARS + PAINT"),
-			PLATFORM_IOS ? LOCTEXT("MainSettingsMobile", "CONTROLS + AUDIO") : LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), FApexOnline::UsesGrid() ? LOCTEXT("MainOnlineGrid", "2-8 DRIVERS") : LOCTEXT("MainOnlinePair", "1V1"), PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
+			LOCTEXT("MainTourSub", "LEARN + UPGRADE"), LOCTEXT("MainRaceSub", "PICK A TRACK"), LOCTEXT("MainGarageSub", "CARS + PAINT"),
+			FApexOnline::UsesGrid() ? LOCTEXT("MainOnlineGrid", "2-8 DRIVERS") : LOCTEXT("MainOnlinePair", "1V1"),
+			PLATFORM_IOS ? LOCTEXT("MainSettingsMobile", "CONTROLS + AUDIO") : LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"),
+			PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
 
 		TSharedRef<SVerticalBox> Items = SNew(SVerticalBox);
 		for (int32 i = 0; i < NumItems; ++i)
@@ -922,9 +925,9 @@ public:
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 					[
 						SAssignNew(LabelBlocks[i], STextBlock)
-						.Margin(FMargin(0.f, 0.f, 0.f, 20.f))   // capitals sit low in their line
+						.Margin(FMargin(0.f, 0.f, 0.f, 14.f))   // capitals sit low in their line
 						.Text(Labels[i])
-						.Font(ApexUI::FontEx(EApexFont::Display, 50, 30))
+						.Font(ApexUI::FontEx(EApexFont::Display, 42, 20))
 						.ColorAndOpacity_Lambda([this, i]() { return RowText(i); })
 						.ShadowOffset(FVector2D(0.f, 3.f))
 						.ShadowColorAndOpacity(ApexUI::Shadow)
@@ -943,7 +946,7 @@ public:
 							return SC(i == Selected ? ApexUI::Cyan : ApexUI::TextFaint);
 						})
 					],
-					PLATFORM_IOS ? 126.f : 72.f, PLATFORM_IOS ? 696.f : 540.f)
+					PLATFORM_IOS ? 106.f : 61.f, PLATFORM_IOS ? 696.f : 540.f)
 			];
 		}
 
@@ -1117,7 +1120,8 @@ public:
 			FText::AsNumber(GI ? GI->GetPodiums() : 0), FText::AsNumber(GI ? GI->GetNumOwnedCars() : 0),
 			FText::AsNumber(ApexCatalog::GetCars().Num()));
 		LastRaceText = FText::GetEmpty();
-		if (GI && GI->LastResult.bValid && GI->LastResult.Position > 0)
+		if (GI && !GI->SaveNotice().IsEmpty()) { LastRaceText = FText::FromString(GI->SaveNotice()); }
+		else if (GI && GI->LastResult.bValid && GI->LastResult.Position > 0)
 		{
 			LastRaceText = FText::Format(LOCTEXT("LastRaceFmt", "LAST RACE  {0} OF {1}   +{2}"),
 				ApexUI::Ordinal(GI->LastResult.Position), FText::AsNumber(GI->LastResult.NumRacers),
@@ -1168,10 +1172,11 @@ private:
 	{
 		switch (Index)
 		{
-		case 0: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::TrackSelect); break;
-		case 1: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Garage); break;
-		case 2: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Settings); break;
+		case 0: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Campaign); break;
+		case 1: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::TrackSelect); break;
+		case 2: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Garage); break;
 		case 3: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Online); break;
+		case 4: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Settings); break;
 		case ItemQuit:
 #if PLATFORM_IOS
 			Root->PlayBackSound();
@@ -1213,6 +1218,7 @@ private:
 };
 
 #include "ApexOnlineMenu.inl"
+#include "ApexCareerMenu.inl"
 
 // =================================================================================================
 // Garage
@@ -1613,7 +1619,7 @@ public:
 			return true;
 		case EApexNav::Back:
 			Root->PlayBackSound();
-			Root->GoTo(EApexMenuScreen::Main);
+			Root->GoTo(Root->GetPreviousScreen() == EApexMenuScreen::Campaign ? EApexMenuScreen::Campaign : EApexMenuScreen::Main);
 			return true;
 		default:
 			return false;
@@ -1806,7 +1812,7 @@ private:
 			{
 				// Already your ride: straight on to the track.
 				Root->PlayConfirmSound();
-				Root->GoTo(EApexMenuScreen::TrackSelect);
+				Root->GoTo(Root->GetPreviousScreen() == EApexMenuScreen::Campaign ? EApexMenuScreen::Campaign : EApexMenuScreen::TrackSelect);
 				return;
 			}
 			GI->SelectCar(ViewIndex);
@@ -1830,6 +1836,11 @@ private:
 				Root->PlayConfirmSound();
 				ShowStatus(FText::Format(LOCTEXT("UnlockedFmt", "{0} UNLOCKED!"), Car.DisplayName), ApexUI::Success, false);
 			}
+			else
+			{
+				BuyArmedUntil = 0;
+				ShowStatus(FText::FromString(GI->SaveNotice()), ApexUI::Danger, true);
+			}
 		}
 		else
 		{
@@ -1843,7 +1854,7 @@ private:
 	{
 		UApexGameInstance* GI = Root->GetGameInstance();
 		const TArray<FApexCarSpec>& Cars = ApexCatalog::GetCars();
-		const FApexCarSpec& Car = ApexCatalog::GetCar(ViewIndex);
+		const FApexCarSpec Car = GI ? GI->TunedCar(ViewIndex) : ApexCatalog::GetCar(ViewIndex);
 		bOwned = GI && GI->IsCarOwned(ViewIndex);
 		const int32 SelectedIndex = GI ? GI->GetSelectedCarIndex() : 0;
 		const bool bIsSelected = bOwned && SelectedIndex == ViewIndex;
@@ -1865,7 +1876,7 @@ private:
 		const FText PaintName = Paints.IsValidIndex(SwatchIndex) ? Paints[SwatchIndex].Name : FText::GetEmpty();
 		PaintNote = bOwned ? PaintName : FText::Format(LOCTEXT("PaintPreview", "{0}  ·  COMES WITH THE CAR"), PaintName);
 
-		const FApexCarSpec& Mine = ApexCatalog::GetCar(SelectedIndex);
+		const FApexCarSpec Mine = GI ? GI->TunedCar(SelectedIndex) : ApexCatalog::GetCar(SelectedIndex);
 		const float Values[4] = { ApexUI::StatTopSpeed01(Car), ApexUI::StatAccel01(Car), ApexUI::StatHandling01(Car), ApexUI::StatNitro01(Car) };
 		const float MineValues[4] = { ApexUI::StatTopSpeed01(Mine), ApexUI::StatAccel01(Mine), ApexUI::StatHandling01(Mine), ApexUI::StatNitro01(Mine) };
 		bShowMarker = SelectedIndex != ViewIndex;
@@ -1902,7 +1913,8 @@ private:
 			if (bIsSelected)
 			{
 				ActionText = LOCTEXT("ActSelected", "SELECTED");
-				ActionSub = LOCTEXT("ActSelectedSub", "CHOOSE A TRACK");
+				ActionSub = Root->GetPreviousScreen() == EApexMenuScreen::Campaign ?
+					LOCTEXT("ActTourSub", "BACK TO CAMPAIGN") : LOCTEXT("ActSelectedSub", "CHOOSE A TRACK");
 				ActionColor = ApexUI::Success;
 				ActionSubColor = ApexUI::TextDim;
 			}
@@ -3248,6 +3260,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 	TSharedPtr<SApexTitleScreen> Title;
 	TSharedPtr<SApexMainScreen> Main;
 	TSharedPtr<SApexOnlineScreen> Online;
+	TSharedPtr<SApexCareerScreen> Career;
 	TSharedPtr<SApexGarageScreen> Garage;
 	TSharedPtr<SApexTrackScreen> Track;
 	TSharedPtr<SApexSettingsScreen> Settings;
@@ -3280,6 +3293,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Track, SApexTrackScreen).Root(this) ]
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Settings, SApexSettingsScreen).Root(this) ]
 			+ SWidgetSwitcher::Slot() [ SAssignNew(Online, SApexOnlineScreen).Root(this) ]
+			+ SWidgetSwitcher::Slot() [ SAssignNew(Career, SApexCareerScreen).Root(this) ]
 		]
 		// Credits chip, top right.
 		+ SOverlay::Slot()
@@ -3352,7 +3366,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 			SNew(SButton)
 			.ButtonStyle(&ApexUI::InvisibleButtonStyle())
 			.ContentPadding(FMargin(0.f)).IsFocusable(false)
-			.Visibility_Lambda([this]() { return (!PLATFORM_IOS && Current != EApexMenuScreen::Online) || Current == EApexMenuScreen::Title || Current == EApexMenuScreen::Main || LaunchT >= 0.f ? EVisibility::Collapsed : EVisibility::Visible; })
+			.Visibility_Lambda([this]() { return (!PLATFORM_IOS && Current != EApexMenuScreen::Online && Current != EApexMenuScreen::Campaign) || Current == EApexMenuScreen::Title || Current == EApexMenuScreen::Main || LaunchT >= 0.f ? EVisibility::Collapsed : EVisibility::Visible; })
 			.OnClicked_Lambda([this]() { RouteNav(EApexNav::Back); return FReply::Handled(); })
 			[
 				SNew(SBox).WidthOverride(PLATFORM_IOS ? 240.f : 170.f).HeightOverride(PLATFORM_IOS ? 120.f : 64.f)
@@ -3379,6 +3393,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 	Screens[int32(EApexMenuScreen::TrackSelect)] = Track;
 	Screens[int32(EApexMenuScreen::Settings)] = Settings;
 	Screens[int32(EApexMenuScreen::Online)] = Online;
+	Screens[int32(EApexMenuScreen::Campaign)] = Career;
 
 	Current = InArgs._InitialScreen;
 	if (Current == EApexMenuScreen::Count)
@@ -3407,9 +3422,10 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 		const FApexTrackInfo& Info = ApexCatalog::GetTrack(GI ? GI->GetSelectedTrack() : NAME_None);
 		const bool bTracks = Current == EApexMenuScreen::TrackSelect;
 		const bool bGarage = Current == EApexMenuScreen::Garage;
+		const bool bTour = Current == EApexMenuScreen::Campaign;
 		CoverSlot->SetContent(SAssignNew(Cover, SApexLoadingCover).bAnimateIn(false).Track(bTracks ? Info.Id : NAME_None)
-			.Kicker(bTracks ? LOCTEXT("CoverNext", "NEXT RACE") : (bGarage ? LOCTEXT("LaunchKicker", "LOADING") : FText::GetEmpty()))
-			.Title(bTracks ? Info.DisplayName : (bGarage ? LOCTEXT("CoverGarage", "GARAGE") : FText::GetEmpty()))
+			.Kicker(bTracks ? LOCTEXT("CoverNext", "NEXT RACE") : (bGarage || bTour ? LOCTEXT("LaunchKicker", "LOADING") : FText::GetEmpty()))
+			.Title(bTracks ? Info.DisplayName : (bTour ? LOCTEXT("ResTour", "CAMPAIGN") : bGarage ? LOCTEXT("CoverGarage", "GARAGE") : FText::GetEmpty()))
 			.TipIndex(GI ? GI->GetLoadingTip() : 0));
 	}
 }
@@ -3458,7 +3474,7 @@ float SApexMenuRoot::GetTransition01() const
 
 void SApexMenuRoot::GoTo(EApexMenuScreen Screen)
 {
-	if (Screen == Current || Screen == EApexMenuScreen::Count)
+	if (IsLaunching() || Screen == Current || Screen == EApexMenuScreen::Count)
 	{
 		return;
 	}
@@ -3682,6 +3698,12 @@ void SApexMenuRoot::Tick(const FGeometry& AllottedGeometry, const double InCurre
 	if (LaunchT >= 0.f)
 	{
 		LaunchT += InDeltaTime;
+#if !UE_BUILD_SHIPPING
+		if (FParse::Param(FCommandLine::Get(), TEXT("nullrhi")) && FParse::Param(FCommandLine::Get(), TEXT("ApexHeadlessKeys")))
+		{
+			for (int32 i = 0; i < 6 && Cover.IsValid(); ++i) { Cover->Tick(Cover->GetCachedGeometry(), InCurrentTime, .05f); }
+		}
+#endif
 		// Load once the cover is up and has been presented: the last frame stays on screen while the map opens.
 		if (!bLaunchFired && LaunchT >= 0.4f && (!Cover.IsValid() || Cover->IsOpaque()))
 		{
@@ -3970,6 +3992,8 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 	OnRestart = InArgs._OnRestart;
 	OnGarage = InArgs._OnGarage;
 	OnNextRace = InArgs._OnNextRace;
+	const UApexGameInstance* TourGI = UApexGameInstance::Get(WorldContext.Get());
+	const bool bTour = TourGI && ApexCareer::Valid(TourGI->ActiveEvent());
 	TrackName = InArgs._TrackName;
 
 	auto HeaderCell = [](const FText& Text, float Width, ETextJustify::Type Justify) -> TSharedRef<SWidget>
@@ -4172,7 +4196,7 @@ void SApexResultsScreen::Construct(const FArguments& InArgs)
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth() [ MakeButton(0, LOCTEXT("ResRestart", "RACE AGAIN")) ]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(16.f, 0.f, 0.f, 0.f)) [ MakeButton(1, LOCTEXT("ResGarage", "GARAGE")) ]
-					+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(16.f, 0.f, 0.f, 0.f)) [ MakeButton(2, LOCTEXT("ResNext", "NEXT RACE")) ]
+					+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(16.f, 0.f, 0.f, 0.f)) [ MakeButton(2, bTour ? LOCTEXT("ResTour", "CAMPAIGN") : LOCTEXT("ResNext", "NEXT RACE")) ]
 				]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(FMargin(0.f, 10.f, 0.f, 0.f))
 				[
@@ -4403,11 +4427,22 @@ void SApexResultsScreen::RefreshResultTexts()
 	BreakdownText = FText::GetEmpty();
 	if (Rewards)
 	{
-		BreakdownText = Rewards->LevelBonus > 0
-			? FText::Format(LOCTEXT("BreakdownLvlFmt", "PLACE {0}   ·   SCORE {1}   ·   LEVEL UP {2}"), ApexUI::FormatNumber(Rewards->PositionBonus),
-				ApexUI::FormatNumber(Rewards->ScoreBonus), ApexUI::FormatNumber(Rewards->LevelBonus))
-			: FText::Format(LOCTEXT("BreakdownFmt", "PLACE {0}   ·   SCORE {1}"), ApexUI::FormatNumber(Rewards->PositionBonus),
-				ApexUI::FormatNumber(Rewards->ScoreBonus));
+		if (GI && ApexCareer::Valid(GI->ActiveEvent()))
+		{
+			const auto& Event = ApexCareer::Tour[GI->ActiveEvent()];
+			const int32 Mask = GI->GetEventMask(GI->ActiveEvent());
+			SubText = FText::FromString(FString::Printf(TEXT("%d/3 STARS   +%d NEW   /   %s %d/%d"),
+				ApexCareer::Stars(Mask), Rewards->NewStars, UTF8_TO_TCHAR(ApexCareer::SkillName(Event.Target)),
+				Rewards->GoalProgress, Event.Goal));
+			BankText = FText::FromString(Rewards->Prize.IsEmpty() ? FString::Printf(TEXT("TOUR %d/12    BANK %d CR"), GI->GetCampaignClears(), TotalCredits) : Rewards->Prize);
+		}
+		BreakdownText = FText::FromString(FString::Printf(TEXT("RACE %d   SCORE %d   TOUR %d   LEVEL %d"),
+			Rewards->PositionBonus, Rewards->ScoreBonus, Rewards->EventBonus, Rewards->LevelBonus));
+		if (Rewards->bNotSaved && GI)
+		{
+			SubText = FText::FromString(GI->SaveNotice());
+			BreakdownText = LOCTEXT("TourFailed", "NOT SAVED   /   NO CREDITS AWARDED");
+		}
 		XPBefore = Rewards->XPBefore;
 		XPEarned = Rewards->XPEarned;
 	}

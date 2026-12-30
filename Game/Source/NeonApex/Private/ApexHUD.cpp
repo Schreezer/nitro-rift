@@ -2351,7 +2351,7 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	const UApexGameInstance* GI = UApexGameInstance::Get(this);
 	const APlayerController* PC = GetOwningPlayerController();
 	static const bool bForce = FParse::Param(FCommandLine::Get(), TEXT("ApexHints"));   // test shots
-	if (!V || !PC || !GI || (GI->GetRacesPlayed() >= 3 && !bForce) || Phase == EApexRacePhase::Finished || Phase == EApexRacePhase::PreRace)
+	if (!V || !PC || !GI || (GI->GetRacesPlayed() >= 3 && !bForce && !ApexCareer::Valid(GI->ActiveEvent())) || Phase == EApexRacePhase::Finished || Phase == EApexRacePhase::PreRace)
 	{
 		return;
 	}
@@ -2363,15 +2363,29 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	const float RaceT = GM ? GM->GetRaceTime() : 0.f;
 	const bool bRacing = Phase == EApexRacePhase::Racing && RaceT > 1.f;
 	const EApexNitroTier Tier = V->GetNitroTier();
-	HintDriftTime = V->IsDrifting() ? HintDriftTime + Dt : 0.f;
-	static uint32 Learnt = 0;     // for the session: the save's race count ends it for good
+	// A lesson stays replayable. Only the scorer knows whether the landing was accepted.
+	const bool bBannerLive = !BannerText.IsEmpty() && Now - BannerTime >= 0.0 && Now - BannerTime <= BannerLife;
+	if (GM && !NumPopups && !bBannerLive && !NumMinor && ApexCareer::Valid(GI->ActiveEvent()) && Phase == EApexRacePhase::Racing)
+	{
+		const int32 Index = GI->ActiveEvent();
+		const auto& Stage = ApexCareer::Tour[Index];
+		const int32 Progress = GM->CampaignProgress(Index);
+		TCHAR Goal[96];
+		FCString::Snprintf(Goal, UE_ARRAY_COUNT(Goal), TEXT("TOP %d   /   %s  %d / %d"), Stage.Place,
+			UTF8_TO_TCHAR(ApexCareer::SkillName(Stage.Target)), Progress, Stage.Goal);
+		const float X = (W + SafeLeft - SafeRight) * 0.5f;
+		const float Y = SafeTop + Sy(94.f);
+		AddSkewRect(X - Sx(314.f), Y - Sy(20.f), Sx(628.f), Sy(40.f), Sx(10.f), WithA(ApexUI::HudNight, .82f));
+		FlushTris();
+		DrawAscii(Goal, FontSmall, X, Y, Progress >= Stage.Goal ? ApexUI::Success : ApexUI::Gold, .5f, .5f);
+	}
 	const uint32 Before = Learnt;
-	Learnt |= HintDriftTime > 0.7f ? 1u << HintDrift : 0u;
+	Learnt |= GM && GM->GetPlayerDriftPoints() > 0 ? 1u << HintDrift : 0u;
 	Learnt |= Tier == EApexNitroTier::Normal ? 1u << HintNitro : 0u;
 	Learnt |= Tier == EApexNitroTier::Perfect ? 1u << HintPerfect : 0u;
 	Learnt |= Tier == EApexNitroTier::Shockwave ? (1u << HintShock) | (1u << HintNitro) : 0u;
 	Learnt |= V->Stats.Takedowns > 0 ? 1u << HintTakedown : 0u;
-	Learnt |= V->IsAirborne() && FMath::Abs(FVector::DotProduct(V->GetActorUpVector(), FVector::UpVector)) < 0.3 ? 1u << HintRoll : 0u;
+	Learnt |= GM && GM->GetPlayerBarrelRolls() > 0 ? 1u << HintRoll : 0u;
 
 	if (HintNow >= 0)
 	{
@@ -2440,7 +2454,7 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		{ LOCTEXT("HKeyShift", "SHIFT"), LOCTEXT("HPadLB", "LB"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintPerfect", "LET GO, TAP AGAIN WHEN THE BAR FLASHES") },
 		{ LOCTEXT("HKeyShift", "SHIFT"), LOCTEXT("HPadLB", "LB"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintShock", "FULL BAR: SHOCKWAVE") },
 		{ FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintTakedown", "SWERVE INTO A RIVAL'S DOOR TO TAKE IT OUT") },
-		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "ROLL IN THE AIR") },
+		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "FULL ROLL   /   LAND UPRIGHT") },
 	};
 #if PLATFORM_IOS
 	FLine L = Lines[HintNow];
@@ -2465,7 +2479,7 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 			K1 = HintNow == HintDrift ? LOCTEXT("MobileDrift", "DRIFT") : LOCTEXT("MobileRoll", "ROLL");
 			const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC);
 			K2 = Driver && Driver->UsingTilt() ? LOCTEXT("TiltHint", "TILT") : LOCTEXT("ArrowHint", "ARROW");
-			L.Text = HintNow == HintDrift ? LOCTEXT("DriftHint", "HOLD THROUGH A TURN") : LOCTEXT("RollHint", "HOLD IN THE AIR");
+			L.Text = HintNow == HintDrift ? LOCTEXT("DriftHint", "HOLD THROUGH A TURN") : LOCTEXT("RollHint", "ROLL AND LAND UPRIGHT");
 			break;
 		}
 		case HintNitro:
@@ -3074,7 +3088,12 @@ void AApexHUD::BeginLeave(ELeave Where)
 	case ELeave::NextRace:
 		if (UApexGameInstance* GI = UApexGameInstance::Get(this))
 		{
-			GI->PrepareNextRace();   // the cover already shows the next track
+			GI->PrepareNextRace();
+			if (ApexCareer::Valid(GI->ActiveEvent()))
+			{
+				ShowCover(true, false, LOCTEXT("TourLoad", "LOADING"), LOCTEXT("TourCover", "CAMPAIGN"));
+				break;
+			}
 		}
 		ShowCover(true, true, LOCTEXT("CoverNext", "NEXT RACE"), FText::GetEmpty());
 		break;
@@ -3194,6 +3213,20 @@ void AApexHUD::ShowResults()
 	bResultsOpen = true;
 	NextResultsRefresh = Now + 0.5;
 }
+
+#if !UE_BUILD_SHIPPING
+void AApexHUD::ScriptResultKey(const FKey& Key)
+{
+	if (!ResultsScreen.IsValid()) { return; }
+	ResultsScreen->Tick(ResultsScreen->GetCachedGeometry(), FPlatformTime::Seconds(), .7f);
+	ResultsScreen->OnKeyDown(ResultsScreen->GetCachedGeometry(), FKeyEvent(Key, FModifierKeysState(), 0u, false, 0u, 0u));
+	if (bLeaving)
+	{
+		for (int32 i = 0; i < 6 && Cover.IsValid(); ++i) { Cover->Tick(Cover->GetCachedGeometry(), FPlatformTime::Seconds(), .05f); }
+		TickCover();
+	}
+}
+#endif
 
 void AApexHUD::RefreshResults()
 {

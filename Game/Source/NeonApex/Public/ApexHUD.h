@@ -81,6 +81,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|HUD") void PushPopup(const FText& Text, FLinearColor Color, float Scale = 1.f);
 
 	bool IsPauseMenuOpen() const { return bPauseOpen; }
+#if !UE_BUILD_SHIPPING
+	void ScriptResultKey(const FKey& Key);
+#endif
 	bool IsResultsOpen() const { return bResultsOpen; }
 
 protected:
@@ -280,7 +283,7 @@ private:
 	float HintDoneAge = -1.f;
 	float HintGap = 0.f;
 	int32 HintLast = -1;            // the one before: not again until a while later
-	float HintDriftTime = 0.f;
+	uint32 Learnt = 0;
 	uint8 HintShown[HintNum] = {};
 	bool bHintPad = false;
 	FText VictimName;

@@ -139,6 +139,13 @@ void AApexRaceGameMode::SetupRace()
 	NumOpponents = FMath::Clamp(GI ? GI->NumOpponents : 7, 0, 7);
 	bTrafficEnabled = GI ? GI->bTrafficEnabled : true;
 	bOnlineRace = GI && GI->Online().IsOnlineRace();
+	if (!bOnlineRace && GI) { GI->BeginOfflineRace(); }
+	if (!bOnlineRace && GI && ApexCareer::Valid(GI->ActiveEvent()))
+	{
+		const auto& Event = ApexCareer::Tour[GI->ActiveEvent()];
+		NumOpponents = Event.Rivals;
+		bTrafficEnabled = Event.Traffic;
+	}
 	if (bOnlineRace)
 	{
 		TrackId = TEXT("neon_harbor");
@@ -329,7 +336,10 @@ void AApexRaceGameMode::SpawnRacers()
 	}
 	const TArray<FApexCarSpec>& Cars = ApexCatalog::GetCars();
 	const int32 PlayerCarIndex = GI ? GI->GetSelectedCarIndex() : 0;
-	const FApexCarSpec& PlayerSpec = ApexCatalog::GetCar(PlayerCarIndex);
+	const FApexCarSpec PlayerSpec = GI ? GI->TunedCar(PlayerCarIndex) : ApexCatalog::GetCar(PlayerCarIndex);
+	UE_LOG(LogApex, Display, TEXT("ApexTour: offline event=%d track=%s laps=%d rivals=%d traffic=%d ride=%s speed=%.1f accel=%.3f grip=%.2f boost=%.2f"),
+		GI ? GI->ActiveEvent() : INDEX_NONE, *TrackId.ToString(), TotalLaps, NumOpponents, bTrafficEnabled,
+		*PlayerSpec.Id.ToString(), PlayerSpec.TopSpeedKmh, PlayerSpec.Accel0To100, PlayerSpec.Handling, PlayerSpec.Nitro);
 	const FLinearColor PlayerPaint = GI ? GI->GetSelectedPaint() : PlayerSpec.DefaultPaint;
 
 	// Opponent pool: cars near the player's class (widen until there is some variety).
@@ -391,7 +401,8 @@ void AApexRaceGameMode::SpawnRacers()
 		AI->SetPersonality(Skill, Aggression, Offset);
 		// Faster-class rivals are reined in to just above the player's top speed so every class stays a race.
 		const float SkillNorm = FMath::Clamp((Skill - 0.85f) / 0.2f, 0.f, 1.f);
-		AI->SetSpeedCapKmh(PlayerSpec.TopSpeedKmh * FMath::Lerp(0.98f, 1.06f, SkillNorm));
+		// Purchased engine performance belongs to the driver. Opponents pace the stock model.
+		AI->SetSpeedCapKmh(ApexCatalog::GetCar(PlayerCarIndex).TopSpeedKmh * FMath::Lerp(0.98f, 1.06f, SkillNorm));
 		V->AddInstanceComponent(AI);
 		AI->RegisterComponent();
 	}
@@ -1320,6 +1331,7 @@ void AApexRaceGameMode::OnPlayerFinished()
 		UE_LOG(LogApex, Display, TEXT("ApexDuel: checkpoint lap completed in %.3f s; awaiting room"), RaceTime);
 		return;
 	}
+	if (PlayerCar) { PlayerCar->BankFinishDrift(); }
 	EnterPhase(EApexRacePhase::Finished);
 	ApexSfx::Play(this, EApexSfx::Finish);
 	BuildAndSubmitResult();
@@ -1341,6 +1353,24 @@ void AApexRaceGameMode::OnPlayerFinished()
 	}
 }
 
+int32 AApexRaceGameMode::CampaignProgress(int32 EventIndex) const
+{
+	if (bOnlineRace || !ApexCareer::Valid(EventIndex)) { return 0; }
+	switch (ApexCareer::Tour[EventIndex].Target)
+	{
+	case ApexCareer::Skill::Score: return PlayerScore;
+	case ApexCareer::Skill::Drift: return PlayerDriftPoints;
+	case ApexCareer::Skill::Nitro: return PlayerNitroCombos;
+	case ApexCareer::Skill::Pass: return PlayerOvertakes;
+	case ApexCareer::Skill::Roll: return PlayerBarrelRolls;
+	case ApexCareer::Skill::Spin: return PlayerSpins;
+	case ApexCareer::Skill::NearMiss: return PlayerNearMisses;
+	case ApexCareer::Skill::Takedown: return PlayerTakedowns;
+	case ApexCareer::Skill::Air: return PlayerBigAir;
+	}
+	return 0;
+}
+
 void AApexRaceGameMode::BuildAndSubmitResult()
 {
 	if (bResultSubmitted)
@@ -1348,10 +1378,7 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 		return;
 	}
 	const FApexRacerTrackState* P = PlayerRacer();
-	if (!P)
-	{
-		return;
-	}
+	if (!P || !P->Standing.bFinished || P->FinishOrder < 1) { return; }
 
 	FApexRaceResult Res;
 	Res.bValid = true;
@@ -1366,14 +1393,12 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 	Res.Stunts = PlayerStunts;
 	Res.Score = PlayerScore;
 
-	// Position bonus + a tenth of the score; the game instance adds level-up bonuses on submit.
-	Res.CreditsEarned = UApexGameInstance::PositionBonus(Res.Position) + PlayerScore / 10;
-
 	PendingResult = Res;
 	bResultSubmitted = true;
 	if (UApexGameInstance* GI = UApexGameInstance::Get(this))
 	{
-		GI->SubmitRaceResult(Res);
+		GI->SubmitRaceResult(Res, CampaignProgress(GI->ActiveEvent()));
+		PendingResult = GI->LastResult;
 	}
 }
 
@@ -2019,10 +2044,16 @@ void AApexRaceGameMode::HandlePlayerScoreEvent(EApexScoreEvent Event, float Valu
 		++PlayerBarrelRolls;
 		++PlayerStunts;
 		break;
+	case EApexScoreEvent::PerfectNitro:
+	case EApexScoreEvent::Shockwave:
+		++PlayerNitroCombos;
+		break;
 	case EApexScoreEvent::FlatSpin:
+		++PlayerSpins;
 		++PlayerStunts;
 		break;
 	case EApexScoreEvent::BigAir:
+		++PlayerBigAir;
 		++PlayerStunts;
 		PlayerBestAir = FMath::Max(PlayerBestAir, Value);
 		break;

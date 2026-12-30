@@ -5,6 +5,7 @@
 #include "Containers/Ticker.h"
 #include "Engine/GameInstance.h"
 #include "ApexTypes.h"
+#include "ApexCareer.h"
 #include "ApexGameInstance.generated.h"
 
 class FApexOnline;
@@ -17,6 +18,11 @@ struct FApexRaceRewards
 	bool bValid = false;
 	int32 PositionBonus = 0;
 	int32 ScoreBonus = 0;
+	int32 EventBonus = 0;
+	int32 NewStars = 0;
+	int32 GoalProgress = 0;
+	FString Prize;
+	bool bNotSaved = false;
 	/** Credits paid for each driver level gained in the race (included in LastResult.CreditsEarned). */
 	int32 LevelBonus = 0;
 	int32 XPEarned = 0;
@@ -80,7 +86,18 @@ public:
 	UFUNCTION(BlueprintCallable) int32 GetCredits() const;
 	UFUNCTION(BlueprintCallable) void AddCredits(int32 Amount);
 	/** Called by the race game mode when the player finishes. Awards credits + XP (level-ups pay a bonus) and saves. */
-	void SubmitRaceResult(const FApexRaceResult& Result);
+	void BeginOfflineRace() { bSettled = false; }
+	void SubmitRaceResult(const FApexRaceResult& Result, int32 GoalProgress);
+	int32 GetEventMask(int32 Index) const;
+	int32 GetCampaignClears() const;
+	int32 GetCampaignStars() const;
+	bool ChooseEvent(int32 Index);
+	int32 ActiveEvent() const { return RaceEvent; }
+	int32 GetTier(int32 Car, ApexCareer::Part Part) const;
+	FApexCarSpec TunedCar(int32 Car) const;
+	bool FitPart(int32 Car, ApexCareer::Part Part);
+	bool IsProfileProtected() const { return bReadOnly; }
+	FString SaveNotice() const;
 	UPROPERTY(BlueprintReadOnly) FApexRaceResult LastResult;
 	/** Breakdown of the last submitted result (credits, XP, levels). */
 	const FApexRaceRewards& GetLastRewards() const { return LastRewards; }
@@ -101,7 +118,7 @@ public:
 	/** XP a result is worth: score / 5 plus a placing bonus. */
 	static int32 XPForResult(const FApexRaceResult& Result);
 	/** Credits for reaching a level. */
-	static int32 LevelUpBonus(int32 NewLevel) { return 250 * NewLevel; }
+	static int32 LevelUpBonus(int32 NewLevel) { return ApexCareer::LevelBonus(NewLevel); }
 	/** Credits a finishing position pays before the score bonus. */
 	static int32 PositionBonus(int32 Position);
 
@@ -117,7 +134,7 @@ public:
 	bool IsRumbleOn() const;
 	void SetRumbleOn(bool bOn);
 
-	void SaveProgress();
+	bool SaveProgress();
 	/** One-line summary of the save (credits, cars, selection, setup, XP) for test logs. */
 	FString DescribeSave() const;
 
@@ -142,7 +159,17 @@ private:
 
 	UPROPERTY() TObjectPtr<UApexSaveGame> Save;
 	void LoadOrCreate();
+	void LoadProfile(const FString& Name, bool bFresh, int32 Grant);
+	friend struct FApexCareerCheck;
+	// Kept until a verified recovery copy is available, including on the first legacy migration.
+	TArray<uint8> PendingBackup;
 	FString SlotName;
+	int32 RaceEvent = INDEX_NONE;
+	bool bReturningToTour = false;
+	bool bSettled = true;
+	bool bReadOnly = false;
+	bool bRecovered = false;
+	bool bWriteFailed = false;
 	FApexRaceRewards LastRewards;
 	/** Set by ReturnToMenu, read by ConsumeMenuEntryScreen. */
 	bool bReturningFromRace = false;

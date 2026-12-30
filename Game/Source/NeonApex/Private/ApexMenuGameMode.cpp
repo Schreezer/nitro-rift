@@ -52,6 +52,7 @@ namespace
 		{
 		// Garage: the car sits in the free area right of the 640 px panel (x 760..1890, y 110..930 at 1080p).
 		case EApexMenuScreen::Garage:      return { -40.8f, 6.f, 30.f, FVector2D(0.38f, 0.04f), FVector2D(0.58f, 0.74f), 900.f };
+		case EApexMenuScreen::Campaign:
 		case EApexMenuScreen::Online:
 		case EApexMenuScreen::Main:        return { -40.8f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
 		case EApexMenuScreen::TrackSelect: return { -15.5f, 30.f, 40.f, FVector2D(-0.28f, 0.1f), FVector2D(0.5f, 0.5f), 1380.f };
@@ -103,6 +104,7 @@ void AApexMenuGameMode::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("ApexMenuScreen="), ScreenArg))
 	{
 		TestScreen = ScreenArg.Equals(TEXT("main"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Main
+			: ScreenArg.Equals(TEXT("campaign"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Campaign
 			: ScreenArg.Equals(TEXT("online"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Online
 			: ScreenArg.Equals(TEXT("garage"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Garage
 			: ScreenArg.StartsWith(TEXT("track"), ESearchCase::IgnoreCase) ? EApexMenuScreen::TrackSelect
@@ -671,6 +673,16 @@ void AApexMenuGameMode::ShowMenu(APlayerController* PC)
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+void AApexMenuGameMode::ScriptKey(const FKey& Key)
+{
+	if (!MenuWidget.IsValid()) { return; }
+	MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .35f);
+	MenuWidget->OnKeyDown(MenuWidget->GetCachedGeometry(), FKeyEvent(Key, FModifierKeysState(), 0u, false, 0u, 0u));
+	if (MenuWidget->IsLaunching()) { MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .5f); }
+}
+#endif
+
 void AApexMenuGameMode::HandleScreenChanged(EApexMenuScreen Screen)
 {
 	CameraScreen = Screen;
@@ -865,6 +877,7 @@ namespace
 			FlowShot(1.5, TEXT("flow_01_title")),
 			FlowKey(2.0, EKeys::Enter),                       // title: any key
 			FlowShot(3.2, TEXT("flow_02_main")),
+			FlowKey(3.4, EKeys::Down),                        // CAMPAIGN -> RACE
 			FlowKey(3.6, EKeys::S),                           // RACE -> GARAGE
 			FlowKey(4.0, EKeys::Gamepad_FaceButton_Bottom),   // open garage (gamepad A)
 			FlowShot(5.4, TEXT("flow_03_garage")),
@@ -923,7 +936,9 @@ namespace
 			FlowKey(2.4, EKeys::Gamepad_FaceButton_Right),    // B: back to main
 			FlowShot(3.6, TEXT("flow_18_main_after")),
 			FlowKey(4.0, EKeys::Down),
-			FlowKey(4.3, EKeys::Down),                        // SETTINGS
+			FlowKey(4.2, EKeys::Down),
+			FlowKey(4.4, EKeys::Down),
+			FlowKey(4.55, EKeys::Down),                       // SETTINGS
 			FlowKey(4.7, EKeys::SpaceBar),
 			FlowShot(5.9, TEXT("flow_19_settings")),
 			FlowKey(6.3, EKeys::Escape),
