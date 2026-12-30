@@ -260,8 +260,9 @@ void FApexOnline::Message(const FString& Text)
 			const double Trip = Now - LastPing;
 			// Keep slow samples visible in diagnostics even when excluded from clock alignment.
 			TimeSync.Observe(Now, Trip, Timestamp / 1000.);
-			if (Trip < 1.5 || RTT >= 0) RTT = FMath::RoundToInt(Trip * 1000.);
-			UE_LOG(LogApex, Log, TEXT("ApexOnline: RTT %d ms"), FMath::RoundToInt(Trip * 1000.));
+			const int32 SampleMs = FMath::RoundToInt32(Trip * 1000.);
+			if (Trip < 1.5 || RTT >= 0) RTT = SampleMs;
+			UE_LOG(LogApex, Log, TEXT("ApexOnline: RTT %d ms"), SampleMs);
 #if !UE_BUILD_SHIPPING
 			if (StagingQA() && bHasPose)
 			{
