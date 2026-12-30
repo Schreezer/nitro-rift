@@ -247,10 +247,10 @@
       "specular": 0.1
     },
     "M_Glass": {
-      "color": "#020306",
+      "color": "#071E27",
       "metallic": 0.0,
       "roughness": 0.08,
-      "alpha": 0.8,
+      "alpha": 0.36,
       "ior": 1.5
     },
     "M_Chrome": {
@@ -308,7 +308,7 @@
       "strength": 35.0
     },
     "M_Interior": {
-      "color": "#23252D",
+      "color": "#55382E",
       "metallic": 0.0,
       "roughness": 0.62
     },
@@ -447,7 +447,7 @@
     "Rear wheels are covered (spats down to z = 36 cm, 1 cm below the hub): the rear track is 150 cm (front 170) so the 30 cm rear tire sits inside the skin; only the lower half of the rear wheels shows.",
     "Wheels: 21\" aerodisc (wheel_style 'aerodisc'): two-tone concave disc (satin-silver M_Rim dish, polished M_Chrome band) with six large swept windows (smooth outlines, machined M_Chrome walls, 3.5 mm chamfer on the face edge) showing the drilled disc + caliper, and an M_Headlight light ring at r = 24 cm. The light ring spins with the wheel. The disc's hidden back face (toward the hub) is not modelled.",
     "Roof: the canopy crown behind the chrome bow is a black M_Carbon panel (black roof); the side glass stays M_Glass so the cabin reads. The roof line continues as a carbon dorsal spine with an M_Headlight crest seam between the twin rear service hatches, ending in the ducktail kick (modelled into the body loft).",
-    "Default paint (2026-12-16): Kingfisher (#08607E deep metallic teal-blue, #D9742E copper M_PaintAccent on calipers/hub caps/cabin marks, #FF7A1F orange underglow) replaced Ghost Pearl as default_variant (Ghost Pearl stays a variant; Plasma Teal was dropped as too close to Kingfisher). Meshes were not re-exported: the base colours embedded in the FBX/GLB materials are still the old Ghost Pearl/cyan values, so drive M_Paint, M_PaintAccent and M_NeonUnderglow from paint_variants/default_variant (materials{} holds the Kingfisher values)."
+    "Default paint (2026-12-16): Kingfisher (#08607E deep metallic teal-blue, #D9742E copper M_PaintAccent on calipers/hub caps/cabin marks, #FF7A1F orange underglow) replaced Ghost Pearl as default_variant (Ghost Pearl stays a variant; Plasma Teal was dropped as too close to Kingfisher). GLB uses Kingfisher. For the FBX, drive the original material slots from car.json."
   ],
   "paint_setup": {
     "base_hex": "#08607E",
