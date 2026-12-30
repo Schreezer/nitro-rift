@@ -510,7 +510,9 @@ def paint_params(car, slot, mat, variant=None):
     ps.t("FlakeNormal", car.flake_texture())
     cell = gap_cells().get(car.id)
     if cell is not None:
-        ps.v("GapCell", (cell % 3 * 592.0, cell // 3 * 256.0, 1.0))
+        # z=0 disables the atlas, 1 draws shut lines, 2 also carries the body graphic.
+        # Calipers, steering-wheel marks, and pre-painted livery panels keep their own colours.
+        ps.v("GapCell", (cell % 3 * 592.0, cell // 3 * 256.0, 2.0 if slot == "M_Paint" else 1.0))
     return ps
 
 
@@ -1025,7 +1027,8 @@ return c * (NightEnv * AO * (1.0 - 0.8 * saturate(DirtMask)));
 # paint draws the same lines itself from T_CarGaps (SourceArt/CarGaps: distance to the nearest groove, and its direction), never
 # thinner than a pixel and paler instead. Returns 1 on open paint, darker on a line.
 GAP_HLSL = r"""
-if (Cell.z < 0.5) { return float2(1.0, 0.0); }
+if (Cell.z < 0.5) { return float3(1.0, 0.0, 0.0); }
+float3 dx3 = ddx(P), dy3 = ddy(P);
 float3 n = abs(LN);
 float2 org, size, q;
 bool top = LN.z > 0.0 && n.z >= 0.8 * max(n.x, n.y);
@@ -1034,12 +1037,15 @@ float ay = abs(P.y);
 if (top) { org = float2(0.0, 0.0); size = float2(480.0, 110.0); q = float2(P.x + 240.0, ay); }
 else if (side) { org = float2(0.0, 110.0); size = float2(480.0, 144.0); q = float2(P.x + 240.0, P.z); }
 else { org = float2(480.0, P.x < 0.0 ? 0.0 : 110.0); size = float2(110.0, 110.0); q = float2(ay, P.z - 35.0); }
-if (any(q < 0.0) || any(q > size)) { return float2(1.0, 0.0); }
-float3 G = Tex.SampleLevel(TexSampler, (Cell.xy + org + clamp(q, 0.5, size - 0.5)) / float2(2048.0, 1024.0), 0.0).rgb;
+if (any(q < 0.0) || any(q > size)) { return float3(1.0, 0.0, 0.0); }
+float4 G = Tex.SampleLevel(TexSampler, (Cell.xy + org + clamp(q, 0.5, size - 0.5)) / float2(2048.0, 1024.0), 0.0);
+// One bilinear lookup, including the signed coachline mask. Fade the fine artwork when
+// a pixel spans several centimetres to keep distant and grazing panels from flickering.
+float footprint2 = max(dot(dx3, dx3), dot(dy3, dy3));
+float ink = Cell.z > 1.5 ? (G.a * 255.0 - 128.0) / 127.0 * (1.0 - smoothstep(4.0, 36.0, footprint2)) : 0.0;
 float d = G.r * 6.0;
-if (d > 5.5) { return float2(1.0, 0.0); }
+if (d > 5.5) { return float3(1.0, 0.0, ink); }
 // How far one pixel reaches across the line, cm.
-float3 dx3 = ddx(P), dy3 = ddy(P);
 if (P.y < 0.0) { dx3.y = -dx3.y; dy3.y = -dy3.y; }            // one half is drawn, the other is its mirror image: so are the directions
 float2 dx = top ? dx3.xy : (side ? dx3.xz : dx3.yz), dy = top ? dy3.xy : (side ? dy3.xz : dy3.yz);
 float2 t = G.gb * 2.0 - 1.0;
@@ -1050,7 +1056,15 @@ float h = max(0.55, 0.95 * px);
 float a = saturate(1.15 * exp(-1.6 * d * d / (h * h))) * lerp(0.92, 0.30, saturate((px - 0.4) / 4.0));
 // The modelled groove's own edges lie within half a centimetre of the line and turn towards every lamp: dashes of white in the
 // dark line. They are painted as dark as the line and get no gloss.
-return float2(1.0 - a, 1.0 - smoothstep(0.38, 0.70, d));
+return float3(1.0 - a, 1.0 - smoothstep(0.38, 0.70, d), ink);
+"""
+
+COACHWORK_HLSL = r"""
+// On paints with nearly black accents, e.g. Hazard Orange, lift the backing to satin steel.
+float darkAccent = saturate((0.08 - max(Accent.r, max(Accent.g, Accent.b))) * 16.0);
+float3 backing = lerp(float3(0.008, 0.012, 0.020), float3(0.19, 0.21, 0.24), darkAccent);
+float3 ground = lerp(Base, backing, saturate(-G.z));
+return lerp(ground, Accent, saturate(G.z));
 """
 
 DIRT_MASK_HLSL = r"""
@@ -1176,7 +1190,11 @@ def build_car_paint(mat, g, refs):
     g.link_any(vn, "", local_n, ("Input", ""))
     gap_tex = g.expr(unreal.MaterialExpressionTextureObject, -1300, 3500, texture=refs["gaps"], sampler_type=sampler_for(refs["gaps"]))
     gap = g.custom("ShutLines", GAP_HLSL, [("Tex", gap_tex), ("P", local), ("LN", local_n), ("Cell", g.vector("GapCell", (0.0, 0.0, 0.0), -1300, 3600, "Shape"))],
-                   2, -900, 2250)
+                   3, -900, 2250)
+    # Apply below the coat, so the original flake, grime, day/night response and gaps
+    # are continuous across the paint break. AccentColor follows the selected variant.
+    base = g.custom("Coachwork", COACHWORK_HLSL,
+                     [("Base", base), ("Accent", accent), ("G", gap)], 3, -750, -750)
     matte = g.custom("ShutLineMatte", "return G.y;", [("G", gap)], 1, -800, 2350)
     gap = g.custom("ShutLineDark", "return G.x * (1.0 - 0.80 * G.y);", [("G", gap)], 1, -800, 2250)
     panel_ao = g.mul(panel_ao, gap, -700, 2150)

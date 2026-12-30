@@ -1,12 +1,14 @@
 """gaps.json (find_gaps.py) -> T_CarGaps.png: for every car, how far each point of its skin is from the nearest shut line.
 
 R = distance / 6 cm, G B = cos and sin of twice the angle of the direction across the line (so a direction and its opposite are one).
+A = signed coachwork coverage, centred on 128 (see coachwork.py).
 One cell of 592 x 256 texels per car, 1 texel = 1 cm: top view (x, |y|), side view (x, z), rear and front view (|y|, z).
 CELLS and the rectangles are read by apex_car_materials.py (GAP_HLSL has the same numbers).   python3 bake_gaps.py
 """
 import json, os
 import numpy as np
 from PIL import Image
+from coachwork import coverage
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H, CW, CH, REACH = 2048, 1024, 592, 256, 6.0
 #         origin in cell, size, plane axes, first coordinate, which normals
@@ -58,8 +60,11 @@ def main():
             r = (slice(cy + o[1], cy + o[1] + size[1]), slice(cx + o[0], cx + o[0] + size[0]))
             img[r] = np.stack([np.clip(f / REACH, 0, 1), g[..., 0] * 0.5 + 0.5, g[..., 1] * 0.5 + 0.5], -1)
             print(car, i, name, int(k.sum()))
-    Image.fromarray((img * 255 + 0.5).astype(np.uint8)).save(os.path.join(HERE, "T_CarGaps.png"))
-    json.dump({c: i for i, c in enumerate(sorted(cars))}, open(os.path.join(HERE, "cells.json"), "w"))
+    cells = {c: i for i, c in enumerate(sorted(cars))}
+    texture = Image.fromarray((img * 255 + 0.5).astype(np.uint8))
+    texture.putalpha(coverage(texture.size, cells))
+    texture.save(os.path.join(HERE, "T_CarGaps.png"))
+    json.dump(cells, open(os.path.join(HERE, "cells.json"), "w"))
 
 
 main()
