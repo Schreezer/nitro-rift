@@ -1,1 +1,15 @@
-{"name":"nitro-rift-races","private":true,"type":"module","scripts":{"test":"node --test test/*.test.mjs","dev":"cf dev --mode staging","build":"cf build"},"devDependencies":{"@cloudflare/vite-plugin":"2.2.3","cf":"1.4.0","vite":"8.4.6"}}
+{
+  "name": "nitro-rift-races",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "cf dev --mode staging",
+    "build": "cf build --mode staging"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "vite": "8.4.6"
+  }
+}

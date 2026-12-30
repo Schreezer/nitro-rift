@@ -27,6 +27,10 @@ You need a Mac with Apple silicon and macOS 14 or later. It has only been tested
 
 This is a work in progress: expect rough edges.
 
+## Online duels (development)
+
+See [Online setup and play](online/README.md) for two-player Quick Match, private rooms and reconnect behavior. Existing v0.1.1 downloads are offline only.
+
 ## Controls
 
 | Action | Keyboard | Xbox pad | PS5 pad |

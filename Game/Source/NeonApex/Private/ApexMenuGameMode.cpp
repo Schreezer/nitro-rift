@@ -792,6 +792,18 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 		{
 			bTestScreenShown = true;
 			MenuWidget->GoTo(TestScreen);
+#if !UE_BUILD_SHIPPING
+			// NullRHI has no focused Slate window. Exercise the same online menu
+			// selection handler after advancing the otherwise unticked transition.
+			if (TestScreen == EApexMenuScreen::Online && FParse::Param(FCommandLine::Get(), TEXT("nullrhi"))
+				&& FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"))
+				&& FParse::Param(FCommandLine::Get(), TEXT("ApexTestQuickMatch")))
+			{
+				MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .35f);
+				const bool bHandled = MenuWidget->SimulateNav(EApexNav::Confirm);
+				UE_LOG(LogApex, Display, TEXT("ApexDuel: headless Quick Match selected=%d"), int32(bHandled));
+			}
+#endif
 			NextGarageStep = float(ShowroomTime) + GarageCycleSeconds;
 		}
 		if (GarageCycleSeconds > 0.f && MenuWidget->GetScreen() == EApexMenuScreen::Garage && ShowroomTime >= NextGarageStep)

@@ -123,5 +123,35 @@ async function smoke() {
     console.log('PASS isolated quick matchmaking, join isolation and pre-start cancellation');
   }
 }
-try {await smoke();}
+// Real wall-clock disconnects exercise alarms and hibernation without mobile hardware.
+async function lifecycle() {
+  const a=await connect('create');
+  const wa=await a.take('welcome');
+  const b=await connect('join/'+wa.code);
+  const wb=await b.take('welcome');
+  for(const c of [a,b]) c.send({type:'ready'});
+  const {startAt}=await a.take('state',m=>m.phase==='countdown');
+  await b.take('state',m=>m.phase==='racing');
+  let id=0;
+  const timer=setInterval(()=>a.send({type:'ping',id:++id}),4000);
+  try {
+    b.close();
+    const lost=await a.take('state',m=>m.phase==='racing' && !m.connected[1]);
+    await sleep(12000);
+    const resumed=await connect('resume/'+wa.code);
+    resumed.send({type:'resume',token:wb.token});
+    const joined=await resumed.take('state',m=>m.connected[1]);
+    assert.equal(joined.startAt,startAt);
+    assert.ok(joined.now-lost.now>=11900);
+    console.log('PASS interrupted driver returned to the same clock after',joined.now-lost.now,'ms');
+    resumed.close();
+    const gone=await a.take('state',m=>m.phase==='racing' && m.now>=joined.now && !m.connected[1]);
+    const result=await a.take('state',m=>m.phase==='results',45000);
+    assert.equal(result.winner,0);
+    assert.ok(result.now-gone.now>=29900);
+    assert.ok(result.times[0]<=0 && result.times[1]<0);
+    console.log('PASS server forfeited disconnected seat after',result.now-gone.now,'ms');
+  } finally {clearInterval(timer);}
+}
+try {if(process.env.LIFECYCLE==='1') await lifecycle(); else await smoke();}
 finally {for(const ws of live) if(ws.readyState<2) ws.close();}
