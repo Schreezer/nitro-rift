@@ -7,6 +7,7 @@
 #include "ApexVehicleFXComponent.h"
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
+#include "ApexOnline.h"
 
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
@@ -796,7 +797,7 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 			// NullRHI has no focused Slate window. Exercise the same online menu
 			// selection handler after advancing the otherwise unticked transition.
 			if (TestScreen == EApexMenuScreen::Online && FParse::Param(FCommandLine::Get(), TEXT("nullrhi"))
-				&& FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"))
+				&& FApexOnline::UsesGrid()
 				&& FParse::Param(FCommandLine::Get(), TEXT("ApexTestQuickMatch")))
 			{
 				MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .35f);

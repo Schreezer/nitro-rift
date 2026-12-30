@@ -25,6 +25,7 @@ public:
 	bool IsFailed() const { return !Failure.IsEmpty(); }
 	bool IsBusy() const { return !Phase.IsEmpty() && !IsComplete() && !IsFailed(); }
 	bool IsPrivate() const { return bPrivate; }
+	bool ShowStartingCar(int32 Index) const;
 	bool OpponentConnected(int32 Index) const;
 	int32 LiveRivals() const;
 	int32 Count() const { return Drivers.Num(); }
@@ -32,6 +33,7 @@ public:
 	bool IsInvalid(int32 Index) const { return Drivers.IsValidIndex(Index) && Drivers[Index].bInvalid; }
 	static bool StagingQA();
 	static bool UsesGrid();
+	static bool LocalQA();
 	FString Code() const { return Room; }
 	FString Status() const;
 	int32 Slot() const { return Seat; }
@@ -60,12 +62,13 @@ private:
 	bool bWelcomed = false, bTravel = false;
 	double Start = 0., LastRx = 0., LastPing = 0., RetryAt = 0., Deadline = 0., NextSample = 0.;
 	ApexNetTiming::Sync TimeSync;
+	ApexNetTiming::Probes PendingPings;
 	bool bSentFinish = false;
 	double LockAt = 0., RoundEnd = 0.;
 	struct FDriver
 	{
 		int32 Place = 0, LastSequence = -1;
-		bool bConnected = false, bHasPose = false, bInvalid = false;
+		bool bConnected = false, bHasPose = false, bSeen = false, bInvalid = false;
 		double Time = 0., Received = 0., Server = 0., Step = 0.;
 		FVector Velocity = FVector::ZeroVector;
 		FTransform Pose = FTransform::Identity;
