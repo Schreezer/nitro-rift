@@ -17,6 +17,7 @@
 #include "ApexTypes.h"
 
 class UApexGameInstance;
+class FApexOnline;
 class SWidgetSwitcher;
 class STextBlock;
 class SVerticalBox;
@@ -57,7 +58,9 @@ DECLARE_DELEGATE_OneParam(FOnApexMenuScreenChanged, EApexMenuScreen /*NewScreen*
 namespace ApexMenu
 {
 	/** Race overlays for online play never pause simulation or offer a restart. */
-	TSharedRef<SWidget> DuelPanel(const FText& Title, const FText& Detail, const FText& Action, FSimpleDelegate Leave, FSimpleDelegate Resume = FSimpleDelegate(), FSimpleDelegate Reset = FSimpleDelegate());
+	TSharedRef<SWidget> OnlinePanel(const FText& Title, TAttribute<FText> Detail, const FText& Action, FSimpleDelegate Leave, FSimpleDelegate Resume = FSimpleDelegate(), FSimpleDelegate Reset = FSimpleDelegate());
+
+	TSharedRef<SWidget> OnlineResults(const FApexOnline& Net, FSimpleDelegate Leave);
 
 	/** Key -> navigation intent (keyboard + gamepad buttons; the left stick arrives as OnNavigation). */
 	NEONAPEX_API EApexNav NavFromKey(const FKey& Key);

@@ -1,4 +1,5 @@
 #include "ApexOnline.h"
+#include "ApexOnlineGrid.h"
 #include "ApexGameInstance.h"
 #include "ApexTypes.h"
 #include "Dom/JsonObject.h"
@@ -23,9 +24,9 @@ namespace
 	{
 #if !UE_BUILD_SHIPPING
 		if (FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage")))
-			return TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v1/");
+			return TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/");
 #endif
-		return TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v1/");
+		return TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v2/");
 	}
 }
 
@@ -97,7 +98,7 @@ void FApexOnline::Open(const FString& Path)
 	TMap<FString,FString> Headers;
 	if (Path.Split(TEXT("/"), &Route, &Invite)) Headers.Add(TEXT("X-Nitro-Room"), Invite);
 	else Route = Path;
-	Socket = FWebSocketsModule::Get().CreateWebSocket(Endpoint() + Route, FString(TEXT("nitrorift.v1")), Headers);
+	Socket = FWebSocketsModule::Get().CreateWebSocket(Endpoint() + Route, FString(TEXT("nitrorift.v2")), Headers);
 	Socket->SetTextMessageMemoryLimit(4096);
 	// Libwebsockets dispatches UE delegates on its game-thread tick. Ignore late
 	// events after cancelling, leaving or replacing a connection.
@@ -125,7 +126,7 @@ void FApexOnline::Drop()
 {
 	++Generation;
 	bWelcomed = false;
-	bHasPose = false;
+	for (FDriver& D : Drivers) { D.bHasPose = false; }
 	bSentFinish = false;
 	if (Socket) { Socket->Close(); Socket.Reset(); }
 }
@@ -135,10 +136,10 @@ void FApexOnline::Leave()
 	if (bWelcomed && !IsComplete()) Send(TEXT("{\"type\":\"leave\"}"));
 	Drop();
 	Phase.Reset(); Room.Reset(); Secret.Reset(); Failure.Reset();
-	bInRace = bReady = bPrivate = bRetry = bHasPose = bOpponent = bTravel = false;
-	Seat = WinnerSeat = RTT = Invalid = -1;
-	Times[0] = Times[1] = Start = NextSample = Deadline = 0.;
-	RivalFraction = 0.f;
+	bInRace = bReady = bPrivate = bRetry = bTravel = false;
+	Seat = WinnerSeat = RTT = -1;
+	LockAt = RoundEnd = Start = NextSample = Deadline = 0.;
+	Drivers.Reset();
 }
 
 void FApexOnline::Fail(const FString& Reason)
@@ -146,7 +147,7 @@ void FApexOnline::Fail(const FString& Reason)
 	Drop();
 	Secret.Reset();
 	Failure = Reason;
-	bRetry = bTravel = bOpponent = false;
+	bRetry = bTravel = false;
 	UE_LOG(LogApex, Display, TEXT("ApexOnline: %s"), *Failure);
 }
 
@@ -222,7 +223,7 @@ void FApexOnline::Message(const FString& Text)
 		FString Why;
 		Obj->TryGetStringField(TEXT("reason"), Why);
 		if (Why == TEXT("timeout") || Why == TEXT("expired")) Fail(TEXT("Race timed out. Try again."));
-		else if (Why == TEXT("cancelled")) Fail(TEXT("Other driver left. Try again."));
+		else if (Why == TEXT("cancelled")) Fail(TEXT("Too few drivers. Try again."));
 		else if (Why == TEXT("room_unavailable")) Fail(TEXT("Room full or unavailable. Check the code."));
 		else if (Why == TEXT("invalid_resume")) Fail(TEXT("Race session expired."));
 		else Fail(TEXT("Online race unavailable. Please retry."));
@@ -236,8 +237,8 @@ void FApexOnline::Message(const FString& Text)
 		int32 Player;
 		if (!Obj->TryGetStringField(TEXT("code"),CodeValue) || !RoomCode(CodeValue) ||
 			!Obj->TryGetStringField(TEXT("token"),Key) || Key.IsEmpty() ||
-			!Obj->TryGetNumberField(TEXT("slot"),Player) || (Player != 0 && Player != 1) ||
-			(bRetry && (Seat != Player || Room != CodeValue)))
+			!Obj->TryGetNumberField(TEXT("slot"),Player) || (Player < 0 || Player >= ApexOnlineGrid::MaxDrivers) ||
+			(bRetry && ((bInRace && Seat != Player) || Room != CodeValue)))
 		{ Fail(TEXT("Room unavailable")); return; }
 		Seat = Player; Secret = Key; Room = CodeValue;
 		bWelcomed = true; bRetry = false;
@@ -264,10 +265,15 @@ void FApexOnline::Message(const FString& Text)
 			if (Trip < 1.5 || RTT >= 0) RTT = SampleMs;
 			UE_LOG(LogApex, Log, TEXT("ApexOnline: RTT %d ms"), SampleMs);
 #if !UE_BUILD_SHIPPING
-			if (StagingQA() && bHasPose)
+			if (StagingQA())
 			{
-				UE_LOG(LogApex, Log, TEXT("ApexOnline: latest pose since-receipt=%.1f ms estimated-room-age=%.1f ms"),
-					(Now-PoseReceived)*1000.,(Now+TimeSync.Offset-PoseServer)*1000.);
+				for (const FDriver& D : Drivers)
+				{
+					if (!D.bHasPose) { continue; }
+					UE_LOG(LogApex, Log, TEXT("ApexOnline: latest pose since-receipt=%.1f ms estimated-room-age=%.1f ms"),
+						(Now-D.Received)*1000.,(Now+TimeSync.Offset-D.Server)*1000.);
+					break;
+				}
 			}
 #endif
 		}
@@ -275,74 +281,117 @@ void FApexOnline::Message(const FString& Text)
 	}
 	if (Type == TEXT("state"))
 	{
-		const TArray<TSharedPtr<FJsonValue>>* Connected = nullptr;
-		const TArray<TSharedPtr<FJsonValue>>* Durations = nullptr;
+		using FValues = TArray<TSharedPtr<FJsonValue>>;
+		const FValues *Connected = nullptr, *Durations = nullptr, *Places = nullptr, *Flags = nullptr, *Out = nullptr;
+		int32 NewSeat;
 		if (!Obj->TryGetStringField(TEXT("phase"),Phase) || !Obj->TryGetNumberField(TEXT("startAt"),Start) ||
-			!Obj->TryGetArrayField(TEXT("connected"),Connected) || Connected->Num()!=2 ||
-			!Obj->TryGetArrayField(TEXT("times"),Durations) || Durations->Num()!=2 ||
-			!Obj->TryGetNumberField(TEXT("winner"),WinnerSeat))
+			!Obj->TryGetNumberField(TEXT("slot"),NewSeat) || !Obj->TryGetNumberField(TEXT("lockAt"),LockAt) ||
+			!Obj->TryGetNumberField(TEXT("deadline"),RoundEnd) || !Obj->TryGetNumberField(TEXT("winner"),WinnerSeat) ||
+			!Obj->TryGetArrayField(TEXT("connected"),Connected) || !Obj->TryGetArrayField(TEXT("times"),Durations) ||
+			!Obj->TryGetArrayField(TEXT("places"),Places) || !Obj->TryGetArrayField(TEXT("out"),Out) ||
+			!Obj->TryGetArrayField(TEXT("ready"),Flags))
 		{ Fail(TEXT("Incompatible race server")); return; }
-		Start /= 1000.;
-		Obj->TryGetNumberField(TEXT("invalid"),Invalid);
-		bOpponent = (*Connected)[1-Seat]->AsBool();
-		if (!bOpponent) bHasPose = false;
-		for (int32 I=0; I<2; ++I)
+		const int32 N = Connected->Num();
+		if (N > ApexOnlineGrid::MaxDrivers || !Connected->IsValidIndex(NewSeat) ||
+			Durations->Num()!=N || Places->Num()!=N || Flags->Num()!=N || Out->Num()!=N ||
+			WinnerSeat < -1 || WinnerSeat >= N || (Phase != TEXT("waiting") && N < 2) ||
+			(bInRace && (N != Count() || NewSeat != Seat)))
+		{ Fail(TEXT("Invalid race grid")); return; }
+		Seat = NewSeat;
+		Drivers.SetNum(N);
+		Start /= 1000.; LockAt /= 1000.; RoundEnd /= 1000.;
+		for (int32 I=0; I<N; ++I)
 		{
-			double Ms = (*Durations)[I]->AsNumber();
-			Times[I] = Ms > 0 ? Ms / 1000. : Ms;
+			FDriver& D = Drivers[I];
+			double Ms, Rank;
+			FString Reason;
+			if (!(*Connected)[I]->TryGetBool(D.bConnected) || !(*Durations)[I]->TryGetNumber(Ms) ||
+				!(*Places)[I]->TryGetNumber(Rank) || !(*Out)[I]->TryGetString(Reason) ||
+				!(Rank >= 0. && Rank <= N) || !(Ms >= -1. && Ms <= 600000.))
+			{ Fail(TEXT("Invalid race data")); return; }
+			D.Place = int32(Rank);
+			D.bInvalid = Reason == TEXT("invalid");
+			D.Time = Ms > 0 ? Ms / 1000. : Ms;
+			if (!D.bConnected || Ms != 0.) D.bHasPose = false;
 		}
-		UE_LOG(LogApex, Display, TEXT("ApexOnline: %s slot=%d winner=%d times=%.3f,%.3f"), *Phase, Seat, WinnerSeat, Times[0], Times[1]);
+#if !UE_BUILD_SHIPPING
+		if (StagingQA())
+		{
+			FString DurationsText, PlacesText;
+			for (const FDriver& D : Drivers)
+			{
+				if (!DurationsText.IsEmpty()) { DurationsText += TEXT(","); PlacesText += TEXT(","); }
+				DurationsText += FString::Printf(TEXT("%.3f"), D.Time);
+				PlacesText += FString::FromInt(D.Place);
+			}
+			UE_LOG(LogApex, Display, TEXT("ApexOnline: %s slot=%d winner=%d times=%s places=%s"), *Phase, Seat, WinnerSeat, *DurationsText, *PlacesText);
+		}
+#endif
 		if (IsComplete()) { Drop(); Secret.Reset(); return; }
+		if (TimeFor(Seat)<0.) { Fail(IsInvalid(Seat) ? TEXT("Lap unverified. Try again.") : TEXT("Race entry expired.")); return; }
 		if (Phase == TEXT("loading"))
 		{
 			bTravel = !bInRace;
-			const auto& Flags = Obj->GetArrayField(TEXT("ready"));
-			if (bReady && Flags.Num()==2 && !Flags[Seat]->AsBool()) Ready();
+			if (bReady && !(*Flags)[Seat]->AsBool()) Ready();
 		}
 		return;
 	}
 	if (Type == TEXT("pose"))
 	{
+		int32 Index;
+		if (!Obj->TryGetNumberField(TEXT("slot"), Index) || Index == Seat || !Drivers.IsValidIndex(Index)) return;
+		FDriver& D = Drivers[Index];
+		if (!D.bConnected || D.Time != 0.) return;
 		const FVector Position(Obj->GetNumberField(TEXT("x")),Obj->GetNumberField(TEXT("y")),Obj->GetNumberField(TEXT("z")));
 		const FRotator Rotation(Obj->GetNumberField(TEXT("pitch")),Obj->GetNumberField(TEXT("yaw")),Obj->GetNumberField(TEXT("roll")));
 		if (Position.ContainsNaN() || Rotation.ContainsNaN() || Position.SizeSquared() > 1.e13) return;
 		const double Stamp = Timestamp / 1000.;
-		PoseStep = bHasPose ? Stamp - PoseServer : 0.;
-		Velocity = FVector::ZeroVector;
-		if (PoseStep >= .06 && PoseStep <= .19 && Now - PoseReceived < .25)
+		D.Step = D.bHasPose ? Stamp - D.Server : 0.;
+		D.Velocity = FVector::ZeroVector;
+		if (D.Step >= .06 && D.Step <= .19 && Now - D.Received < .25)
 		{
-			Velocity = (Position - Rival.GetLocation()) / PoseStep;
-			Velocity.Z = 0.;
+			D.Velocity = (Position - D.Pose.GetLocation()) / D.Step;
+			D.Velocity.Z = 0.;
 		}
-		PoseServer = Stamp;
-		PoseReceived = Now;
-		Rival = FTransform(Rotation,Position);
-		RivalFraction = FMath::Clamp(float(Obj->GetNumberField(TEXT("progress"))),0.f,1.f);
-		bHasPose = true;
+		D.Server = Stamp;
+		D.Received = Now;
+		D.Pose = FTransform(Rotation,Position);
+		D.Fraction = FMath::Clamp(float(Obj->GetNumberField(TEXT("progress"))),0.f,1.f);
+		D.bHasPose = true;
 	}
 }
 
 double FApexOnline::SecondsToStart() const { return Start > 0 ? Start - Clock() - TimeSync.Offset : 999.; }
-bool FApexOnline::OpponentConnected() const
+bool FApexOnline::OpponentConnected(int32 Index) const
 {
+	if (!Drivers.IsValidIndex(Index) || Index == Seat) return false;
+	const FDriver& D = Drivers[Index];
 	const double Now = Clock();
-	if (!bOpponent || bRetry) return false;
-	if (!bHasPose) return !bInRace || SecondsToStart() > 0.;
-	return ApexNetTiming::Fresh(Now - PoseReceived, Now + TimeSync.Offset - PoseServer);
+	if (!D.bConnected || D.Time != 0. || bRetry) return false;
+	if (!D.bHasPose) return !bInRace || SecondsToStart() > 0.;
+	return ApexNetTiming::Fresh(Now - D.Received, Now + TimeSync.Offset - D.Server);
 }
-bool FApexOnline::GetOpponent(FTransform& Pose, float& Fraction) const
+bool FApexOnline::GetOpponent(int32 Index, FTransform& Pose, float& Fraction) const
 {
-	if (!bHasPose || !OpponentConnected()) return false;
-	Pose = Rival; Fraction = RivalFraction;
+	if (!OpponentConnected(Index)) return false;
+	const FDriver& D = Drivers[Index];
+	if (!D.bHasPose) return false;
+	Pose = D.Pose; Fraction = D.Fraction;
 	// Only the cosmetic rival moves ahead between packets. Never predict standings or height.
-	const double Dot = FVector::DotProduct(Rival.GetRotation().GetForwardVector(), Velocity.GetSafeNormal());
-	Pose.AddToTranslation(Velocity * ApexNetTiming::Lead(Clock()-PoseReceived,PoseStep,Velocity.Size(),Dot));
+	const double Dot = FVector::DotProduct(D.Pose.GetRotation().GetForwardVector(), D.Velocity.GetSafeNormal());
+	Pose.AddToTranslation(D.Velocity * ApexNetTiming::Lead(Clock()-D.Received,D.Step,D.Velocity.Size(),Dot));
 	return true;
+}
+int32 FApexOnline::LiveRivals() const
+{
+	int32 Live = 0;
+	for (int32 I=0; I<Count(); ++I) { if (OpponentConnected(I)) ++Live; }
+	return Live;
 }
 void FApexOnline::Sample(const FTransform& Pose, float Fraction, bool bFinished)
 {
 	const double Now = Clock();
-	if (!bWelcomed || !bInRace || Start <= 0 || SecondsToStart() > 0 || !ApexNetTiming::Due(Now,NextSample,bFinished,bSentFinish) || Pose.ContainsNaN()) return;
+	if (!bWelcomed || !bInRace || TimeFor(Seat) != 0. || Start <= 0 || SecondsToStart() > 0 || !ApexNetTiming::Due(Now,NextSample,bFinished,bSentFinish) || Pose.ContainsNaN()) return;
 	bSentFinish |= bFinished;
 	NextSample = Now + .1;
 	const FVector P = Pose.GetLocation();
@@ -357,9 +406,21 @@ FString FApexOnline::Status() const
 	if (bRetry) return TEXT("Reconnecting...");
 	if (IsComplete()) return TEXT("Race complete");
 	if (Phase == TEXT("connecting")) return TEXT("Connecting...");
-	if (Phase == TEXT("waiting")) return bPrivate ? TEXT("Waiting for driver") : TEXT("Finding a rival...");
-	if (Phase == TEXT("loading")) return TEXT("Waiting for both cars");
-	if (bInRace && !bOpponent) return TEXT("Rival disconnected");
-	if (bInRace && !OpponentConnected()) return TEXT("Waiting for rival data");
-	return TEXT("Online");
+	const double Now = Clock()+TimeSync.Offset;
+	if (Phase == TEXT("waiting"))
+	{
+		int32 Live = 0;
+		for (const FDriver& D : Drivers) { if (D.bConnected) ++Live; }
+		if (LockAt > 0.) return FString::Printf(TEXT("%d/8 drivers   /   Grid locks in %ds"), Live, FMath::Max(0, FMath::CeilToInt32(LockAt-Now)));
+		return FString::Printf(TEXT("%d/8 drivers   /   Waiting for 2"), Live);
+	}
+	if (Phase == TEXT("loading")) return FString::Printf(TEXT("Loading grid   /   %d drivers"), Count());
+	if (Phase == TEXT("countdown")) return FString::Printf(TEXT("%d drivers ready"), Count());
+	for (const FDriver& D : Drivers)
+	{
+		if (D.Time > 0.) return FString::Printf(TEXT("Finish window   /   %ds"), FMath::Max(0, FMath::CeilToInt32(RoundEnd-Now)));
+	}
+	const int32 Live = LiveRivals();
+	if (!Live) return TEXT("Waiting for rivals");
+	return FString::Printf(TEXT("%d/%d rivals live"), Live, Count()-1);
 }

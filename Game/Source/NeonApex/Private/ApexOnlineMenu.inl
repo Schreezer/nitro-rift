@@ -13,7 +13,7 @@ public:
 			{ LOCTEXT("KeyOk", "ENTER"), LOCTEXT("PadOk", "A"), LOCTEXT("ActConfirm", "CONFIRM") },
 			{ LOCTEXT("KeyBack", "ESC"), LOCTEXT("PadBack", "B"), LOCTEXT("ActBack", "BACK") } };
 		const FText Modes[] = { LOCTEXT("DuelQuick", "QUICK MATCH"), LOCTEXT("DuelCreate", "CREATE ROOM"), LOCTEXT("DuelJoin", "JOIN ROOM") };
-		const FText Subs[] = { LOCTEXT("DuelQuickSub", "FIND A RIVAL"), LOCTEXT("DuelCreateSub", "INVITE A FRIEND"), LOCTEXT("DuelJoinSub", "ENTER A CODE") };
+		const FText Subs[] = { LOCTEXT("QuickGrid", "FIND DRIVERS"), LOCTEXT("InviteGrid", "INVITE FRIENDS"), LOCTEXT("DuelJoinSub", "ENTER A CODE") };
 		TSharedRef<SVerticalBox> Options = SNew(SVerticalBox);
 		for (int32 I = 0; I < 3; ++I)
 		{
@@ -27,6 +27,22 @@ public:
 					PLATFORM_IOS ? 144.f : 94.f)
 			];
 		}
+
+		Options->AddSlot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
+		[
+			SNew(STextBlock).Text_Lambda([]()
+			{
+				if (GLastInputWasPad)
+				{
+					return LOCTEXT("GridPad", "Right trigger to accelerate, left stick to steer. Use the right bumper to drift and the left to boost.");
+				}
+#if PLATFORM_IOS
+				return LOCTEXT("GridTouch", "Tap START on GO. Steer with arrows or tilt. Hold DRIFT in turns and NITRO to boost.");
+#else
+				return LOCTEXT("GridKeys", "WASD to drive. Hold SPACE to drift and SHIFT to boost.");
+#endif
+			}).WrapTextAt(756.f).Font(ApexUI::Font(EApexFont::Bold, 24)).ColorAndOpacity(SC(ApexUI::White))
+		];
 
 		TSharedRef<SVerticalBox> Keypad = SNew(SVerticalBox);
 		for (int32 Row = 0; Row < 3; ++Row)
@@ -54,7 +70,7 @@ public:
 		ChildSlot
 		[
 			SNew(SOverlay)
-			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(96.f, 0.f, 0.f, 40.f))
+			+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(96.f, 0.f, 0.f, PLATFORM_IOS ? 88.f : 40.f))
 			[
 				SNew(SBox).WidthOverride(850.f)
 				[
@@ -62,7 +78,7 @@ public:
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
-						[ MakeHeader(LOCTEXT("DuelType", "ONLINE   /   1V1"), LOCTEXT("DuelTrack", "NEON HARBOR")) ]
+						[ MakeHeader(LOCTEXT("GridType", "ONLINE   /   2-8 DRIVERS"), LOCTEXT("DuelTrack", "NEON HARBOR")) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 24.f)
 						[
 							SNew(STextBlock).Text(LOCTEXT("DuelRules", "1 LAP    /    SPARROW RS    /    NO CONTACT"))
@@ -100,10 +116,21 @@ public:
 									.Text_Lambda([this]() { return DisplayCode(Net() ? Net()->Code() : FString()); })
 									.Font(ApexUI::FontEx(EApexFont::Display, 74, 160)).ColorAndOpacity(SC(ApexUI::White))
 								]
-								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 30.f)
+								+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 14.f)
 								[
 									SNew(STextBlock).Text_Lambda([this]() { return Net() ? FText::FromString(Net()->Status()) : LOCTEXT("DuelOffline", "Online play is unavailable."); })
 									.WrapTextAt(756.f).Font(ApexUI::Font(EApexFont::Bold, 28)).ColorAndOpacity(SC(ApexUI::White))
+								]
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(STextBlock).Visibility_Lambda([this]() { return Failed() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+									.Text_Lambda([this]()
+									{
+										return FText::Format(LOCTEXT("GridClock", "Entry closes {0}s after the second driver joins, or sooner if all 8 spots fill. The 6s countdown starts when everyone loads. Finish within 30s of the leader or get a DNF."),
+											FText::AsNumber(Mode == 0 ? 10 : 25));
+									})
+									.Margin(FMargin(0.f, 0.f, 0.f, 16.f)).WrapTextAt(756.f)
+									.Font(ApexUI::Font(EApexFont::Bold, 24)).ColorAndOpacity(SC(ApexUI::TextDim))
 								]
 								+ SVerticalBox::Slot().AutoHeight()
 								[
@@ -121,9 +148,10 @@ public:
 	}
 	virtual void OnShown() override
 	{
-		Mode = 0;
+		const bool bWaiting = Net() && (Net()->IsBusy() || Net()->IsFailed());
+		Mode = bWaiting && Net()->IsPrivate() ? 1 : 0;
 		Digits.Reset();
-		SetPage(Net() && (Net()->IsBusy() || Net()->IsFailed()) ? Waiting : Choose);
+		SetPage(bWaiting ? Waiting : Choose);
 	}
 
 	virtual bool HandleKey(const FKeyEvent& Event) override
@@ -244,12 +272,12 @@ private:
 };
 
 // The shared race keeps running. Never expose offline restart, payouts or settings here.
-class SApexDuelPanel final : public SCompoundWidget
+class SApexOnlinePanel final : public SCompoundWidget
 {
 public:
-	SLATE_BEGIN_ARGS(SApexDuelPanel) {}
+	SLATE_BEGIN_ARGS(SApexOnlinePanel) {}
 		SLATE_ARGUMENT(FText, Title)
-		SLATE_ARGUMENT(FText, Detail)
+		SLATE_DEFAULT_SLOT(FArguments, Body)
 		SLATE_ARGUMENT(FText, Action)
 		SLATE_EVENT(FSimpleDelegate, OnLeave)
 		SLATE_EVENT(FSimpleDelegate, OnResume)
@@ -275,7 +303,7 @@ public:
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
-						[ MakeKicker(LOCTEXT("DuelHeader", "ONLINE   /   NEON HARBOR   /   1V1"), ApexUI::Cyan) ]
+						[ MakeKicker(LOCTEXT("GridHeader", "ONLINE   /   NEON HARBOR"), ApexUI::Cyan) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f)
 						[
 							SNew(STextBlock).Text(Args._Title).Font(ApexUI::Font(EApexFont::Display, 68))
@@ -283,10 +311,7 @@ public:
 						]
 						+ SVerticalBox::Slot().AutoHeight()[ MakeNeonLine(140.f, 4.f, ApexUI::Magenta) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 24.f, 0.f, 32.f)
-						[
-							SNew(STextBlock).Text(Args._Detail).WrapTextAt(820.f)
-							.Font(ApexUI::Font(EApexFont::Bold, 30)).ColorAndOpacity(SC(ApexUI::White))
-						]
+						[ Args._Body.Widget ]
 						+ SVerticalBox::Slot().AutoHeight()
 						[
 							SNew(SBox).Visibility(CanResume ? EVisibility::Visible : EVisibility::Collapsed)
@@ -362,7 +387,77 @@ private:
 	}
 };
 
-TSharedRef<SWidget> ApexMenu::DuelPanel(const FText& Title, const FText& Detail, const FText& Action, FSimpleDelegate Leave, FSimpleDelegate Resume, FSimpleDelegate Reset)
+TSharedRef<SWidget> ApexMenu::OnlinePanel(const FText& Title, TAttribute<FText> Detail, const FText& Action, FSimpleDelegate Leave, FSimpleDelegate Resume, FSimpleDelegate Reset)
 {
-	return SNew(SApexDuelPanel).Title(Title).Detail(Detail).Action(Action).OnLeave(Leave).OnResume(Resume).OnReset(Reset);
+	return SNew(SApexOnlinePanel).Title(Title).Action(Action).OnLeave(Leave).OnResume(Resume).OnReset(Reset)
+	[
+		SNew(STextBlock).Text(Detail).WrapTextAt(820.f)
+		.Font(ApexUI::Font(EApexFont::Bold, 30)).ColorAndOpacity(SC(ApexUI::White))
+	];
+}
+
+TSharedRef<SWidget> ApexMenu::OnlineResults(const FApexOnline& Net, FSimpleDelegate Leave)
+{
+	const FText Back = LOCTEXT("OnlineReturn", "BACK TO ONLINE");
+	if (!Net.IsComplete())
+	{
+		return OnlinePanel(LOCTEXT("OnlineInterrupted", "RACE INTERRUPTED"), FText::FromString(Net.Status()), Back, Leave);
+	}
+
+	// The server owns places (including ties). Keep unplaced drivers last and use
+	// the same slot order on every device within a shared place.
+	TArray<int32, TInlineAllocator<ApexOnlineGrid::MaxDrivers>> Order;
+	for (int32 Slot = 0; Slot < Net.Count(); ++Slot) { Order.Add(Slot); }
+	Order.Sort([&Net](int32 A, int32 B)
+	{
+		return ApexOnlineGrid::Before(Net.Place(A), A, Net.Place(B), B);
+	});
+
+	FText Title = LOCTEXT("OnlineResults", "RACE RESULTS");
+	if (Net.Winner() >= 0 && Net.Winner() == Net.Slot()) { Title = LOCTEXT("OnlineWon", "VICTORY"); }
+	else if (Net.Winner() < 0)
+	{
+		Title = !Order.IsEmpty() && Net.Place(Order[0]) == 1
+			? LOCTEXT("OnlineDraw", "TIE FOR FIRST") : LOCTEXT("OnlineNoWinner", "NO FINISHERS");
+	}
+
+	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+	for (int32 I = 0; I < Order.Num(); ++I)
+	{
+		const int32 Slot = Order[I], Place = Net.Place(Slot);
+		const bool bMe = Slot == Net.Slot();
+		const bool bTied = Place > 0 && ((I > 0 && Net.Place(Order[I - 1]) == Place)
+			|| (I + 1 < Order.Num() && Net.Place(Order[I + 1]) == Place));
+		const FText Name = bMe ? LOCTEXT("OnlineYou", "YOU") : FText::Format(LOCTEXT("OnlineDriver", "RIVAL {0}"), FText::AsNumber(Slot + 1));
+		const double Time = Net.TimeFor(Slot);
+		FText Result = LOCTEXT("OnlineDNF", "DNF");
+		if (Time > 0.) { Result = ApexUI::FormatRaceTime(float(Time)); }
+		else if (Place > 0) { Result = LOCTEXT("OnlineByForfeit", "WIN BY FORFEIT"); }
+		else if (Net.IsInvalid(Slot)) { Result = LOCTEXT("OnlineInvalid", "DNF  /  UNVERIFIED LAP"); }
+
+		const FLinearColor Ink = bMe ? ApexUI::Cyan : ApexUI::White;
+		Rows->AddSlot().AutoHeight().Padding(0.f, 2.f)
+		[
+			SNew(SBorder).BorderImage(ApexUI::RoundedBrush()).Padding(18.f, 4.f)
+			.BorderBackgroundColor(SC(bMe ? ApexUI::WithAlpha(ApexUI::Cyan, .17f) : ApexUI::HudNight))
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).WidthOverride(80.f)
+					[
+						SNew(STextBlock).Text(Place > 0 ? FText::AsNumber(Place) : LOCTEXT("OnlineUnplaced", "-"))
+						.Font(ApexUI::Font(EApexFont::Display, 30)).ColorAndOpacity(SC(Place > 0 ? ApexUI::PositionColor(Place) : ApexUI::TextDim))
+					]
+				]
+				+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+				[ SNew(STextBlock).Text(Name).Font(ApexUI::Font(EApexFont::Bold, 28)).ColorAndOpacity(SC(Ink)) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.f, 0.f, 24.f, 0.f)
+				[ SNew(STextBlock).Text(bTied ? LOCTEXT("OnlineTie", "TIED") : FText::GetEmpty()).Font(ApexUI::Font(EApexFont::Bold, 22)).ColorAndOpacity(SC(ApexUI::Gold)) ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[ SNew(STextBlock).Text(Result).Font(ApexUI::Font(EApexFont::Bold, 28)).ColorAndOpacity(SC(Ink)) ]
+			]
+		];
+	}
+	return SNew(SApexOnlinePanel).Title(Title).Action(Back).OnLeave(Leave)[ Rows ];
 }

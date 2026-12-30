@@ -5,6 +5,7 @@
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
 #include "ApexOnline.h"
+#include "ApexOnlineGrid.h"
 #include "ApexSfx.h"
 #include "ApexTrackShow.h"
 #include "ApexRaceGameMode.h"
@@ -909,7 +910,7 @@ public:
 			LOCTEXT("MainSettings", "SETTINGS"), LOCTEXT("MainOnline", "ONLINE"), PLATFORM_IOS ? LOCTEXT("ReturnToTitle", "TITLE") : LOCTEXT("MainQuit", "QUIT") };
 		const FText Subs[NumItems] = {
 			LOCTEXT("MainRaceSub", "PICK A TRACK"), LOCTEXT("MainGarageSub", "CARS + PAINT"),
-			PLATFORM_IOS ? LOCTEXT("MainSettingsMobile", "CONTROLS + AUDIO") : LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), LOCTEXT("MainOnlineSub", "1V1  /  LIVE"), PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
+			PLATFORM_IOS ? LOCTEXT("MainSettingsMobile", "CONTROLS + AUDIO") : LOCTEXT("MainSettingsSub", "AUDIO + VIDEO"), LOCTEXT("MainOnlineGrid", "2-8 DRIVERS"), PLATFORM_IOS ? LOCTEXT("MainTitleSub", "BACK TO START") : LOCTEXT("MainQuitSub", "EXIT TO DESKTOP") };
 
 		TSharedRef<SVerticalBox> Items = SNew(SVerticalBox);
 		for (int32 i = 0; i < NumItems; ++i)

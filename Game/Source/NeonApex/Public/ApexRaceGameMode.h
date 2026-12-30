@@ -27,6 +27,9 @@ struct FApexRacerTrackState
 	bool bStarted = false;        // crossed the start line for the first time
 	float MissedTimer = 0.f;      // time spent beyond the skip window (missed-checkpoint resync)
 	int32 FinishOrder = 0;
+	bool bRivalPoseReceived = false; // per-slot smoothing resets on loss or reconnect
+	float GridHeightDelta = 0.f; // road crown at this lane relative to the player's lane
+	int32 OnlinePlace = 0; // server classification, independent of local checkpoint order
 	float StepPart = 1.f;         // how much of this step had passed when it reached the gate being counted, 0..1
 };
 
@@ -123,13 +126,11 @@ private:
 	void SpawnOrbitCamera();
 	void PossessPlayerCar(APlayerController* PC);
 
-	// Online duels share the local drive simulation, never the career result path.
+	// Online races share the local drive simulation, never the career result path.
 	bool bOnlineRace = false;
 	bool bGridReady = false;
-	bool bRivalPoseReceived = false;
-	UPROPERTY(Transient) TObjectPtr<AApexVehicle> OnlineRival;
 	FTransform FinishPose = FTransform::Identity;
-	void UpdateOnlineRival(const FApexOnline& Online, float DeltaSeconds);
+	void UpdateOnlineRivals(const FApexOnline& Online, float DeltaSeconds);
 	void SettleOnlineRace(const FApexOnline& Online);
 
 	// Flow

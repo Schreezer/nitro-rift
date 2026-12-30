@@ -2,6 +2,7 @@
 Run under editor_lock.sh after building NeonApexEditor. Does not access player saves.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,7 @@ import time
 
 p = argparse.ArgumentParser()
 p.add_argument("output", type=Path)
+p.add_argument("--field",action="store_true",help="One Unreal driver and seven Node staging peers")
 p.add_argument("--engine", type=Path, default=Path(os.getenv("ENGINE", "/Users/Shared/Epic Games/UE_5.9")))
 args = p.parse_args()
 root = Path(__file__).resolve().parent.parent
@@ -19,9 +21,11 @@ out.mkdir(parents=True, exist_ok=True)
 pool = f"{secrets.randbelow(100000000):08d}"
 keys = out / "duel.keys"
 keys.write_text("wait online 20\nwait racing 90\nsave\n")
+instances = 1 if args.field else 2
 clients = []
+peers = None
 try:
-    for i in range(2):
+    for i in range(instances):
         log = out / f"client{i}.log"
         cmd = [args.engine/"Engine/Binaries/Mac/UnrealEditor-Cmd", root/"Game/NeonApex.uproject",
                "-game", "-nullrhi", "-unattended", "-nosound", "-ApexNoMusic", "-ApexAudioMute",
@@ -33,13 +37,25 @@ try:
                f"-abslog={log}", "-stdout", "-FullStdOutLogOutput", "-FORCELOGFLUSH"]
         with (out / f"client{i}.stdout").open("wb") as stream:
             clients.append(subprocess.Popen(cmd,stdout=stream,stderr=subprocess.STDOUT))
-        if not i:
+        if args.field:
+            # Open the scripted sockets only once Unreal actually has the first seat.
+            deadline = time.monotonic() + 80
+            while "ApexOnline: seat 0 connected" not in (out/"client0.stdout").read_text(errors="replace"):
+                if time.monotonic()>deadline or clients[0].poll() is not None:
+                    raise RuntimeError("native Quick Match failed to reserve a seat")
+                time.sleep(.1)
+            with (out/"peers.json").open("wb") as report:
+                peers=subprocess.Popen(["node",root/"online/test/scale.mjs","--native"],
+                    env={**os.environ,"NITRO_TEST_POOL":pool},stdout=report)
+        elif not i:
             time.sleep(6)
             assert clients[0].poll() is None, "first game exited before pairing"
     start = time.monotonic()
     while any(c.poll() is None for c in clients):
         elapsed = time.monotonic()-start
-        for i in range(2):
+        if peers and peers.poll() not in (None,0):
+            raise RuntimeError("staging peer failure")
+        for i in range(instances):
             text = (out / f"client{i}.stdout").read_text(errors="replace")
             if elapsed > 100 and "ApexDuel: GO offset_ms" not in text:
                 raise RuntimeError(f"client {i} did not start")
@@ -49,9 +65,24 @@ try:
             raise TimeoutError("duel did not settle")
         time.sleep(3)
     assert all(c.returncode == 0 for c in clients)
+    if peers:
+        assert peers.wait(timeout=20)==0
+        report=json.loads((out/"peers.json").read_text())
+        text=(out/"client0.stdout").read_text(errors="replace")
+        rivals=set(map(int,re.findall(r"ApexDuel: received rival transform .* slot=([1-7])",text)))
+        assert len(rivals)==7 and "player=1 ghost=7" in text
+        assert "ApexKeys: reached 'racing'" in text and "checkpoint lap completed" in text
+        assert not re.search(r"Fatal error|Ensure condition failed|Assertion failed",text)
+        result=re.search(r"ApexOnline: results slot=0 winner=(-?\d) times=([0-9.,-]+) places=([0-9,]+)",text)
+        assert result and "ApexDuel: authoritative result slot=0 winner="+str(report["winner"]) in text
+        assert int(result[1])==report["winner"]
+        assert [round(float(t)*1000) for t in result[2].split(",")]==report["times"]
+        assert list(map(int,result[3].split(",")))==report["places"]
+        print("PASS native driver, all seven peers, shared lap times and places", report["places"])
+        raise SystemExit(0)
     results = []
     times = []
-    for i in range(2):
+    for i in range(instances):
         text = (out / f"client{i}.stdout").read_text(errors="replace")
         assert "ApexDuel: received rival transform" in text
         assert "ApexKeys: reached 'racing'" in text
@@ -68,9 +99,12 @@ try:
         assert min(times[0]) > 0 and abs(times[0][0]-times[0][1]) < .180
     else:
         assert times[0][int(results[0][1])] > 0
-    assert any("checkpoint lap completed" in (out/f"client{i}.stdout").read_text(errors="replace") for i in range(2))
+    assert any("checkpoint lap completed" in (out/f"client{i}.stdout").read_text(errors="replace") for i in range(instances))
     print("PASS online lobby, both racers, ghost updates, shared outcome",results,times[0])
 finally:
+    if peers and peers.poll() is None:
+        peers.terminate()
+        peers.wait(timeout=5)
     for c in clients:
         if c.poll() is None:
             c.terminate()

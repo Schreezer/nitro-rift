@@ -19,22 +19,24 @@ public:
 	void Leave();
 	void Ready();
 	void Sample(const FTransform& Pose, float Fraction, bool bFinished);
-	bool GetOpponent(FTransform& Pose, float& Fraction) const;
+	bool GetOpponent(int32 Index, FTransform& Pose, float& Fraction) const;
 	bool IsOnlineRace() const { return bInRace; }
 	bool IsComplete() const { return Phase == TEXT("results"); }
 	bool IsFailed() const { return !Failure.IsEmpty(); }
 	bool IsBusy() const { return !Phase.IsEmpty() && !IsComplete() && !IsFailed(); }
 	bool IsPrivate() const { return bPrivate; }
-	bool OpponentConnected() const;
-	int32 InvalidSeat() const { return Invalid; }
+	bool OpponentConnected(int32 Index) const;
+	int32 LiveRivals() const;
+	int32 Count() const { return Drivers.Num(); }
+	int32 Place(int32 Index) const { return Drivers.IsValidIndex(Index) ? Drivers[Index].Place : 0; }
+	bool IsInvalid(int32 Index) const { return Drivers.IsValidIndex(Index) && Drivers[Index].bInvalid; }
 	static bool StagingQA();
 	FString Code() const { return Room; }
 	FString Status() const;
 	int32 Slot() const { return Seat; }
 	int32 Winner() const { return WinnerSeat; }
 	int32 PingMs() const { return RTT; }
-	double TimeFor(int32 Index) const { return Index >= 0 && Index < 2 ? Times[Index] : 0.; }
-	float OpponentProgress() const { return RivalFraction; }
+	double TimeFor(int32 Index) const { return Drivers.IsValidIndex(Index) ? Drivers[Index].Time : 0.; }
 	double SecondsToStart() const;
 private:
 	void Open(const FString& Path);
@@ -54,14 +56,19 @@ private:
 	uint32 Generation = 0;
 	int32 Seat = -1, WinnerSeat = -1, RTT = -1, Sequence = 0, PingId = 0;
 	bool bPrivate = false, bInRace = false, bReady = false, bRetry = false, bBackground = false;
-	bool bOpponent = false, bHasPose = false, bWelcomed = false, bTravel = false;
+	bool bWelcomed = false, bTravel = false;
 	double Start = 0., LastRx = 0., LastPing = 0., RetryAt = 0., Deadline = 0., NextSample = 0.;
-	double Times[2] = {};
 	ApexNetTiming::Sync TimeSync;
-	int32 Invalid = -1;
 	bool bSentFinish = false;
-	double PoseReceived = 0., PoseServer = 0., PoseStep = 0.;
-	FVector Velocity = FVector::ZeroVector;
-	FTransform Rival;
-	float RivalFraction = 0.f;
+	double LockAt = 0., RoundEnd = 0.;
+	struct FDriver
+	{
+		int32 Place = 0;
+		bool bConnected = false, bHasPose = false, bInvalid = false;
+		double Time = 0., Received = 0., Server = 0., Step = 0.;
+		FVector Velocity = FVector::ZeroVector;
+		FTransform Pose = FTransform::Identity;
+		float Fraction = 0.f;
+	};
+	TArray<FDriver> Drivers;
 };

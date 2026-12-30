@@ -130,12 +130,12 @@ private:
 	void DrawScreenFlashes(AApexVehicle* V);
 	void DrawPositionBlock(const struct FApexRacerStanding* Me, int32 NumRacers, int32 TotalLaps);
 	void DrawTimeBlock(const struct FApexRacerStanding* Me, float RaceTime);
-	void DrawMinimap(AApexVehicle* V, bool bDrawRivals);
-	void DrawProgressBar(const struct FApexRacerStanding* Me, int32 TotalLaps, bool bDrawRivals);
+	void DrawMinimap(AApexVehicle* V, bool bOnline);
+	void DrawProgressBar(const struct FApexRacerStanding* Me, int32 TotalLaps);
 	/** Bottom right: speed, speed strip, nitro bar and its state. */
 	void DrawDrivePanel(AApexVehicle* V);
 	/** Place numbers over the rivals in view, and an arrow for a car right behind. */
-	void DrawRivalTags(AApexVehicle* V, const struct FApexRacerStanding* Me);
+	void DrawRivalTags(AApexVehicle* V, const struct FApexRacerStanding* Me, bool bOnline);
 	void DrawDriftAndAir(AApexVehicle* V);
 	void DrawPopups();
 	void DrawMinorPopups();
@@ -362,7 +362,8 @@ private:
 	float WreckGameTime = 0.f;
 
 	// --- Overlays ---
-	TSharedPtr<SWidget> DuelOverlay;
+	TSharedPtr<SWidget> OnlineOverlay;
+	bool bWaitingForGrid = false;
 	FText OnlineLabel;
 	double RefreshOnlineAt = -1.0;
 	TSharedPtr<SApexPauseMenu> PauseMenu;
