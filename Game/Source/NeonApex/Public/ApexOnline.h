@@ -40,6 +40,10 @@ public:
 	double TimeFor(int32 Index) const { return Drivers.IsValidIndex(Index) ? Drivers[Index].Time : 0.; }
 	double SecondsToStart() const;
 private:
+#if !UE_BUILD_SHIPPING
+	// A disconnected test session exercises the same stock-car and settlement gates.
+	friend struct FApexCareerCheck;
+#endif
 	void Open(const FString& Path);
 	void Drop();
 	void Lost();

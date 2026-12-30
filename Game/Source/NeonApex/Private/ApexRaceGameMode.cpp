@@ -302,7 +302,7 @@ void AApexRaceGameMode::SpawnRacers()
 	if (bOnlineRace && GI)
 	{
 		const int32 LocalSlot = GI->Online().Slot();
-		const FApexCarSpec& Spec = ApexCatalog::GetCar(0);
+		const FApexCarSpec Spec = GI->RaceCar();
 		static const FLinearColor Paints[ApexOnlineGrid::MaxDrivers] = {
 			FLinearColor(0.02f, 0.62f, 1.f), FLinearColor(1.f, 0.18f, 0.035f),
 			FLinearColor(0.27f, 1.f, 0.07f), FLinearColor(0.6f, 0.08f, 1.f),
@@ -336,7 +336,7 @@ void AApexRaceGameMode::SpawnRacers()
 	}
 	const TArray<FApexCarSpec>& Cars = ApexCatalog::GetCars();
 	const int32 PlayerCarIndex = GI ? GI->GetSelectedCarIndex() : 0;
-	const FApexCarSpec PlayerSpec = GI ? GI->TunedCar(PlayerCarIndex) : ApexCatalog::GetCar(PlayerCarIndex);
+	const FApexCarSpec PlayerSpec = GI ? GI->RaceCar() : ApexCatalog::GetCar(PlayerCarIndex);
 	UE_LOG(LogApex, Display, TEXT("ApexTour: offline event=%d track=%s laps=%d rivals=%d traffic=%d ride=%s speed=%.1f accel=%.3f grip=%.2f boost=%.2f"),
 		GI ? GI->ActiveEvent() : INDEX_NONE, *TrackId.ToString(), TotalLaps, NumOpponents, bTrafficEnabled,
 		*PlayerSpec.Id.ToString(), PlayerSpec.TopSpeedKmh, PlayerSpec.Accel0To100, PlayerSpec.Handling, PlayerSpec.Nitro);

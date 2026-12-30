@@ -3,6 +3,7 @@
 #if !UE_BUILD_SHIPPING
 #include "ApexGameInstance.h"
 #include "ApexOnline.h"
+#include "ApexCatalog.h"
 #include "ApexSaveGame.h"
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
@@ -11,6 +12,52 @@
 
 struct FApexCareerCheck
 {
+	// No socket, travel, room or fabricated network result. Simulate the session state
+	// on a throwaway instance and compare the actual on-disk profile byte for byte.
+	static bool CheckGrid(UApexGameInstance* GI)
+	{
+		using namespace ApexCareer;
+		GI->SelectTrack(TEXT("solar_canyon"));
+		GI->LapOverride = 4;
+		GI->CommitRaceSetup();
+		const auto& Stock = ApexCatalog::GetCar(0);
+		if (Stock.Id != TEXT("sparrow") || !GI->FitPart(0, Part::Engine) ||
+			!GI->FitPart(1, Part::Grip) || GI->RaceCar().TopSpeedKmh <= Stock.TopSpeedKmh) { return false; }
+		GI->SelectCar(1);
+		const FApexCarSpec Equipped = GI->RaceCar();
+		if (Equipped.Id != TEXT("bulldog") || Equipped.Handling <= ApexCatalog::GetCar(1).Handling) { return false; }
+		const FString Before = GI->DescribeSave();
+		TArray<uint8> Primary, Recovery;
+		const FString Backup = GI->SlotName + TEXT("_Recovery");
+		if (!UGameplayStatics::LoadDataFromSlot(Primary, GI->SlotName, 0) ||
+			!UGameplayStatics::LoadDataFromSlot(Recovery, Backup, 0)) { return false; }
+		// Arm settlement deliberately so the network guard must reject the stale callback.
+		if (!GI->ChooseEvent(0)) { return false; }
+		GI->BeginOfflineRace();
+		GI->Online().bInRace = true;
+		const FApexCarSpec Grid = GI->RaceCar();
+		if (Grid.Id != Stock.Id || Grid.TopSpeedKmh != Stock.TopSpeedKmh || Grid.Accel0To100 != Stock.Accel0To100 ||
+			Grid.Handling != Stock.Handling || Grid.Nitro != Stock.Nitro || GI->TunedCar(0).TopSpeedKmh != Stock.TopSpeedKmh ||
+			GI->ChooseEvent(1) || GI->FitPart(1, Part::Boost) || GI->BuyCar(2)) { return false; }
+		FApexRaceResult Result;
+		Result.bValid = true;
+		Result.TrackId = TEXT("neon_harbor");
+		Result.NumRacers = 3;
+		Result.Position = 1;
+		Result.Score = 30000;
+		GI->SubmitRaceResult(Result, Result.Score);
+		GI->AddCredits(500);
+		GI->RaceEvent = INDEX_NONE;
+		if (GI->GetSelectedTrack() != Result.TrackId || GI->GetLapCount() != 1) { return false; }
+		GI->CommitRaceSetup();
+		GI->Online().Leave();
+		TArray<uint8> After;
+		return GI->DescribeSave() == Before && !GI->LastResult.bValid && GI->RaceCar().Id == Equipped.Id &&
+			GI->RaceCar().Handling == Equipped.Handling && GI->GetLapCount() == 4 &&
+			UGameplayStatics::LoadDataFromSlot(After, GI->SlotName, 0) && After == Primary &&
+			UGameplayStatics::LoadDataFromSlot(After, Backup, 0) && After == Recovery;
+	}
+
 	static bool Run()
 	{
 		using namespace ApexCareer;
@@ -71,6 +118,11 @@ struct FApexCareerCheck
 			}
 		}
 		if (GI->GetNumOwnedCars() != 5 || GI->GetCampaignStars() != 12) { return false; }
+		if (!CheckGrid(GI)) { return false; }
+		UE_LOG(LogApex, Display, TEXT("CareerCheck: offline tuning, stock grid, no online writes, offline restoration passed"));
+		GI = Open();
+		if (GI->GetSelectedTrack() != TEXT("solar_canyon") || GI->GetLapCount() != 4 ||
+			GI->RaceCar().Id != TEXT("bulldog") || GI->GetTier(1, Part::Grip) != 1) { return false; }
 		// Keep the car but clear its event to model an already-owned chapter reward.
 		GI->Save->EventStars.Remove(FName(UTF8_TO_TCHAR(Tour[3].Id)));
 		if (!GI->ChooseEvent(3)) { return false; }

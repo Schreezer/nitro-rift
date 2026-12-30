@@ -590,7 +590,7 @@ int32 UApexGameInstance::GetNumOwnedCars() const
 
 bool UApexGameInstance::BuyCar(int32 CarIndex)
 {
-	if (!Save || bReadOnly || !ApexCatalog::GetCars().IsValidIndex(CarIndex) || IsCarOwned(CarIndex))
+	if (!Save || bReadOnly || Online().IsOnlineRace() || !ApexCatalog::GetCars().IsValidIndex(CarIndex) || IsCarOwned(CarIndex))
 	{
 		return false;
 	}
@@ -633,6 +633,7 @@ void UApexGameInstance::SelectTrack(FName TrackId)
 
 int32 UApexGameInstance::GetLapCount() const
 {
+	if (Session && Online().IsOnlineRace()) { return 1; }
 	if (ApexCareer::Valid(RaceEvent)) { return ApexCareer::Tour[RaceEvent].Laps; }
 	return LapOverride > 0 ? LapOverride : ApexCatalog::GetTrack(GetSelectedTrack()).DefaultLaps;
 }
@@ -722,7 +723,7 @@ int32 UApexGameInstance::GetCredits() const
 
 void UApexGameInstance::AddCredits(int32 Amount)
 {
-	if (Save)
+	if (Save && !Online().IsOnlineRace())
 	{
 		Save->Credits = ApexCareer::Balance(Save->Credits, Amount);
 		SaveProgress();

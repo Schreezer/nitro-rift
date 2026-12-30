@@ -1,0 +1,66 @@
+# Normal Slate path. Use a fresh, isolated CareerQA slot without autoplay.
+wait title 45
+sleep 2
+key Enter
+wait main 7
+sleep 1
+shot stack_main
+key Enter
+wait campaign 7
+sleep 1
+shot stack_first
+key Right
+sleep 0.4
+shot stack_drift
+key Right
+sleep 0.4
+shot stack_nitro
+key Right
+key Right
+key Right
+sleep 0.5
+shot stack_roll
+key Right
+key Right
+sleep 0.5
+shot stack_spin
+key Down
+key Down
+key Down
+sleep 0.4
+shot stack_engine
+key Enter
+sleep 0.4
+shot stack_quote
+key Enter
+sleep 0.6
+shot stack_tuned
+key Down
+key Down
+key Down
+key Enter
+wait garage 7
+sleep 1
+shot stack_sparrow
+key Right
+key Right
+key Right
+sleep 1
+shot stack_hexrunner
+key Right
+sleep 1
+shot stack_vanta
+key Right
+key Right
+key Right
+sleep 1
+shot stack_nova
+key Right
+sleep 1
+shot stack_umbra
+key Escape
+wait campaign 7
+sleep 0.6
+shot stack_return
+save
+quit

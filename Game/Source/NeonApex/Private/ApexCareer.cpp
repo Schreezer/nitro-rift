@@ -60,6 +60,11 @@ FApexCarSpec UApexGameInstance::TunedCar(int32 Car) const
 	return Spec;
 }
 
+FApexCarSpec UApexGameInstance::RaceCar() const
+{
+	return Online().IsOnlineRace() ? ApexCatalog::GetCar(0) : TunedCar(GetSelectedCarIndex());
+}
+
 bool UApexGameInstance::FitPart(int32 Car, ApexCareer::Part Part)
 {
 	if (!Save || bReadOnly || Online().IsOnlineRace() || !ApexCatalog::GetCars().IsValidIndex(Car) ||

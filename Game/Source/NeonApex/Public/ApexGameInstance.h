@@ -95,6 +95,8 @@ public:
 	int32 ActiveEvent() const { return RaceEvent; }
 	int32 GetTier(int32 Car, ApexCareer::Part Part) const;
 	FApexCarSpec TunedCar(int32 Car) const;
+	/** One stock Sparrow for the shared online grid, the equipped car offline. */
+	FApexCarSpec RaceCar() const;
 	bool FitPart(int32 Car, ApexCareer::Part Part);
 	bool IsProfileProtected() const { return bReadOnly; }
 	FString SaveNotice() const;
