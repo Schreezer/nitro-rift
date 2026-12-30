@@ -4,6 +4,7 @@ import WebSocket from 'ws';
 import {setTimeout as wait} from 'node:timers/promises';
 import {randomInt} from 'node:crypto';
 import assert from 'node:assert/strict';
+import {nextTick,progressAt} from './cadence.mjs';
 import {center} from '../src/track.js';
 
 const origin='wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/';
@@ -99,19 +100,18 @@ async function race(n,nativePool) {
       await wait(Math.max(0,start+100*seq-clock()));
       peakLag=Math.max(peakLag,Math.round(clock()-start-100*seq));
       // As in the game, never replay missed ticks after the host is stalled.
-      if(seq<base)seq=Math.min(base,Math.max(seq,Math.floor((clock()-start)/100)));
+      seq=nextTick(seq,clock()-start);
       for(const c of field){
         const slot=c.w.slot;
         if(seq%20===0) {
           c.pings.set(seq,clock());c.send({type:'ping',id:seq});
         }
         const finish=base+slot*6;
-        if(seq>finish){
-          if(c.state.times[slot]!==0)continue;
-          retries++;
-        }
-        const progress=Math.min(1,seq/finish),[x,y,z]=center(progress);
-        sent.set(slot+':'+seq,clock());if(seq<=finish)poses++;
+        const progress=progressAt(c,seq,finish);
+        if(progress===undefined)continue;
+        const [x,y,z]=center(progress);
+        sent.set(slot+':'+seq,clock());
+        if(c.retries)retries++;else poses++;
         c.send({type:'pose',seq,x,y,z,pitch:0,yaw:0,roll:0,progress});
       }
     }

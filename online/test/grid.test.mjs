@@ -96,3 +96,19 @@ test('no winner when all expire together, legal resume keeps clock',()=>{
   advance(r,t+30000);assert.equal(r.phase,'racing');assert.equal(r.startAt,t);
   assert.deepEqual(r.times,[-1,-1,0,0]);
 });
+
+import {nextTick,progressAt} from './cadence.mjs';
+test('QA skips late ticks before and after the line and retries once per tick',()=>{
+  const c={w:{slot:7},state:{times:Array(8).fill(0)}};
+  const seq=nextTick(420,45000);
+  assert.equal(seq,450);
+  assert.ok(progressAt(c,seq,462)<1);
+  const crossing=nextTick(seq+1,48000);
+  assert.equal(crossing,480);
+  assert.equal(progressAt(c,crossing,462),1);
+  assert.equal(c.retries,undefined);
+  assert.equal(progressAt(c,nextTick(crossing+1,51000),462),1);
+  assert.equal(c.retries,1);
+  c.state.times[7]=48000;
+  assert.equal(progressAt(c,511,462),undefined);
+});
