@@ -9,6 +9,19 @@ int main()
 	assert(Due(.001,.1,true,false));
 	assert(!Due(.002,.1,true,true));
 	assert(Due(.1,.1,true,true));
+	// Two consecutive 100 ms steps from the staging trace were stamped
+	// 67 and 69 ms apart. Both would invent forward velocity.
+	for (const double PacketStep : {.067, .069, .100, .120})
+	{
+		const double Step = PredictionStep(true,PacketStep,.080);
+		assert(Step == std::max(.100, PacketStep));
+		assert(450./Step <= 4500.);
+	}
+	assert(!PredictionStep(false,.1,.1)); // skipped or reset sequence
+	assert(!PredictionStep(true,.04,.1));
+	assert(!PredictionStep(true,.20,.1));
+	assert(!PredictionStep(true,.1,.25));
+	assert(!PredictionStep(true,.1,-.01));
 	Sync s;
 	s.Observe(12,1.984,111);
 	assert(s.Offset==0);

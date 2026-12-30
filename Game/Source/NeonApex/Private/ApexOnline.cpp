@@ -359,9 +359,13 @@ void FApexOnline::Message(const FString& Text)
 		const FRotator Rotation(Obj->GetNumberField(TEXT("pitch")),Obj->GetNumberField(TEXT("yaw")),Obj->GetNumberField(TEXT("roll")));
 		if (Position.ContainsNaN() || Rotation.ContainsNaN() || Position.SizeSquared() > 1.e13) return;
 		const double Stamp = Timestamp / 1000.;
-		D.Step = D.bHasPose ? Stamp - D.Server : 0.;
+		int32 PoseSequence = -1;
+		const bool bSequenced = Obj->TryGetNumberField(TEXT("seq"), PoseSequence) && PoseSequence >= 0;
+		const bool bAdjacent = bSequenced && PoseSequence > 0 && D.LastSequence == PoseSequence - 1;
+		D.Step = ApexNetTiming::PredictionStep(D.bHasPose && bAdjacent, Stamp - D.Server, Now - D.Received);
+		D.LastSequence = bSequenced ? PoseSequence : -1;
 		D.Velocity = FVector::ZeroVector;
-		if (D.Step >= .06 && D.Step <= .19 && Now - D.Received < .25)
+		if (D.Step > 0.)
 		{
 			D.Velocity = (Position - D.Pose.GetLocation()) / D.Step;
 			D.Velocity.Z = 0.;
@@ -406,7 +410,7 @@ void FApexOnline::Sample(const FTransform& Pose, float Fraction, bool bFinished)
 	const double Now = Clock();
 	if (!bWelcomed || !bInRace || TimeFor(Seat) != 0. || Start <= 0 || SecondsToStart() > 0 || !ApexNetTiming::Due(Now,NextSample,bFinished,bSentFinish) || Pose.ContainsNaN()) return;
 	bSentFinish |= bFinished;
-	NextSample = Now + .1;
+	NextSample = Now + ApexNetTiming::SamplePeriod;
 	const FVector P = Pose.GetLocation();
 	const FRotator R = Pose.Rotator();
 	Send(FString::Printf(TEXT("{\"type\":\"pose\",\"seq\":%d,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"pitch\":%.2f,\"yaw\":%.2f,\"roll\":%.2f,\"progress\":%.7f}"),

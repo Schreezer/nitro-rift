@@ -64,7 +64,7 @@ private:
 	double LockAt = 0., RoundEnd = 0.;
 	struct FDriver
 	{
-		int32 Place = 0;
+		int32 Place = 0, LastSequence = -1;
 		bool bConnected = false, bHasPose = false, bInvalid = false;
 		double Time = 0., Received = 0., Server = 0., Step = 0.;
 		FVector Velocity = FVector::ZeroVector;

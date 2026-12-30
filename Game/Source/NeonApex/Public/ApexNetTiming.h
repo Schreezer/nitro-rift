@@ -10,6 +10,16 @@ namespace ApexNetTiming
 		return Now >= Next || (Finished && !SentFinish);
 	}
 
+	// The sender schedules ordinary samples at most once per 100 ms. A
+	// network queue draining in less time does not make the car faster.
+	// Keep the authoritative transform but discard discontinuous velocity.
+	constexpr double SamplePeriod = .100;
+	inline double PredictionStep(bool Consecutive, double RoomStep, double ReceiptGap)
+	{
+		if (!Consecutive || RoomStep < .060 || RoomStep > .190 || ReceiptGap < 0. || ReceiptGap >= .250) return 0.;
+		return std::max(SamplePeriod, RoomStep);
+	}
+
 	// Never predict through a teleport, bunched frames or a pause. The total
 	// extrapolation limit is below one normal pose interval and four metres.
 	inline double Lead(double Age, double Step, double Speed, double ForwardDot)
