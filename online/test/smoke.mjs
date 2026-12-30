@@ -10,9 +10,9 @@ if (!['ws:','wss:'].includes(base.protocol) || base.search || base.username || b
     || base.pathname!=='/' || base.hash) throw new Error('Expected a WebSocket origin');
 const live=new Set();
 
-async function connect(path,expectedRejection) {
+async function connect(path,expectedRejection,version=1) {
   const [route,code]=path.split('/');
-  const t=performance.now(), ws=new WebSocket(new URL('/v1/'+route,base),'nitrorift.v1',{
+  const t=performance.now(), ws=new WebSocket(new URL('/v'+version+'/'+route,base),'nitrorift.v'+version,{
     headers:code ? {'X-Nitro-Room':code} : {},handshakeTimeout:11000,perMessageDeflate:false
   });
   live.add(ws);
@@ -30,7 +30,7 @@ async function connect(path,expectedRejection) {
     ws.onerror=()=>done('transport error');
   });
   if (expectedRejection && status===expectedRejection) { live.delete(ws); return null; }
-  if(status!=='open' || ws.protocol!=='nitrorift.v1') throw Error('WebSocket '+route.split('?')[0]+' handshake failed: '+status);
+  if(status!=='open' || ws.protocol!=='nitrorift.v'+version) throw Error('WebSocket '+route.split('?')[0]+' handshake failed: '+status);
   return {
     inbox, ms:Math.round(performance.now()-t),
     send(frame){ws.send(JSON.stringify(frame));},
@@ -192,8 +192,72 @@ async function crossing(sparse) {
  if(sparse)assert.ok(result.invalid===0 && result.winner===1 && result.times[0]===-1);
  else assert.ok(result.winner===-1 && Math.min(...result.times)>0 && Math.abs(result.times[0]-result.times[1])<180);
 }
+async function quickResume(){
+  assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
+  const path='quick?pool='+String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0');
+  const open=()=>connect(path,undefined,2);
+  const host=await open(), w=await host.take('welcome');
+  host.close();
+  await sleep(1400);
+  const next=await open(), other=await next.take('welcome');
+  assert.ok(w.code!==other.code);
+  const back=await connect('resume/'+w.code,undefined,2);
+  back.send({type:'resume',token:w.token});
+  assert.equal((await back.take('welcome')).slot,0);
+  const peer=await open();
+  assert.ok((await peer.take('welcome')).code===w.code);
+  await back.take('state',m=>m.connected.length===2 && m.lockAt>0);
+  for(const c of [peer,back,next])c.send({type:'leave'});
+  console.log('PASS temporary Quick vacancy skipped, resumed host matched again');
+}
+async function gridLifecycle(){
+  assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
+  const open=(path,status)=>connect(path,status,2);
+  const host=await open('create'), {code}=await host.take('welcome');
+  const join=()=>open('join/'+code);
+  // Do not mix protocols, including a private v2 invite under the old route.
+  await connect('join/'+code,404);
+  const first=await join(), second=await join(), third=await join();
+  const key=await second.take('welcome');
+  const timer=setInterval(()=>{
+    for(const ws of live) if(ws.readyState===1) ws.send(JSON.stringify({type:'ping',id:1}));
+  },4000);
+  try{
+    await host.take('state',m=>m.connected.length===4);
+    host.send({type:'leave'});
+    const compact=await second.take('state',m=>m.connected.length===3&&m.slot===1);
+    assert.ok(compact.lockAt>compact.now);
+    const loading=await first.take('state',m=>m.phase==='loading',31000);
+    assert.equal(loading.slot,0);
+    assert.ok(loading.now>=compact.lockAt);
+    await open('join/'+code,409);
+    for(const c of [first,second,third])c.send({type:'ready'});
+    const start=await first.take('state',m=>m.phase==='racing');
+    second.close();
+    await first.take('state',m=>m.phase==='racing'&&!m.connected[1]);
+    const back=await open('resume/'+code);
+    back.send({type:'resume',token:key.token});
+    assert.equal((await back.take('welcome')).slot,1);
+    assert.equal((await back.take('state')).startAt,start.startAt);
+    back.send({...pose(1,0),slot:0});
+    assert.equal((await first.take('pose')).slot,1);
+    third.send({type:'leave'});
+    const still=await first.take('state',m=>m.out[2]==='leave');
+    assert.equal(still.phase,'racing');
+    back.close();
+    const absent=await first.take('state',m=>m.out[2]==='leave'&&!m.connected[1]);
+    const result=await first.take('state',m=>m.phase==='results',42000);
+    assert.deepEqual(result.places,[1,0,0]);
+    assert.deepEqual(result.out,['last','disconnect','leave']);
+    assert.equal(result.winner,0);
+    assert.ok(result.now-absent.now>=30000);
+    console.log('PASS v2 private lobby, version isolation, host leave, roster remap, locked join rejection, same-clock resume, continued race and forfeit after',result.now-absent.now,'ms');
+  }finally{clearInterval(timer);}
+}
+
 try {
-  if (process.env.LIFECYCLE==='1') await lifecycle();
+  if (process.env.GRID==='1') {await quickResume();await gridLifecycle();}
+  else if (process.env.LIFECYCLE==='1') await lifecycle();
   else if (process.env.CROSSING) {
     assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
     assert.ok(['photo','sparse'].includes(process.env.CROSSING));

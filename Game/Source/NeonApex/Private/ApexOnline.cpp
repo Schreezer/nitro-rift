@@ -23,10 +23,10 @@ namespace
 	FString Endpoint()
 	{
 #if !UE_BUILD_SHIPPING
-		if (FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage")))
+		if (FApexOnline::UsesGrid())
 			return TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/");
 #endif
-		return TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v2/");
+		return TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v1/");
 	}
 }
 
@@ -67,6 +67,15 @@ void FApexOnline::Join(const FString& Digits)
 	Open(TEXT("join/") + Digits);
 }
 
+bool FApexOnline::UsesGrid()
+{
+#if !UE_BUILD_SHIPPING
+	return FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
+#else
+	return false;
+#endif
+}
+
 bool FApexOnline::StagingQA()
 {
 #if UE_BUILD_DEVELOPMENT
@@ -98,7 +107,7 @@ void FApexOnline::Open(const FString& Path)
 	TMap<FString,FString> Headers;
 	if (Path.Split(TEXT("/"), &Route, &Invite)) Headers.Add(TEXT("X-Nitro-Room"), Invite);
 	else Route = Path;
-	Socket = FWebSocketsModule::Get().CreateWebSocket(Endpoint() + Route, FString(TEXT("nitrorift.v2")), Headers);
+	Socket = FWebSocketsModule::Get().CreateWebSocket(Endpoint() + Route, FString(UsesGrid() ? TEXT("nitrorift.v2") : TEXT("nitrorift.v1")), Headers);
 	Socket->SetTextMessageMemoryLimit(4096);
 	// Libwebsockets dispatches UE delegates on its game-thread tick. Ignore late
 	// events after cancelling, leaving or replacing a connection.
@@ -283,17 +292,20 @@ void FApexOnline::Message(const FString& Text)
 	{
 		using FValues = TArray<TSharedPtr<FJsonValue>>;
 		const FValues *Connected = nullptr, *Durations = nullptr, *Places = nullptr, *Flags = nullptr, *Out = nullptr;
-		int32 NewSeat;
+		const bool bGrid = UsesGrid();
+		int32 NewSeat = Seat, Invalid = -1;
+		if (!bGrid) Obj->TryGetNumberField(TEXT("invalid"),Invalid);
 		if (!Obj->TryGetStringField(TEXT("phase"),Phase) || !Obj->TryGetNumberField(TEXT("startAt"),Start) ||
-			!Obj->TryGetNumberField(TEXT("slot"),NewSeat) || !Obj->TryGetNumberField(TEXT("lockAt"),LockAt) ||
-			!Obj->TryGetNumberField(TEXT("deadline"),RoundEnd) || !Obj->TryGetNumberField(TEXT("winner"),WinnerSeat) ||
+			!Obj->TryGetNumberField(TEXT("winner"),WinnerSeat) ||
+			(bGrid && (!Obj->TryGetNumberField(TEXT("slot"),NewSeat) || !Obj->TryGetNumberField(TEXT("lockAt"),LockAt) ||
+				!Obj->TryGetNumberField(TEXT("deadline"),RoundEnd) || !Obj->TryGetArrayField(TEXT("places"),Places) ||
+				!Obj->TryGetArrayField(TEXT("out"),Out))) ||
 			!Obj->TryGetArrayField(TEXT("connected"),Connected) || !Obj->TryGetArrayField(TEXT("times"),Durations) ||
-			!Obj->TryGetArrayField(TEXT("places"),Places) || !Obj->TryGetArrayField(TEXT("out"),Out) ||
 			!Obj->TryGetArrayField(TEXT("ready"),Flags))
 		{ Fail(TEXT("Incompatible race server")); return; }
 		const int32 N = Connected->Num();
 		if (N > ApexOnlineGrid::MaxDrivers || !Connected->IsValidIndex(NewSeat) ||
-			Durations->Num()!=N || Places->Num()!=N || Flags->Num()!=N || Out->Num()!=N ||
+			Durations->Num()!=N || Flags->Num()!=N || (bGrid ? (Places->Num()!=N || Out->Num()!=N) : N!=2) ||
 			WinnerSeat < -1 || WinnerSeat >= N || (Phase != TEXT("waiting") && N < 2) ||
 			(bInRace && (N != Count() || NewSeat != Seat)))
 		{ Fail(TEXT("Invalid race grid")); return; }
@@ -303,14 +315,15 @@ void FApexOnline::Message(const FString& Text)
 		for (int32 I=0; I<N; ++I)
 		{
 			FDriver& D = Drivers[I];
-			double Ms, Rank;
+			double Ms, Rank = 0.;
 			FString Reason;
 			if (!(*Connected)[I]->TryGetBool(D.bConnected) || !(*Durations)[I]->TryGetNumber(Ms) ||
-				!(*Places)[I]->TryGetNumber(Rank) || !(*Out)[I]->TryGetString(Reason) ||
+				(bGrid && (!(*Places)[I]->TryGetNumber(Rank) || !(*Out)[I]->TryGetString(Reason))) ||
 				!(Rank >= 0. && Rank <= N) || !(Ms >= -1. && Ms <= 600000.))
 			{ Fail(TEXT("Invalid race data")); return; }
 			D.Place = int32(Rank);
-			D.bInvalid = Reason == TEXT("invalid");
+			if (!bGrid && IsComplete()) D.Place = (WinnerSeat == I || Ms > 0.) ? 1 : 0;
+			D.bInvalid = bGrid ? Reason == TEXT("invalid") : Invalid == I;
 			D.Time = Ms > 0 ? Ms / 1000. : Ms;
 			if (!D.bConnected || Ms != 0.) D.bHasPose = false;
 		}
@@ -409,6 +422,7 @@ FString FApexOnline::Status() const
 	const double Now = Clock()+TimeSync.Offset;
 	if (Phase == TEXT("waiting"))
 	{
+		if (!UsesGrid()) return TEXT("Waiting for a rival");
 		int32 Live = 0;
 		for (const FDriver& D : Drivers) { if (D.bConnected) ++Live; }
 		if (LockAt > 0.) return FString::Printf(TEXT("%d/8 drivers   /   Grid locks in %ds"), Live, FMath::Max(0, FMath::CeilToInt32(LockAt-Now)));
@@ -418,7 +432,7 @@ FString FApexOnline::Status() const
 	if (Phase == TEXT("countdown")) return FString::Printf(TEXT("%d drivers ready"), Count());
 	for (const FDriver& D : Drivers)
 	{
-		if (D.Time > 0.) return FString::Printf(TEXT("Finish window   /   %ds"), FMath::Max(0, FMath::CeilToInt32(RoundEnd-Now)));
+		if (UsesGrid() && D.Time > 0.) return FString::Printf(TEXT("Finish window   /   %ds"), FMath::Max(0, FMath::CeilToInt32(RoundEnd-Now)));
 	}
 	const int32 Live = LiveRivals();
 	if (!Live) return TEXT("Waiting for rivals");

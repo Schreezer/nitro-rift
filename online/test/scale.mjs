@@ -62,6 +62,12 @@ async function race(n,nativePool) {
     });
     await until(()=>c.w||c.error);
     assert.ok(c.w&&!c.error,'upgrade or seat allocation failed');
+    // A slow client can hold the others on the grid through a map load.
+    // These heartbeats count toward volume, not the per-race RTT samples.
+    c.heartbeat=setInterval(()=>{
+      if(ws.readyState===1&&!c.go) c.send({type:'ping',id:-1});
+    },4000);
+    ws.once('close',()=>clearInterval(c.heartbeat));
     return c;
   }
   try{
@@ -118,7 +124,7 @@ async function race(n,nativePool) {
       clientFrames:tx,serverFrames:rx,clientPayloadBytes:inBytes,serverPayloadBytes:outBytes,
       times:host.state.times,places:host.state.places,winner:host.state.winner}));
   }finally{
-    for(const c of clients)c.ws.terminate();
+    for(const c of clients){clearInterval(c.heartbeat);c.ws.terminate();}
   }
 }
 if(process.argv[2]==='--native'){

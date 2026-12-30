@@ -48,12 +48,13 @@ export default {
       probe && url.search==='?probe=geo' ? region : 'auto';
     const queue=env.QUEUE.getByName('v1');
     // Skip abandoned seats. A cross-region match can wait once, outside the broker.
-    for (let attempt=0; attempt<3; attempt++) {
+    const skip=[];
+    for (let attempt=0; attempt<4; attempt++) {
       const pool=url.searchParams.get('pool') || 'global';
-      let ticket=await queue.book(mode,code,placement,pool,attempt===0,multi);
+      let ticket=await queue.book(mode,code,placement,pool,attempt===0,multi,skip);
       if (ticket?.waitMs) {
         await scheduler.wait(ticket.waitMs);
-        ticket=await queue.book(mode,code,placement,pool,false,multi);
+        ticket=await queue.book(mode,code,placement,pool,false,multi,skip);
       }
       if (!ticket) return deny(404);
       if (ticket.full) return deny(429);
@@ -74,6 +75,12 @@ export default {
         Upgrade:'websocket', mode, code:ticket.code, region:policy, colo,
         hops:hops.join(','), version,protocol:offered?version:'0', created:String(ticket.created)
       }});
+      // A waiting host can still resume. Only bypass this room for this
+      // search. Permanently retire tickets only for closed or locked rooms.
+      if (mode==='quick' && multi && response.status===425) {
+        skip.push(ticket.id);
+        continue;
+      }
       if (mode!=='quick' || response.status!==409) return response;
       if (multi) await queue.retire(ticket.id,ticket.code);
     }
@@ -96,7 +103,7 @@ export class Queue extends DurableObject {
   async retire(id,code) {
     this.db.exec('UPDATE tickets SET waiting=0 WHERE code=? AND id=? AND waiting>0',code,id);
   }
-  async book(mode,code,region,pool,canWait,multi=false) {
+  async book(mode,code,region,pool,canWait,multi=false,skip=[]) {
     // One allocation budget across protocols. Only v2 pools use a prefix.
     if (multi) pool='grid:'+pool;
     const now=Date.now();
@@ -106,8 +113,9 @@ export class Queue extends DurableObject {
           (mode==='resume' || !row.pool || row.pool==='grid:private')) return row;
       return null;
     }
-    if (mode==='quick') {
-      const [row]=this.db.exec('SELECT * FROM tickets WHERE pool=? AND waiting>? ORDER BY (region=?) DESC, created ASC LIMIT 1',pool,now,region);
+    if (mode==='quick' && skip.length<3) {
+      const [row]=this.db.exec('SELECT * FROM tickets WHERE pool=? AND waiting>? AND id NOT IN (?,?,?) ORDER BY (region=?) DESC, created ASC LIMIT 1',
+        pool,now,skip[0]??'',skip[1]??'',skip[2]??'',region);
       if (row) {
         const waitMs=localWindow(row,region,now,canWait);
         if (waitMs>0) return {waitMs};
@@ -250,12 +258,16 @@ export class Room extends DurableObject {
       this.r=create(req.headers.get('code'),req.headers.get('region'),now,mode==='quick');
     }
     if (!!this.r.places!==multi) return deny(409);
+    const sockets=this.ctx.getWebSockets().length;
+    if (multi && mode==='quick' && this.r.phase==='waiting' &&
+        (abandonedQuick(this.r,mode) || this.r.players.length>=MAX_DRIVERS || sockets>=MAX_DRIVERS*2))
+      return deny(425);
     if (abandonedQuick(this.r,mode)) {
-      if (!multi) this.dispose('cancelled');
+      this.dispose('cancelled');
       return deny(409);
     }
     if ((mode!=='resume' && (this.r.phase!=='waiting' || (multi && this.r.players.length>=MAX_DRIVERS))) ||
-        this.ctx.getWebSockets().length>=(multi?MAX_DRIVERS*2:6))
+        sockets>=(multi?MAX_DRIVERS*2:6))
       return deny(409);
     const hops=req.headers.get('hops');
     const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10};

@@ -65,7 +65,7 @@ export function end(r,winner,now) {
 export function advance(r,now) {
   if (r.places) return advanceGrid(r,now);
   if (r.phase==='results') return now>=r.deadline ? 'timeout' : undefined;
-  const expires=r.players.map(p=>p && !p.connection ? p.absentUntil : Infinity);
+  const expires=r.players.map((p,i)=>p && !p.connection && r.times[i]===0 ? p.absentUntil : Infinity);
   const first=Math.min(...expires);
   // An alarm can be delayed past both deadlines. Always settle the earliest event.
   if (now >= Math.min(first,r.deadline,r.photoUntil ?? Infinity)) {

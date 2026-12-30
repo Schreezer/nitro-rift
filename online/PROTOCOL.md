@@ -1,29 +1,34 @@
-# Nitro Rift · v1 two-player ghost races
+# Nitro Rift staging race protocol v2
 
-Use WSS. Each connection represents exactly one seat. UTF-8 JSON text frames, maximum 1024 bytes, no user names or chat. These are unranked, non-contact duels. One lap on `neon_harbor`. The server measures progress against a movement envelope, not a simulation of the vehicle.
+Use secure WebSockets with subprotocol `nitrorift.v2`. A room holds 2–8 drivers for one non-contact lap on Neon Harbor. Incoming JSON text frames are limited to 1,024 bytes. Server state fits in 2,048 characters. No player names or chat. The production service does not enable these routes.
 
-## Open
+## Admission
 
-- `/v1/quick` joins the worldwide public queue. Quick seats are never offered by join code.
-- `/v1/create` creates a private room. Share its 8 decimal digits with the second driver.
-- `/v1/join` with the eight digits in the `X-Nitro-Room` upgrade header takes the remaining private seat.
-- `/v1/resume` with the same header must send `{"type":"resume","token":"..."}` immediately. Other paths need no initial client frame. Save the token in memory only and never print or put it in URLs. A valid resume replaces the earlier connection. Sequence numbers reset per socket.
+- `/v2/quick` searches the worldwide queue. The broker prefers a driver's coarse region. It allows a new ticket two seconds to attract nearby players before filling from elsewhere. A staging-only numeric test pool isolates QA.
+- `/v2/create` gives the creator an eight-digit private code. Other drivers use `/v2/join` with that code in the `X-Nitro-Room` upgrade header. No invitations in v2 URLs. Treat the code as a secret until entry closes.
+- `/v2/resume` takes the same header. Send `{"type":"resume","token":"..."}` within five seconds. A valid credential replaces that seat's earlier connection and resets sequence numbers. Keep credentials in memory only and exclude them from diagnostics.
+- `welcome` carries code, slot, token, now, colo and region. Colo is the ingress edge. Region denotes placement policy. Neither is proof of the physical room location.
+- The assigned index can change when someone leaves a waiting lobby. Read the personalized slot in every state. The grid is immutable from loading onward. Only the bound connection can control that driver.
+- Original v1 two-driver sessions still use their own routes, protocol and ticket pool. They retain their original ready and 180 ms settlement rules. Both versions share the allocation cap. No format migration is required.
 
-Rooms start in `waiting`. Two seats trigger `loading`. Load the race then send `{"type":"ready"}` from each loaded client. Both ready starts a 6-second `countdown`. Use server time to release controls at `startAt` even before `racing` arrives. Never pause the shared clock. A reconnect retains its race and remaining time. The lobby expires after 120 s, loading after 120 s, race after 600 s. Disconnected seats have 30 s to return. Results remain for 60 s. Send `{"type":"leave"}` to abandon explicitly. A player leaving before countdown cancels the room.
+## Timing and lifecycle
 
-## Server frames
+Server timestamps are milliseconds since the Unix epoch. Use application `ping` frames with numeric id every four seconds and estimate clock offset from the shortest recent round trips. `pong` echoes id and adds now. Idle connections time out after 20 seconds, extended to 120 seconds during loading.
 
-- `{"type":"welcome","code":"01234567","slot":0,"token":"...","colo":"BOM","region":"auto","now":123}` on every successful connection, followed by state. Slot is 0 or 1. Colo is the ingress edge, region is the room placement policy. Neither identifies the physical host.
-- `{"type":"state","phase":"loading","now":123,"startAt":0,"connected":[true,true],"ready":[false,false],"times":[0,0],"winner":-1}` at transitions. Times and clocks in ms, server timestamps Unix epoch. 0 unfinished, -1 DNF, positive elapsed finish time. The first accepted finish opens a 180 ms server window. Two verified finishes in the window draw with two positive times and winner -1. Otherwise the other seat gets DNF. The invalid field identifies a driver whose frozen finish was rejected for 2.5 seconds, or -1. Winner -1 until results or no winner. A forfeit can award a win without a finish.
-- `{"type":"pong","id":1,"now":123}` for `{"type":"ping","id":1}` (number). Send at least every 5 s, including in menus. Use RTT and midpoint clock offset. Connections idle for 20 s time out (120 s while loading the map).
-- `{"type":"error","reason":"..."}` terminal, e.g. room_unavailable, expired, invalid_resume, cancelled, timeout, protocol. Handle transport failures separately and retry resume only while eligible.
+1. Waiting expires after 120 seconds. The second connected driver starts a 10-second Quick Match or 25-second private window, bounded by that deadline. Eight connected drivers lock immediately. Falling below two resets the window. A lone driver never starts.
+2. Load the map when phase is loading. Send `{"type":"ready"}` on grid readiness. When every active driver is ready the server sets startAt six seconds ahead. Loading expires after 120 seconds. At least two ready drivers are needed to continue without slow loaders.
+3. Release controls at startAt. Menus cannot pause the shared clock. The race ends after all drivers finish or withdraw, 30 seconds after the first accepted crossing, or ten minutes after GO, whichever is earliest.
+4. Disconnected seats have 30 seconds to resume within the current phase deadlines. An explicit leave withdraws just that driver. A confirmed finish survives departure. Before countdown, loss of quorum on a locked grid cancels the start. During the race the last active driver wins by forfeit if nobody has finished. Equal disconnect deadlines are processed together. Results persist for one minute.
+5. A terminal error includes reason, such as timeout, cancelled or invalid_resume. A rejected upgrade is a transport failure. Resume only a previously confirmed session.
 
-## Movement
+## Race data
 
-Starting at GO, send `{"type":"pose","seq":1,"x":0,"y":0,"z":0,"pitch":0,"yaw":0,"roll":0,"progress":0}` up to 10 Hz. UE cm, angles degrees normalized to ±360. Sequence is an increasing nonnegative integer. Progress is a fraction [0,1], initially 0, 1 only when the game validates the entire lap. Send the first crossing immediately and retry at the normal cadence until results. Server relays accepted frames to the rival only with extra fields `slot` and `now`. Invalid, impossible, stale and premature samples cannot award a win. Repeated invalid finish attempts end the race as a loss. Never send identities or results. Only the room decides the outcome.
+State contains phase, now, startAt, deadline, lockAt, slot, winner and equal-length arrays connected, ready, times, places and out, indexed by slot. An unfinished time is 0. A positive time is server-measured elapsed milliseconds. A non-finisher has time -1. Place 0 is unclassified. A unique leader wins, otherwise winner is -1. The out field distinguishes leave, disconnect, load, invalid, timeout and last driver wins.
 
-## Limits and trust boundary
+Send poses at 10 Hz, starting at GO. Send the first crossing immediately, then retry at the normal cadence until a positive time or final outcome. An example frame is `{"type":"pose","seq":1,"x":0,"y":0,"z":0,"pitch":0,"yaw":0,"roll":0,"progress":0}`. Use centimetres, normalized degrees within ±360, an increasing sequence number and progress between zero and one. Only the final checkpoint lap can send 1.
 
-The entire environment admits up to 200 new rooms per UTC day and 50 in any 16-minute window. Quick and private admission share this budget. One global broker handles only admission, issues unpredictable numeric invitations and allocates a random object ID for each race. A cap hit returns HTTP 429. The edge binding additionally limits handshakes per source IP, per Cloudflare location. All clients must handle rejected upgrades. A private invitation is a bearer code for the one remaining seat, never a resume credential. Never put the token in diagnostics. Existing seats remain resumable when the creation budget fills.
+The room checks the course, sequence, elapsed time, displacement budget and observed sectors. It relays accepted poses to the other seats with the server time and authenticated slot. A frozen crossing without sufficient evidence for 2.5 seconds disqualifies that driver. Client clocks cannot set results. A finish less than 180 ms after the first time in its group shares that place. Groups do not chain. Tied leaders take places 1, 1, 3. Course checks do not prove honest vehicle simulation. No ranked or career rewards.
 
-The room accepts at most 15 incoming frames/s per connection with a 10-frame burst. The server checks course bounds, time, sequence, cumulative distance, plausible displacement and finish-line position. It cannot know how a driver generated the samples. This is casual play with no ranked or monetary stakes. Room creation caps are not a billing ceiling or global DDoS protection.
+## Limits
+
+At most 15 incoming frames per second with a burst of ten per connection. One global queue admits up to 200 rooms per UTC day and 50 in a rolling 16 minutes. The handshake limiter permits 24 attempts per IP per edge per minute. Allocation limits do not cap account spend or traffic. Keep this staging experiment separate from public matchmaking.

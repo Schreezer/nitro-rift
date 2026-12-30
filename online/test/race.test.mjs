@@ -177,3 +177,16 @@ test('region preference is immediate nearby and never strands another region',()
   assert.equal(localWindow(host,'auto:weur',2700,true),0);
   assert.equal(localWindow(host,'auto:weur',1,true),2000);
 });
+
+test('v1 closing a confirmed seat cannot truncate the photo window',()=>{
+  const r=race(), t=r.startAt;
+  for(let i=0;i<50;i++)for(const s of [0,1])assert.ok(acceptPose(r,s,pose(i,i/50),t+i*1000));
+  acceptPose(r,0,pose(50,1),t+50000);
+  r.players[0].connection=null;
+  r.players[0].absentUntil=0;
+  advance(r,t+50100);
+  assert.ok(acceptPose(r,1,pose(50,1),t+50100));
+  assert.equal(r.phase,'results');
+  assert.deepEqual(r.times,[50000,50100]);
+  assert.equal(r.winner,-1);
+});

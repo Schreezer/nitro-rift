@@ -78,7 +78,7 @@ public:
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()
-						[ MakeHeader(LOCTEXT("GridType", "ONLINE   /   2-8 DRIVERS"), LOCTEXT("DuelTrack", "NEON HARBOR")) ]
+						[ MakeHeader(FApexOnline::UsesGrid() ? LOCTEXT("GridType", "ONLINE   /   2-8 DRIVERS") : LOCTEXT("PairType", "ONLINE   /   1V1"), LOCTEXT("DuelTrack", "NEON HARBOR")) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 24.f)
 						[
 							SNew(STextBlock).Text(LOCTEXT("DuelRules", "1 LAP    /    SPARROW RS    /    NO CONTACT"))
@@ -126,6 +126,7 @@ public:
 									SNew(STextBlock).Visibility_Lambda([this]() { return Failed() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 									.Text_Lambda([this]()
 									{
+										if (!FApexOnline::UsesGrid()) return LOCTEXT("PairClock", "Both drivers load before the countdown. The first verified finish wins, with a draw for finishes less than 180 ms apart.");
 										return FText::Format(LOCTEXT("GridClock", "Entry closes {0}s after the second driver joins, or sooner if all 8 spots fill. The 6s countdown starts when everyone loads. Finish within 30s of the leader or get a DNF."),
 											FText::AsNumber(Mode == 0 ? 10 : 25));
 									})
