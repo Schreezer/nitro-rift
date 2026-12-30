@@ -130,8 +130,8 @@ private:
 	void DrawScreenFlashes(AApexVehicle* V);
 	void DrawPositionBlock(const struct FApexRacerStanding* Me, int32 NumRacers, int32 TotalLaps);
 	void DrawTimeBlock(const struct FApexRacerStanding* Me, float RaceTime);
-	void DrawMinimap(AApexVehicle* V);
-	void DrawProgressBar(const struct FApexRacerStanding* Me, int32 TotalLaps);
+	void DrawMinimap(AApexVehicle* V, bool bDrawRivals);
+	void DrawProgressBar(const struct FApexRacerStanding* Me, int32 TotalLaps, bool bDrawRivals);
 	/** Bottom right: speed, speed strip, nitro bar and its state. */
 	void DrawDrivePanel(AApexVehicle* V);
 	/** Place numbers over the rivals in view, and an arrow for a car right behind. */

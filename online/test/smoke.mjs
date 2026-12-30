@@ -169,5 +169,36 @@ async function lifecycle() {
     console.log('PASS server forfeited disconnected seat after',result.now-gone.now,'ms');
   } finally {clearInterval(timer);}
 }
-try {if(process.env.LIFECYCLE==='1') await lifecycle(); else await smoke();}
-finally {for(const ws of live) if(ws.readyState<2) ws.close();}
+// Synchronized test senders on staging. A wider receipt gap is a measurement
+// failure for the photo test, even if the server correctly picked a winner.
+async function crossing(sparse) {
+ const a=await connect('create'), room=await a.take('welcome');
+ const b=await connect('join/'+room.code);
+ const peer=await b.take('welcome');
+ console.log(sparse?'sparse':'photo',room.colo,peer.colo);
+ a.send({type:'ready'});b.send({type:'ready'});
+ await Promise.all([a,b].map(c=>c.take('state',m=>m.phase==='racing')));
+ for(let i=0;i<=200;i++){
+  if(sparse) {
+    if([0,95,190,200].includes(i)) a.send(pose(1+i,i/200));
+    if(i%20===0){a.send({type:'ping',id:i});b.send({type:'ping',id:i})}
+  }else{a.send(pose(i+1,i/200));b.send(pose(i+1,i/200))}
+  if(i<200)await sleep(200);
+ }
+ if(sparse) for(let j=0;j<16;j++){await sleep(200); a.send(pose(202+j,1));}
+ const [result,other]=await Promise.all([a,b].map(c=>c.take('state',m=>m.phase==='results')));
+ assert.deepEqual(result.times,other.times);assert.equal(result.winner,other.winner);
+ console.log('result',result.times,result.winner,'invalid',result.invalid);
+ if(sparse)assert.ok(result.invalid===0 && result.winner===1 && result.times[0]===-1);
+ else assert.ok(result.winner===-1 && Math.min(...result.times)>0 && Math.abs(result.times[0]-result.times[1])<180);
+}
+try {
+  if (process.env.LIFECYCLE==='1') await lifecycle();
+  else if (process.env.CROSSING) {
+    assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
+    assert.ok(['photo','sparse'].includes(process.env.CROSSING));
+    await crossing(process.env.CROSSING==='sparse');
+  } else await smoke();
+} finally {
+  for(const ws of live) ws.terminate();
+}

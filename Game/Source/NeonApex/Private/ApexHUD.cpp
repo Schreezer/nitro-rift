@@ -934,25 +934,26 @@ void AApexHUD::DrawHUD()
 	}
 
 	TriBatch.Reset();
+	const bool bDrawRivals = !Duel || Duel->OpponentConnected();
 
 	if (V)
 	{
 		DrawScreenFlashes(V);
 		if (Phase == EApexRacePhase::Racing && !V->IsWrecked() && !(Me && Me->bFinished))
 		{
-			if (Now - GoTime > 1.0) { DrawRivalTags(V, Me); }   // not through the GO!
+			if (bDrawRivals && Now - GoTime > 1.0) { DrawRivalTags(V, Me); }   // not through the GO!
 		}
 	}
 	DrawPreRace(Phase);
 	if (Duel) { DrawOnlineStatus(*Duel); }
 	if (Phase != EApexRacePhase::PreRace)
 	{
-		if (!Duel || Duel->OpponentConnected()) { DrawPositionBlock(Me, NumRacers, TotalLaps); }
+		if (bDrawRivals) { DrawPositionBlock(Me, NumRacers, TotalLaps); }
 		DrawTimeBlock(Me, RaceTime);
-		DrawProgressBar(Me, TotalLaps);
+		DrawProgressBar(Me, TotalLaps, bDrawRivals);
 		if (V)
 		{
-			DrawMinimap(V);
+			DrawMinimap(V, bDrawRivals);
 			DrawDrivePanel(V);
 			DrawDriftAndAir(V);
 		}
@@ -1524,7 +1525,7 @@ void AApexHUD::DrawTimeBlock(const FApexRacerStanding* Me, float RaceTime)
 	}
 }
 
-void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
+void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps, bool bDrawRivals)
 {
 	// Whole-race progress strip, top centre: lap dividers, every rival as a pip in its paint, the leader ringed in
 	// gold, and the player as a cyan chevron riding the fill.
@@ -1573,7 +1574,7 @@ void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
 		}
 	}
 	// Rivals (draw the leader last so its ring sits on top).
-	for (int32 Pass = 0; Pass < 2; ++Pass)
+	for (int32 Pass = 0; bDrawRivals && Pass < 2; ++Pass)
 	{
 		for (const FApexRacerStanding& St : GS->Standings)
 		{
@@ -1606,7 +1607,7 @@ void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
 	FlushTris();
 }
 
-void AApexHUD::DrawMinimap(AApexVehicle* V)
+void AApexHUD::DrawMinimap(AApexVehicle* V, bool bDrawRivals)
 {
 	// The road around the car, heading up, under the lap counter: a line with a dark edge, nothing behind it. It fades out
 	// towards its rim, and the car sits below the middle, so most of it shows what is coming.
@@ -1734,7 +1735,7 @@ void AApexHUD::DrawMinimap(AApexVehicle* V)
 	}
 
 	// Rivals as dots in their paint; the car one place ahead is amber and stays on the rim when it is further away.
-	if (const AApexRaceGameState* GS = GetRaceState())
+	if (const AApexRaceGameState* GS = GetRaceState(); bDrawRivals && GS)
 	{
 		const FApexRacerStanding* MeSt = GS->GetPlayerStanding();
 		const int32 TargetPos = MeSt ? MeSt->Position - 1 : 0;

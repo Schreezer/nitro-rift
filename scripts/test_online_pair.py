@@ -50,17 +50,26 @@ try:
         time.sleep(3)
     assert all(c.returncode == 0 for c in clients)
     results = []
+    times = []
     for i in range(2):
         text = (out / f"client{i}.stdout").read_text(errors="replace")
         assert "ApexDuel: received rival transform" in text
         assert "ApexKeys: reached 'racing'" in text
         assert "ApexDuel: GO offset_ms" in text
-        m = re.search(r"ApexDuel: authoritative result slot=(\d) winner=(\d)", text)
+        m = re.search(r"ApexDuel: authoritative result slot=(\d) winner=(-1|[01])", text)
         assert m and not re.search(r"Fatal error|Ensure condition failed|Assertion failed",text)
         results.append(m.groups())
+        state = re.search(r"ApexOnline: results slot=([01]) winner=(-1|[01]) times=(-?[0-9.]+),(-?[0-9.]+)", text)
+        assert state and state.groups()[:2] == m.groups()
+        times.append(tuple(map(float, state.groups()[2:])))
     assert results[0][0] != results[1][0] and results[0][1] == results[1][1]
+    assert times[0] == times[1]
+    if results[0][1] == "-1":
+        assert min(times[0]) > 0 and abs(times[0][0]-times[0][1]) < .180
+    else:
+        assert times[0][int(results[0][1])] > 0
     assert any("checkpoint lap completed" in (out/f"client{i}.stdout").read_text(errors="replace") for i in range(2))
-    print("PASS online lobby, both racers, ghost updates, shared winner",results)
+    print("PASS online lobby, both racers, ghost updates, shared outcome",results,times[0])
 finally:
     for c in clients:
         if c.poll() is None:

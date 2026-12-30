@@ -82,7 +82,8 @@ void FApexOnline::Open(const FString& Path)
 	{
 		const TCHAR* Args = FCommandLine::Get();
 		if (FApp::UseFixedTimeStep() || FParse::Param(Args,TEXT("ApexAutoplay")) ||
-			FParse::Param(Args,TEXT("ApexFlowTest")) || FCString::Stristr(Args,TEXT("-ApexDrive=")) ||
+			FParse::Param(Args,TEXT("ApexFlowTest")) || FCString::Stristr(Args,TEXT("-ApexDrive")) ||
+			FCString::Stristr(Args,TEXT("-ApexOld")) || FParse::Param(Args,TEXT("UseFixedTimeStep")) ||
 			FCString::Stristr(Args,TEXT("-ApexTimeDilation=")) || FCString::Stristr(Args,TEXT("-ApexWheelTest")) ||
 			FCString::Stristr(Args,TEXT("-ApexKeys=")))
 		{
@@ -257,12 +258,17 @@ void FApexOnline::Message(const FString& Text)
 		if (Obj->TryGetNumberField(TEXT("id"), Id) && Id == PingId)
 		{
 			const double Trip = Now - LastPing;
-			if (Trip < 1.5)
+			// Keep slow samples visible in diagnostics even when excluded from clock alignment.
+			TimeSync.Observe(Now, Trip, Timestamp / 1000.);
+			if (Trip < 1.5 || RTT >= 0) RTT = FMath::RoundToInt(Trip * 1000.);
+			UE_LOG(LogApex, Log, TEXT("ApexOnline: RTT %d ms"), FMath::RoundToInt(Trip * 1000.));
+#if !UE_BUILD_SHIPPING
+			if (StagingQA() && bHasPose)
 			{
-				TimeSync.Observe(Now, Trip, Timestamp / 1000.);
-				RTT = FMath::RoundToInt(Trip * 1000.);
-				UE_LOG(LogApex, Log, TEXT("ApexOnline: RTT %d ms"), RTT);
+				UE_LOG(LogApex, Log, TEXT("ApexOnline: latest pose since-receipt=%.1f ms estimated-room-age=%.1f ms"),
+					(Now-PoseReceived)*1000.,(Now+TimeSync.Offset-PoseServer)*1000.);
 			}
+#endif
 		}
 		return;
 	}
@@ -319,7 +325,9 @@ double FApexOnline::SecondsToStart() const { return Start > 0 ? Start - Clock() 
 bool FApexOnline::OpponentConnected() const
 {
 	const double Now = Clock();
-	return bOpponent && !bRetry && (!bHasPose || ApexNetTiming::Fresh(Now - PoseReceived, Now + TimeSync.Offset - PoseServer));
+	if (!bOpponent || bRetry) return false;
+	if (!bHasPose) return !bInRace || SecondsToStart() > 0.;
+	return ApexNetTiming::Fresh(Now - PoseReceived, Now + TimeSync.Offset - PoseServer);
 }
 bool FApexOnline::GetOpponent(FTransform& Pose, float& Fraction) const
 {
