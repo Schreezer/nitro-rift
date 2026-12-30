@@ -24,7 +24,8 @@ export default defineConfig(({ mode }) => {
       observability: {
         enabled: true, redactQueryString: true, headSamplingRate: 0.01,
         logs: { enabled: true, invocationLogs: false },
-        traces: { enabled: true, headSamplingRate: 0.001 },
+        // Invitations from old staging clients can appear in paths. Retain no request traces.
+        traces: { enabled: false },
       },
     },
   };

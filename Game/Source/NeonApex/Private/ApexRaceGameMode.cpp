@@ -112,8 +112,10 @@ AApexRaceGameState* AApexRaceGameMode::GetRaceGameState() const
 void AApexRaceGameMode::BeginPlay()
 {
 	Super::BeginPlay();
-	AApexDirector::ApplySelectionFlags(this);
-	AApexDirector::MaybeSpawn(GetWorld(), true);
+	const UApexGameInstance* SessionOwner = UApexGameInstance::Get(this);
+	const bool bDuel = SessionOwner && SessionOwner->Online().IsOnlineRace();
+	if (!bDuel) { AApexDirector::ApplySelectionFlags(this); }
+	if (!bDuel || FApexOnline::StagingQA()) { AApexDirector::MaybeSpawn(GetWorld(), true); }
 	SetupRace();
 	if (!bOnlineRace && UApexGameInstance::IsFlowTest())
 	{
@@ -870,7 +872,7 @@ void AApexRaceGameMode::UpdateOnlineRival(const FApexOnline& Online, float Delta
 			At.Z = PlayerCar->GetActorLocation().Z;
 			OnlineRival->SetActorLocation(At);
 		}
-		if (Phase == EApexRacePhase::Racing) { OnlineRival->SetActorHiddenInGame(true); }
+		if (Phase == EApexRacePhase::Racing) { OnlineRival->SetActorHiddenInGame(true); bRivalPoseReceived = false; }
 		return;
 	}
 	if (Target.ContainsNaN() || !FMath::IsFinite(Fraction)) { return; }
@@ -926,7 +928,7 @@ void AApexRaceGameMode::SettleOnlineRace(const FApexOnline& Online)
 	UE_LOG(LogApex, Display, TEXT("ApexDuel: authoritative result slot=%d winner=%d"), Online.Slot(), Online.Winner());
 	ApexSfx::Play(this, EApexSfx::Finish);
 	ShowResults();
-	if (FParse::Param(FCommandLine::Get(), TEXT("ApexQuitAtFinish"))) { FPlatformMisc::RequestExit(false); }
+	if (FApexOnline::StagingQA() && FParse::Param(FCommandLine::Get(), TEXT("ApexQuitAtFinish"))) { FPlatformMisc::RequestExit(false); }
 }
 
 void AApexRaceGameMode::Tick(float DeltaSeconds)
@@ -1508,7 +1510,8 @@ void AApexRaceGameMode::UpdateProgress(float DeltaSeconds)
 
 	if (Phase == EApexRacePhase::Racing)
 	{
-		UpdateOvertakes(DeltaSeconds);
+		// A delayed rival can cross the player's position repeatedly during network recovery.
+		if (!bOnlineRace) { UpdateOvertakes(DeltaSeconds); }
 		UpdatePlayerShortcut(DeltaSeconds);
 		UpdateWrongWay(DeltaSeconds);
 	}

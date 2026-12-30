@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
+#include "ApexNetTiming.h"
 
 class UApexGameInstance;
 class IWebSocket;
@@ -24,7 +25,9 @@ public:
 	bool IsFailed() const { return !Failure.IsEmpty(); }
 	bool IsBusy() const { return !Phase.IsEmpty() && !IsComplete() && !IsFailed(); }
 	bool IsPrivate() const { return bPrivate; }
-	bool OpponentConnected() const { return bOpponent && !bRetry; }
+	bool OpponentConnected() const;
+	int32 InvalidSeat() const { return Invalid; }
+	static bool StagingQA();
 	FString Code() const { return Room; }
 	FString Status() const;
 	int32 Slot() const { return Seat; }
@@ -52,8 +55,13 @@ private:
 	int32 Seat = -1, WinnerSeat = -1, RTT = -1, Sequence = 0, PingId = 0;
 	bool bPrivate = false, bInRace = false, bReady = false, bRetry = false, bBackground = false;
 	bool bOpponent = false, bHasPose = false, bWelcomed = false, bTravel = false;
-	double Start = 0., Offset = 0., LastRx = 0., LastPing = 0., RetryAt = 0., Deadline = 0., NextSample = 0.;
+	double Start = 0., LastRx = 0., LastPing = 0., RetryAt = 0., Deadline = 0., NextSample = 0.;
 	double Times[2] = {};
+	ApexNetTiming::Sync TimeSync;
+	int32 Invalid = -1;
+	bool bSentFinish = false;
+	double PoseReceived = 0., PoseServer = 0., PoseStep = 0.;
+	FVector Velocity = FVector::ZeroVector;
 	FTransform Rival;
 	float RivalFraction = 0.f;
 };

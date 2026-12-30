@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fresh,seat,state,begin,advance,acceptPose,REJOIN} from '../src/race.js';
+import {PHOTO_MS, abandonedQuick, unconfirmedFinish, fresh,seat,state,begin,advance,acceptPose,REJOIN} from '../src/race.js';
 import {center,onCourse} from '../src/track.js';
 
 function race() {
@@ -69,11 +69,12 @@ test('a legitimate car can reverse or reset, return to course, and finish once',
   assert.ok(acceptPose(r,0,pose(401,.349),now+40100));
   for(let i=350;i<=1000;i++)
     assert.ok(acceptPose(r,0,pose(i+52,i/1000),now+(i+52)*100));
+  advance(r,now+105200+PHOTO_MS);
   assert.equal(r.phase,'results');
   assert.deepEqual(r.times,[105200,-1]);
   assert.equal(r.winner,0);
   assert.equal(acceptPose(r,1,pose(5000,1),now+105201),undefined);
-  assert.equal(advance(r,now+165200),'timeout');
+  assert.equal(advance(r,now+165200+PHOTO_MS),'timeout');
 });
 
 test('no early victory from banking progress every tick or forging finish position',()=>{
@@ -95,6 +96,7 @@ test('pending disconnect, resume window, race timeout and cancelled lobby',()=>{
   advance(r,now+REJOIN);
   assert.equal(r.winner,1);
   r=race(); advance(r,r.deadline);
+  advance(r,now+105200+PHOTO_MS);
   assert.equal(r.phase,'results');
   assert.equal(r.winner,-1);
   r=fresh('12345678','apac',0); seat(r,'a','a',0);
@@ -108,6 +110,7 @@ test('the two actual grid positions work and a late reconnect may cross the fini
     for(let i=1;i<=85;i++) assert.ok(acceptPose(r,slot,pose(i,i/100),now+1000*i));
   }
   assert.ok(acceptPose(r,1,pose(86,1),now+100000));
+  advance(r,now+100000+PHOTO_MS);
   assert.deepEqual(r.times,[-1,100000]);
 });
 
@@ -117,4 +120,50 @@ test('a late start-to-finish jump cannot replace observed driving',()=>{
   assert.ok(acceptPose(r,0,pose(1,.97),now+50000));
   assert.equal(acceptPose(r,0,pose(2,1),now+60000),undefined);
   assert.equal(r.phase,'racing');
+});
+
+test('skip abandoned Quick seats without consuming private reservations',()=>{
+  const r=fresh('12345678','auto',0);
+  seat(r,'A','secret',0);
+  assert.equal(abandonedQuick(r,'quick'),false);
+  r.players[0].connection=null;
+  assert.ok(abandonedQuick(r,'quick'));
+  assert.equal(abandonedQuick(r,'join'),false);
+});
+
+test('late alarms resolve earliest disconnect, simultaneous expiry is a draw',()=>{
+  for(const gap of [-2000,0,2000]){
+    const r=race(), now=r.startAt+40000;
+    for(const [i,p] of r.players.entries()){
+      p.connection=null; p.absentUntil=now+i*gap;
+    }
+    advance(r,now+5000);
+    assert.equal(r.winner,gap===0?-1:gap>0?1:0);
+  }
+});
+
+test('only validated laps inside the server window tie, retransmit cannot move the time',()=>{
+  for(const lag of [0,PHOTO_MS-1,PHOTO_MS,PHOTO_MS+1]) {
+    const r=race(), t=r.startAt+100000;
+    for(let i=0;i<100;i++)for(const s of [0,1])assert.ok(acceptPose(r,s,pose(i,i/100),r.startAt+1000*i));
+    assert.ok(acceptPose(r,0,pose(100,1),t));
+    assert.equal(acceptPose(r,0,pose(101,1),t+1),undefined);
+    assert.equal(r.phase,'racing');
+    advance(r,t+lag);
+    acceptPose(r,1,pose(100,1),t+lag);
+    assert.equal(r.phase,'results');
+    assert.equal(r.winner,lag<PHOTO_MS?-1:0);
+    assert.deepEqual(r.times,[100000,lag<PHOTO_MS?100000+lag:-1]);
+  }
+});
+
+test('unprovable frozen finish settles as a loss without relaxing course evidence',()=>{
+  const r=race(), now=r.startAt+100000;
+  for(let i=0;i<=25;i++) {
+    const m=pose(i,1);
+    assert.equal(acceptPose(r,0,m,now+100*i),undefined);
+    assert.equal(unconfirmedFinish(r,0,m,now+100*i),i===25);
+  }
+  assert.equal(r.winner,1);
+  assert.equal(state(r,now+2500).invalid,0);
 });

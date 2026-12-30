@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { fresh, seat, begin, advance, state, end, acceptPose, REJOIN } from './race.js';
+import { fresh, seat, begin, advance, state, end, acceptPose, abandonedQuick, unconfirmedFinish, REJOIN } from './race.js';
 
 const encoder = new TextEncoder();
 const deny = status => new Response(null,{status});
@@ -20,27 +20,46 @@ export default {
     const url = new URL(req.url);
     const colo=req.cf?.colo ?? 'local', region=regionFor(req.cf);
     if (req.method!=='GET') return deny(405);
-    if (url.pathname==='/health') return Response.json({ok:true,protocol:1,colo,region});
-    const match=/^\/v1\/(?:(quick|create)|(join|resume)\/(\d{8}))$/.exec(url.pathname);
+    if (url.pathname==='/health') return Response.json({ok:true,protocol:1,colo,region,placement:"auto"});
+    const match=/^\/v1\/(?:(quick|create)|(join|resume)(?:\/(\d{8}))?)$/.exec(url.pathname);
     if (!match) return deny(404);
     if (req.headers.get('Upgrade')?.toLowerCase()!=='websocket') return deny(426);
     const mode=match[1] ?? match[2];
-    if (url.search && !(mode==='quick' && env.STAGING==='1' && /^\?pool=\d{8}$/.test(url.search)))
+    // New clients keep the invite out of URLs. Legacy path support is staging only.
+    const code=req.headers.get('X-Nitro-Room') ?? match[3];
+    if ((match[3] && env.STAGING!=='1') || (match[2] && !/^\d{8}$/.test(code))) return deny(400);
+    // A staging client can compare the original IP hint with first-ingress placement.
+    const probe=env.STAGING==='1' && (
+      (mode==='create' && /^\?probe=(auto|geo)$/.test(url.search)) ||
+      (mode==='join' && url.search==='?probe=join'));
+    if (url.search && !probe && !(mode==='quick' && env.STAGING==='1' && /^\?pool=\d{8}$/.test(url.search)))
       return deny(400);
     const offered=req.headers.get('Sec-WebSocket-Protocol');
     if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v1')) return deny(400);
     const ip=req.headers.get('CF-Connecting-IP') ?? 'local';
     if (!(await env.LIMITER.limit({key:ip})).success) return deny(429);
+    const placement=probe && url.search==='?probe=geo' ? region : 'auto';
     const queue=env.QUEUE.getByName('v1');
     // Retry one stale quick ticket (a player who explicitly left the queue).
-    for (let attempt=0; attempt<2; attempt++) {
-      const ticket=await queue.book(mode,match[3],region,url.searchParams.get('pool') || 'global');
+    for (let attempt=0; attempt<3; attempt++) {
+      const ticket=await queue.book(mode,code,placement,url.searchParams.get('pool') || 'global');
       if (!ticket) return deny(404);
       if (ticket.full) return deny(429);
-      const room=env.ROOMS.getByName(ticket.id,{locationHint:ticket.region});
+      const room=ticket.region==='auto' ? env.ROOMS.getByName(ticket.id)
+        : env.ROOMS.getByName(ticket.id,{locationHint:ticket.region});
+      // Three warm edge-to-room RPCs, never on the normal matchmaking path.
+      const hops=[];
+      if (probe) {
+        await room.clock();
+        for(let i=0;i<3;i++){
+          const start=Date.now();
+          await room.clock();
+          hops.push(Date.now()-start);
+        }
+      }
       const response=await room.fetch('https://room.internal/',{headers:{
         Upgrade:'websocket', mode, code:ticket.code, region:ticket.region, colo,
-        protocol:offered?'1':'0', created:String(ticket.created)
+        hops:hops.join(','), protocol:offered?'1':'0', created:String(ticket.created)
       }});
       if (mode!=='quick' || response.status!==409) return response;
     }
@@ -128,6 +147,7 @@ export class Room extends DurableObject {
     }
   }
 
+  clock() { return Date.now(); }
   owns(a) {
     return a?.slot!=null && this.r?.players[a.slot]?.connection===a.id;
   }
@@ -143,7 +163,7 @@ export class Room extends DurableObject {
   schedule(now) {
     const r=this.r;
     if (!r) return;
-    let due=r.deadline;
+    let due=r.phase==='results' ? r.deadline : Math.min(r.deadline,r.photoUntil ?? Infinity);
     if (r.phase==='countdown') due=Math.min(due,r.startAt);
     for (const p of r.players) {
       if (r.phase!=='results' && p?.absentUntil) due=Math.min(due,p.absentUntil);
@@ -177,7 +197,7 @@ export class Room extends DurableObject {
     if (p.sample) p.sample.seq=-1;
     ws.serializeAttachment({...a,sample:p.sample});
     send(ws,{type:'welcome',code:r.code,slot:a.slot,token:p.token,
-      colo:a.colo,region:r.region,now});
+      colo:a.colo,region:r.region,now,diagnostics:a.hops});
     begin(r,now);
     this.save(now);
   }
@@ -192,9 +212,14 @@ export class Room extends DurableObject {
         || now-Number(req.headers.get('created'))>120000) return deny(409);
       this.r=fresh(req.headers.get('code'),req.headers.get('region'),now);
     }
+    if (abandonedQuick(this.r,mode)) {
+      this.dispose('cancelled');
+      return deny(409);
+    }
     if ((mode!=='resume' && this.r.phase!=='waiting') || this.ctx.getWebSockets().length>=6)
       return deny(409);
-    const a={id:newId(),colo:req.headers.get('colo'),slot:null,seen:now,allow:10};
+    const hops=req.headers.get('hops');
+    const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10};
     const [client,server]=Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     if (mode==='resume') {
@@ -260,7 +285,9 @@ export class Room extends DurableObject {
     if (out) {
       ws.serializeAttachment({...a,sample:r.players[a.slot].sample});
       this.broadcast(out,ws);
-      if (r.phase==='results') this.save(now);
+      if (out.progress===1) this.save(now);
+    } else if (unconfirmedFinish(r,a.slot,m,now)) {
+      this.save(now);
     }
   }
   webSocketClose(ws) {

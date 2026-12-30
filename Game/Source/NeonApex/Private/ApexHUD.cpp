@@ -947,7 +947,7 @@ void AApexHUD::DrawHUD()
 	if (Duel) { DrawOnlineStatus(*Duel); }
 	if (Phase != EApexRacePhase::PreRace)
 	{
-		DrawPositionBlock(Me, NumRacers, TotalLaps);
+		if (!Duel || Duel->OpponentConnected()) { DrawPositionBlock(Me, NumRacers, TotalLaps); }
 		DrawTimeBlock(Me, RaceTime);
 		DrawProgressBar(Me, TotalLaps);
 		if (V)
@@ -3134,7 +3134,18 @@ void AApexHUD::ShowResults()
 			{
 				return Seconds > 0 ? ApexUI::FormatRaceTime(float(Seconds)) : LOCTEXT("DuelDNF", "DNF");
 			};
-			if (Net.Winner() >= 0 && Net.TimeFor(Net.Winner()) <= 0.)
+			if (Net.InvalidSeat() >= 0)
+			{
+				Detail = Net.InvalidSeat() == Seat
+					? LOCTEXT("DuelIncomplete", "Missing course data. Reconnect and race again.")
+					: LOCTEXT("DuelIncompleteRival", "Your rival could not verify their lap.");
+			}
+			else if (Net.Winner() < 0 && Net.TimeFor(0) > 0 && Net.TimeFor(1) > 0)
+			{
+				Title = LOCTEXT("DuelPhoto", "PHOTO FINISH  /  DRAW");
+				Detail = LOCTEXT("DuelPhotoDetail", "Both laps verified within 180 ms.");
+			}
+			else if (Net.Winner() >= 0 && Net.TimeFor(Net.Winner()) <= 0.)
 			{
 				Detail = Net.Winner() == Seat ? LOCTEXT("DuelWonForfeit", "Your rival forfeited the race.")
 					: LOCTEXT("DuelLostForfeit", "You forfeited the race.");

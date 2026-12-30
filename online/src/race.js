@@ -3,6 +3,9 @@ import {onCourse} from './track.js';
 const STEP = 17000; // cm/s. Unranked plausibility budget, not a physics simulator.
 const LAP = 565000;
 const BURST = 7500;
+// Do not rank packets closer together than the network uncertainty window.
+// Only server-received, independently validated laps are eligible for a draw.
+export const PHOTO_MS = 180;
 export const REJOIN = 30000;
 
 export function fresh(code,region,now) {
@@ -14,8 +17,12 @@ export function fresh(code,region,now) {
 
 export function state(r,now) {
   const {phase,startAt,ready,times,winner} = r;
-  return { type:'state', phase, now, startAt, ready, times, winner,
+  return { type:'state', phase, now, startAt, ready, times, winner, invalid:r.invalid ?? -1,
     connected:r.players.map(p => Boolean(p?.connection)) };
+}
+
+export function abandonedQuick(r,mode) {
+  return mode==='quick' && r.phase==='waiting' && !!r.players[0] && !r.players[0].connection;
 }
 
 export function seat(r,connection,token,now) {
@@ -40,6 +47,9 @@ export function begin(r,now) {
 
 export function end(r,winner,now) {
   if (r.phase==='results') return;
+  if (r.times.some(t=>t>0)) {
+    winner=r.times.every(t=>t>0) ? -1 : r.times.findIndex(t=>t>0);
+  }
   r.phase='results';
   r.winner=winner;
   r.deadline=now+60000;
@@ -49,15 +59,14 @@ export function end(r,winner,now) {
 // Called before every input and alarm, including resume. A late timer cannot
 // move the starting gun or allow a victory after the race timeout.
 export function advance(r,now) {
-  if (now >= r.deadline) {
-    if (r.startAt && r.phase!=='results') end(r,-1,now);
-    else return 'timeout';
-  }
-  if (r.phase==='results') return;
-  const gone=r.players.map(p=>p && !p.connection && now>=p.absentUntil);
-  if (gone.some(Boolean)) {
-    if (!r.startAt) return 'cancelled';
-    end(r,gone.every(Boolean) ? -1 : gone[0] ? 1 : 0,now);
+  if (r.phase==='results') return now>=r.deadline ? 'timeout' : undefined;
+  const expires=r.players.map(p=>p && !p.connection ? p.absentUntil : Infinity);
+  const first=Math.min(...expires);
+  // An alarm can be delayed past both deadlines. Always settle the earliest event.
+  if (now >= Math.min(first,r.deadline,r.photoUntil ?? Infinity)) {
+    if (!r.startAt) return first<r.deadline ? 'cancelled' : 'timeout';
+    const lost=first<r.deadline && expires[0]!==expires[1];
+    end(r,lost ? (expires[0]<expires[1]?1:0) : -1,now);
   } else if (r.phase==='countdown' && now>=r.startAt) r.phase='racing';
 }
 
@@ -65,7 +74,7 @@ export function advance(r,now) {
 // allowance is spent once, never added on every client frame. Reverse movement
 // and checkpoint resets may lose distance but cannot add forward credit.
 export function acceptPose(r,slot,m,now) {
-  if (r.phase!=='racing' || now<r.startAt || now>=r.deadline) return;
+  if (r.phase!=='racing' || r.times[slot]>0 || now<r.startAt || now>=r.deadline || now>=r.photoUntil) return;
   const p=r.players[slot];
   const {seq,x,y,z,pitch,yaw,roll,progress}=m;
   if (![x,y,z,pitch,yaw,roll,progress].every(Number.isFinite)
@@ -90,7 +99,21 @@ export function acceptPose(r,slot,m,now) {
   p.sample={...out,sectors:sectors | (1 << Math.floor(progress*10)),credit:Math.min(BURST,credit-cost)};
   if (progress===1) {
     r.times[slot]=now-r.startAt;
-    end(r,slot,now);
+    if (r.photoUntil) end(r,-1,now);
+    else r.photoUntil=now+PHOTO_MS;
   }
   return out;
+}
+
+// The native client holds a frozen crossing pose. A lost course history cannot
+// be recovered by resending it. Give transient ordering/budget gaps time first.
+export function unconfirmedFinish(r,slot,m,now) {
+  if (r.phase!=='racing' || r.times[slot]>0) return false;
+  const p=r.players[slot];
+  if (m.progress!==1) { delete p.rejectedSince; return false; }
+  p.rejectedSince ??= now;
+  if (now-p.rejectedSince<2500) return false;
+  r.invalid=slot;
+  end(r,1-slot,now);
+  return true;
 }

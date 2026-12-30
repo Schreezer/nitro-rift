@@ -1,6 +1,7 @@
 // BASE=ws://localhost:8787 QUICK=1 node test/smoke.mjs
 // QUICK=1 uses a staging-only isolated queue and must never target a public pool.
 import assert from 'node:assert/strict';
+import WebSocket from 'ws';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {center} from '../src/track.js';
 
@@ -10,7 +11,10 @@ if (!['ws:','wss:'].includes(base.protocol) || base.search || base.username || b
 const live=new Set();
 
 async function connect(path) {
-  const t=performance.now(), ws=new WebSocket(new URL('/v1/'+path,base),'nitrorift.v1');
+  const [route,code]=path.split('/');
+  const t=performance.now(), ws=new WebSocket(new URL('/v1/'+route,base),'nitrorift.v1',{
+    headers:code ? {'X-Nitro-Room':code} : {},handshakeTimeout:11000,perMessageDeflate:false
+  });
   live.add(ws);
   const inbox=[];
   ws.onmessage=e=>inbox.push(JSON.parse(e.data));
@@ -20,7 +24,7 @@ async function connect(path) {
     ws.onopen=()=>done('open');
     ws.onerror=()=>done('rejected');
   });
-  if(status==='rejected') return null;
+  if(status==='rejected') { live.delete(ws); return null; }
   if(status!=='open' || ws.protocol!=='nitrorift.v1') throw Error('WebSocket handshake failed');
   return {
     inbox, ms:Math.round(performance.now()-t),
@@ -121,6 +125,13 @@ async function smoke() {
     q1.send({type:'leave'});
     await q2.take('error',m=>m.reason==='cancelled');
     console.log('PASS isolated quick matchmaking, join isolation and pre-start cancellation');
+    const host=await connect(path), old=await host.take('welcome');
+    host.close();
+    await sleep(1500);
+    const replacement=await connect(path), fresh=await replacement.take('welcome');
+    assert.ok(old.code!==fresh.code && fresh.slot===0);
+    replacement.send({type:'leave'});
+    console.log('PASS stale public host skipped without loading');
   }
 }
 // Real wall-clock disconnects exercise alarms and hibernation without mobile hardware.
