@@ -25,14 +25,18 @@ start, finish, confirm, paid, gated, back = saves
 assert (start["credits"], start["clears"], start["parts"], start["races"]) == (5000, 0, 0, 0)
 assert "ApexTour: view=1 clears=0" in first and "ApexTour: view=1 clears=1" in first
 assert finish["clears"] == 1 and finish["races"] == 1 and 1 <= finish["stars"] <= 3
-assert finish["credits"] >= 6950 and finish == confirm
+# The results snapshot reports the active campaign lap count. Returning to the
+# menu must restore the player's original setup without changing the balance.
+assert finish["laps"] == 1 and start["laps"] == confirm["laps"] == 3
+assert finish["credits"] >= 6950 and dict(finish, laps=start["laps"]) == confirm
 assert paid["credits"] == finish["credits"] - 900 and paid["parts"] == 1
 assert paid == gated == back and first.count("ApexTour: fitted sparrow_engine tier=1") == 1
 assert "ApexMenu: campaign -> garage" in first and "ApexMenu: garage -> campaign" in first
 print("PASS locked event, actual finish, settlement, confirmation, tier gate, garage return", back)
 if len(sys.argv) == 3:
     replay, (restored, result, menu, quick) = load(sys.argv[2])
-    assert restored == back and result == menu == quick
+    assert restored == back and result["laps"] == 1
+    assert dict(result, laps=restored["laps"]) == menu == quick
     assert "speed=250.0 accel=3.783" in replay
     assert result["races"] == 2 and result["clears"] == 1 and result["credits"] > restored["credits"]
     new, cr = map(int, re.search(r"newStars=(\d+) eventCR=(\d+)", replay).groups())
