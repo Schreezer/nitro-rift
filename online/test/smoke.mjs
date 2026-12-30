@@ -10,7 +10,7 @@ if (!['ws:','wss:'].includes(base.protocol) || base.search || base.username || b
     || base.pathname!=='/' || base.hash) throw new Error('Expected a WebSocket origin');
 const live=new Set();
 
-async function connect(path) {
+async function connect(path,expectedRejection) {
   const [route,code]=path.split('/');
   const t=performance.now(), ws=new WebSocket(new URL('/v1/'+route,base),'nitrorift.v1',{
     headers:code ? {'X-Nitro-Room':code} : {},handshakeTimeout:11000,perMessageDeflate:false
@@ -22,10 +22,15 @@ async function connect(path) {
     const timer=setTimeout(()=>resolve('timeout'),12000);
     function done(result) {clearTimeout(timer);resolve(result);}
     ws.onopen=()=>done('open');
-    ws.onerror=()=>done('rejected');
+    ws.once('unexpected-response',(request,response)=>{
+      response.resume();
+      request.destroy();
+      done(response.statusCode);
+    });
+    ws.onerror=()=>done('transport error');
   });
-  if(status==='rejected') { live.delete(ws); return null; }
-  if(status!=='open' || ws.protocol!=='nitrorift.v1') throw Error('WebSocket handshake failed');
+  if (expectedRejection && status===expectedRejection) { live.delete(ws); return null; }
+  if(status!=='open' || ws.protocol!=='nitrorift.v1') throw Error('WebSocket '+route.split('?')[0]+' handshake failed: '+status);
   return {
     inbox, ms:Math.round(performance.now()-t),
     send(frame){ws.send(JSON.stringify(frame));},
@@ -70,7 +75,7 @@ async function smoke() {
   assert.equal(wb.code,wa.code);
   console.log('private room ingress',wa.colo,wb.colo,'placement hint',wa.region,'upgrade ms',a.ms,b.ms);
   await Promise.all([a,b].map(c=>c.take('state',m=>m.phase==='loading')));
-  assert.equal(Boolean(await connect('join/'+wa.code)),false);
+  assert.equal(Boolean(await connect('join/'+wa.code,409)),false);
   const bad=await connect('resume/'+wa.code);
   bad.send({type:'resume',token:crypto.randomUUID()});
   await bad.take('error',m=>m.reason==='invalid_resume');
@@ -120,7 +125,7 @@ async function smoke() {
     const x=await q1.take('welcome'), y=await q2.take('welcome');
     assert.equal(x.code,y.code);
     assert.ok(x.slot!==y.slot);
-    assert.equal(Boolean(await connect('join/'+x.code)),false);
+    assert.equal(Boolean(await connect('join/'+x.code,404)),false);
     await q2.take('state',m=>m.phase==='loading');
     q1.send({type:'leave'});
     await q2.take('error',m=>m.reason==='cancelled');

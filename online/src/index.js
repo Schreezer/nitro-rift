@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { localWindow } from './routing.js';
 import { fresh, seat, begin, advance, state, end, acceptPose, abandonedQuick, unconfirmedFinish, REJOIN } from './race.js';
 
 const encoder = new TextEncoder();
@@ -38,14 +39,23 @@ export default {
     if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v1')) return deny(400);
     const ip=req.headers.get('CF-Connecting-IP') ?? 'local';
     if (!(await env.LIMITER.limit({key:ip})).success) return deny(429);
-    const placement=probe && url.search==='?probe=geo' ? region : 'auto';
+    // The coarse region is for matching, not an instruction to place the
+    // room away from the arrival edge. Only diagnostic rooms force a hint.
+    const placement=mode==='quick' ? 'auto:'+region :
+      probe && url.search==='?probe=geo' ? region : 'auto';
     const queue=env.QUEUE.getByName('v1');
-    // Retry one stale quick ticket (a player who explicitly left the queue).
+    // Skip abandoned seats. A cross-region match can wait once, outside the broker.
     for (let attempt=0; attempt<3; attempt++) {
-      const ticket=await queue.book(mode,code,placement,url.searchParams.get('pool') || 'global');
+      const pool=url.searchParams.get('pool') || 'global';
+      let ticket=await queue.book(mode,code,placement,pool,attempt===0);
+      if (ticket?.waitMs) {
+        await scheduler.wait(ticket.waitMs);
+        ticket=await queue.book(mode,code,placement,pool,false);
+      }
       if (!ticket) return deny(404);
       if (ticket.full) return deny(429);
-      const room=ticket.region==='auto' ? env.ROOMS.getByName(ticket.id)
+      const policy=ticket.region.split(':')[0];
+      const room=policy==='auto' ? env.ROOMS.getByName(ticket.id)
         : env.ROOMS.getByName(ticket.id,{locationHint:ticket.region});
       // Three warm edge-to-room RPCs, never on the normal matchmaking path.
       const hops=[];
@@ -58,7 +68,7 @@ export default {
         }
       }
       const response=await room.fetch('https://room.internal/',{headers:{
-        Upgrade:'websocket', mode, code:ticket.code, region:ticket.region, colo,
+        Upgrade:'websocket', mode, code:ticket.code, region:policy, colo,
         hops:hops.join(','), protocol:offered?'1':'0', created:String(ticket.created)
       }});
       if (mode!=='quick' || response.status!==409) return response;
@@ -79,7 +89,7 @@ export class Queue extends DurableObject {
     this.db.exec('CREATE INDEX IF NOT EXISTS open_rooms ON tickets(pool,waiting)');
     this.db.exec('CREATE INDEX IF NOT EXISTS ticket_age ON tickets(created)');
   }
-  async book(mode,code,region,pool) {
+  async book(mode,code,region,pool,canWait) {
     const now=Date.now();
     if (mode==='join' || mode==='resume') {
       const [row]=this.db.exec('SELECT * FROM tickets WHERE code=? AND created>?',code,now-960000);
@@ -87,8 +97,10 @@ export class Queue extends DurableObject {
       return null;
     }
     if (mode==='quick') {
-      const [row]=this.db.exec('SELECT * FROM tickets WHERE pool=? AND waiting>? LIMIT 1',pool,now);
+      const [row]=this.db.exec('SELECT * FROM tickets WHERE pool=? AND waiting>? ORDER BY (region=?) DESC, created ASC LIMIT 1',pool,now,region);
       if (row) {
+        const waitMs=localWindow(row,region,now,canWait);
+        if (waitMs>0) return {waitMs};
         this.db.exec('UPDATE tickets SET waiting=0 WHERE code=?',row.code);
         return row;
       }

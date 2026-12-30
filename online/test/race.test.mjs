@@ -167,3 +167,13 @@ test('unprovable frozen finish settles as a loss without relaxing course evidenc
   assert.equal(r.winner,1);
   assert.equal(state(r,now+2500).invalid,0);
 });
+
+import {localWindow} from '../src/routing.js';
+test('region preference is immediate nearby and never strands another region',()=>{
+  const host={region:'auto:apac',created:700};
+  assert.equal(localWindow(host,'auto:apac',800,true),0);
+  assert.equal(localWindow(host,'auto:weur',800,true),1900);
+  assert.equal(localWindow(host,'auto:weur',900,false),0);
+  assert.equal(localWindow(host,'auto:weur',2700,true),0);
+  assert.equal(localWindow(host,'auto:weur',1,true),2000);
+});
