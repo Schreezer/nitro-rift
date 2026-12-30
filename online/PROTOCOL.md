@@ -31,4 +31,4 @@ The room checks the course, sequence, elapsed time, displacement budget and obse
 
 ## Limits
 
-At most 15 incoming frames per second with a burst of ten per connection. One global queue admits up to 200 rooms per UTC day and 50 in a rolling 16 minutes. The handshake limiter permits 24 attempts per IP per edge per minute. Allocation limits do not cap account spend or traffic. Keep this staging experiment separate from public matchmaking.
+At most 15 incoming frames per second with a burst of ten per connection. During v2 racing, the room discards up to 15 excess pose or ping frames in a ten-second interval before disconnecting. Dropped frames earn no distance credit or idle extension. One global queue admits up to 200 rooms per UTC day and 50 in a rolling 16 minutes. The handshake limiter permits 24 attempts per IP per edge per minute. Allocation limits do not cap account spend or traffic. Keep this staging experiment separate from public matchmaking.

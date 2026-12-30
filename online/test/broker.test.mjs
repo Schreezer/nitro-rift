@@ -69,3 +69,29 @@ test('v1 explicit departure after a verified finish keeps the close window open'
   assert.equal(ws.readyState,3);
   db.close();
 });
+
+test('short v2 delivery bursts are shed, prolonged excess still disconnects',t=>{
+  const {room,db}=setup();
+  t.mock.timers.enable({apis:['Date'],now:100000});
+  room.r=grid('12345678','auto',Date.now(),true);
+  addDriver(room.r,'a','token',Date.now());
+  addDriver(room.r,'b','token2',Date.now());
+  Object.assign(room.r,{phase:'racing',startAt:Date.now()-1000,lockAt:0,deadline:Date.now()+600000});
+  let a={slot:0,id:'a',allow:10,seen:Date.now()}, replies=0,why;
+  const ws={readyState:1,deserializeAttachment:()=>structuredClone(a),serializeAttachment:v=>{a=v;},
+    send(data){if(JSON.parse(data).type==='pong')replies++;},close(code,reason){this.readyState=3;why=reason;}};
+  const ping=()=>room.webSocketMessage(ws,JSON.stringify({type:'ping',id:7}));
+  for(let i=0;i<10;i++)ping();
+  assert.equal(replies,10);
+  t.mock.timers.tick(30);
+  room.webSocketMessage(ws,JSON.stringify({type:'pose',seq:1,x:0,y:0,z:250,pitch:0,roll:0,yaw:0,progress:0}));
+  assert.equal(room.r.players[0].sample,null);
+  assert.equal(a.seen,100000);
+  for(let i=0;i<14;i++)ping();
+  assert.equal(replies,10);
+  assert.equal(ws.readyState,1);
+  t.mock.timers.tick(40);
+  ping();assert.equal(replies,11);
+  ping();assert.equal(why,'rate_limit');
+  db.close();
+});

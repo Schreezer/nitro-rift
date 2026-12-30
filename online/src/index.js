@@ -336,8 +336,21 @@ export class Room extends DurableObject {
       return this.welcome(ws,a,now);
     }
     if (!this.owns(a)) return close(ws,'replaced');
-    a.allow=Math.min(10,a.allow+Math.max(0,now-a.seen)*.015)-1;
-    if (a.allow<0) return close(ws,'rate_limit');
+    // TCP can deliver an entire outage's worth of frames in one tick.
+    // Keep the same acceptance limit. Shed transient stale traffic without
+    // advancing the validated sample, its movement budget or the idle clock.
+    const since=a.meterAt??a.seen;
+    a.meterAt=now;
+    a.allow=Math.min(10,a.allow+Math.max(0,now-since)*.015);
+    if (a.allow<1) {
+      if (!r.places || r.phase!=='racing' || (m.type!=='pose' && m.type!=='ping'))
+        return close(ws,'rate_limit');
+      if (!a.overAt || now-a.overAt>=10000) { a.overAt=now; a.excess=0; }
+      if (++a.excess>15) return close(ws,'rate_limit');
+      ws.serializeAttachment(a);
+      return;
+    }
+    a.allow--;
     a.seen=now;
     ws.serializeAttachment(a);
     if (m.type==='ping' && Number.isFinite(m.id)) return send(ws,{type:'pong',now,id:m.id});

@@ -25,7 +25,7 @@ async function race(n,nativePool) {
   const clients=[],pool=nativePool||String(randomInt(100000000)).padStart(8,'0');
   const quick='quick?pool='+pool;
   const sent=new Map(),relay=[],rtt=[],links=new Map();
-  let inBytes=0,outBytes=0,tx=0,rx=0,poses=0,unexpected=0;
+  let peakLag=0,retries=0,inBytes=0,outBytes=0,tx=0,rx=0,poses=0,unexpected=0;
   const fromNative=new Set();
   async function open(path,code,token){
     const ws=new WebSocket(origin+path,'nitrorift.v2',{
@@ -42,7 +42,7 @@ async function race(n,nativePool) {
       const t=clock(),m=JSON.parse(b);
       outBytes+=b.length;rx++;
       if(m.type==='welcome') c.w=m;
-      if(m.type==='error') c.error=true;
+      if(m.type==='error') c.error=m.reason;
       if(m.type==='state'){
         c.state=m;
         if(m.phase==='racing') c.go??=t;
@@ -65,7 +65,7 @@ async function race(n,nativePool) {
     // A slow client can hold the others on the grid through a map load.
     // These heartbeats count toward volume, not the per-race RTT samples.
     c.heartbeat=setInterval(()=>{
-      if(ws.readyState===1&&!c.go) c.send({type:'ping',id:-1});
+      if(ws.readyState===1&&(!c.go||c.waiting)) c.send({type:'ping',id:-1});
     },4000);
     ws.once('close',()=>clearInterval(c.heartbeat));
     return c;
@@ -92,20 +92,30 @@ async function race(n,nativePool) {
     assert.equal(new Set(field.map(c=>c.state.startAt)).size,1);
     const start=clock();
     const base=nativePool?1040:420,steps=base+(n-1)*6;
-    for(let seq=0;seq<=steps;seq++){
+    // The game resends its frozen crossing until the room confirms the lap.
+    // Count repeats as input traffic, never as expected rival movement.
+    for(let seq=0;seq<=steps+60;seq++){
+      if(seq>steps&&field.every(c=>c.state.times[c.w.slot]!==0))break;
       await wait(Math.max(0,start+100*seq-clock()));
+      peakLag=Math.max(peakLag,Math.round(clock()-start-100*seq));
+      // As in the game, never replay missed ticks after the host is stalled.
+      if(seq<base)seq=Math.min(base,Math.max(seq,Math.floor((clock()-start)/100)));
       for(const c of field){
         const slot=c.w.slot;
         if(seq%20===0) {
           c.pings.set(seq,clock());c.send({type:'ping',id:seq});
         }
         const finish=base+slot*6;
-        if(seq>finish)continue;
-        const progress=seq/finish,[x,y,z]=center(progress);
-        sent.set(slot+':'+seq,clock());poses++;
+        if(seq>finish){
+          if(c.state.times[slot]!==0)continue;
+          retries++;
+        }
+        const progress=Math.min(1,seq/finish),[x,y,z]=center(progress);
+        sent.set(slot+':'+seq,clock());if(seq<=finish)poses++;
         c.send({type:'pose',seq,x,y,z,pitch:0,yaw:0,roll:0,progress});
       }
     }
+    for(const c of field)c.waiting=true;
     await until(()=>field.every(c=>c.state?.phase==='results'),35000);
     await wait(800);
     for(const c of field) {
@@ -120,9 +130,15 @@ async function race(n,nativePool) {
     if(nativePool)assert.equal(fromNative.size,count);
     console.log(JSON.stringify({n,nativeReceivers:fromNative.size,mode:privateRoom?'private':'quick',resumed:n===4,
       edges:field.map(c=>c.w.colo),rtt:stats(rtt),seatRTT:field.map(c=>stats(c.rtt)),
-      relay:stats(relay),directedPairs:links.size,poses,expected:poses*(count-1),
+      relay:stats(relay),directedPairs:links.size,poses,retries,peakLag,expected:poses*(count-1),
       clientFrames:tx,serverFrames:rx,clientPayloadBytes:inBytes,serverPayloadBytes:outBytes,
       times:host.state.times,places:host.state.places,winner:host.state.winner}));
+  }catch(error){
+    console.error('Field diagnostics',JSON.stringify(clients.map(c=>({
+      slot:c.w?.slot,colo:c.w?.colo,error:c.error,socket:c.ws.readyState,phase:c.state?.phase,
+      out:c.state?.out,times:c.state?.times,pings:c.rtt.length
+    }))));
+    throw error;
   }finally{
     for(const c of clients){clearInterval(c.heartbeat);c.ws.terminate();}
   }
