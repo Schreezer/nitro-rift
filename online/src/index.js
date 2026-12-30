@@ -72,7 +72,7 @@ export default {
         }
       }
       const response=await room.fetch('https://room.internal/',{headers:{
-        Upgrade:'websocket', mode, code:ticket.code, region:policy, colo,
+        Upgrade:'websocket', mode, code:ticket.code, region:policy, colo, ticket:ticket.id,
         hops:hops.join(','), version,protocol:offered?version:'0', created:String(ticket.created)
       }});
       // A waiting host can still resume. Only bypass this room for this
@@ -99,6 +99,17 @@ export class Queue extends DurableObject {
     )`);
     this.db.exec('CREATE INDEX IF NOT EXISTS open_rooms ON tickets(pool,waiting)');
     this.db.exec('CREATE INDEX IF NOT EXISTS ticket_age ON tickets(created)');
+  }
+  async listing(id,code,revision,visible) {
+    // The room reports only changes to the lobby's availability. A delayed
+    // disconnect RPC must never hide a newer, authenticated reconnection.
+    const [row]=this.db.exec('SELECT created FROM tickets WHERE code=? AND id=?',code,id);
+    if (!row || row.created+120000<=Date.now()) return;
+    const key='listing:'+id;
+    if ((this.ctx.storage.kv.get(key)??0)>=revision) return;
+    this.ctx.storage.kv.put(key,revision);
+    this.db.exec('UPDATE tickets SET waiting=? WHERE code=? AND id=?',
+      visible?row.created+120000:0,code,id);
   }
   async retire(id,code) {
     this.db.exec('UPDATE tickets SET waiting=0 WHERE code=? AND id=? AND waiting>0',code,id);
@@ -146,7 +157,8 @@ export class Queue extends DurableObject {
   }
   async alarm() {
     const now=Date.now();
-    this.db.exec('DELETE FROM tickets WHERE created<=?',now-960000);
+    for(const row of this.db.exec('DELETE FROM tickets WHERE created<=? RETURNING id',now-960000).toArray())
+      this.ctx.storage.kv.delete('listing:'+row.id);
     const [pending]=this.db.exec('SELECT created FROM tickets ORDER BY created LIMIT 1');
     if (pending) await this.ctx.storage.setAlarm(Math.max(now+60000,pending.created+960000));
   }
@@ -187,6 +199,14 @@ export class Room extends DurableObject {
       if (socket!==except && socket.readyState===1 && this.owns(socket.deserializeAttachment())) socket.send(payload);
   }
   save(now) {
+    const r=this.r;
+    if (r.quick && r.ticket) {
+      const visible=r.phase==='waiting' && r.players.length<MAX_DRIVERS && r.players.some(p=>p.connection);
+      if (visible!==r.listed) {
+        r.listed=visible;
+        this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,visible));
+      }
+    }
     this.kv.put('race',this.r);
     const frame=state(this.r,now);
     if (!this.r.places) this.broadcast(frame);
@@ -220,6 +240,9 @@ export class Room extends DurableObject {
     this.ctx.waitUntil(this.ctx.storage.setAlarm(Math.max(now+1,due)));
   }
   dispose(reason) {
+    const r=this.r;
+    if (r?.quick && r.ticket && r.listed)
+      this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,false));
     this.r=null;
     this.kv.delete('race');
     // A brief tombstone lets the broker discard a stale open ticket.
@@ -256,6 +279,7 @@ export class Room extends DurableObject {
         || now-Number(req.headers.get('created'))>120000) return deny(409);
       const create=multi?grid:fresh;
       this.r=create(req.headers.get('code'),req.headers.get('region'),now,mode==='quick');
+      if (this.r.quick) Object.assign(this.r,{ticket:req.headers.get('ticket'),listed:true,listingRev:0});
     }
     if (!!this.r.places!==multi) return deny(409);
     const sockets=this.ctx.getWebSockets().length;
@@ -326,6 +350,7 @@ export class Room extends DurableObject {
         return close(ws,'left');
       }
       if (!r.startAt) return this.dispose('cancelled');
+      if (r.times[a.slot]>0) return close(ws,'left');
       end(r,1-a.slot,now);
       return this.save(now);
     }

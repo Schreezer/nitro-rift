@@ -201,14 +201,33 @@ async function quickResume(){
   await sleep(1400);
   const next=await open(), other=await next.take('welcome');
   assert.ok(w.code!==other.code);
+  // Remove competition from a second legitimately preferred regional room.
+  next.send({type:'leave'});
+  await next.take('error',m=>m.reason==='cancelled');
   const back=await connect('resume/'+w.code,undefined,2);
   back.send({type:'resume',token:w.token});
   assert.equal((await back.take('welcome')).slot,0);
+  await sleep(1200);
   const peer=await open();
   assert.ok((await peer.take('welcome')).code===w.code);
   await back.take('state',m=>m.connected.length===2 && m.lockAt>0);
-  for(const c of [peer,back,next])c.send({type:'leave'});
+  for(const c of [peer,back])c.send({type:'leave'});
   console.log('PASS temporary Quick vacancy skipped, resumed host matched again');
+}
+async function abandonedHosts() {
+  const path='quick?pool='+String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0');
+  const open=()=>connect(path,undefined,2);
+  const codes=new Set();
+  for(let i=0;i<3;i++){
+    const a=await open();codes.add((await a.take('welcome')).code);
+    a.close();await sleep(1200);
+  }
+  assert.equal(codes.size,3);
+  const b=await open(), c=await open();
+  const wb=await b.take('welcome'), wc=await c.take('welcome');
+  assert.ok(wb.code===wc.code && !codes.has(wb.code));
+  b.send({type:'leave'});c.send({type:'leave'});
+  console.log('PASS two new Quick drivers paired despite three absent hosts');
 }
 async function gridLifecycle(){
   assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
@@ -256,7 +275,8 @@ async function gridLifecycle(){
 }
 
 try {
-  if (process.env.GRID==='1') {await quickResume();await gridLifecycle();}
+  if (process.env.VACANCY==='1') {await abandonedHosts();await quickResume();}
+  else if (process.env.GRID==='1') {await quickResume();await gridLifecycle();}
   else if (process.env.LIFECYCLE==='1') await lifecycle();
   else if (process.env.CROSSING) {
     assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
