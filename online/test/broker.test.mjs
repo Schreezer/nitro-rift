@@ -95,3 +95,30 @@ test('short v2 delivery bursts are shed, prolonged excess still disconnects',t=>
   ping();assert.equal(why,'rate_limit');
   db.close();
 });
+
+test('the last crossing is stored and announced to everyone through the socket handler',()=>{
+  const {room,db,kv}=setup(),now=Date.now();
+  room.r=grid('12345678','auto',now,false);
+  const sockets=['a','b'].map((id,slot)=>{
+    addDriver(room.r,id,'t'+slot,now);
+    let a={slot,id,allow:10,seen:now};
+    return {readyState:1,sent:[],deserializeAttachment:()=>structuredClone(a),serializeAttachment:v=>{a=structuredClone(v);},
+      send(d){this.sent.push(JSON.parse(d));},close(){this.readyState=3;}};
+  });
+  room.ctx.getWebSockets=()=>sockets;
+  Object.assign(room.r,{phase:'racing',startAt:now-60000,lockAt:0,deadline:now+600000});
+  const line={x:0,y:0,z:250,pitch:0,yaw:0,roll:0,progress:1};
+  for(const p of room.r.players)p.sample={...line,seq:1,x:-2000,progress:.995,now:now-100,credit:7500,sectors:1023};
+  room.webSocketMessage(sockets[0],JSON.stringify({type:'pose',seq:2,...line}));
+  assert.equal(room.r.phase,'racing');
+  room.webSocketMessage(sockets[1],JSON.stringify({type:'pose',seq:2,...line}));
+  assert.equal(room.r.phase,'results');
+  assert.equal(kv.get('race').phase,'results');
+  for(const s of sockets){
+    const last=s.sent.at(-1);
+    assert.equal(last.phase,'results');
+    assert.ok(last.times.every(t=>t>=60000&&t<61000));
+    assert.deepEqual(last.places,[1,1]);
+  }
+  db.close();
+});

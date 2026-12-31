@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {nextTick,progressAt} from './cadence.mjs';
 import {center} from '../src/track.js';
 
-const origin='wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/';
+const origin=(process.env.BASE??'wss://nitro-rift-stage.pages.dev')+'/v2/';
 const clock=()=>performance.now();
 const stats=a=>{
   const sorted=[...a].sort((a,b)=>a-b);
