@@ -36,7 +36,7 @@ All credits come from playing. See the [tour, rewards and save guide](docs/campa
 
 ## Online duels (development)
 
-See [Online setup and play](online/README.md) for two-player Quick Match, private rooms and reconnect behavior. Existing v0.1.1 downloads are offline only.
+See [Online setup and play](online/README.md) for two-player Quick Match, private rooms and reconnect behavior. Players cannot open it yet: the ONLINE row is hidden and no connection is made unless a development build starts with `-ApexOnlineStage` (`FApexOnline::IsAvailable`). Existing v0.1.1 downloads are offline only.
 
 ## Controls
 

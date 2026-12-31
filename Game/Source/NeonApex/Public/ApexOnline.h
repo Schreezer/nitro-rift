@@ -31,6 +31,9 @@ public:
 	int32 Count() const { return Drivers.Num(); }
 	int32 Place(int32 Index) const { return Drivers.IsValidIndex(Index) ? Drivers[Index].Place : 0; }
 	bool IsInvalid(int32 Index) const { return Drivers.IsValidIndex(Index) && Drivers[Index].bInvalid; }
+	/** Online play is switched off for players in this release. Only the QA switches (-ApexOnlineStage, the
+	 *  loopback fixture) turn it on. Set the constant in ApexOnline.cpp once the service is cleared for the public. */
+	static bool IsAvailable();
 	static bool StagingQA();
 	static bool UsesGrid();
 	static bool LocalQA();

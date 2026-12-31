@@ -81,6 +81,13 @@ void FApexOnline::Join(const FString& Digits)
 	Open(TEXT("join/") + Digits);
 }
 
+bool FApexOnline::IsAvailable()
+{
+	// The public race service has not passed its live deployment checks, so players cannot reach it.
+	static constexpr bool bPublicOnline = false;
+	return bPublicOnline || StagingQA();
+}
+
 bool FApexOnline::LocalQA()
 {
 #if UE_BUILD_DEVELOPMENT && WITH_EDITOR
@@ -112,6 +119,8 @@ bool FApexOnline::StagingQA()
 void FApexOnline::Open(const FString& Path)
 {
 	Drop();
+	// Every connection, reconnects included, is opened here.
+	if (!IsAvailable()) { Fail(TEXT("Online races are not available in this version.")); return; }
 	if (!StagingQA())
 	{
 		const TCHAR* Args = FCommandLine::Get();

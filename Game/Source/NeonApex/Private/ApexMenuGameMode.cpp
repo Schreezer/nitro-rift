@@ -812,7 +812,7 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 			// NullRHI has no focused Slate window. Exercise the same online menu
 			// selection handler after advancing the otherwise unticked transition.
 			if (TestScreen == EApexMenuScreen::Online && FParse::Param(FCommandLine::Get(), TEXT("nullrhi"))
-				&& FApexOnline::UsesGrid()
+				&& FApexOnline::IsAvailable() && FApexOnline::UsesGrid()
 				&& FParse::Param(FCommandLine::Get(), TEXT("ApexTestQuickMatch")))
 			{
 				MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .35f);

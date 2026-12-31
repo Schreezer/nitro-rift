@@ -897,6 +897,7 @@ public:
 	SLATE_END_ARGS()
 
 	static constexpr int32 NumItems = 6;
+	static constexpr int32 ItemOnline = 3;
 	static constexpr int32 ItemQuit = 5;
 
 	void Construct(const FArguments& InArgs)
@@ -918,6 +919,7 @@ public:
 		TSharedRef<SVerticalBox> Items = SNew(SVerticalBox);
 		for (int32 i = 0; i < NumItems; ++i)
 		{
+			if (!IsRowShown(i)) { continue; }
 			Items->AddSlot().AutoHeight().Padding(FMargin(0.f, 5.f))
 			[
 				MakeRow(i,
@@ -1133,8 +1135,8 @@ public:
 	{
 		switch (Nav)
 		{
-		case EApexNav::Up:   return MoveSelection(-1);
-		case EApexNav::Down: return MoveSelection(+1);
+		case EApexNav::Up:   return StepRow(-1);
+		case EApexNav::Down: return StepRow(+1);
 		case EApexNav::Confirm:
 		case EApexNav::Start:
 			Activate(Selected);
@@ -1168,6 +1170,17 @@ protected:
 	virtual int32 GetNumRows() const override { return NumItems; }
 
 private:
+	/** Rows keep their numbers when online play is off; its row is just left out and stepped over. */
+	static bool IsRowShown(int32 Index) { return Index != ItemOnline || FApexOnline::IsAvailable(); }
+
+	bool StepRow(int32 Dir)
+	{
+		int32 Next = Selected;
+		do { Next = (Next + Dir + NumItems) % NumItems; } while (!IsRowShown(Next));
+		SetSelected(Next);
+		return true;
+	}
+
 	void Activate(int32 Index)
 	{
 		switch (Index)
@@ -1175,7 +1188,7 @@ private:
 		case 0: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Campaign); break;
 		case 1: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::TrackSelect); break;
 		case 2: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Garage); break;
-		case 3: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Online); break;
+		case ItemOnline: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Online); break;
 		case 4: Root->PlayConfirmSound(); Root->GoTo(EApexMenuScreen::Settings); break;
 		case ItemQuit:
 #if PLATFORM_IOS
@@ -3407,6 +3420,7 @@ void SApexMenuRoot::Construct(const FArguments& InArgs)
 	{
 		Current = EApexMenuScreen::Title;
 	}
+	if (Current == EApexMenuScreen::Online && !FApexOnline::IsAvailable()) { Current = EApexMenuScreen::Main; }
 	Previous = Current;
 	GActiveScreen = Current;
 	Switcher->SetActiveWidgetIndex(int32(Current));
@@ -3481,6 +3495,7 @@ float SApexMenuRoot::GetTransition01() const
 
 void SApexMenuRoot::GoTo(EApexMenuScreen Screen)
 {
+	if (Screen == EApexMenuScreen::Online && !FApexOnline::IsAvailable()) { Screen = EApexMenuScreen::Main; }
 	if (IsLaunching() || Screen == Current || Screen == EApexMenuScreen::Count)
 	{
 		return;
