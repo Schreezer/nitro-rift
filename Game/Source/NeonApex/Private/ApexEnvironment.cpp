@@ -5,6 +5,7 @@
 #include "ApexTypes.h"
 #include "ApexScenery.h"
 #include "ApexAssetRegistry.h"
+#include "ApexGroveLight.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -47,6 +48,10 @@ namespace ApexEnvLocal
 	constexpr float NightLumenDistance = 30000.f;     // Lumen scene view + max trace distance at night (city depth)
 	constexpr float DayLumenDistance = 20000.f;       // canyon
 	constexpr float NightVolumetricFogDistance = 12000.f;
+	// Mist in the canyon's groves (SetGroveMist): thick enough that a beam 30 m long shows, thin enough to read the road 150 m on.
+	constexpr float GroveExtinction = 5.f;
+	constexpr float GroveFogDistance = 16000.f;
+	constexpr float GroveSunScatter = 2.8f;
 	/** How bounced light is made. Lumen's bounce and reflections were a third of the frame (harbor shops 13.7 ms of GPU
 	 *  with, 9.9 without, same spot, 2992x1870), and side by side the picture hardly changes: the neon, the lamps and the
 	 *  emissive walls light the scene directly. The fast path is a stronger sky fill plus temporally filtered
@@ -146,6 +151,7 @@ AApexEnvironment::AApexEnvironment()
 	Sun->DynamicShadowDistanceMovableLight = 30000.f;
 	Sun->CascadeDistributionExponent = 2.4f;
 	Sun->VolumetricScatteringIntensity = 1.f;
+	Sun->bCastVolumetricShadow = true;              // the beams of the canyon groves are its shadows
 	Sun->CastShadows = true;
 
 	SkyAtmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("SkyAtmosphere"));
@@ -241,6 +247,11 @@ void AApexEnvironment::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		PostVolume->Destroy();
 	}
 	PostVolume = nullptr;
+	if (IsValid(GroveLight))
+	{
+		GroveLight->Destroy();
+	}
+	GroveLight = nullptr;
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(SkyFreezeTimer);
@@ -352,6 +363,56 @@ void AApexEnvironment::ApplyTheme(const FApexTrackTheme& Theme)
 	AuthoredSkyIntensity = SkyLight ? SkyLight->Intensity : 0.f;
 	ApplyLightingPath();
 	ScheduleStaticSkyCapture(Theme);
+	SpawnGroveLight(Theme);
+}
+
+void AApexEnvironment::SpawnGroveLight(const FApexTrackTheme& T)
+{
+	if (IsValid(GroveLight))
+	{
+		GroveLight->Destroy();
+	}
+	GroveLight = nullptr;
+	const AApexTrack* Track = AApexTrack::Get(this);
+	const AApexScenery* Scenery = Track && Track->IsBuilt() ? Track->GetScenery() : nullptr;
+	UWorld* World = GetWorld();
+	if (!World || !bBeganPlay || T.bNight || bMapHasFog || !Sun || !Scenery || Scenery->GetAnchors().GroveSpots.Num() == 0)
+	{
+		return;
+	}
+	FActorSpawnParameters P;
+	P.Owner = this;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AApexGroveLight* Light = World->SpawnActor<AApexGroveLight>(AApexGroveLight::StaticClass(), FTransform::Identity, P))
+	{
+		GroveLight = Light;
+		Light->Init(this, Scenery->GetAnchors().GroveSpots, Scenery->GetAnchors().GroveGaps, Sun->GetForwardVector(), T.SunColor);
+	}
+}
+
+void AApexEnvironment::SetGroveMist(float Amount)
+{
+	if (!HeightFog || Applied.bNight || Applied.VolumetricFogExtinction > 0.f)
+	{
+		return;
+	}
+	const bool bOn = Amount > 0.005f;
+	if (bOn)
+	{
+		HeightFog->SetVolumetricFogExtinctionScale(FMath::Lerp(0.05f, GroveExtinction, Amount * Amount));
+		HeightFog->SetVolumetricFogDistance(GroveFogDistance);
+		HeightFog->SetVolumetricFogScatteringDistribution(0.55f);
+		HeightFog->SetVolumetricFogAlbedo(FColor(236, 240, 248));
+		if (SkyLight)
+		{
+			SkyLight->SetVolumetricScatteringIntensity(0.12f);   // the shade between two beams stays shade
+		}
+		if (Sun)
+		{
+			Sun->SetVolumetricScatteringIntensity(GroveSunScatter);
+		}
+	}
+	HeightFog->SetVolumetricFog(bOn);
 }
 
 void AApexEnvironment::ApplyLightingPath()

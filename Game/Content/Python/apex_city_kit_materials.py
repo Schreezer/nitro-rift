@@ -42,6 +42,8 @@ import traceback
 
 import unreal
 
+import apex_surface_detail as DETAIL
+
 PREFIX = "[apex_city_kit]"
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary
@@ -440,6 +442,10 @@ def kit_surface_graph(ctx, mat, w, masked):
         net = w.custom("KitNet", "return (UV.x > NetMin.x && UV.y > NetMin.y) ? NetScale : 1.0;",
                        [("UV", w.uv(0)), ("NetMin", w.vector("NetMin", (2.0, 2.0, 0.0))), ("NetScale", w.scalar("NetScale", 1.0))], 1, col=2)
         base = w.custom("KitBaseNet", "return B * M;", [("B", base), ("M", net)], 3, col=1)
+    if not masked:
+        normal = w.custom("KitNormal", KIT_NORMAL_HLSL,
+                          [("N", nrm), ("NormalStrength", w.scalar("NormalStrength", 1.0)), ("K", terms)], 3, col=1)
+        base, rough, normal = DETAIL.finish_world(w, base, rough, metal, normal)   # scratches on steel, grit on concrete
     w.out(base, "MP_BASE_COLOR")
     w.out(rough, "MP_ROUGHNESS")
     w.out(metal, "MP_METALLIC")
@@ -457,8 +463,6 @@ def kit_surface_graph(ctx, mat, w, masked):
                         ("SubsurfaceColor", w.vector("SubsurfaceColor", (0.18, 0.35, 0.08))),
                         ("SubsurfaceAmount", w.scalar("SubsurfaceAmount", 0.0))], 3, col=1), "MP_SUBSURFACE_COLOR")
     else:
-        normal = w.custom("KitNormal", KIT_NORMAL_HLSL,
-                          [("N", nrm), ("NormalStrength", w.scalar("NormalStrength", 1.0)), ("K", terms)], 3, col=1)
         w.out(normal, "MP_NORMAL")
 
 

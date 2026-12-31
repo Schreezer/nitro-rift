@@ -44,6 +44,8 @@ import types
 
 import unreal
 
+import apex_surface_detail as DETAIL
+
 PREFIX = "[apex_world]"
 WORLD_DIR = "/Game/NeonApex/Materials/World"
 BASE_DIR = "/Game/NeonApex/Materials"
@@ -280,6 +282,13 @@ class W(object):
         x, y = self.pos(col)
         rgb = lin(color)
         return self.g.vector(name, rgb, x, y)
+
+    def vector4(self, name, rgba, col=6):
+        """A vector parameter with its alpha: (node, output) for a float4."""
+        node = self.vector(name, tuple(rgba[:3]), col)
+        node = node[0] if isinstance(node, tuple) else node
+        node.set_editor_property("default_value", unreal.LinearColor(*rgba))
+        return node, "RGBA"
 
     def const(self, value, col=6):
         x, y = self.pos(col)
@@ -1080,7 +1089,8 @@ return float3(0.0, 0.0, s * Amp * Excite);
 # --- M_Apex_Water -----------------------------------------------------------------------------------------
 # Harbor water at night. Three wave trains in world metres, each turned and sized so that no two repeat together. A wave that is
 # getting smaller than a pixel leaves the normal and goes into the roughness, which is what turns the far bay into long soft
-# light columns instead of glitter. WATER_GLOW paints the city's lights where screen-space reflections have nothing.
+# light columns instead of glitter. WATER_GLOW paints the city's lights when there is no mirror picture (MirrorMode 0, Low);
+# WATER_MIRROR looks the reflected rays up in what AApexWaterReflection drew: 2 = the scene from the mirrored camera, 1 = a cube map.
 WATER_UV_HLSL = r"""
 float2 p = WP.xy * 0.01;
 // Bend the lattice: a straight tile repeat shows from an expressway even with three of them on top of each other.
@@ -1106,7 +1116,58 @@ WATER_ROUGH_HLSL = r"""
 float dist = length(Cam - WP) * 0.01;
 return lerp(Rough, FarRough, saturate(1.0 - exp(-dist / 260.0)));
 """
-WATER_GLOW_HLSL = r"""
+WATER_MIRROR_HLSL = r"""
+if (Mode > 0.5)
+{
+    float3 toWater = WP - Cam;
+    float far = length(toWater);
+    float3 In = toWater / max(far, 1.0);
+    float2 ahead = normalize(In.xy + 1e-5);
+    // The ripples that are still wider than a pixel bend the ray one by one; the finer ones only spread it, along the line of
+    // sight mostly: that is what draws a lamp out into a column.
+    float2 bend = N.xy * Ripple + (N1.xy * 0.35 + N2.xy * 0.5) * Ripple * 0.35 * saturate(1.4 - far / 120000.0);
+    float spread = lerp(0.006, 0.024, saturate(1.0 - exp(-far / 30000.0))) * Spread;
+    float3 sum = 0.0;
+    float total = 0.0;
+    [loop] for (int k = -3; k <= 3; ++k)
+    {
+        float t = k / 3.0;
+        float g = exp(-t * t * 1.8);
+        float2 slope = bend + ahead * (t * spread * 1.6) + float2(-ahead.y, ahead.x) * (frac(k * 0.618 + 0.5) - 0.5) * spread * 0.35;
+        float3 Nk = normalize(float3(slope, 1.0));
+        float3 Rk = reflect(In, Nk);
+        Rk.z = max(Rk.z, 0.0015);
+        Rk = normalize(Rk);
+        float c1 = 1.0 - max(dot(-In, Nk), 0.03);
+        float Fk = 0.02 + 0.98 * c1 * c1 * c1 * c1 * c1;
+        float3 c;
+        if (Mode > 1.5)
+        {
+            // A point on the mirrored ray, seen from the mirrored camera. For flat water it is the same pixel whatever Reach is.
+            float3 d = WP + Rk * Reach - MirrorPos.xyz;
+            float z = max(dot(d, MirrorForward.xyz), 1.0);
+            float2 uv = 0.5 + 0.5 * float2(dot(d, MirrorRight.xyz), -dot(d, MirrorUp.xyz)) / z;
+            // The picture is rows of MirrorPos.w (log2) lines over the view's height; a tap covers about a third of the spread.
+            float lines = spread * 0.55 * length(MirrorUp.xyz) * exp2(MirrorPos.w) * 0.5;
+            c = MirrorTex.SampleLevel(MirrorTexSampler, clamp(uv, 0.002, 0.998), clamp(log2(max(lines, 1.0)), 0.0, 4.0)).rgb;
+        }
+        else
+        {
+            // The cube map was taken at one spot: aim at where the ray crosses the shore, a box round the bay. (Level 0: the engine
+            // draws no smaller ones for a captured cube.)
+            float2 wall = (lerp(CubeMin.xy, CubeMax.xy, step(0.0, Rk.xy)) - WP.xy) / (abs(Rk.xy) < 1e-4 ? 1e-4 : Rk.xy);
+            float3 q = WP - CubePos.xyz + Rk * max(min(wall.x, wall.y), 1000.0);
+            c = MirrorCube.SampleLevel(MirrorCubeSampler, q, 0.0).rgb;
+        }
+        // Lamps and windows are smaller than a line of the picture and come out of it averaged with the dark round them: give the light back.
+        if (Mode > 1.5) c *= 1.0 + 2.2 * saturate(dot(c, float3(0.3, 0.6, 0.1)) * 3.0 - 0.06);
+        sum += min(c, 60.0) * Fk * g;
+        total += g;
+    }
+    return sum / total * MirrorGain;
+}
+"""
+WATER_GLOW_HLSL = WATER_MIRROR_HLSL + r"""
 float3 v = WP - Cam;
 float dist = length(v);
 float3 I = v / max(dist, 1.0);
@@ -1596,6 +1657,8 @@ def surface_graph(ctx, mat, w, masked):
                           ("EmissiveFromBase", w.scalar("EmissiveFromBase", 0.0))], 3, col=1)
     emis = w.switch("UseEmissive", False, emis_calc, w.const(0.0, col=1), col=0)
 
+    if not masked:
+        base, rough, normal = DETAIL.finish_world(w, base, rough, metal, normal)   # scratches on steel, grit on concrete
     w.out(base, "MP_BASE_COLOR")
     w.out(rough, "MP_ROUGHNESS")
     w.out(metal, "MP_METALLIC")
@@ -1858,12 +1921,28 @@ def build_water(ctx, mat, w):
     w.out(w.custom("WaterRoughness", WATER_ROUGH_HLSL,
                    [("WP", w.wp()), ("Cam", w.cam()), ("Rough", w.scalar("Roughness", 0.06)),
                     ("FarRough", w.scalar("FarRoughness", 0.22))], 1), "MP_ROUGHNESS")
-    w.out(w.scalar("Specular", 0.22), "MP_SPECULAR")   # screen-space hits; the glow below carries its own Fresnel
+    mode = w.scalar("MirrorMode", 0.0)
+    # Screen-space hits; the glow below carries its own Fresnel, and a mirror picture already holds everything they would find.
+    w.out(w.custom("WaterSpecular", "return Mode > 0.5 ? 0.0 : Specular;", [("Mode", mode), ("Specular", w.scalar("Specular", 0.22))], 1), "MP_SPECULAR")
+    mirror = w.g.expr(unreal.MaterialExpressionTextureObjectParameter, *w.pos(4))
+    mirror.set_editor_property("parameter_name", "MirrorTex")
+    mirror.set_editor_property("texture", unreal.load_asset("/Engine/EngineResources/Black"))
+    S.set_prop(mirror, "sampler_type", sampler_for(unreal.load_asset("/Engine/EngineResources/Black")))
+    cube = w.g.expr(unreal.MaterialExpressionTextureObjectParameter, *w.pos(4))
+    cube.set_editor_property("parameter_name", "MirrorCube")
+    cube.set_editor_property("texture", unreal.load_asset("/Engine/EngineResources/DefaultTextureCube"))
+    S.set_prop(cube, "sampler_type", sampler_for(unreal.load_asset("/Engine/EngineResources/DefaultTextureCube")))
     w.out(w.scalar("Metallic", 0.0), "MP_METALLIC")
     w.out(normal, "MP_NORMAL")
     w.out(w.custom("WaterGlow", WATER_GLOW_HLSL,
                    [("WP", w.wp()), ("Cam", w.cam()), ("N", normal),
                     ("N1", waves[0]), ("N2", waves[1]),
+                    ("Mode", mode), ("MirrorTex", mirror), ("MirrorCube", cube),
+                    ("MirrorPos", w.vector4("MirrorPos", (0.0, 0.0, 0.0, 9.0))), ("MirrorForward", w.vector("MirrorForward", (1.0, 0.0, 0.0))),
+                    ("MirrorRight", w.vector("MirrorRight", (0.0, 1.0, 0.0))), ("MirrorUp", w.vector("MirrorUp", (0.0, 0.0, 1.0))),
+                    ("CubePos", w.vector("CubePos", (0.0, 0.0, 0.0))), ("CubeMin", w.vector("CubeMin", (-90000.0, -90000.0, 0.0))), ("CubeMax", w.vector("CubeMax", (90000.0, 90000.0, 0.0))),
+                    ("Reach", w.scalar("MirrorReach", 25000.0)), ("Ripple", w.scalar("MirrorRipple", 0.40)),
+                    ("Spread", w.scalar("MirrorSpread", 1.0)), ("MirrorGain", w.scalar("MirrorGain", 2.0)),
                     ("Horizon", w.vector("HorizonGlow", (0.085, 0.060, 0.050))),
                     ("Zenith", w.vector("ZenithGlow", (0.0085, 0.0130, 0.0230))),
                     ("Blocks", w.vector("BlocksGlow", (0.024, 0.021, 0.022))),

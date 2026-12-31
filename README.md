@@ -237,6 +237,14 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.HarborScreens` | 1 | build: LED screens in the harbor towers' blank sign frames, on end walls and on tower faces. 0 leaves them out. |
 | `apex.World.Steam` | 1 | 0 hides the street steam plumes at runtime |
 | `apex.World.SteamDebug` | 0 | build, diagnostic: four test quads 12 m ahead of the camera (opaque card, plume coordinates turned and flat, the real plume) and a log of one vent |
+| `apex.World.WaterReflections` | -1 | harbor bay. -1 by quality (Epic 2; High 1 at the wheel and 2 in the flyby and stills; Medium and iOS 1; Low 0), 0 painted lights, 1 one cube map taken behind the loading cover, 2 planar: the scene drawn again from the camera's mirror image while water is on screen |
+| `apex.World.WaterReflectionScale` | 0 | planar water: lines of the mirror picture as a share of the 3D view's. 0 by quality (High 0.5, Epic 0.75) |
+| `apex.World.WaterReflectionDistance` | 0 | planar water: metres beyond which nothing is mirrored; 0 = no limit |
+| `apex.World.WaterReflectionEvery` | 1 | planar water: draw the mirror every so many frames. A picture costs about 4.5 ms of an M1 Max frame; at 2 the average halves but the slow frames stay slow. |
+| `apex.World.WaterReflectionHold` | 0 | diagnostic: 1 keeps the last mirror picture and draws no new one. Use this for `-ApexPerfAB` lines (an empty mirror still costs a whole scene render). |
+| `apex.World.SunBeams` | -1 | canyon groves. -1 by quality (High and Epic 2, Medium and iOS 1, Low 0), 0 none, 1 soft shafts, 2 volumetric fog and shafts |
+| `apex.World.SunBeamGain` | 1 | brightness of the soft shafts |
+| `apex.Lens.DepthOfField` | -1 | flyby, garage, finish and `photo` shots. -1 by quality (off on Low and iOS), 0 off, 1 on. Never on while the player drives. |
 | `apex.World.Rain` | -1 | -1 auto (on with `-ApexRain` or when the game asks), 0 off, 1 on |
 | `apex.World.Flights` | 1 | build: traffic drones, airships, helicopters, balloons, birds, dust devils and the metro train. 0 skips them. |
 | `apex.World.DroneShow` | 1 | build: the harbor's night drone show over the bay. 0 skips it. |
@@ -420,6 +428,10 @@ headless (`-run=pythonscript -script=<file>`).
   instanced) and one `MI_W_environment_road_detail__Decal_*` per decal atlas. Puddles follow Wetness.
 - `apex_car_materials.py` builds the car masters (paint with flakes and a clear coat, glass, chrome, carbon,
   lights, exhaust heat) and `MI_Car_<Car>_<Slot>`, falling back to `MI_Car_<Slot>`.
+- `apex_cinematic_materials.py` builds the canyon groves' sun shaft and daylight tree instances. Run on its own it also rebuilds, in
+  place, the masters that carry the water mirror or the close-up surface detail (`apex_surface_detail.py`: scratched metal, gritty
+  stone, grained leather; original pictures from `Game/SourceArt/SurfaceDetail/build_detail.py`). `APEX_CINEMATIC_ONLY=<master,...>` in
+  the environment limits that. See [docs/CINEMATIC_PASS.md](docs/CINEMATIC_PASS.md).
 - `apex_bind_slots.py` runs last. It points every imported mesh's material slots at those instances and saves
   the meshes. Without it the meshes keep references to per-FBX materials that were never imported, which
   gives about 1100 `LoadErrors` at startup and breaks a clean cook. To run it on its own, headless:

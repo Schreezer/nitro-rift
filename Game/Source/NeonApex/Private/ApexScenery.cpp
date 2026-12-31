@@ -11,6 +11,7 @@
 #include "ApexCityGenerator.h"
 #include "ApexCanyonKit.h"
 #include "ApexWorldLife.h"
+#include "ApexWaterReflection.h"
 #include "ApexSignage.h"
 #include "Async/ParallelFor.h"
 #include "Components/SceneComponent.h"
@@ -195,6 +196,12 @@ void AApexScenery::ClearScenery()
 		Life->Destroy();
 	}
 	Life = nullptr;
+	if (IsValid(WaterMirror))
+	{
+		WaterMirror->Destroy();
+	}
+	WaterMirror = nullptr;
+	QuayFootMat = nullptr;
 	WorldSink.Reset();
 	Anchors = FApexWorldAnchors();
 	FlightEnvelopes.Reset();
@@ -305,6 +312,7 @@ void AApexScenery::BuildForTrack(const AApexTrack* Track)
 	FlushInstances();
 	FlushWorldSink();
 	BuildLumenProxies(Track);
+	BuildWaterMirror();
 
 	// World life is spawned last: it reads the finished anchors (lights, lanes, crowds, flights, rotators). It is owned
 	// by this actor (it asks the owner for ground heights) and destroyed by ClearScenery on rebuild and in EndPlay.
@@ -381,6 +389,7 @@ void AApexScenery::CreateMaterials(const FApexTrackTheme& T)
 
 	DarkMat = MakePaintMat(FLinearColor(0.015f, 0.015f, 0.02f), 0.7f, 0.4f);
 	ConcreteMat = MakePaintMat(FLinearColor::LerpUsingHSV(T.WallColor, T.GroundColor, 0.5f), 0.05f, 0.75f);
+	QuayFootMat = MakePaintMat(FLinearColor::LerpUsingHSV(T.WallColor, T.GroundColor, 0.5f), 0.05f, 0.75f);   // the same, told apart by BuildWaterMirror
 	CraneMat = MakePaintMat(T.bNight ? FLinearColor(0.2f, 0.05f, 0.03f) : FLinearColor(0.32f, 0.09f, 0.03f), 0.6f, 0.4f);
 	CactusMat = MakePaintMat(FLinearColor(0.06f, 0.16f, 0.06f), 0.f, 0.85f);
 	BeaconMat = MakeGlowMat(FLinearColor(1.f, 0.04f, 0.02f), S * 1.6f);
@@ -1346,7 +1355,20 @@ void AApexScenery::BuildWater()
 		return;
 	}
 	const FBox2D Outer = Expand(TerrainBounds, RingWidth);
-	FApexMeshBuilder B;
+	// In tiles, so that the water behind the houses is occlusion culled: the mirror picture is only drawn while a tile is on screen.
+	constexpr float Tile = 40000.f;
+	auto AddTile = [&](const FBox2D& R)
+	{
+		FApexMeshBuilder B;
+		const float Z = Layout->WaterZ;
+		B.AddFlatQuad(FVector(R.Min.X, R.Min.Y, Z), FVector(R.Max.X, R.Min.Y, Z), FVector(R.Max.X, R.Max.Y, Z), FVector(R.Min.X, R.Max.Y, Z),
+			FVector::UpVector, FLinearColor::White, 0.0002f);
+		if (UProceduralMeshComponent* M = NewMesh(TEXT("Water"), false))
+		{
+			M->SetCastShadow(false);
+			B.Commit(M, 0, false, WaterMat);
+		}
+	};
 	for (const FBox2D& R0 : Layout->WaterRects)
 	{
 		// Water that reaches the terrain edge carries on over the ground ring.
@@ -1363,16 +1385,26 @@ void AApexScenery::BuildWater()
 		{
 			continue;
 		}
-		const float Z = Layout->WaterZ;
-		B.AddFlatQuad(FVector(R.Min.X, R.Min.Y, Z), FVector(R.Max.X, R.Min.Y, Z), FVector(R.Max.X, R.Max.Y, Z), FVector(R.Min.X, R.Max.Y, Z),
-			FVector::UpVector, FLinearColor::White, 0.0002f);
-	}
-	if (!B.IsEmpty())
-	{
-		if (UProceduralMeshComponent* M = NewMesh(TEXT("Water"), false))
+		// Tiles near the track, one strip each for what lies further out.
+		TArray<double> Xs = { R.Min.X };
+		TArray<double> Ys = { R.Min.Y };
+		auto Cut = [Tile](TArray<double>& Out, double From, double To, double InFrom, double InTo)
 		{
-			M->SetCastShadow(false);
-			B.Commit(M, 0, false, WaterMat);
+			const double A = FMath::Clamp(InFrom, From, To);
+			const double Z1 = FMath::Clamp(InTo, From, To);
+			if (A > From + 1.0) { Out.Add(A); }
+			const int32 N = FMath::Max(1, FMath::RoundToInt((Z1 - A) / Tile));
+			for (int32 I = 1; I <= N && Z1 > A + 1.0; ++I) { Out.Add(A + (Z1 - A) * I / N); }
+			if (To > Out.Last() + 1.0) { Out.Add(To); }
+		};
+		Cut(Xs, R.Min.X, R.Max.X, R0.Min.X, R0.Max.X);
+		Cut(Ys, R.Min.Y, R.Max.Y, R0.Min.Y, R0.Max.Y);
+		for (int32 I = 0; I + 1 < Xs.Num(); ++I)
+		{
+			for (int32 K = 0; K + 1 < Ys.Num(); ++K)
+			{
+				AddTile(FBox2D(FVector2D(Xs[I], Ys[K]), FVector2D(Xs[I + 1], Ys[K + 1])));
+			}
 		}
 	}
 
@@ -1405,7 +1437,9 @@ void AApexScenery::BuildWater()
 				{
 					continue;
 				}
-				AddBox(ConcreteMat, To3(Land, (TopZ + BotZ) * 0.5f), To3(Along), Up, FVector(SegLen + 2.f, QuayWidth, TopZ - BotZ), true);
+				// In two at the waterline: the mirror shows the wall above it and must see past the foot below.
+				AddBox(ConcreteMat, To3(Land, (TopZ + Layout->WaterZ) * 0.5f), To3(Along), Up, FVector(SegLen + 2.f, QuayWidth, TopZ - Layout->WaterZ), true);
+				AddBox(QuayFootMat, To3(Land, (Layout->WaterZ + BotZ) * 0.5f), To3(Along), Up, FVector(SegLen + 2.f, QuayWidth, Layout->WaterZ - BotZ), true);
 				FApexSceneryQuaySpot Q;
 				Q.P = M;
 				Q.LandNormal = Normal[E];
@@ -1413,6 +1447,64 @@ void AApexScenery::BuildWater()
 				QuaySpots.Add(Q);
 			}
 		}
+	}
+}
+
+void AApexScenery::BuildWaterMirror()
+{
+	using namespace ApexSceneryTuning;
+	TArray<UPrimitiveComponent*> Tiles;
+	TArray<UPrimitiveComponent*> Submerged;
+	for (UActorComponent* A : Generated)
+	{
+		UPrimitiveComponent* C = Cast<UPrimitiveComponent>(A);
+		if (!C)
+		{
+			continue;
+		}
+		const FString Name = C->GetName();
+		if (Name.StartsWith(TEXT("Water")))
+		{
+			Tiles.Add(C);
+		}
+		else if (Name.StartsWith(TEXT("Terrain")) || Name.StartsWith(TEXT("GroundRing")) || (QuayFootMat && C->GetMaterial(0) == QuayFootMat))
+		{
+			Submerged.Add(C);   // the ground is one-sided, but nothing of it can show in the mirror: do not draw it
+		}
+	}
+	UWorld* World = GetWorld();
+	if (!World || Tiles.Num() == 0 || !WaterMat || WaterMat->IsA<UMaterialInstanceDynamic>())   // the plain paint used without M_Apex_Water
+	{
+		return;
+	}
+	// The cube map is taken 9 m over the open water beside the stretch of road that runs over it.
+	FVector2D Over = FVector2D::ZeroVector;
+	int32 Num = 0;
+	for (const FApexSceneryRoadPoint& P : RoadPoints)
+	{
+		if (InWater(P.P, 0.f))
+		{
+			Over += P.P;
+			++Num;
+		}
+	}
+	FVector2D Spot = Num > 0 ? Over / Num : Layout->WaterRects[0].GetCenter();
+	FVector2D Nearest = Layout->WaterRects[0].GetCenter();
+	for (const FBox2D& R : Layout->WaterRects)
+	{
+		if (FVector2D::DistSquared(R.GetCenter(), Spot) < FVector2D::DistSquared(Nearest, Spot)) { Nearest = R.GetCenter(); }
+	}
+	for (int32 I = 0; I < 12 && (RoadClearance(Spot, 14000.f) < 12000.f || !InWater(Spot, -4000.f)); ++I)
+	{
+		Spot = FMath::Lerp(Spot, Nearest, 0.2);
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	if (AApexWaterReflection* Actor = World->SpawnActor<AApexWaterReflection>(AApexWaterReflection::StaticClass(), FTransform::Identity, Params))
+	{
+		WaterMirror = Actor;
+		Actor->Init(Tiles, Submerged, WaterMat, Layout->WaterZ, To3(Spot, Layout->WaterZ + 900.f), Layout->WaterRects);
 	}
 }
 

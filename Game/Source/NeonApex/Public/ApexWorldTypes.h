@@ -113,6 +113,8 @@ struct FApexWorldAnchors
 	FVector LandmarkLocation = FVector::ZeroVector;   // Rift Spire / Solar Spire base
 	float LandmarkHeight = 0.f;
 	FBox SkyStageBox = FBox(ForceInit);               // drone-show volume (harbor)
+	TArray<FVector> GroveSpots;                       // points on the road inside a grove (AApexGroveLight)
+	TArray<FVector> GroveGaps;                        // openings between its crowns, where the sun comes through
 };
 
 struct FApexWorldContext

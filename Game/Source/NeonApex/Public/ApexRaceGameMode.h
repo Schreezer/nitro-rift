@@ -121,6 +121,7 @@ private:
 	void EnterPhase(EApexRacePhase NewPhase);
 	void StartRacing();
 	void UpdateOrbitCamera(float DeltaSeconds);
+	void UpdateFinishLens();
 	void UpdateCountdown(float DeltaSeconds);
 	void UpdatePerfectStart(float DeltaSeconds);
 	bool IsPlayerThrottleHeld() const;
