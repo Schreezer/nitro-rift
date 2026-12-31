@@ -88,7 +88,7 @@ Nothing here turns Lumen on, and nothing trades it away: the mirror switches Lum
   build would have replaced or sat beside an installed one. Frame time, memory and road readability on a phone are unknown.
 - **An iOS build of `main` or of this branch.** Both stop on the same 10 `-Wunreachable-code` errors in `ApexEnvironment.cpp`, `ApexMenuWidgets.cpp`
   and `ApexVideo.cpp` (code after an `#if PLATFORM_IOS` return), none of them new. With that one warning off in a scratch copy, this branch compiles
-  and links for iOS and stops at code signing.
+  and links for iOS and stops at code signing. The changed materials cook for iOS without errors or warnings (15 packages).
 - **Epic at 60 fps**, a packaged build, Metal SM6, Windows, Linux. Android was skipped on purpose.
 - **Lumen.** Not turned on for a test: races with it hang this Mac's GPU (README, "Fast lighting on every preset").
 - Rain was not looked at with the new water.
