@@ -3,7 +3,7 @@
 import WebSocket from 'ws';
 import {setTimeout as wait} from 'node:timers/promises';
 import {randomInt} from 'node:crypto';
-import {writeFileSync} from 'node:fs';
+import {existsSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {nextTick,progressAt} from './cadence.mjs';
 import {center} from '../src/track.js';
@@ -148,16 +148,22 @@ async function race(n,nativePool) {
     }))));
     throw error;
   }finally{
+    for(const c of clients){clearInterval(c.heartbeat);c.ws.terminate();}
     // Reference path for a native run. wall is this Mac's clock, directly
     // comparable with the game's log times and free of any room-clock estimate.
     // room uses the single shortest round trip of the whole field, or null.
-    if(process.env.NITRO_TRACE){
+    // Sockets are closed first, and a failed write never replaces a race failure.
+    if(process.env.NITRO_TRACE)try{
       const best=clients.filter(c=>Number.isFinite(c.offset)).sort((a,b)=>a.best-b.best)[0];
       writeFileSync(process.env.NITRO_TRACE,JSON.stringify({bestRtt:best?.best??null,
         points:track.map(([slot,t,x,y])=>({slot,wall:performance.timeOrigin+t,room:best?t+best.offset:null,x,y}))}),{flag:'wx'});
-    }
-    for(const c of clients){clearInterval(c.heartbeat);c.ws.terminate();}
+    }catch(e){console.error('Trace not written:',e.message);process.exitCode=1;}
   }
+}
+// Refuse a bad trace request before any traffic is sent.
+if(process.env.NITRO_TRACE){
+  assert.ok(process.argv.length===3,'NITRO_TRACE records one race: pass a single size');
+  assert.ok(!existsSync(process.env.NITRO_TRACE),'NITRO_TRACE already exists');
 }
 if(process.argv[2]==='--native'){
   const pool=process.env.NITRO_TEST_POOL;
