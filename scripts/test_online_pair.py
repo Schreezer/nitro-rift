@@ -45,6 +45,9 @@ try:
         cmd = [args.engine/"Engine/Binaries/Mac/UnrealEditor-Cmd", root/"Game/NeonApex.uproject",
                "-game", "-nullrhi", "-unattended", "-nosound", "-ApexNoMusic", "-ApexAudioMute",
                "-NoSplash", "-NoP4", "-NoCrashDialog", "-notraceserver", "-traceautostart=0",
+               # A windowless game is a background app to macOS, which then stretches the
+               # frame limiter's sleeps. Below 20 fps physics runs slower than the room clock.
+               "-NSAppSleepDisabled", "YES",
                "-corelimit=2", "-NoSaveConfig", "-NoWrite", "-NoLiveCoding", "-DisablePlugins=ModelContextProtocol",
                network, "-ApexPool="+pool, "-ApexMenuScreen=online",
                "-ApexTestQuickMatch", "-ApexAutoplay", "-ApexQuitAtFinish", "-ApexQuitAfter=360",
