@@ -293,6 +293,11 @@ private:
 	/** The world-life actor (AApexWorldLife, spawned and initialised at the end of BuildForTrack). Typed as AActor so
 	 *  this header does not depend on it; destroyed by ClearScenery (rebuild and EndPlay). */
 	UPROPERTY(Transient) TObjectPtr<AActor> Life;
+	/** What the bay mirrors (AApexWaterReflection); same lifetime as Life. */
+	UPROPERTY(Transient) TObjectPtr<AActor> WaterMirror;
+	/** The part of the quay walls under water: left out of the mirror picture. */
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> QuayFootMat;
+	void BuildWaterMirror();
 
 	// shared materials (also referenced from Materials)
 	UPROPERTY() TObjectPtr<UMaterialInterface> GroundMat;

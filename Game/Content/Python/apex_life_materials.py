@@ -20,6 +20,8 @@ import traceback
 
 import unreal
 
+import apex_surface_detail as DETAIL
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -367,10 +369,13 @@ def build_barrier(ctx, mat, w):
                      ("PaintA", w.vector("PaintA", (0.60, 0.60, 0.58))), ("PaintB", w.vector("PaintB", (0.60, 0.60, 0.58))),
                      ("CapColor", w.vector("CapColor", (0.55, 0.22, 0.05))), ("CapAmount", w.scalar("CapAmount", 0.0)),
                      ("Dust", w.vector("Dust", (0.10, 0.09, 0.08))), ("DustAmount", w.scalar("DustAmount", 0.2))], 3, col=1)
+    rough = w.custom("BarrierRough", BARRIER_ROUGH_HLSL, [("ORM", orm), ("Wear", wear), ("VC", vc4), ("UV", uv0), ("Wet", w.mpc("Wetness"))], 1, col=1)
+    normal = w.custom("BarrierNormal", "return normalize(float3(N.xy * Strength, max(N.z, 0.1)));", [("N", n), ("Strength", w.scalar("NormalStrength", 1.0))], 3, col=1)
+    base, rough, normal = DETAIL.finish_world(w, base, rough, w.scalar("Metallic", 0.0), normal, 0.5)   # grit and pores beside the car
     w.out(base, "MP_BASE_COLOR")
-    w.out(w.custom("BarrierRough", BARRIER_ROUGH_HLSL, [("ORM", orm), ("Wear", wear), ("VC", vc4), ("UV", uv0), ("Wet", w.mpc("Wetness"))], 1, col=1), "MP_ROUGHNESS")
+    w.out(rough, "MP_ROUGHNESS")
     w.out(w.scalar("Specular", 0.35), "MP_SPECULAR")
-    w.out(w.custom("BarrierNormal", "return normalize(float3(N.xy * Strength, max(N.z, 0.1)));", [("N", n), ("Strength", w.scalar("NormalStrength", 1.0))], 3, col=1), "MP_NORMAL")
+    w.out(normal, "MP_NORMAL")
     w.out(w.custom("BarrierAO", "return ORM.r;", [("ORM", orm)], 1, col=1), "MP_AMBIENT_OCCLUSION")
     w.out(w.custom("BarrierWash", BARRIER_EMIS_HLSL, [("BC", bc), ("ORM", orm), ("VC", vc4), ("WashColor", w.vector("WashColor", (1.0, 0.72, 0.42))),
                                                       ("WashStrength", w.scalar("WashStrength", 3.0)), ("Base", base), ("Bounce", w.vector("Bounce", (0.0, 0.0, 0.0)))], 3, col=1), "MP_EMISSIVE_COLOR")

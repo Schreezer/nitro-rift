@@ -2788,6 +2788,81 @@ struct FApexCanyonKit::FImpl
 		return true;
 	}
 
+	/** Two stretches where the road runs towards the low sun between tall cottonwoods. The trees stand behind the barrier and clear of
+	 *  every jump; the crowns on the sun's side are close enough together that the light reaches the road only through their gaps. */
+	void BuildGroves()
+	{
+		// Control points from / to; no canyon wall on either side there (WallSpans).
+		static const float Stretch[][2] = { { 26.9f, 30.5f }, { 47.45f, 49.0f } };
+		const FName GGrove(TEXT("environment_canyon_grove"));   // daylight bark and leaves (apex_cinematic_materials.py)
+		TArray<UStaticMesh*> Trees;
+		for (const TCHAR* N : { TEXT("SM_Street_TreeA"), TEXT("SM_Street_TreeB") })
+		{
+			if (UStaticMesh* M = Mesh(N))
+			{
+				Trees.Add(M);
+			}
+		}
+		if (Trees.Num() == 0 || !Ctx.Layout || !Ctx.Anchors || !Reg->GetSlotMaterial(FName(TEXT("M_Street_Leaves")), GGrove))
+		{
+			return;
+		}
+		const float Az = FMath::DegreesToRadians(Ctx.Layout->Theme.SunAzimuthDeg);
+		const FVector2D Light(FMath::Cos(Az), FMath::Sin(Az));   // the way it travels
+		FRandomStream R = Ctx.MakeRng(0x6E0Eu);
+		int32 NTrees = 0;
+		for (const float (&Ends)[2] : Stretch)
+		{
+			const float D0 = PointD(Ends[0]);
+			const float D1 = PointD(Ends[1]);
+			for (float D = D0; D <= D1; D += 2500.f)
+			{
+				Ctx.Anchors->GroveSpots.Add(SampleAt(0, D).Location);
+			}
+			for (const float Side : { -1.f, 1.f })
+			{
+				const FApexTrackSample& Mid = SampleAt(0, (D0 + D1) * 0.5f);
+				const bool bSunSide = FVector2D::DotProduct(Flat(Mid.Right) * Side, Light) < 0.f;
+				for (int32 Row = 0; Row < (bSunSide ? 4 : 2); ++Row)
+				{
+					// Light on the crown of the road crosses the rows 5 to 11 m up: the crowns fill that band.
+					const float Step = bSunSide ? 820.f + Row * 60.f : 1500.f;
+					FVector Last = FVector::ZeroVector;
+					for (float D = D0 + R.FRandRange(0.f, Step); D < D1; D += Step * R.FRandRange(0.7f, 1.4f))
+					{
+						UStaticMesh* M = Trees[R.RandRange(0, Trees.Num() - 1)];
+						const FBox B = M->GetBoundingBox();
+						const float S = R.FRandRange(1300.f, 1800.f) / FMath::Max((float)B.GetSize().Z, 1.f);
+						const float Crown = (float)B.GetExtent().Size2D() * 0.7f * S;
+						const FApexTrackSample& At = SampleAt(0, D);
+						const float Clear = Crown * 0.55f + (bSunSide ? 120.f + Row * 760.f : 300.f + Row * 900.f) + R.FRandRange(0.f, 300.f);
+						const FVector2D P = To2(At.Location) + Flat(At.Right) * (Side * (At.HalfWidth + Wall + Clear));
+						const float G = Q->GroundHeight(P);
+						if (Q->IsOccupied(P) || InSolid(P, 150.f) || Q->RoadClearance(P, 6000.f) < Crown * 0.5f || FMath::Abs(G - (float)At.Location.Z) > 900.f
+							|| Q->InFlightEnvelope(To3(P, G + 700.f), Crown * 0.4f) || !Q->TryOccupy(P, 220.f))
+						{
+							continue;
+						}
+						const float Yaw = R.FRandRange(0.f, 360.f);
+						Emit(M, GGrove, FTransform(FRotator(R.FRandRange(-2.5f, 2.5f), Yaw, R.FRandRange(-2.5f, 2.5f)), To3(P, G - 12.f), FVector(S * R.FRandRange(0.9f, 1.15f), S, S)),
+							EApexWorldLayer::Near, false, true, 90000.f, false, R.FRand());
+						++NTrees;
+						const FVector Top = To3(P, G + (float)B.GetSize().Z * S * R.FRandRange(0.45f, 0.8f));
+						if (bSunSide && Row <= 1 && !Last.IsZero() && FVector::Dist(Last, Top) < 3000.f)
+						{
+							for (int32 K = 0; K < 3; ++K)
+							{
+								Ctx.Anchors->GroveGaps.Add(FMath::Lerp(Last, Top, (K + R.FRandRange(0.2f, 0.8f)) / 3.f) + FVector(0.f, 0.f, R.FRandRange(-300.f, 350.f)));
+							}
+						}
+						Last = Top;
+					}
+				}
+			}
+		}
+		UE_LOG(LogApex, Log, TEXT("ApexCanyonKit: groves: %d trees, %d gaps."), NTrees, Ctx.Anchors->GroveGaps.Num());
+	}
+
 	/** Along the washes: mesquite and big creosote on the banks out to 550 m from the road, and low ledges of bedded rock where the
 	 *  ground steps down: the same wall pieces, sunk until only their top beds show. */
 	void BuildWashes()
@@ -3412,6 +3487,7 @@ struct FApexCanyonKit::FImpl
 			BuildButtes(ShadesStart, StrataMaterial(Reg, false), StrataMaterial(Reg, true));
 		}
 		BuildHoodooClusters(ShadesStart);
+		BuildGroves();     // before the scatter: the trees claim their ground
 		BuildWashes();
 		DressToes();
 		BuildBoulders();

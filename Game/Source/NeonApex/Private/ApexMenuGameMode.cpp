@@ -1,4 +1,5 @@
 #include "ApexMenuGameMode.h"
+#include "ApexLens.h"
 #include "ApexTypes.h"
 #include "ApexDirector.h"
 #include "ApexMenuWidgets.h"
@@ -778,6 +779,8 @@ void AApexMenuGameMode::UpdateCamera(float DeltaSeconds, bool bSnap)
 	if (UCameraComponent* Cam = ShowroomCamera->GetCameraComponent())
 	{
 		Cam->SetFieldOfView(CamFov);
+		// Portrait lens on the near side of the car: all of it sharp, the wall of slats behind it soft.
+		ApexLens::Focus(Cam, (float)FVector::Dist(CamLocation, Pivot) - 0.35f * ShownFitRadius, 2.2f);
 	}
 }
 

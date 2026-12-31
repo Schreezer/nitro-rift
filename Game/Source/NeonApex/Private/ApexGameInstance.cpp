@@ -1,4 +1,5 @@
 #include "ApexGameInstance.h"
+#include "ApexLens.h"
 #include "ApexSaveGame.h"
 #include "ApexOnline.h"
 #include "ApexAssetRegistry.h"
@@ -90,8 +91,9 @@ void UApexGameInstance::Shutdown()
 //                       s seconds at most (90); logs how long it took
 //   burst <name> <n>    n frames in a row, one shot each
 //   until <m>           until the player has driven that far since the start line (all laps)
-//   photo <name> <x> <y> <z> <look x> <look y> <look z> <fov>    a picture of the race without HUD: time nearly stops and a
-//                       camera takes the place given in metres ahead, right and up from the player's car
+//   photo <name> <x> <y> <z> <look x> <look y> <look z> <fov> [f-stop]    a picture of the race without HUD: time nearly stops
+//                       and a camera takes the place given in metres ahead, right and up from the player's car, focused on the
+//                       car (full-frame f-stop, 1.4)
 //   sleep <s> | shot <name> | cmd <console command> | save (logs the save) | quit
 namespace
 {
@@ -157,6 +159,7 @@ bool UApexGameInstance::TickPhoto(const TArray<FString>& Arg)
 		}
 		Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
 		Cam->GetCameraComponent()->SetFieldOfView(FCString::Atof(*Arg[8]));
+		ApexLens::Focus(Cam->GetCameraComponent(), (float)FVector::Dist(Eye, Frame.TransformPosition(At(5))), Arg.IsValidIndex(9) ? FCString::Atof(*Arg[9]) : 1.4f);
 		UGameplayStatics::SetGlobalTimeDilation(this, 0.01f);
 		PhotoFrom = PC->GetViewTarget();
 		PhotoCamera = Cam;

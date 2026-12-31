@@ -1,4 +1,5 @@
 #include "ApexRaceGameMode.h"
+#include "ApexLens.h"
 #include "Engine/Engine.h"
 #include "ApexDirector.h"
 #include "ApexRaceGameState.h"
@@ -1138,6 +1139,7 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 	{
 		RaceTime += DeltaSeconds;
 		UpdateProgress(DeltaSeconds);
+		UpdateFinishLens();
 		if (ResultLogAt < 0.f) { ResultLogAt = RaceTime + 20.f; }
 		int32 Home = 0;
 		for (const FApexRacerTrackState& R : Racers) { Home += R.Standing.bFinished ? 1 : 0; }
@@ -1192,8 +1194,32 @@ void AApexRaceGameMode::UpdateOrbitCamera(float DeltaSeconds)
 	const float Height = FMath::Lerp(230.f, 360.f, Ease) + 90.f * FMath::Sin(PI * Ease);
 	const float Edge = Track ? FMath::Max(Track->GetWidthAtDistance(Track->GetDistanceAlongTrack(GridCenter)) * 0.5f - 170.f, 400.f) : 700.f;
 	const FVector Pos = GridCenter + GridForward * (FMath::Cos(Theta) * Radius) + GridRight * FMath::Min(FMath::Sin(Theta) * Radius, Edge) + FVector::UpVector * Height;
-	const FVector LookAt = GridCenter + GridForward * FMath::Lerp(500.f, -600.f, Ease) + FVector::UpVector * 80.f;
+	FVector LookAt = GridCenter + GridForward * FMath::Lerp(500.f, -600.f, Ease) + FVector::UpVector * 80.f;
+	if (PlayerCar && ApexLens::IsEnabled())
+	{
+		// Held on the player's car at first, the others passing out of focus in front of it.
+		LookAt = FMath::Lerp(LookAt, PlayerCar->GetActorLocation() + FVector::UpVector * 40.f, 0.8f * (1.f - FMath::SmoothStep(0.45f, 0.95f, A)));
+	}
 	OrbitCamera->SetActorLocationAndRotation(Pos, (LookAt - Pos).Rotation());
+
+	// The flyby is filmed: a longer lens held on the player's car, the rest of the grid and the street falling out of focus. The
+	// aperture closes before the view blends to the chase camera, which has no depth of field.
+	if (UCameraComponent* Lens = OrbitCamera->GetCameraComponent())
+	{
+		Lens->SetFieldOfView(ApexLens::IsEnabled() ? FMath::Lerp(38.f, 62.f, FMath::SmoothStep(0.3f, 1.f, A)) : 62.f);
+		const float Open = Phase == EApexRacePhase::PreRace ? 1.f - FMath::SmoothStep(0.55f, 0.95f, PhaseTime / FMath::Max(PreRaceDuration, 0.01f)) : 0.f;
+		ApexLens::Focus(Lens, PlayerCar ? (float)FVector::Dist(Pos, PlayerCar->GetActorLocation()) : GridRadius, 0.5f, Open);
+	}
+}
+
+void AApexRaceGameMode::UpdateFinishLens()
+{
+	// Past the flag the autopilot drives: the lens opens up on the car while the results come in.
+	UCameraComponent* Lens = PlayerCar ? PlayerCar->FindComponentByClass<UCameraComponent>() : nullptr;
+	if (Lens)
+	{
+		ApexLens::Focus(Lens, (float)FVector::Dist(Lens->GetComponentLocation(), PlayerCar->GetActorLocation()), 0.7f, FMath::SmoothStep(0.4f, 2.2f, PhaseTime));
+	}
 }
 
 void AApexRaceGameMode::UpdateCountdown(float DeltaSeconds)

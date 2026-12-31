@@ -203,9 +203,9 @@ namespace
 		T.SkyLightIntensity = 1.9f;
 		T.SkyLowerHemisphere = FLinearColor(0.01f, 0.008f, 0.02f);
 		// Clear night air with a haze that only builds over the far city: the near-neutral blue-grey of a port, not a violet veil.
-		T.FogColor = FLinearColor(0.0215f, 0.0300f, 0.0500f);
+		T.FogColor = FLinearColor(0.0265f, 0.0360f, 0.0560f);
 		T.FogDirectionalColor = FLinearColor(0.055f, 0.066f, 0.095f);
-		T.FogDensity = 0.016f;
+		T.FogDensity = 0.018f;
 		T.FogHeightFalloff = 0.12f;
 		T.FogStartDistance = 1500.f;
 		T.VolumetricFogExtinction = 0.55f;
@@ -363,13 +363,15 @@ namespace
 		T.SkyLightIntensity = 1.85f;
 		T.SkyLightTint = FLinearColor(0.70f, 1.02f, 0.99f);   // keeps shaded asphalt grey, not mauve
 		T.SkyLowerHemisphere = FLinearColor(0.8f, 0.42f, 0.28f);   // sunlit sand
-		// Clear air: haze only builds up in the far distance (mesas on the ring), starting 150 m out, and matches the dome's
-		// horizon. No volumetric fog by day (extinction 0): it laid a warm veil over the first 140 m.
-		T.FogColor = FLinearColor(2.3f, 1.35f, 1.15f);
+		// Aerial perspective: the air between the lens and a far mesa is lit by the blue sky, so with distance rock loses its
+		// saturation and contrast and turns blue-grey: a mesa 2 km off reads as 2 km off. Only towards the sun does the haze stay
+		// warm. It starts 120 m out: the road the player is reading, and the next corner, keep their full contrast. No
+		// volumetric fog (extinction 0) except in the groves: it laid a veil over the first 140 m.
+		T.FogColor = FLinearColor(1.02f, 1.20f, 1.52f);
 		T.FogDirectionalColor = FLinearColor(1.5f, 0.75f, 0.25f);
-		T.FogDensity = 0.007f;
+		T.FogDensity = 0.0068f;
 		T.FogHeightFalloff = 0.08f;
-		T.FogStartDistance = 15000.f;
+		T.FogStartDistance = 12000.f;
 		T.VolumetricFogExtinction = 0.f;
 		T.bVolumetricClouds = true;     // only without the dome (apex.World.DaySkyDome 0), and only where r.VolumetricCloud allows
 		T.ExposureEV100 = 2.5f;

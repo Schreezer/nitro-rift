@@ -710,7 +710,7 @@ def main():
     # VFX meshes + 3D logo (vfx / ui groups): additive VFX and logo MIs (apex_vfx_materials.py).
     # Civilian cars, spectators, barrier, boost pads, contact shadows (apex_life_materials.py; needs the world MPC).
     for mod_name in ("apex_city_kit_materials", "apex_road_detail_materials", "apex_vfx_materials", "apex_speedfx_materials",
-                     "apex_sky_materials", "apex_canyon_materials", "apex_life_materials"):
+                     "apex_sky_materials", "apex_canyon_materials", "apex_life_materials", "apex_cinematic_materials"):
         try:
             import importlib
             import importlib.util
