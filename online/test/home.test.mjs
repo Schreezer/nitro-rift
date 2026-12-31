@@ -14,6 +14,8 @@ const hooks=registerHooks({resolve(id,ctx,next){
 const {Queue,Room}=await import('../src/index.js');
 hooks.deregister();
 crypto.subtle.timingSafeEqual ??= timingSafeEqual;
+globalThis.scheduler ??= {};
+globalThis.scheduler.wait=async()=>{};
 
 test('only a clear majority elsewhere moves a room',()=>{
   assert.equal(betterHome(['oc','weur','weur','weur'],'oc'),'weur');
@@ -87,8 +89,6 @@ test('a locked grid moves once, keeps every seat, and resumes with the same toke
 });
 for(const [name,sabotage] of Object.entries({
   'new room unreachable':w=>{w.env.ROOMS.getByName=()=>({adopt:async()=>{throw Error('down');}});},
-  'broker fails after applying':w=>{const real=w.queue.rehome.bind(w.queue);let n=0;
-    w.queue.rehome=async(...a)=>{const r=await real(...a);if(!n++)throw Error('lost reply');return r;};},
   'broker refuses':w=>{w.queue.rehome=async()=>false;}
 })) test('the race stays in place when a move fails: '+name,async()=>{
   const w=world(),{t,room,sockets,lock}=await lockedField(w,['oc','weur','weur','weur']);
@@ -102,6 +102,25 @@ for(const [name,sabotage] of Object.entries({
   assert.ok(sockets.every(s=>s.readyState===1)); // never tried twice
   w.db.close();
 });
+for(const [name,applies,failures] of [['applied, reply lost once',true,1],['applied, every reply lost',true,99],['never applied, unresolved',false,99]])
+test('an ambiguous broker reply never leaves two owners: '+name,async()=>{
+  const w=world(),{t,room,sockets,lock}=await lockedField(w,['oc','weur','weur','weur']);
+  const real=w.queue.rehome.bind(w.queue),targets=new Set();let n=0;
+  w.queue.rehome=async(code,from,to)=>{
+    targets.add(from+'>'+to);
+    const r=applies?await real(code,from,to):false;
+    if(n++<failures)throw Error('lost reply');
+    return r;
+  };
+  await lock();
+  assert.equal(targets.size,1);   // never reversed
+  assert.equal(room.r,null);      // the old room can no longer race
+  assert.ok(sockets.every(s=>s.closed[0]===MOVED&&!s.sent.some(m=>m.phase==='loading')));
+  const row=await lookup(w,t.code);
+  if(applies)assert.equal(w.rooms.get(row.id).r.phase,'loading');
+  else assert.equal(w.rooms.get(row.id).fetch(new Request('https://room.internal/',{headers:{mode:'resume',version:'2'}})).status,409);
+  w.db.close();
+});
 test('a departure handled with the lock is not copied, and a cancelled grid never moves',async()=>{
   const w=world(),{t,room,sockets}=await lockedField(w,['oc','weur','weur','weur']);
   room.r.lockAt=1;
@@ -109,6 +128,13 @@ test('a departure handled with the lock is not copied, and a cancelled grid neve
   await Promise.all(room.ctx.pending);
   const next=w.rooms.get((await lookup(w,t.code)).id);
   assert.deepEqual(next.r.out,['','','','leave']);
+  assert.equal(next.r.players[3].absentUntil,0);
+  // Long after the withdrawn seat's 30 seconds, no alarm loop may remain.
+  let due;next.ctx.storage.setAlarm=async at=>{due=at;};
+  const later=Date.now()+31000;
+  next.r.players.forEach((p,i)=>{p.absentUntil=i===3?later-1000:0;});
+  next.schedule(later);
+  assert.ok(due>later+1000);
   const v=world(),c=await lockedField(v,['oc','weur','weur','weur']);
   c.room.r.lockAt=1;c.room.sync(Date.now());c.room.dispose('cancelled');
   await Promise.all(c.room.ctx.pending);

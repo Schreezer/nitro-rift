@@ -145,6 +145,7 @@ void FApexOnline::Open(const FString& Path)
 	Socket->OnConnected().AddSPLambda(this, [this,Id]()
 	{
 		if (Generation != Id) return;
+		bUpgraded = true;
 		if (bRetry)
 		{
 			TSharedRef<FJsonObject> Resume = MakeShared<FJsonObject>();
@@ -170,7 +171,7 @@ void FApexOnline::Open(const FString& Path)
 void FApexOnline::Drop()
 {
 	++Generation;
-	bWelcomed = false;
+	bWelcomed = bUpgraded = false;
 	PendingPings = {};
 	for (FDriver& D : Drivers) { D.bHasPose = false; }
 	bSentFinish = false;
@@ -245,7 +246,13 @@ bool FApexOnline::Tick(float)
 		if (bRetry && Now >= RetryAt) Open(TEXT("resume/") + Room);
 		return true;
 	}
-	if (Now - LastRx > (bWelcomed ? (Phase == TEXT("loading") ? 120. : 15.) : 10.)) { Lost(); return true; }
+	if (Now - LastRx > (bWelcomed ? (Phase == TEXT("loading") ? 120. : 15.) : 10.))
+	{
+		// A handshake that never finished is a route problem: use the other name.
+		// Once upgraded the room may hold a seat, so never enter a second time.
+		if (bUpgraded) Lost(); else ConnectFailed();
+		return true;
+	}
 	if (bWelcomed && Now - LastPing > (TimeSync.Settled() ? 4. : 1.)) Ping();
 	if (bTravel && bWelcomed && Owner.IsValid())
 	{

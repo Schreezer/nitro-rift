@@ -246,30 +246,35 @@ export class Room extends DurableObject {
     this.schedule(now);
   }
   // Hand the whole roster to a room beside most drivers. They come back with
-  // their existing seat token, as after any dropped connection. If any step
-  // fails the race simply stays here.
+  // their existing seat token, as after any dropped connection.
+  // Only one room may ever own the race. Until the broker is asked, that is
+  // this one. A definite refusal leaves it here. After a lost reply the ticket
+  // may already lead to the new room, so only confirm forwards and never
+  // reopen this one: at worst the resumes are refused and the race is void.
   async move(home) {
     // Let the handler that locked the grid finish, for example a departure.
     await null;
     const r=this.r;
     if (r?.phase!=='loading') return;
     const from=r.ticket, id=newId();
-    let moved=false;
+    let adopted=false;
     try {
-      const queue=this.env.QUEUE.getByName('v1');
-      if (await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home})) {
-        try { moved=await queue.rehome(r.code,from,id); }
-        catch { await queue.rehome(r.code,id,from); } // The first call may have been applied.
-      }
-    } catch { moved=false; }
-    if (!moved) return this.save(Date.now());
+      adopted=await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home});
+    } catch {} // Unreachable by any ticket. An abandoned copy expires by itself.
+    if (!adopted) return this.save(Date.now());
+    for (let attempt=0; attempt<4; attempt++) {
+      try {
+        if (await this.env.QUEUE.getByName('v1').rehome(r.code,from,id)) break;
+        return this.save(Date.now());
+      } catch { await scheduler.wait(200*(attempt+1)); }
+    }
     this.dispose('moved',MOVED);
   }
   async adopt(r) {
     if (this.r || this.kv.get('closed')) return false;
     const now=Date.now();
     this.r=r;
-    for (const p of r.players) { p.connection=null; p.absentUntil=now+REJOIN; }
+    r.players.forEach((p,i)=>{ p.connection=null; p.absentUntil=r.times[i]===0?now+REJOIN:0; });
     this.save(now);
     return true;
   }
@@ -279,9 +284,10 @@ export class Room extends DurableObject {
     let due=r.phase==='results' ? r.deadline : Math.min(r.deadline,r.photoUntil ?? Infinity);
     if (r.lockAt) due=Math.min(due,r.lockAt);
     if (r.phase==='countdown') due=Math.min(due,r.startAt);
-    for (const p of r.players) {
-      if (r.phase!=='results' && p?.absentUntil) due=Math.min(due,p.absentUntil);
-    }
+    r.players.forEach((p,i)=>{
+      // Only an unfinished seat can expire. Any other deadline would never clear.
+      if (r.phase!=='results' && r.times[i]===0 && p?.absentUntil) due=Math.min(due,p.absentUntil);
+    });
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.readyState!==1) continue;
       const a=ws.deserializeAttachment();

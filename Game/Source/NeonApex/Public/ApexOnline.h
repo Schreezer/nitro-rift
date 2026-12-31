@@ -58,6 +58,7 @@ private:
 	TSharedPtr<IWebSocket> Socket;
 	FTSTicker::FDelegateHandle Ticker;
 	FString Phase, Room, Secret, Failure, Entry;
+	bool bUpgraded = false; // the handshake finished, so a seat may exist even before welcome
 	bool bDirect = false, bTriedOther = false; // which of the two staging hostnames, both the same rooms
 	uint32 Generation = 0;
 	int32 Seat = -1, WinnerSeat = -1, RTT = -1, Sequence = 0, PingId = 0;
