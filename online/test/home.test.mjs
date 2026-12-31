@@ -131,6 +131,33 @@ test('a broken broker stub is replaced on the next attempt',async()=>{
   assert.equal(w.rooms.get((await lookup(w,t.code)).id).r.phase,'loading');
   w.db.close();
 });
+test('a room restarted mid-move leaves one race and every seat can still return',async()=>{
+  for(const applied of [false,true]){
+    const w=world(),{t,room,sockets}=await lockedField(w,['oc','weur','weur','weur']);
+    const real=w.queue.rehome.bind(w.queue);
+    let reached;const asked=new Promise(r=>{reached=r;});
+    // The old instance dies while waiting for the broker, before or after it acts.
+    w.queue.rehome=async(...x)=>{if(applied)await real(...x);reached();return new Promise(()=>{});};
+    room.r.lockAt=1;room.sync(Date.now());
+    await asked;
+    const tokens=room.r.players.map(p=>p.token);
+    // A restart drops sockets and rebuilds from storage alone.
+    const store=room.ctx.storage.kv,ctx=w.context([]);ctx.storage.kv=store;
+    const reborn=new Room(ctx,w.env);
+    if(!applied)w.rooms.set(t.id,reborn);
+    const owner=w.rooms.get((await lookup(w,t.code)).id);
+    assert.equal(owner===reborn,!applied);
+    assert.equal(owner.r.phase,'loading');
+    assert.equal(owner.r.startAt,0);
+    const back=tokens.map((_,i)=>socket({slot:null,id:'z'+i,allow:10,seen:Date.now()}));
+    owner.ctx.getWebSockets=()=>back;
+    tokens.forEach((token,i)=>owner.webSocketMessage(back[i],JSON.stringify({type:'resume',token})));
+    for(const s of back)owner.webSocketMessage(s,'{"type":"ready"}');
+    assert.equal(owner.r.phase,'countdown');
+    assert.ok(sockets.length===4);
+    w.db.close();
+  }
+});
 test('a departure handled with the lock is not copied, and a cancelled grid never moves',async()=>{
   const w=world(),{t,room,sockets}=await lockedField(w,['oc','weur','weur','weur']);
   room.r.lockAt=1;

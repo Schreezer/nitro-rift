@@ -947,6 +947,14 @@ void AApexRaceGameMode::UpdateOnlineRivals(const FApexOnline& Online, float Delt
 		}
 #endif
 		Car->SetActorTransform(Pose, false, nullptr, ETeleportType::TeleportPhysics);
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+		// Staging QA compares where each rival is drawn with where its driver was.
+		if (FApexOnline::StagingQA() && GFrameCounter % 10 == 0)
+		{
+			UE_LOG(LogApex, Log, TEXT("ApexDrawn: slot=%d room_ms=%.0f x=%.0f y=%.0f stamped=%d"),
+				Slot, Online.RoomTime() * 1000., Pose.GetLocation().X, Pose.GetLocation().Y, int32(bStamped));
+		}
+#endif
 
 		// Always show the local car. If ghosts coincide, keep the first visible
 		// slot to avoid flicker, while still tracking every driver's progress.

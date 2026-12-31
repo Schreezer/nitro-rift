@@ -42,6 +42,7 @@ public:
 	int32 PingMs() const { return RTT; }
 	double TimeFor(int32 Index) const { return Drivers.IsValidIndex(Index) ? Drivers[Index].Time : 0.; }
 	double SecondsToStart() const;
+	double RoomTime() const { return FPlatformTime::Seconds() + TimeSync.Offset; }
 private:
 	void Open(const FString& Path);
 	void ConnectFailed();

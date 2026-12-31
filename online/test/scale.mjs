@@ -3,6 +3,7 @@
 import WebSocket from 'ws';
 import {setTimeout as wait} from 'node:timers/promises';
 import {randomInt} from 'node:crypto';
+import {writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {nextTick,progressAt} from './cadence.mjs';
 import {center} from '../src/track.js';
@@ -27,7 +28,7 @@ async function race(n,nativePool) {
   const quick='quick?pool='+pool;
   const sent=new Map(),relay=[],rtt=[],links=new Map();
   let peakLag=0,retries=0,inBytes=0,outBytes=0,tx=0,rx=0,poses=0,unexpected=0;
-  const fromNative=new Set();
+  const fromNative=new Set(),track=[];
   async function open(path,code,token){
     const ws=new WebSocket(origin+path,'nitrorift.v2',{
       headers:code?{'X-Nitro-Room':code}:{},perMessageDeflate:false,handshakeTimeout:12000});
@@ -51,6 +52,7 @@ async function race(n,nativePool) {
       if(m.type==='pong' && c.pings.has(m.id)){
         const lag=t-c.pings.get(m.id);
         c.rtt.push(lag);rtt.push(lag);c.pings.delete(m.id);
+        if(!(lag>=c.best)){c.best=lag;c.offset=m.now-t+lag/2;}
       }
       if(m.type==='pose'){
         if(nativePool&&m.slot===0){fromNative.add(c.w.slot);return;}
@@ -112,7 +114,13 @@ async function race(n,nativePool) {
         const [x,y,z]=center(progress);
         sent.set(slot+':'+seq,clock());
         if(c.retries)retries++;else poses++;
-        c.send({type:'pose',seq,x,y,z,pitch:0,yaw:0,roll:0,progress});
+        // With a native client, even slots send the current motion stamp and odd
+        // slots behave like an earlier client. Both must be drawn correctly.
+        const at=clock()+(c.offset??NaN),next=center(Math.min(1,progress+1/finish));
+        const stamp=nativePool&&slot%2===0&&progress<1&&Number.isFinite(at)?
+          {at:Math.round(at),vx:Math.round((next[0]-x)*10),vy:Math.round((next[1]-y)*10),vz:Math.round((next[2]-z)*10)}:{};
+        if(Number.isFinite(at))track.push([slot,Math.round(at),Math.round(x),Math.round(y)]);
+        c.send({type:'pose',seq,x,y,z,pitch:0,yaw:0,roll:0,progress,...stamp});
       }
     }
     for(const c of field)c.waiting=true;
@@ -140,6 +148,7 @@ async function race(n,nativePool) {
     }))));
     throw error;
   }finally{
+    if(process.env.NITRO_TRACE)writeFileSync(process.env.NITRO_TRACE,JSON.stringify(track));
     for(const c of clients){clearInterval(c.heartbeat);c.ws.terminate();}
   }
 }

@@ -116,7 +116,7 @@ export class Queue extends DurableObject {
       visible?row.created+120000:0,code,id);
   }
   // A locked grid changed room. The invitation and every seat token stay the
-  // same. Conditional and repeatable, so a retry or a reversal is safe.
+  // same. Conditional and repeatable, so a retry is safe.
   async rehome(code,from,to) {
     const moved=this.db.exec('UPDATE tickets SET id=?,waiting=0 WHERE code=? AND id=? RETURNING code',to,code,from).toArray().length;
     if (moved) this.ctx.storage.kv.delete('listing:'+from);
