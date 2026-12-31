@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {grid,lobby,withdraw,MAX_DRIVERS} from './grid.js';
 import { localWindow } from './routing.js';
+import { betterHome, MOVED } from './home.js';
 import { fresh, seat, begin, advance, state, end, acceptPose, abandonedQuick, unconfirmedFinish, REJOIN } from './race.js';
 
 const encoder = new TextEncoder();
@@ -72,7 +73,7 @@ export default {
         }
       }
       const response=await room.fetch('https://room.internal/',{headers:{
-        Upgrade:'websocket', mode, code:ticket.code, region:policy, colo, ticket:ticket.id,
+        Upgrade:'websocket', mode, code:ticket.code, region:policy, geo:region, colo, ticket:ticket.id,
         hops:hops.join(','), version,protocol:offered?version:'0', created:String(ticket.created)
       }});
       // A waiting host can still resume. Only bypass this room for this
@@ -110,6 +111,13 @@ export class Queue extends DurableObject {
     this.ctx.storage.kv.put(key,revision);
     this.db.exec('UPDATE tickets SET waiting=? WHERE code=? AND id=?',
       visible?row.created+120000:0,code,id);
+  }
+  // A locked grid changed room. The invitation and every seat token stay the
+  // same. Conditional and repeatable, so a retry or a reversal is safe.
+  async rehome(code,from,to) {
+    const moved=this.db.exec('UPDATE tickets SET id=?,waiting=0 WHERE code=? AND id=? RETURNING code',to,code,from).toArray().length;
+    if (moved) this.ctx.storage.kv.delete('listing:'+from);
+    return !!moved || this.db.exec('SELECT code FROM tickets WHERE code=? AND id=?',code,to).toArray().length>0;
   }
   async retire(id,code) {
     this.db.exec('UPDATE tickets SET waiting=0 WHERE code=? AND id=? AND waiting>0',code,id);
@@ -207,6 +215,18 @@ export class Room extends DurableObject {
         this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,visible));
       }
     }
+    if (r.places && r.phase==='loading' && !r.settled) {
+      // Decide once, before anyone is told to load. No race clock exists yet.
+      r.settled=true;
+      const home=r.ticket && betterHome(r.players.map(p=>p.geo),r.home);
+      if (home) {
+        this.kv.put('race',r);
+        this.schedule(now);
+        // Blocks this room's events, so no seat can change under the copy.
+        this.ctx.blockConcurrencyWhile(()=>this.move(home));
+        return;
+      }
+    }
     this.kv.put('race',this.r);
     const frame=state(this.r,now);
     if (!this.r.places) this.broadcast(frame);
@@ -221,6 +241,34 @@ export class Room extends DurableObject {
       send(socket,{...frame,slot});
     }
     this.schedule(now);
+  }
+  // Hand the whole roster to a room beside most drivers. They come back with
+  // their existing seat token, as after any dropped connection. If any step
+  // fails the race simply stays here.
+  async move(home) {
+    // Let the handler that locked the grid finish, for example a departure.
+    await null;
+    const r=this.r;
+    if (r?.phase!=='loading') return;
+    const from=r.ticket, id=newId();
+    let moved=false;
+    try {
+      const queue=this.env.QUEUE.getByName('v1');
+      if (await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home})) {
+        try { moved=await queue.rehome(r.code,from,id); }
+        catch { await queue.rehome(r.code,id,from); } // The first call may have been applied.
+      }
+    } catch { moved=false; }
+    if (!moved) return this.save(Date.now());
+    this.dispose('moved',MOVED);
+  }
+  async adopt(r) {
+    if (this.r || this.kv.get('closed')) return false;
+    const now=Date.now();
+    this.r=r;
+    for (const p of r.players) { p.connection=null; p.absentUntil=now+REJOIN; }
+    this.save(now);
+    return true;
   }
   schedule(now) {
     const r=this.r;
@@ -239,7 +287,7 @@ export class Room extends DurableObject {
     }
     this.ctx.waitUntil(this.ctx.storage.setAlarm(Math.max(now+1,due)));
   }
-  dispose(reason) {
+  dispose(reason,code) {
     const r=this.r;
     if (r?.quick && r.ticket && r.listed)
       this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,false));
@@ -248,7 +296,11 @@ export class Room extends DurableObject {
     // A brief tombstone lets the broker discard a stale open ticket.
     this.kv.put('closed',true);
     this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+125000));
-    for (const socket of this.ctx.getWebSockets()) close(socket,reason);
+    for (const socket of this.ctx.getWebSockets()) {
+      // A move is not an error. The client resumes instead of giving up.
+      if (code) { if (socket.readyState===1) socket.close(code,reason); }
+      else close(socket,reason);
+    }
   }
   sync(now) {
     if (!this.r) return;
@@ -279,7 +331,9 @@ export class Room extends DurableObject {
         || now-Number(req.headers.get('created'))>120000) return deny(409);
       const create=multi?grid:fresh;
       this.r=create(req.headers.get('code'),req.headers.get('region'),now,mode==='quick');
-      if (this.r.quick) Object.assign(this.r,{ticket:req.headers.get('ticket'),listed:true,listingRev:0});
+      if (multi || this.r.quick) this.r.ticket=req.headers.get('ticket');
+      if (multi) this.r.home=req.headers.get('geo');
+      if (this.r.quick) Object.assign(this.r,{listed:true,listingRev:0});
     }
     if (!!this.r.places!==multi) return deny(409);
     const sockets=this.ctx.getWebSockets().length;
@@ -302,6 +356,7 @@ export class Room extends DurableObject {
       this.schedule(now);
     } else {
       a.slot=seat(this.r,a.id,newId(),now);
+      if (multi) this.r.players[a.slot].geo=req.headers.get('geo');
       this.welcome(server,a,now);
     }
     const headers=req.headers.get('protocol')!=='0'?{'Sec-WebSocket-Protocol':multi?'nitrorift.v2':'nitrorift.v1'}:{};

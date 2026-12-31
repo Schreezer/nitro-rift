@@ -156,7 +156,13 @@ void FApexOnline::Open(const FString& Path)
 		}
 	});
 	Socket->OnConnectionError().AddSPLambda(this, [this,Id](const FString&) { if (Generation == Id) ConnectFailed(); });
-	Socket->OnClosed().AddSPLambda(this, [this,Id](int32,const FString&,bool) { if (Generation == Id) Lost(); });
+	Socket->OnClosed().AddSPLambda(this, [this,Id](int32 Code,const FString&,bool)
+	{
+		if (Generation != Id) return;
+		Lost();
+		// The locked grid moved closer to its drivers. Take the same seat there now.
+		if (Code == 4001 && bRetry) RetryAt = Clock();
+	});
 	Socket->OnMessage().AddSPLambda(this, [this,Id](const FString& Frame) { if (Generation == Id) Message(Frame); });
 	Socket->Connect();
 }
