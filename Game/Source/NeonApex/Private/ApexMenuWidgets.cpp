@@ -1428,14 +1428,7 @@ public:
 					// Row 0: car name + tagline with arrows
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.f, 10.f, 0.f, 8.f))
 					[
-						MakeRow(RowCar,
-							SNew(SHorizontalBox)
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								MakeArrow(true, [this]() { SetSelected(RowCar, false); ChangeCar(-1); })
-							]
-							+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(FMargin(8.f, 0.f))
-							[
+						MakeRow(RowCar, CarSelector(
 								SNew(SVerticalBox)
 								+ SVerticalBox::Slot().AutoHeight()
 								[
@@ -1460,11 +1453,7 @@ public:
 									.Font(ApexUI::Font(EApexFont::Italic, 20))
 									.ColorAndOpacity(SC(ApexUI::TextDim))
 								]
-							]
-							+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-							[
-								MakeArrow(false, [this]() { SetSelected(RowCar, false); ChangeCar(+1); })
-							],
+							),
 							0.f, 640.f)
 					]
 					// Badges
@@ -1555,7 +1544,7 @@ public:
 								SAssignNew(ActionBlock, STextBlock)
 								.Text_Lambda([this]() { return ActionText; })
 								// A price ("LOCKED  8,000 CR") runs longer than SELECT: a smaller size keeps it clear of the note.
-								.Font_Lambda([this]() { return bOwned ? ApexUI::FontEx(EApexFont::Display, 42, 40) : ApexUI::FontEx(EApexFont::Display, 32, 30); })
+								.Font_Lambda([this]() { return bOwned ? ApexUI::FontEx(EApexFont::Display, 42, 40) : ApexUI::FontEx(EApexFont::Display, PLATFORM_IOS ? 29 : 32, 30); })
 								.ColorAndOpacity_Lambda([this]() { return SC(ActionColor); })
 								.ShadowOffset(FVector2D(0.f, 3.f))
 								.ShadowColorAndOpacity(ApexUI::Shadow)
@@ -1569,14 +1558,14 @@ public:
 								.Font(ApexUI::FontEx(EApexFont::Bold, 14, 200))
 								.ColorAndOpacity_Lambda([this]() { return SC(ActionSubColor); })
 							],
-							80.f, 640.f)
+							PLATFORM_IOS ? 160.f : 80.f, 640.f)
 					]
 					// Status flash ("UNLOCKED!", "NOT ENOUGH CREDITS")
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(24.f, 10.f, 0.f, 0.f))
 					[
 						SAssignNew(StatusBlock, STextBlock)
 						.Text_Lambda([this]() { return StatusText; })
-						.Font(ApexUI::FontEx(EApexFont::Display, 24, 120))
+						.Font(PLATFORM_IOS ? ApexUI::FontEx(EApexFont::Display, 22, 10) : ApexUI::FontEx(EApexFont::Display, 24, 120))
 						.ColorAndOpacity_Lambda([this]() { return SC(ApexUI::WithAlpha(StatusColor, FMath::Clamp(StatusTime / 0.4f, 0.f, 1.f))); })
 					]
 				]
@@ -1654,7 +1643,7 @@ public:
 			if (NameBlock.IsValid())
 			{
 				NameBlock->SetRenderTransformPivot(FVector2D(0.f, 1.f));
-				NameBlock->SetRenderTransform(ApexUI::MakeTransform(1.f, 10.f, FVector2D((1.f - E) * 60.f * NameDir, 0.f)));
+				NameBlock->SetRenderTransform(ApexUI::MakeTransform(1.f, 10.f, FVector2D((1.f - E) * (PLATFORM_IOS ? 16.f : 60.f) * NameDir, 0.f)));
 				NameBlock->SetRenderOpacity(FMath::Lerp(0.f, 1.f, E));
 			}
 		}
@@ -1685,6 +1674,44 @@ protected:
 	}
 
 private:
+	// Keep the two controls independent of the name's measured width. On a phone
+	// the outer edges of the caption are usable for turning the carousel too.
+	TSharedRef<SWidget> CarSelector(const TSharedRef<SWidget>& Caption)
+	{
+		auto Step = [this](int32 Dir) { SetSelected(RowCar, false); ChangeCar(Dir); };
+#if PLATFORM_IOS
+		auto Edge = [Step](int32 Dir) -> TSharedRef<SWidget>
+		{
+			return SNew(SBox).WidthOverride(160.f).MinDesiredHeight(160.f)
+			[
+				SNew(SButton)
+				.ButtonStyle(&ApexUI::InvisibleButtonStyle())
+				.IsFocusable(false)
+				.ContentPadding(FMargin(10.f, 0.f))
+				.HAlign(Dir < 0 ? HAlign_Left : HAlign_Right)
+				.VAlign(VAlign_Center)
+				.OnClicked_Lambda([Step, Dir]() { Step(Dir); return FReply::Handled(); })
+				[
+					SNew(STextBlock)
+					.Margin(FMargin(0.f, 0.f, 0.f, 18.f))
+					.Text(Dir < 0 ? LOCTEXT("ArrowL", "<") : LOCTEXT("ArrowR", ">"))
+					.Font(ApexUI::Font(EApexFont::Display, 32))
+					.ColorAndOpacity(SC(ApexUI::Cyan))
+				]
+			];
+		};
+		return SNew(SOverlay)
+			+ SOverlay::Slot().VAlign(VAlign_Center).Padding(FMargin(48.f, 0.f)) [ Caption ]
+			+ SOverlay::Slot().HAlign(HAlign_Left) [ Edge(-1) ]
+			+ SOverlay::Slot().HAlign(HAlign_Right) [ Edge(+1) ];
+#else
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ MakeArrow(true, [Step]() { Step(-1); }) ]
+			+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).Padding(FMargin(8.f, 0.f)) [ Caption ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center) [ MakeArrow(false, [Step]() { Step(+1); }) ];
+#endif
+	}
+
 	bool IsStripCarOwned(int32 Index) const
 	{
 		const UApexGameInstance* GI = Root->GetGameInstance();
