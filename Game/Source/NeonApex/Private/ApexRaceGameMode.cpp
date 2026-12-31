@@ -905,8 +905,10 @@ void AApexRaceGameMode::UpdateOnlineRivals(const FApexOnline& Online, float Delt
 
 		FTransform Target = FTransform::Identity;
 		float Fraction = 0.f;
+		FVector Travel = FVector::ZeroVector;
+		bool bStamped = false;
 		const bool bConnected = Time == 0. && Online.OpponentConnected(Slot);
-		if (!bConnected || !Online.GetOpponent(Slot, Target, Fraction) || Target.ContainsNaN() || !FMath::IsFinite(Fraction))
+		if (!bConnected || !Online.GetOpponent(Slot, Target, Fraction, Travel, bStamped) || Target.ContainsNaN() || !FMath::IsFinite(Fraction))
 		{
 			// Before GO no poses are expected. Preview bodies have no suspension.
 			S.bOnlineStale = !bConnected || Phase == EApexRacePhase::Racing;
@@ -925,11 +927,13 @@ void AApexRaceGameMode::UpdateOnlineRivals(const FApexOnline& Online, float Delt
 		S.bOnlineStale = false;
 		S.LapDistance = S.TotalProgress = FMath::Clamp(Fraction, 0.f, 1.f) * LapLength;
 		Target.SetScale3D(FVector::OneVector);
-		const FTransform From = Car->GetActorTransform();
+		FTransform From = Car->GetActorTransform();
+		// Move with the rival first. The filter then removes only prediction error.
+		if (R.bRivalPoseReceived) { From.AddToTranslation(Travel * DeltaSeconds); }
 		const bool bJump = !R.bRivalPoseReceived || FVector::DistSquared(From.GetLocation(), Target.GetLocation()) > FMath::Square(4000.f);
 		FTransform Pose;
 		const double ErrorCm = FVector::Distance(From.GetLocation(), Target.GetLocation());
-		Pose.Blend(From, Target, bJump ? 1.f : float(ApexNetTiming::BlendAlpha(ErrorCm, DeltaSeconds)));
+		Pose.Blend(From, Target, bJump ? 1.f : float(bStamped ? ApexNetTiming::SettleAlpha(ErrorCm, DeltaSeconds) : ApexNetTiming::BlendAlpha(ErrorCm, DeltaSeconds)));
 #if UE_BUILD_DEVELOPMENT && WITH_EDITOR
 		// Shadow the prior filter on the very same target stream, without moving
 		// the actual rival twice. Distances measure filter error, not wire delay.
@@ -1114,6 +1118,7 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 			if (Online->TimeFor(Online->Slot()) == 0.)
 			{
 				Online->Sample(Me.bFinished ? FinishPose : PlayerCar->GetActorTransform(),
+					Me.bFinished ? FVector::ZeroVector : PlayerCar->GetVelocity(),
 					Me.bFinished ? 1.f : FMath::Clamp(Me.TotalProgress / LapLength, 0.f, 0.99999f), Me.bFinished);
 			}
 		}

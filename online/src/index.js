@@ -352,6 +352,9 @@ export class Room extends DurableObject {
     }
     a.allow--;
     a.seen=now;
+    // An accepted pose stores the same attachment once, together with its sample.
+    const out=m.type==='pose' && r.phase!=='results' ? acceptPose(r,a.slot,m,now) : undefined;
+    if (out) a.sample=r.players[a.slot].sample;
     ws.serializeAttachment(a);
     if (m.type==='ping' && Number.isFinite(m.id)) return send(ws,{type:'pong',now,id:m.id});
     if (r.phase==='results') return;
@@ -376,9 +379,7 @@ export class Room extends DurableObject {
       return;
     }
     if (m.type!=='pose') return close(ws,'protocol');
-    const out=acceptPose(r,a.slot,m,now);
     if (out) {
-      ws.serializeAttachment({...a,sample:r.players[a.slot].sample});
       this.broadcast(out,ws);
       if (out.progress===1) this.save(now);
     } else if (unconfirmedFinish(r,a.slot,m,now)) {

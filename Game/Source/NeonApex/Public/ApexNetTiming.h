@@ -39,6 +39,61 @@ namespace ApexNetTiming
 		return LocalAge >= 0. && LocalAge <= .75 && ServerAge < 1.;
 	}
 
+	// Motion-stamped poses carry the sender's shared-clock capture time and
+	// velocity. The receiver then projects over the whole journey (upload,
+	// room, download and waiting for a frame), not only the time since receipt.
+	// Cosmetic only: standings, checkpoints and results never read this.
+	struct Vec { double X = 0., Y = 0., Z = 0.; };
+	constexpr double MaxLead = .350;        // s. Older poses hold at this horizon.
+	constexpr double MaxAccel = 2500.;      // cm/s2, about 2.5 g. More is a hit or respawn.
+	constexpr double MaxSpeed = 15000.;     // cm/s
+	constexpr double MaxClimb = 150.;       // cm of predicted height either way
+
+	// Acceleration between two stamped samples, or none across a discontinuity.
+	inline Vec Accel(const Vec& From, const Vec& To, double Step)
+	{
+		if (!(Step >= .050 && Step <= .350)) return {};
+		const Vec A{(To.X - From.X) / Step, (To.Y - From.Y) / Step, 0.};
+		return std::hypot(A.X, A.Y) <= MaxAccel ? A : Vec{};
+	}
+	inline double Horizon(double Age) { return Age > 0. ? std::min(Age, MaxLead) : 0.; }
+	// Offset from the received position after Age seconds.
+	inline Vec Project(const Vec& V, const Vec& A, double Age)
+	{
+		const double Speed = std::hypot(V.X, V.Y);
+		if (!(Speed >= 100. && Speed <= MaxSpeed)) return {};
+		const double T = Horizon(Age);
+		// Braking must not predict the car backwards.
+		const double Along = (A.X * V.X + A.Y * V.Y) / Speed;
+		const double Curve = Along < 0. ? std::min(T, Speed / -Along) : T;
+		const double H = .5 * Curve * Curve;
+		return {V.X * T + A.X * H, V.Y * T + A.Y * H, std::clamp(V.Z * T, -MaxClimb, MaxClimb)};
+	}
+	// The projected car keeps turning. Ignore a spin, a flip or a reset.
+	inline double YawRate(double From, double To, double Step)
+	{
+		if (!(Step >= .050 && Step <= .350)) return 0.;
+		const double Rate = std::remainder(To - From, 360.) / Step;
+		return std::abs(Rate) <= 150. ? Rate : 0.;
+	}
+	inline double YawLead(double Rate, double Age) { return std::clamp(Rate * Horizon(Age), -20., 20.); }
+	// Speed of the projected point while it is still moving. The display filter
+	// advances by this first, so it only has to remove prediction error and does
+	// not trail a steady car by its own time constant.
+	inline Vec Carry(const Vec& V, const Vec& A, double Age)
+	{
+		const double Speed = std::hypot(V.X, V.Y);
+		if (Age < 0. || Age >= MaxLead || !(Speed >= 100. && Speed <= MaxSpeed)) return {};
+		return {V.X + A.X * Age, V.Y + A.Y * Age, V.Z};
+	}
+	// Carried motion leaves only prediction error to remove, so correct it more
+	// gently than BlendAlpha, which also has to chase the car.
+	inline double SettleAlpha(double ErrorCm, double Delta)
+	{
+		const double Rate = 10. + 6. * std::clamp(1. - ErrorCm / 600., 0., 1.);
+		return 1. - std::exp(-Rate * Delta);
+	}
+
 	// The starting car may remain on its grid spot only until its first
 	// sample. Do not use the grid placeholder for ranking or rejoin recovery.
 	inline bool ShowGrid(bool Connected, bool Seen, double SinceGo)
@@ -63,20 +118,29 @@ namespace ApexNetTiming
 		}
 	};
 
-	// Reject initial map-load stalls. Use the shortest recent round trip as
-	// the clock anchor, never an arbitrary subsequent high-latency sample.
+	// Reject initial map-load stalls. The shortest of the recent round trips is
+	// the clock anchor. Rival positions depend on it, so a good sample ages out
+	// only after newer ones exist: never fall back to one slow, lopsided trip.
 	struct Sync
 	{
-		double Best = 1.5;
-		double Until = 0.;
+		static constexpr int Keep = 8;
+		static constexpr double Window = 40.;
+		struct Trip { double At = 0., Length = 0., Offset = 0.; };
+		Trip Recent[Keep] = {};
+		int Count = 0;
 		double Offset = 0.;
-		void Observe(double Now, double Trip, double Server)
+		bool Settled() const { return Count >= 4; }
+		void Observe(double Now, double Length, double Server)
 		{
-			if (Trip < 0 || Trip >= 1.5) return;
-			if (Now > Until) { Until = Now + 20.; Best = 1.5; }
-			if (Trip > Best) return;
-			Best = Trip;
-			Offset = Server - Now + Trip * .5;
+			if (Length < 0 || Length >= 1.5) return;
+			Recent[Count++ % Keep] = {Now, Length, Server - Now + Length * .5};
+			const Trip* Best = nullptr;
+			for (int I = 0; I < std::min(Count, Keep); ++I)
+			{
+				const Trip& T = Recent[I];
+				if (Now - T.At <= Window && (!Best || T.Length <= Best->Length)) Best = &T;
+			}
+			Offset = Best->Offset;
 		}
 	};
 }
