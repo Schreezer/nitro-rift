@@ -121,6 +121,16 @@ test('an ambiguous broker reply never leaves two owners: '+name,async()=>{
   else assert.equal(w.rooms.get(row.id).fetch(new Request('https://room.internal/',{headers:{mode:'resume',version:'2'}})).status,409);
   w.db.close();
 });
+test('a broken broker stub is replaced on the next attempt',async()=>{
+  const w=world(),{t,room,lock}=await lockedField(w,['oc','weur','weur','weur']);
+  let stubs=0;
+  w.env.QUEUE.getByName=()=>++stubs===1?{rehome:async()=>{throw Error('stub is permanently broken');}}:w.queue;
+  await lock();
+  assert.equal(stubs,2);
+  assert.equal(room.r,null);
+  assert.equal(w.rooms.get((await lookup(w,t.code)).id).r.phase,'loading');
+  w.db.close();
+});
 test('a departure handled with the lock is not copied, and a cancelled grid never moves',async()=>{
   const w=world(),{t,room,sockets}=await lockedField(w,['oc','weur','weur','weur']);
   room.r.lockAt=1;

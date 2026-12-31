@@ -46,7 +46,15 @@ int main()
 	assert(Accel({0.,0.,0.},{4500.,0.,0.},.1).X==0.);          // reset, not acceleration
 	assert(Accel({4500.,0.,0.},{4400.,0.,0.},.0).X==0. && Accel({4500.,0.,0.},{4400.,0.,0.},.9).X==0.);
 	assert(std::abs(Accel({4500.,0.,0.},{4400.,100.,0.},.1).Y-1000.)<1e-6);
-	assert(Project({500.,0.,0.},{-2400.,0.,0.},.35).X>=0.);    // braking never reverses the car
+	// Braking from 5 m/s at 25 m/s2: at rest after 0.2 s and 50 cm, then still.
+	const Vec Slow{500.,0.,0.}, Brake{-2500.,0.,0.};
+	assert(std::abs(Project(Slow,Brake,.1).X-37.5)<1e-6 && std::abs(Carry(Slow,Brake,.1).X-250.)<1e-6);
+	assert(std::abs(Project(Slow,Brake,.2).X-50.)<1e-6 && Carry(Slow,Brake,.2).X==0.);
+	assert(std::abs(Project(Slow,Brake,.3).X-50.)<1e-6 && Carry(Slow,Brake,.3).X==0. && Carry(Slow,Brake,.3).Y==0.);
+	for (double T = 0.; T < .5; T += .01)
+	{
+		assert(Carry(Slow,Brake,T).X >= 0. && Project(Slow,Brake,T+.01).X >= Project(Slow,Brake,T).X - 1e-9);
+	}
 	assert(Carry(Go,{},.1).X==4500. && Carry(Go,{},MaxLead).X==0. && Carry(Go,{},-.1).X==0.);
 	assert(std::abs(YawRate(179.,-179.,.1)-20.)<1e-6 && YawRate(0.,170.,.1)==0. && YawRate(0.,5.,0.)==0.);
 	assert(YawLead(100.,5.)==20. && std::abs(YawLead(-50.,.1)+5.)<1e-6);

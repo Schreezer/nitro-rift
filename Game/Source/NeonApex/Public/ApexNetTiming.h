@@ -57,17 +57,22 @@ namespace ApexNetTiming
 		return std::hypot(A.X, A.Y) <= MaxAccel ? A : Vec{};
 	}
 	inline double Horizon(double Age) { return Age > 0. ? std::min(Age, MaxLead) : 0.; }
+	// When steady braking brings the car to rest. It then stays there: never
+	// roll it on at the old speed or predict it backwards.
+	inline double StopTime(const Vec& V, const Vec& A)
+	{
+		const double Dot = A.X * V.X + A.Y * V.Y;
+		return Dot < 0. ? (V.X * V.X + V.Y * V.Y) / -Dot : 1.e9;
+	}
 	// Offset from the received position after Age seconds.
 	inline Vec Project(const Vec& V, const Vec& A, double Age)
 	{
 		const double Speed = std::hypot(V.X, V.Y);
 		if (!(Speed >= 100. && Speed <= MaxSpeed)) return {};
 		const double T = Horizon(Age);
-		// Braking must not predict the car backwards.
-		const double Along = (A.X * V.X + A.Y * V.Y) / Speed;
-		const double Curve = Along < 0. ? std::min(T, Speed / -Along) : T;
-		const double H = .5 * Curve * Curve;
-		return {V.X * T + A.X * H, V.Y * T + A.Y * H, std::clamp(V.Z * T, -MaxClimb, MaxClimb)};
+		const double Roll = std::min(T, StopTime(V, A));
+		const double H = .5 * Roll * Roll;
+		return {V.X * Roll + A.X * H, V.Y * Roll + A.Y * H, std::clamp(V.Z * T, -MaxClimb, MaxClimb)};
 	}
 	// The projected car keeps turning. Ignore a spin, a flip or a reset.
 	inline double YawRate(double From, double To, double Step)
@@ -84,6 +89,7 @@ namespace ApexNetTiming
 	{
 		const double Speed = std::hypot(V.X, V.Y);
 		if (Age < 0. || Age >= MaxLead || !(Speed >= 100. && Speed <= MaxSpeed)) return {};
+		if (Age >= StopTime(V, A)) return {0., 0., V.Z};
 		return {V.X + A.X * Age, V.Y + A.Y * Age, V.Z};
 	}
 	// Carried motion leaves only prediction error to remove, so correct it more
