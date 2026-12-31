@@ -119,7 +119,7 @@ async function race(n,nativePool) {
         const at=clock()+(c.offset??NaN),next=center(Math.min(1,progress+1/finish));
         const stamp=nativePool&&slot%2===0&&progress<1&&Number.isFinite(at)?
           {at:Math.round(at),vx:Math.round((next[0]-x)*10),vy:Math.round((next[1]-y)*10),vz:Math.round((next[2]-z)*10)}:{};
-        if(Number.isFinite(at))track.push([slot,Math.round(at),Math.round(x),Math.round(y)]);
+        track.push([slot,clock(),x,y]);
         c.send({type:'pose',seq,x,y,z,pitch:0,yaw:0,roll:0,progress,...stamp});
       }
     }
@@ -148,7 +148,14 @@ async function race(n,nativePool) {
     }))));
     throw error;
   }finally{
-    if(process.env.NITRO_TRACE)writeFileSync(process.env.NITRO_TRACE,JSON.stringify(track));
+    // Reference path for a native run. wall is this Mac's clock, directly
+    // comparable with the game's log times and free of any room-clock estimate.
+    // room uses the single shortest round trip of the whole field, or null.
+    if(process.env.NITRO_TRACE){
+      const best=clients.filter(c=>Number.isFinite(c.offset)).sort((a,b)=>a.best-b.best)[0];
+      writeFileSync(process.env.NITRO_TRACE,JSON.stringify({bestRtt:best?.best??null,
+        points:track.map(([slot,t,x,y])=>({slot,wall:performance.timeOrigin+t,room:best?t+best.offset:null,x,y}))}),{flag:'wx'});
+    }
     for(const c of clients){clearInterval(c.heartbeat);c.ws.terminate();}
   }
 }

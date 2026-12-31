@@ -147,6 +147,7 @@ test('a room restarted mid-move leaves one race and every seat can still return'
     if(!applied)w.rooms.set(t.id,reborn);
     const owner=w.rooms.get((await lookup(w,t.code)).id);
     assert.equal(owner===reborn,!applied);
+    assert.equal(owner.r.settled,true); // a restart must not start another move
     assert.equal(owner.r.phase,'loading');
     assert.equal(owner.r.startAt,0);
     const back=tokens.map((_,i)=>socket({slot:null,id:'z'+i,allow:10,seen:Date.now()}));
