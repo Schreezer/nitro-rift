@@ -939,10 +939,8 @@ namespace
 			{ 1.9, EApexFlowAct::LogSave, FKey(), TEXT("back from race") },
 			FlowKey(2.4, EKeys::Gamepad_FaceButton_Right),    // B: back to main
 			FlowShot(3.6, TEXT("flow_18_main_after")),
-			FlowKey(4.0, EKeys::Down),
-			FlowKey(4.2, EKeys::Down),
-			FlowKey(4.4, EKeys::Down),
-			FlowKey(4.55, EKeys::Down),                       // SETTINGS
+			FlowKey(4.0, EKeys::Up),                          // wraps round from CAMPAIGN to QUIT
+			FlowKey(4.4, EKeys::Up),                          // SETTINGS, whether or not ONLINE is listed
 			FlowKey(4.7, EKeys::SpaceBar),
 			FlowShot(5.9, TEXT("flow_19_settings")),
 			FlowKey(6.3, EKeys::Escape),
