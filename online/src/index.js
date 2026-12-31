@@ -21,7 +21,10 @@ const regionFor = cf => {
 export default {
   async fetch(req,env) {
     const url = new URL(req.url);
-    const colo=req.cf?.colo ?? 'local', region=regionFor(req.cf);
+    // Synthetic staging drivers run inside Cloudflare, where the address says
+    // nothing about the region they connect from. Never read in production.
+    const test=env.STAGING==='1' ? req.headers.get('X-Nitro-Test-Region') : null;
+    const colo=req.cf?.colo ?? 'local', region=/^[a-z]{2,4}$/.test(test??'') ? test : regionFor(req.cf);
     if (req.method!=='GET') return deny(405);
     if (url.pathname==='/health') return Response.json({ok:true,protocol:1,protocols:env.STAGING==='1'?[1,2]:[1],colo,region,placement:"auto"});
     const multi=env.STAGING==='1' && url.pathname.startsWith('/v2/');
