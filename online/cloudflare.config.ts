@@ -17,8 +17,9 @@ export default defineConfig(({ mode }) => {
       },
       env: {
         STAGING: bindings.text(staging ? "1" : "0"),
-        // Set to "0" and redeploy to pause new races. Races under way finish.
-        ONLINE: bindings.text("1"),
+        // PAUSE=1 npx cf deploy --mode ... pauses new races. Races under way finish.
+        // Deploy again without it to reopen. Keep staging paused between tests.
+        ONLINE: bindings.text(process.env.PAUSE === "1" ? "0" : "1"),
         // Daily request units for new rooms. See src/budget.js before raising it.
         // Staging shares the account, so it gets a small share.
         DAY_UNITS: bindings.text(staging ? "6000" : "24000"),
