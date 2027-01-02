@@ -52,6 +52,8 @@ NAME=editor ci/linux/ubt.sh NeonApexEditor Linux Development -project="$PROJECT"
 if [[ ! -f "$HOME/art_ok" ]] && has_art; then   # from the "art" job, once the art is on the release
   gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n art -D "$HOME/art" || exit 1
   ci/linux/handoff.sh unlock "$HOME/art/art.enc" "$HOME/art/art.zip" && unzip -q -o "$HOME/art/art.zip" -d . || { echo "::error::no art"; exit 1; }
+  ci/linux/handoff.sh unlock "$HOME/art/cars.enc" "$HOME/art/cars.zip" && unzip -q -o "$HOME/art/cars.zip" -d . || { echo "::error::no car bodies"; exit 1; }
+  sha256sum -c --quiet ci/linux/cars.sha256 || { echo "::error::wrong car bodies"; exit 1; }
   rm -rf "$HOME/art"; find Game/Content -name '._*' -delete
   N="$(find Game/Content/NeonApex/Imported -name '*.uasset' | wc -l)"
   [[ "$N" -eq 1674 ]] || { echo "::error::$N art files, expected 1674"; exit 1; }

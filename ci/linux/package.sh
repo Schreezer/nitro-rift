@@ -52,6 +52,9 @@ WANT="$(cd "$UE" && find Engine/Content/Slate -type f \( -name '*.ttf' -o -name 
 MISSING="$(comm -13 <(echo "$LIST") <(echo "$WANT") | grep -v ' ' || true)"
 echo "::notice::engine fonts and interface pictures: $(echo "$LIST" | grep -c . || true) packed of $(echo "$WANT" | wc -l)"
 if echo "$MISSING" | grep -q 'Fonts/'; then echo "::error::fonts are missing from the package"; ls "$D"; echo "$MISSING" | head; exit 1; fi
+# Online races go over TLS: without the list of trusted certificates no connection can work.
+CERT="$(cat "$D"/Manifest_*.txt | tr '\\' '/' | grep -oE '[^[:space:]]*Certificates/[^[:space:]]*\.pem' | sort -u | tr '\n' ' ' || true)"
+if [[ "$CERT" == *cacert.pem* ]]; then echo "::notice::certificates packed: $CERT"; else echo "::error::no cacert.pem in the package"; exit 1; fi
 rm -f "$D"/Manifest_*.txt
 # Nothing but the game may leave this machine.
 BAD="$(find "$D" -type f \( -name '*.debug' -o -name '*.sym' -o -name '*.cpp' -o -name '*.h' -o -name '*.usf' -o -name '*.ush' \
