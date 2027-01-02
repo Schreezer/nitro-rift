@@ -285,6 +285,50 @@ namespace ApexRegistryLocal
 		return S;
 	}
 
+	/** Slots whose art was given a new material after the first import: the mesh keeps the old slot name and only the imported name
+	 *  has the new one. Cooking drops imported names, so a packaged game needs them here. scripts/check_mesh_slots.py compares
+	 *  this list with the meshes. */
+	struct FRenamedSlot
+	{
+		const TCHAR* Mesh;
+		int32 Index;
+		const TCHAR* Name;
+	};
+	const FRenamedSlot RenamedSlots[] = {
+		{ TEXT("SM_City_Barge"), 1, TEXT("M_Boat_Paint") },
+		{ TEXT("SM_City_Jetty_36"), 3, TEXT("M_Neon_Amber") },
+		{ TEXT("SM_City_Jetty_36"), 5, TEXT("M_Boat_Paint") },
+		{ TEXT("SM_City_QuayRun_40"), 3, TEXT("M_Quay_Lit") },
+		{ TEXT("SM_City_QuayRun_40"), 4, TEXT("M_Boat_Paint") },
+		{ TEXT("SM_City_Tug"), 1, TEXT("M_Boat_Paint") },
+		{ TEXT("SM_SP_ContainerYard_Runout"), 5, TEXT("M_City_YardDeck") },   // no such material: keeps the mesh's own
+		{ TEXT("SM_Street_TreeA"), 0, TEXT("M_Street_Bark") },
+		{ TEXT("SM_Street_TreeA"), 1, TEXT("M_Street_Leaves") },
+		{ TEXT("SM_Street_TreeB"), 0, TEXT("M_Street_Bark") },
+		{ TEXT("SM_Street_TreeB"), 1, TEXT("M_Street_Leaves") },
+		{ TEXT("SM_Street_TreeC_Small"), 0, TEXT("M_Street_Bark") },
+		{ TEXT("SM_Street_TreeC_Small"), 1, TEXT("M_Street_Leaves") },
+	};
+
+	/** The name of the material a slot is meant to have, the same in the editor and in a packaged game. */
+	FName ArtSlotName(const UStaticMesh& Mesh, int32 Index)
+	{
+		const FStaticMaterial& Slot = Mesh.GetStaticMaterials()[Index];
+		if (!Slot.ImportedMaterialSlotName.IsNone())
+		{
+			return Slot.ImportedMaterialSlotName;
+		}
+		const FString MeshName = Mesh.GetName();
+		for (const FRenamedSlot& R : RenamedSlots)
+		{
+			if (R.Index == Index && MeshName == R.Mesh)
+			{
+				return FName(R.Name);
+			}
+		}
+		return Slot.MaterialSlotName;
+	}
+
 	FString WorldMaterialPath(const FString& AssetName)
 	{
 		return FString::Printf(TEXT("%s%s.%s"), WorldMaterialDir, *AssetName, *AssetName);
@@ -894,12 +938,9 @@ void UApexAssetRegistry::ApplySlotMaterials(UMeshComponent* Comp, FName GroupSlu
 		{
 			return;
 		}
-		const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
-		for (int32 I = 0; I < Slots.Num(); ++I)
+		for (int32 I = 0; I < Mesh->GetStaticMaterials().Num(); ++I)
 		{
-			// The FBX slot name survives in ImportedMaterialSlotName even if the slot was renamed in the editor.
-			const FName Slot = !Slots[I].ImportedMaterialSlotName.IsNone() ? Slots[I].ImportedMaterialSlotName : Slots[I].MaterialSlotName;
-			if (UMaterialInterface* M = GetSlotMaterial(Slot, GroupSlug))
+			if (UMaterialInterface* M = GetSlotMaterial(ApexRegistryLocal::ArtSlotName(*Mesh, I), GroupSlug))
 			{
 				SMC->SetMaterial(I, M);
 			}
