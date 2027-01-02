@@ -40,6 +40,21 @@ if [[ "${3:-}" == fonts ]]; then   # experiment: the engine's fonts next to a pa
   mkdir -p "$W/e/Engine/Build"; curl -fsSL -o "$W/e/Engine/Build/Commit.gitdeps.xml" https://raw.githubusercontent.com/UnrealEngine/UnrealEngine/5.9.0-release/Engine/Build/Commit.gitdeps.xml
   "$HERE/get_dep_files.py" "$W/e" Engine/Content/Slate/Fonts; mkdir -p Engine/Content/Slate; cp -r "$W/e/Engine/Content/Slate/Fonts" Engine/Content/Slate/; ls Engine/Content/Slate/Fonts | wc -l
 fi
+# The harbor water and quay from the same places as the Mac pictures in docs/screens/cinematic-pass (High quality).
+bay() {
+  local c="$HOME/.config/Epic/NeonApex/Saved/Config/Linux"; mkdir -p "$c"
+  { echo '[ScalabilityGroups]'; echo 'sg.ResolutionQuality=100'; for q in ViewDistance AntiAliasing Shadow GlobalIllumination Reflection PostProcess Texture Effects Foliage Shading Landscape; do echo "sg.${q}Quality=2"; done; } >"$c/GameUserSettings.ini"
+  printf 'at 745 0\n60 brake=1\nquit\n' >"$W/bay.drive"
+  printf 'wait racing 400\nsleep 1.5\nphoto bay_right 0 22 3 60 60 0 60 22\nphoto bay_level 0 22 3 0 70 1 60 22\nphoto bay_down 0 22 3 0 60 -6 40 22\nquit\n' >"$W/bay.keys"
+  printf 'at 560 200\n0.8 thr=1 hold=200 steer=0.4\nshot climb\nquit\n' >"$W/climb.drive"
+  printf 'at 860 290\n1.55 thr=1 hold=290\nshot leap\nquit\n' >"$W/leap.drive"
+  local H=(-vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=960 -ResY=540 -ApexQuickRace -ApexTrack=neon_harbor -ApexCar=vanta -ApexNoTraffic -ApexOpponents=0 -ApexQuitAfter=900)
+  run bay 1000 "${H[@]}" -ApexDrive="$W/bay.drive" -ApexKeys="$W/bay.keys"
+  run climb 1000 "${H[@]}" -UseFixedTimeStep -FPS=60 -ApexDrive="$W/climb.drive"
+  run leap 1000 "${H[@]}" -UseFixedTimeStep -FPS=60 -ApexDrive="$W/leap.drive"
+  find "$HOME/.config/Epic/NeonApex/Saved" -name '*.png' -exec cp {} "$PICS/" \;; cp "$W"/*.log "$PICS/"; echo "::notice::bay pictures: $(ls "$PICS" | grep png | tr '\n' ' ')"
+}
+[[ "${3:-}" == bay ]] && { bay; exit 0; }
 for T in neon_harbor solar_canyon; do
   run "nogfx_$T" 300 -nullrhi -ApexQuickRace -ApexTrack=$T -ApexAutoplay -ApexQuitAfter=60 \
     && echo "::notice::$T without graphics: ran and quit cleanly" || { echo "::error::$T without graphics failed"; FAIL=1; }
