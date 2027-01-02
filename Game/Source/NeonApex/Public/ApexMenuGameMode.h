@@ -28,6 +28,9 @@ class NEONAPEX_API AApexMenuGameMode : public AGameModeBase
 	GENERATED_BODY()
 public:
 	AApexMenuGameMode();
+#if !UE_BUILD_SHIPPING
+	void ScriptKey(const FKey& Key);
+#endif
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

@@ -492,3 +492,7 @@
 /Game/NeonApex/Traffic/SM_Traffic_Van.SM_Traffic_Van
 /Game/NeonApex/Traffic/SM_Traffic_Van_Wheel.SM_Traffic_Van_Wheel
 /Game/NeonApex/Traffic/SM_Traffic_Van_Wrecked.SM_Traffic_Van_Wrecked
+/Game/NeonApex/Imported/environment/street/meshes/foliage/SM_Street_TreeA.SM_Street_TreeA
+/Game/NeonApex/Imported/environment/street/meshes/foliage/SM_Street_TreeB.SM_Street_TreeB
+/Game/NeonApex/Materials/World/MI_W_environment_canyon_grove__Street_Bark.MI_W_environment_canyon_grove__Street_Bark
+/Game/NeonApex/Materials/World/MI_W_environment_canyon_grove__Street_Leaves.MI_W_environment_canyon_grove__Street_Leaves

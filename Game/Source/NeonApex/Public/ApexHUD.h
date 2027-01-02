@@ -10,6 +10,7 @@
 #include "ApexTypes.h"
 #include "ApexHUD.generated.h"
 
+class FApexOnline;
 class AApexVehicle;
 class AApexTrack;
 class AApexRaceGameMode;
@@ -80,6 +81,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Apex|HUD") void PushPopup(const FText& Text, FLinearColor Color, float Scale = 1.f);
 
 	bool IsPauseMenuOpen() const { return bPauseOpen; }
+#if !UE_BUILD_SHIPPING
+	void ScriptResultKey(const FKey& Key);
+#endif
 	bool IsResultsOpen() const { return bResultsOpen; }
 
 protected:
@@ -129,12 +133,12 @@ private:
 	void DrawScreenFlashes(AApexVehicle* V);
 	void DrawPositionBlock(const struct FApexRacerStanding* Me, int32 NumRacers, int32 TotalLaps);
 	void DrawTimeBlock(const struct FApexRacerStanding* Me, float RaceTime);
-	void DrawMinimap(AApexVehicle* V);
+	void DrawMinimap(AApexVehicle* V, bool bOnline);
 	void DrawProgressBar(const struct FApexRacerStanding* Me, int32 TotalLaps);
 	/** Bottom right: speed, speed strip, nitro bar and its state. */
 	void DrawDrivePanel(AApexVehicle* V);
 	/** Place numbers over the rivals in view, and an arrow for a car right behind. */
-	void DrawRivalTags(AApexVehicle* V, const struct FApexRacerStanding* Me);
+	void DrawRivalTags(AApexVehicle* V, const struct FApexRacerStanding* Me, bool bOnline);
 	void DrawDriftAndAir(AApexVehicle* V);
 	void DrawPopups();
 	void DrawMinorPopups();
@@ -186,6 +190,8 @@ private:
 	void AddTextRun(const FString& Text, const FApexHudFont& F, float X, float Y, const FVector2D& Size, const FLinearColor& Color, float Scale, bool bShadow);
 
 	// --- Overlays ---
+	void UpdateOnlinePanel(const FApexOnline& Net, EApexRacePhase Phase, bool bHome);
+	void DrawOnlineStatus(const FApexOnline& Net);
 	void OpenPause();
 	void ClosePause();
 	void SetUIInput(TSharedPtr<SWidget> Focus);
@@ -277,7 +283,7 @@ private:
 	float HintDoneAge = -1.f;
 	float HintGap = 0.f;
 	int32 HintLast = -1;            // the one before: not again until a while later
-	float HintDriftTime = 0.f;
+	uint32 Learnt = 0;
 	uint8 HintShown[HintNum] = {};
 	bool bHintPad = false;
 	FText VictimName;
@@ -359,6 +365,10 @@ private:
 	float WreckGameTime = 0.f;
 
 	// --- Overlays ---
+	TSharedPtr<SWidget> OnlineOverlay;
+	bool bWaitingForGrid = false;
+	FText OnlineLabel;
+	double RefreshOnlineAt = -1.0;
 	TSharedPtr<SApexPauseMenu> PauseMenu;
 	TSharedPtr<SApexResultsScreen> ResultsScreen;
 	TSharedPtr<SApexMenuRoot> SettingsScreen;   // over the pause menu

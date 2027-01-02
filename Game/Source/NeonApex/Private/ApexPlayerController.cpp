@@ -10,6 +10,7 @@
 #include "ApexRaceGameState.h"
 #if PLATFORM_IOS
 #include "ApexMobileControls.h"
+#include "Widgets/Layout/SSafeZone.h"
 #include "Engine/GameViewportClient.h"
 #include "Misc/CoreDelegates.h"
 #endif
@@ -172,9 +173,11 @@ void AApexPlayerController::EnsureMobileControls()
 			SAssignNew(MobileControls, SApexMobileControls)
 				.Visibility_Lambda([WeakThis]() {
 					const AApexPlayerController* PC = WeakThis.Get();
-					return PC && PC->CanUseMobileControls() ? EVisibility::SelfHitTestInvisible : EVisibility::Collapsed;
+					return PC && PC->CanUseMobileControls() ? EVisibility::Visible : EVisibility::Collapsed;
 				});
-			Viewport->AddViewportWidgetContent(MobileControls.ToSharedRef(), 20);
+			MobileRoot = SNew(SSafeZone).IsTitleSafe(true).Visibility(EVisibility::SelfHitTestInvisible)
+				[ MobileControls.ToSharedRef() ];
+			Viewport->AddViewportWidgetContent(MobileRoot.ToSharedRef(), 20);
 		}
 	}
 #endif
@@ -205,6 +208,23 @@ bool AApexPlayerController::CanUseMobileControls() const
 #endif
 }
 
+#if PLATFORM_IOS
+bool AApexPlayerController::UsingTouchDrive() const
+{
+	return MobileControls.IsValid() && !bPadInHand && CanUseMobileControls();
+}
+
+bool AApexPlayerController::UsingTilt() const
+{
+	return UsingTouchDrive() && MobileControls->IsTilt();
+}
+
+bool AApexPlayerController::MobileLaunchPressed() const
+{
+	return MobileControls.IsValid() && MobileControls->ManualLaunch();
+}
+#endif
+
 void AApexPlayerController::ResetMobileInput()
 {
 #if PLATFORM_IOS
@@ -232,8 +252,9 @@ void AApexPlayerController::RemoveMobileControls()
 	{
 		if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
 		{
-			Viewport->RemoveViewportWidgetContent(MobileControls.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(MobileRoot.ToSharedRef());
 		}
+		MobileRoot.Reset();
 		MobileControls.Reset();
 	}
 #endif
@@ -303,8 +324,28 @@ void AApexPlayerController::PlayerTick(float DeltaTime)
 			return;
 		}
 		if (MobileControls->Consume(C::Camera)) { OnCameraPressed(FInputActionValue()); }
-		if (MobileControls->Consume(C::Reset)) { OnRespawnPressed(FInputActionValue()); }
-		const ApexMobile::Inputs Combined = MobileControls->Read({Throttle, Brake, Steer, bHandbrake, bNitro});
+		if (MobileControls->HasTouch()) { bPadInHand = false; }
+		const UApexGameInstance* GI = UApexGameInstance::Get(this);
+		const AApexRaceGameMode* GM = AApexRaceGameMode::Get(this);
+		const bool bCountdown = GM && GM->GetPhase() == EApexRacePhase::Countdown;
+		const bool bAuto = !bPadInHand && GM && !Vehicle->IsWrecked();
+		const bool bPreferTilt = GI && GI->IsTiltSteering();
+		bool bValidMotion = false;
+		float Axis = 0.f;
+		if (bPreferTilt)
+		{
+			FVector Tilt, Rotation, Gravity = FVector::ZeroVector, Acceleration;
+			GetInputMotionState(Tilt, Rotation, Gravity, Acceleration);
+			// The iOS input layer reports gravity relative to the current screen orientation.
+			bValidMotion = !Gravity.ContainsNaN() && Gravity.SizeSquared() > .25;
+			if (bValidMotion && bAuto)
+			{
+				Axis = ApexMobile::TiltAxis(Gravity.X, Gravity.Y, Gravity.Z, GI->GetTiltSensitivity());
+			}
+		}
+		const bool bTilt = MobileControls->SelectTilt(bPreferTilt, bValidMotion, DeltaTime);
+		const ApexMobile::Inputs Combined = MobileControls->Read({Throttle, Brake, Steer, bHandbrake, bNitro},
+			bAuto, bCountdown, bTilt, bTilt ? Axis : 0.f, Vehicle->GetNitroAmount(), Vehicle->IsAirborne(), Vehicle->IsPerfectWindowOpen(), GM && GM->IsLaunchWindowOpen());
 		Throttle = Combined.Throttle;
 		Brake = Combined.Brake;
 		Steer = Combined.Steer;
@@ -525,6 +566,11 @@ void AApexPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 }
 
 void AApexPlayerController::OnRespawnPressed(const FInputActionValue& Value)
+{
+	ResetCar();
+}
+
+void AApexPlayerController::ResetCar()
 {
 	if (!Vehicle || IsPaused())
 	{

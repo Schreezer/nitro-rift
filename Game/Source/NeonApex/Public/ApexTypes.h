@@ -127,10 +127,11 @@ struct FApexRacerStanding
 	UPROPERTY(BlueprintReadOnly) TWeakObjectPtr<class AApexVehicle> Vehicle;
 	UPROPERTY(BlueprintReadOnly) FText DisplayName;
 	UPROPERTY(BlueprintReadOnly) bool bIsPlayer = false;
+	UPROPERTY(BlueprintReadOnly) bool bOnlineStale = false; // network data unavailable, independent of visual overlap
 	UPROPERTY(BlueprintReadOnly) int32 Lap = 0;              // completed laps
 	UPROPERTY(BlueprintReadOnly) float LapDistance = 0.f;    // cm along main spline this lap
 	UPROPERTY(BlueprintReadOnly) float TotalProgress = 0.f;  // Lap * TrackLength + LapDistance
-	UPROPERTY(BlueprintReadOnly) int32 Position = 1;         // 1 = leading
+	UPROPERTY(BlueprintReadOnly) int32 Position = 1;         // 1 = leading, 0 = unclassified online
 	UPROPERTY(BlueprintReadOnly) bool bFinished = false;
 	UPROPERTY(BlueprintReadOnly) float FinishTime = 0.f;     // seconds since green light
 	UPROPERTY(BlueprintReadOnly) float BestLap = 0.f;

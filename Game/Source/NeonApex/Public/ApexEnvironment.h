@@ -52,6 +52,9 @@ public:
 	/** Lumen or fast lighting (apex.World.FullGI); also after a change of the quality preset. */
 	void ApplyLightingPath();
 
+	/** 0..1: how much of the grove mist hangs in the air (day tracks; AApexGroveLight). 0 switches the volumetric fog off. */
+	void SetGroveMist(float Amount);
+
 	/** Theme currently applied. */
 	const FApexTrackTheme& GetAppliedTheme() const { return Applied; }
 
@@ -85,6 +88,9 @@ protected:
 
 	/** Spawned on first ApplyTheme. */
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> PostVolume;
+
+	/** Beams of the canyon groves; only on tracks that have one. */
+	UPROPERTY(Transient) TObjectPtr<AActor> GroveLight;
 
 	/** World-pass night sky dome; created on demand, hidden for day themes. */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SkyDome;
@@ -122,4 +128,5 @@ private:
 	void FreezeSkyIn(float Seconds);
 
 	void ScheduleStaticSkyCapture(const FApexTrackTheme& T);
+	void SpawnGroveLight(const FApexTrackTheme& T);
 };

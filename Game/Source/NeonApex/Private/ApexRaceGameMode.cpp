@@ -1,4 +1,5 @@
 #include "ApexRaceGameMode.h"
+#include "ApexLens.h"
 #include "Engine/Engine.h"
 #include "ApexDirector.h"
 #include "ApexRaceGameState.h"
@@ -11,6 +12,9 @@
 #include "ApexHUD.h"
 #include "ApexSfx.h"
 #include "ApexGameInstance.h"
+#include "ApexOnline.h"
+#include "ApexOnlineGrid.h"
+#include "ApexEngineAudioComponent.h"
 #include "ApexCatalog.h"
 #include "ApexMenuWidgets.h"
 
@@ -110,10 +114,12 @@ AApexRaceGameState* AApexRaceGameMode::GetRaceGameState() const
 void AApexRaceGameMode::BeginPlay()
 {
 	Super::BeginPlay();
-	AApexDirector::ApplySelectionFlags(this);
-	AApexDirector::MaybeSpawn(GetWorld(), true);
+	const UApexGameInstance* SessionOwner = UApexGameInstance::Get(this);
+	const bool bNetworkSession = SessionOwner && SessionOwner->Online().IsOnlineRace();
+	if (!bNetworkSession) { AApexDirector::ApplySelectionFlags(this); }
+	if (!bNetworkSession || FApexOnline::StagingQA()) { AApexDirector::MaybeSpawn(GetWorld(), true); }
 	SetupRace();
-	if (UApexGameInstance::IsFlowTest())
+	if (!bOnlineRace && UApexGameInstance::IsFlowTest())
 	{
 		FlowTickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &AApexRaceGameMode::TickFlowTest));
 		UE_LOG(LogApex, Display, TEXT("ApexFlow: race map up (track=%s laps=%d opponents=%d traffic=%d)"), *TrackId.ToString(), TotalLaps, NumOpponents, bTrafficEnabled ? 1 : 0);
@@ -133,6 +139,27 @@ void AApexRaceGameMode::SetupRace()
 	TotalLaps = FMath::Max(1, GI ? GI->GetLapCount() : ApexCatalog::GetTrack(TrackId).DefaultLaps);
 	NumOpponents = FMath::Clamp(GI ? GI->NumOpponents : 7, 0, 7);
 	bTrafficEnabled = GI ? GI->bTrafficEnabled : true;
+	bOnlineRace = GI && GI->Online().IsOnlineRace();
+	if (!bOnlineRace && GI) { GI->BeginOfflineRace(); }
+	if (!bOnlineRace && GI && ApexCareer::Valid(GI->ActiveEvent()))
+	{
+		const auto& Event = ApexCareer::Tour[GI->ActiveEvent()];
+		NumOpponents = Event.Rivals;
+		bTrafficEnabled = Event.Traffic;
+	}
+	if (bOnlineRace)
+	{
+		TrackId = TEXT("neon_harbor");
+		TotalLaps = 1;
+		const int32 Count = GI->Online().Count();
+		if (Count < 2 || Count > ApexOnlineGrid::MaxDrivers || GI->Online().Slot() < 0 || GI->Online().Slot() >= Count)
+		{
+			QuitToMenu();
+			return;
+		}
+		NumOpponents = Count - 1;
+		bTrafficEnabled = false;
+	}
 
 	// --- Track first: everything else is placed on it.
 	Track = AApexTrack::Get(this);
@@ -161,6 +188,12 @@ void AApexRaceGameMode::SetupRace()
 
 	BuildCheckpoints();
 	SpawnRacers();
+	if (bOnlineRace && (!PlayerCar || Vehicles.Num() != NumOpponents + 1))
+	{
+		// A partial grid breaks the server-slot to vehicle mapping. Never signal ready.
+		QuitToMenu();
+		return;
+	}
 	InitRacerTracking();
 	SpawnOrbitCamera();
 	PossessPlayerCar(World->GetFirstPlayerController());
@@ -233,7 +266,15 @@ void AApexRaceGameMode::BuildCheckpoints()
 AApexVehicle* AApexRaceGameMode::SpawnRacer(int32 GridSlot, const FApexCarSpec& Spec, const FLinearColor& Paint, const FText& Name, bool bIsPlayer)
 {
 	UWorld* World = GetWorld();
-	FTransform T = Track->GetGridTransform(GridSlot);
+	FTransform T = Track->GetGridTransform(bOnlineRace ? 0 : GridSlot);
+	if (bOnlineRace)
+	{
+		// Use pole's distance for every lane, including the road crown under each car.
+		const float Distance = Track->GetDistanceAlongTrack(T.GetLocation());
+		const float Lateral = ApexOnlineGrid::Lateral(GridSlot, NumOpponents + 1, Track->GetWidthAtDistance(Distance));
+		T = Track->GetTransformAtDistance(Distance, Lateral);
+		T.AddToTranslation(T.GetRotation().GetUpVector() * 70.f); // same as GetGridTransform
+	}
 	// Small drop onto the suspension so no wheel starts inside the road.
 	T.AddToTranslation(T.GetRotation().GetUpVector() * 50.f);
 
@@ -259,9 +300,47 @@ AApexVehicle* AApexRaceGameMode::SpawnRacer(int32 GridSlot, const FApexCarSpec& 
 void AApexRaceGameMode::SpawnRacers()
 {
 	UApexGameInstance* GI = UApexGameInstance::Get(this);
+	if (bOnlineRace && GI)
+	{
+		const int32 LocalSlot = GI->Online().Slot();
+		const FApexCarSpec Spec = GI->RaceCar();
+		static const FLinearColor Paints[ApexOnlineGrid::MaxDrivers] = {
+			FLinearColor(0.02f, 0.62f, 1.f), FLinearColor(1.f, 0.18f, 0.035f),
+			FLinearColor(0.27f, 1.f, 0.07f), FLinearColor(0.6f, 0.08f, 1.f),
+			FLinearColor(1.f, 0.72f, 0.02f), FLinearColor(1.f, 0.04f, 0.48f),
+			FLinearColor(0.02f, 1.f, 0.68f), FLinearColor(0.92f, 0.95f, 1.f)
+		};
+		for (int32 Slot = 0; Slot <= NumOpponents; ++Slot)
+		{
+			const bool bLocal = Slot == LocalSlot;
+			const FText Name = bLocal ? LOCTEXT("DuelYou", "YOU") :
+				FText::Format(LOCTEXT("OnlineRival", "RIVAL {0}"), FText::AsNumber(Slot + 1));
+			AApexVehicle* Car = SpawnRacer(Slot, Spec, Paints[Slot], Name, bLocal);
+			if (!Car) { return; }
+			if (bLocal)
+			{
+				PlayerCar = Car;
+				Car->OnScoreEvent.AddDynamic(this, &AApexRaceGameMode::HandlePlayerScoreEvent);
+				Car->OnVictim.AddUObject(this, &AApexRaceGameMode::HandlePlayerVictim);
+			}
+			else
+			{
+				Car->SetPreviewMode(true);  // visuals only: no simulation, AI, or local collisions
+				Car->SetGhosted(true);      // exclude from proximity scoring and slipstream
+				Car->SetActorEnableCollision(false);
+				if (Car->GetEngineAudio()) { Car->GetEngineAudio()->Deactivate(); }
+			}
+		}
+		UE_LOG(LogApex, Display, TEXT("ApexDuel: slot=%d track=%s lap_cm=%.1f player=%d ghost=%d"),
+			LocalSlot, *TrackId.ToString(), LapLength, PlayerCar != nullptr, Vehicles.Num() - 1);
+		return;
+	}
 	const TArray<FApexCarSpec>& Cars = ApexCatalog::GetCars();
 	const int32 PlayerCarIndex = GI ? GI->GetSelectedCarIndex() : 0;
-	const FApexCarSpec& PlayerSpec = ApexCatalog::GetCar(PlayerCarIndex);
+	const FApexCarSpec PlayerSpec = GI ? GI->RaceCar() : ApexCatalog::GetCar(PlayerCarIndex);
+	UE_LOG(LogApex, Display, TEXT("ApexTour: offline event=%d track=%s laps=%d rivals=%d traffic=%d ride=%s speed=%.1f accel=%.3f grip=%.2f boost=%.2f"),
+		GI ? GI->ActiveEvent() : INDEX_NONE, *TrackId.ToString(), TotalLaps, NumOpponents, bTrafficEnabled,
+		*PlayerSpec.Id.ToString(), PlayerSpec.TopSpeedKmh, PlayerSpec.Accel0To100, PlayerSpec.Handling, PlayerSpec.Nitro);
 	const FLinearColor PlayerPaint = GI ? GI->GetSelectedPaint() : PlayerSpec.DefaultPaint;
 
 	// Opponent pool: cars near the player's class (widen until there is some variety).
@@ -323,7 +402,8 @@ void AApexRaceGameMode::SpawnRacers()
 		AI->SetPersonality(Skill, Aggression, Offset);
 		// Faster-class rivals are reined in to just above the player's top speed so every class stays a race.
 		const float SkillNorm = FMath::Clamp((Skill - 0.85f) / 0.2f, 0.f, 1.f);
-		AI->SetSpeedCapKmh(PlayerSpec.TopSpeedKmh * FMath::Lerp(0.98f, 1.06f, SkillNorm));
+		// Purchased engine performance belongs to the driver. Opponents pace the stock model.
+		AI->SetSpeedCapKmh(ApexCatalog::GetCar(PlayerCarIndex).TopSpeedKmh * FMath::Lerp(0.98f, 1.06f, SkillNorm));
 		V->AddInstanceComponent(AI);
 		AI->RegisterComponent();
 	}
@@ -356,6 +436,7 @@ void AApexRaceGameMode::InitRacerTracking()
 		R.Standing.DisplayName = V->RacerName;
 		R.Standing.bIsPlayer = (V == PlayerCar);
 		R.Standing.Position = i + 1;
+		if (bOnlineRace) { R.GridHeightDelta = float(V->GetActorLocation().Z - PlayerCar->GetActorLocation().Z); }
 
 		R.SplineDist = Track->GetDistanceAlongTrack(V->GetActorLocation());
 		const float D = ToRaceDist(R.SplineDist);
@@ -807,6 +888,132 @@ static void TickTrackSwitch(UWorld* World, FName TrackId)
 	GI->StartRace();
 }
 
+void AApexRaceGameMode::UpdateOnlineRivals(const FApexOnline& Online, float DeltaSeconds)
+{
+	// Network input controls collisionless models only. Never pass a remote
+	// transform into the checkpoint tracker (reconnects can jump several gates).
+	for (int32 Slot = 0; Slot < Racers.Num(); ++Slot)
+	{
+		FApexRacerTrackState& R = Racers[Slot];
+		R.OnlinePlace = Online.Place(Slot);
+		FApexRacerStanding& S = R.Standing;
+		if (S.bIsPlayer) { continue; }
+
+		AApexVehicle* Car = Vehicles[Slot];
+		const double Time = Online.TimeFor(Slot);
+		if (Time > 0.)
+		{
+			// The room can keep racing after a finish. Keep the result even
+			// after the driver stops sending poses or leaves the session.
+			S.bOnlineStale = false;
+			S.bFinished = true;
+			S.FinishTime = S.BestLap = float(Time);
+			S.Lap = TotalLaps;
+			S.LapDistance = 0.f;
+			S.TotalProgress = LapLength;
+			if (!Car->IsHidden()) { Car->SetActorHiddenInGame(true); }
+			continue;
+		}
+
+		FTransform Target = FTransform::Identity;
+		float Fraction = 0.f;
+		const bool bConnected = Time == 0. && Online.OpponentConnected(Slot);
+		if (!bConnected || !Online.GetOpponent(Slot, Target, Fraction) || Target.ContainsNaN() || !FMath::IsFinite(Fraction))
+		{
+			// Before GO no poses are expected. Preview bodies have no suspension.
+			S.bOnlineStale = !bConnected || Phase == EApexRacePhase::Racing;
+			if (!S.bOnlineStale)
+			{
+				FVector At = Car->GetActorLocation();
+				At.Z = PlayerCar->GetActorLocation().Z + R.GridHeightDelta;
+				Car->SetActorLocation(At);
+			}
+			const bool bHideStale = S.bOnlineStale && !Online.ShowStartingCar(Slot);
+			if (Car->IsHidden() != bHideStale) { Car->SetActorHiddenInGame(bHideStale); }
+			R.bRivalPoseReceived = false;
+			continue;
+		}
+
+		S.bOnlineStale = false;
+		S.LapDistance = S.TotalProgress = FMath::Clamp(Fraction, 0.f, 1.f) * LapLength;
+		Target.SetScale3D(FVector::OneVector);
+		const FTransform From = Car->GetActorTransform();
+		const bool bJump = !R.bRivalPoseReceived || FVector::DistSquared(From.GetLocation(), Target.GetLocation()) > FMath::Square(4000.f);
+		FTransform Pose;
+		const double ErrorCm = FVector::Distance(From.GetLocation(), Target.GetLocation());
+		Pose.Blend(From, Target, bJump ? 1.f : float(ApexNetTiming::BlendAlpha(ErrorCm, DeltaSeconds)));
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+		// Shadow the prior filter on the very same target stream, without moving
+		// the actual rival twice. Distances measure filter error, not wire delay.
+		if (Slot == 1 && Online.LocalQA())
+		{
+			const FVector Goal = Target.GetLocation();
+			const bool bReset = !R.bRivalPoseReceived || FVector::DistSquared(R.LabReference, Goal) > FMath::Square(4000.f);
+			R.LabReference = bReset ? Goal : FMath::Lerp(R.LabReference, Goal, 1.f - FMath::Exp(-14.f * DeltaSeconds));
+			UE_LOG(LogApex, Log, TEXT("ApexLink: t=%.3f dt=%.4f old_cm=%.1f new_cm=%.1f reset=%d"),
+				RaceTime, DeltaSeconds, FVector::Distance(Goal, R.LabReference), FVector::Distance(Goal, Pose.GetLocation()), int32(bJump || bReset));
+		}
+#endif
+		Car->SetActorTransform(Pose, false, nullptr, ETeleportType::TeleportPhysics);
+
+		// Always show the local car. If ghosts coincide, keep the first visible
+		// slot to avoid flicker, while still tracking every driver's progress.
+		auto Overlaps = [&](const AApexVehicle* Other)
+		{
+			const FVector D = Other->GetActorTransform().InverseTransformPositionNoScale(Pose.GetLocation());
+			return ApexOnlineGrid::Overlaps(D.X, D.Y, D.Z, Car->IsHidden());
+		};
+		bool bHide = Overlaps(PlayerCar);
+		for (int32 Earlier = 0; !bHide && Earlier < Slot; ++Earlier)
+		{
+			const AApexVehicle* Other = Vehicles[Earlier];
+			bHide = Other != PlayerCar.Get() && !Other->IsHidden() && Overlaps(Other);
+		}
+		if (Car->IsHidden() != bHide) { Car->SetActorHiddenInGame(bHide); }
+		if (!R.bRivalPoseReceived)
+		{
+			UE_LOG(LogApex, Display, TEXT("ApexDuel: received rival transform at %.4f of lap slot=%d"), Fraction, Slot);
+			R.bRivalPoseReceived = true;
+		}
+	}
+}
+
+void AApexRaceGameMode::SettleOnlineRace(const FApexOnline& Online)
+{
+	// A forfeit can arrive even while loading. Do not manufacture a local lap or
+	// career result, and never decide a close finish using smoothed remote poses.
+	PlayerCar->SetInputEnabled(false);
+	if (Phase == EApexRacePhase::PreRace) { StopWarmUp(); }
+	for (int32 Slot = 0; Slot < Racers.Num(); ++Slot)
+	{
+		FApexRacerStanding& S = Racers[Slot].Standing;
+		S.Position = Online.Place(Slot);
+		S.FinishTime = S.BestLap = FMath::Max(0.f, float(Online.TimeFor(Slot)));
+		S.bFinished = S.FinishTime > 0.f; // a forfeit winner may have no lap
+		S.Lap = S.bFinished ? TotalLaps : 0;
+		S.bOnlineStale = false;
+		if (S.bFinished) { S.TotalProgress = LapLength; S.LapDistance = 0.f; }
+		PositionOrder[Slot] = Slot;
+	}
+	PositionOrder.Sort([this](int32 A, int32 B)
+	{
+		return ApexOnlineGrid::Before(Racers[A].Standing.Position, A, Racers[B].Standing.Position, B);
+	});
+	if (AApexRaceGameState* GS = GetRaceGameState())
+	{
+		GS->Standings.SetNum(Racers.Num());
+		for (int32 Row = 0; Row < PositionOrder.Num(); ++Row)
+		{
+			GS->Standings[Row] = Racers[PositionOrder[Row]].Standing;
+		}
+	}
+	EnterPhase(EApexRacePhase::Finished);
+	UE_LOG(LogApex, Display, TEXT("ApexDuel: authoritative result slot=%d winner=%d"), Online.Slot(), Online.Winner());
+	ApexSfx::Play(this, EApexSfx::Finish);
+	ShowResults();
+	if (FApexOnline::StagingQA() && FParse::Param(FCommandLine::Get(), TEXT("ApexQuitAtFinish"))) { FPlatformMisc::RequestExit(false); }
+}
+
 void AApexRaceGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -814,8 +1021,36 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	TickTrackSwitch(GetWorld(), TrackId);
-	TickRestartTest();
+	FApexOnline* Online = nullptr;
+	if (bOnlineRace)
+	{
+		UApexGameInstance* GI = UApexGameInstance::Get(this);
+		if (!GI || !GI->Online().IsOnlineRace()) { return; } // teardown or returning to the lobby
+		Online = &GI->Online();
+		if (!PlayerCar || Online->Count() != Vehicles.Num() || !Vehicles.IsValidIndex(Online->Slot()) || Vehicles[Online->Slot()] != PlayerCar)
+		{
+			QuitToMenu();
+			return;
+		}
+		if (Online->IsComplete())
+		{
+			if (!bResultsShown) { SettleOnlineRace(*Online); }
+			return;
+		}
+		if (Online->IsFailed() || Online->TimeFor(Online->Slot()) < 0.)
+		{
+			// A slow loader or unverified lap can be ruled out while others continue.
+			PlayerCar->SetInputEnabled(false);
+			if (Phase == EApexRacePhase::PreRace && WarmUpParts.Num() > 0) { StopWarmUp(); }
+			return; // HUD supplies the network error or DNF and exit.
+		}
+		UpdateOnlineRivals(*Online, DeltaSeconds);
+	}
+	else
+	{
+		TickTrackSwitch(GetWorld(), TrackId);
+		TickRestartTest();
+	}
 
 	// The first frames of a race can take seconds (the city's proxies, shaders). The flyby starts when the player can see it.
 	if (Phase == EApexRacePhase::PreRace && bCurtain)
@@ -846,27 +1081,65 @@ void AApexRaceGameMode::Tick(float DeltaSeconds)
 		UpdateProgress(DeltaSeconds);
 		if (!bCurtain && IsWarm(FApp::GetDeltaTime()) && PhaseTime >= PreRaceDuration)
 		{
+			if (Online)
+			{
+				if (!bGridReady)
+				{
+					bGridReady = true;
+					Online->Ready();
+					UE_LOG(LogApex, Display, TEXT("ApexDuel: grid ready"));
+				}
+				if (Online->SecondsToStart() > CountdownDuration) { break; }
+			}
 			EnterPhase(EApexRacePhase::Countdown);
+			if (Online) { PhaseTime = FMath::Clamp(CountdownDuration - float(Online->SecondsToStart()), 0.f, CountdownDuration); }
 		}
 		break;
 
 	case EApexRacePhase::Countdown:
+		if (Online)
+		{
+			// Use the room clock, including a hitch or a foreground transition during countdown.
+			PhaseTime = FMath::Clamp(CountdownDuration - float(Online->SecondsToStart()), 0.f, CountdownDuration);
+		}
 		UpdateOrbitCamera(DeltaSeconds);
 		UpdateCountdown(DeltaSeconds);
 		UpdateProgress(DeltaSeconds);
 		break;
 
 	case EApexRacePhase::Racing:
-		RaceTime += DeltaSeconds;
+		if (Online)
+		{
+			RaceTime = FMath::Max(RaceTime, -float(Online->SecondsToStart()));
+		}
+		else
+		{
+			RaceTime += DeltaSeconds;
+		}
 		UpdatePerfectStart(DeltaSeconds);
 		UpdateProgress(DeltaSeconds);
-		UpdateCompany(DeltaSeconds);
+		if (Online)
+		{
+			const FApexRacerStanding& Me = PlayerRacer()->Standing;
+			// Only the local checkpoint tracker can report a completed lap. Hold the exact
+			// crossing pose until acknowledged, even if the car rolls on past the line.
+			if (Online->TimeFor(Online->Slot()) == 0.)
+			{
+				Online->Sample(Me.bFinished ? FinishPose : PlayerCar->GetActorTransform(),
+					Me.bFinished ? 1.f : FMath::Clamp(Me.TotalProgress / LapLength, 0.f, 0.99999f), Me.bFinished);
+			}
+		}
+		else
+		{
+			UpdateCompany(DeltaSeconds);
+		}
 		break;
 
 	case EApexRacePhase::Finished:
 	{
 		RaceTime += DeltaSeconds;
 		UpdateProgress(DeltaSeconds);
+		UpdateFinishLens();
 		if (ResultLogAt < 0.f) { ResultLogAt = RaceTime + 20.f; }
 		int32 Home = 0;
 		for (const FApexRacerTrackState& R : Racers) { Home += R.Standing.bFinished ? 1 : 0; }
@@ -921,8 +1194,32 @@ void AApexRaceGameMode::UpdateOrbitCamera(float DeltaSeconds)
 	const float Height = FMath::Lerp(230.f, 360.f, Ease) + 90.f * FMath::Sin(PI * Ease);
 	const float Edge = Track ? FMath::Max(Track->GetWidthAtDistance(Track->GetDistanceAlongTrack(GridCenter)) * 0.5f - 170.f, 400.f) : 700.f;
 	const FVector Pos = GridCenter + GridForward * (FMath::Cos(Theta) * Radius) + GridRight * FMath::Min(FMath::Sin(Theta) * Radius, Edge) + FVector::UpVector * Height;
-	const FVector LookAt = GridCenter + GridForward * FMath::Lerp(500.f, -600.f, Ease) + FVector::UpVector * 80.f;
+	FVector LookAt = GridCenter + GridForward * FMath::Lerp(500.f, -600.f, Ease) + FVector::UpVector * 80.f;
+	if (PlayerCar && ApexLens::IsEnabled())
+	{
+		// Held on the player's car at first, the others passing out of focus in front of it.
+		LookAt = FMath::Lerp(LookAt, PlayerCar->GetActorLocation() + FVector::UpVector * 40.f, 0.8f * (1.f - FMath::SmoothStep(0.45f, 0.95f, A)));
+	}
 	OrbitCamera->SetActorLocationAndRotation(Pos, (LookAt - Pos).Rotation());
+
+	// The flyby is filmed: a longer lens held on the player's car, the rest of the grid and the street falling out of focus. The
+	// aperture closes before the view blends to the chase camera, which has no depth of field.
+	if (UCameraComponent* Lens = OrbitCamera->GetCameraComponent())
+	{
+		Lens->SetFieldOfView(ApexLens::IsEnabled() ? FMath::Lerp(38.f, 62.f, FMath::SmoothStep(0.3f, 1.f, A)) : 62.f);
+		const float Open = Phase == EApexRacePhase::PreRace ? 1.f - FMath::SmoothStep(0.55f, 0.95f, PhaseTime / FMath::Max(PreRaceDuration, 0.01f)) : 0.f;
+		ApexLens::Focus(Lens, PlayerCar ? (float)FVector::Dist(Pos, PlayerCar->GetActorLocation()) : GridRadius, 0.5f, Open);
+	}
+}
+
+void AApexRaceGameMode::UpdateFinishLens()
+{
+	// Past the flag the autopilot drives: the lens opens up on the car while the results come in.
+	UCameraComponent* Lens = PlayerCar ? PlayerCar->FindComponentByClass<UCameraComponent>() : nullptr;
+	if (Lens)
+	{
+		ApexLens::Focus(Lens, (float)FVector::Dist(Lens->GetComponentLocation(), PlayerCar->GetActorLocation()), 0.7f, FMath::SmoothStep(0.4f, 2.2f, PhaseTime));
+	}
 }
 
 void AApexRaceGameMode::UpdateCountdown(float DeltaSeconds)
@@ -971,6 +1268,10 @@ void AApexRaceGameMode::StartRacing()
 
 	RaceTime = 0.f;
 	EnterPhase(EApexRacePhase::Racing);
+	if (bOnlineRace)
+	{
+		UE_LOG(LogApex, Display, TEXT("ApexDuel: GO offset_ms=%.1f"), -1000.0 * UApexGameInstance::Get(this)->Online().SecondsToStart());
+	}
 	ApexSfx::Play(this, EApexSfx::CountGo);
 
 	for (FApexRacerTrackState& R : Racers)
@@ -983,6 +1284,7 @@ void AApexRaceGameMode::StartRacing()
 		{
 			continue;
 		}
+		if (bOnlineRace && V != PlayerCar) { continue; }
 		V->SetInputEnabled(true);
 		if (V != PlayerCar)
 		{
@@ -1033,6 +1335,13 @@ bool AApexRaceGameMode::IsPlayerThrottleHeld() const
 			return true;
 		}
 	}
+	#if PLATFORM_IOS
+	// Auto acceleration is never a timed start. Only a real press can earn the bonus.
+	if (const AApexPlayerController* PC = Cast<AApexPlayerController>(GetPlayerController()); PC && PC->UsingTouchDrive())
+	{
+		return PC->MobileLaunchPressed();
+	}
+#endif
 	// CONTRACT-REQUEST: AApexVehicle::GetThrottle() should report the raw throttle input even while SetInputEnabled(false),
 	// so a rebinding in AApexPlayerController still counts for the perfect start.
 	return PlayerCar && PlayerCar->GetThrottle() > 0.5f;
@@ -1055,6 +1364,14 @@ void AApexRaceGameMode::GrantPerfectStart()
 
 void AApexRaceGameMode::OnPlayerFinished()
 {
+	if (bOnlineRace)
+	{
+		FinishPose = PlayerCar->GetActorTransform();
+		PlayerCar->SetInputEnabled(false);
+		UE_LOG(LogApex, Display, TEXT("ApexDuel: checkpoint lap completed in %.3f s; awaiting room"), RaceTime);
+		return;
+	}
+	if (PlayerCar) { PlayerCar->BankFinishDrift(); }
 	EnterPhase(EApexRacePhase::Finished);
 	ApexSfx::Play(this, EApexSfx::Finish);
 	BuildAndSubmitResult();
@@ -1076,6 +1393,24 @@ void AApexRaceGameMode::OnPlayerFinished()
 	}
 }
 
+int32 AApexRaceGameMode::CampaignProgress(int32 EventIndex) const
+{
+	if (bOnlineRace || !ApexCareer::Valid(EventIndex)) { return 0; }
+	switch (ApexCareer::Tour[EventIndex].Target)
+	{
+	case ApexCareer::Skill::Score: return PlayerScore;
+	case ApexCareer::Skill::Drift: return PlayerDriftPoints;
+	case ApexCareer::Skill::Nitro: return PlayerNitroCombos;
+	case ApexCareer::Skill::Pass: return PlayerOvertakes;
+	case ApexCareer::Skill::Roll: return PlayerBarrelRolls;
+	case ApexCareer::Skill::Spin: return PlayerSpins;
+	case ApexCareer::Skill::NearMiss: return PlayerNearMisses;
+	case ApexCareer::Skill::Takedown: return PlayerTakedowns;
+	case ApexCareer::Skill::Air: return PlayerBigAir;
+	}
+	return 0;
+}
+
 void AApexRaceGameMode::BuildAndSubmitResult()
 {
 	if (bResultSubmitted)
@@ -1083,10 +1418,7 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 		return;
 	}
 	const FApexRacerTrackState* P = PlayerRacer();
-	if (!P)
-	{
-		return;
-	}
+	if (!P || !P->Standing.bFinished || P->FinishOrder < 1) { return; }
 
 	FApexRaceResult Res;
 	Res.bValid = true;
@@ -1101,14 +1433,12 @@ void AApexRaceGameMode::BuildAndSubmitResult()
 	Res.Stunts = PlayerStunts;
 	Res.Score = PlayerScore;
 
-	// Position bonus + a tenth of the score; the game instance adds level-up bonuses on submit.
-	Res.CreditsEarned = UApexGameInstance::PositionBonus(Res.Position) + PlayerScore / 10;
-
 	PendingResult = Res;
 	bResultSubmitted = true;
 	if (UApexGameInstance* GI = UApexGameInstance::Get(this))
 	{
-		GI->SubmitRaceResult(Res);
+		GI->SubmitRaceResult(Res, CampaignProgress(GI->ActiveEvent()));
+		PendingResult = GI->LastResult;
 	}
 }
 
@@ -1158,6 +1488,11 @@ void AApexRaceGameMode::ShowResults()
 
 void AApexRaceGameMode::RestartRace()
 {
+	if (bOnlineRace)
+	{
+		QuitToMenu(); // a rematch needs a fresh room, never reset the shared clock locally
+		return;
+	}
 	UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
 	UGameplayStatics::SetGamePaused(this, false);
 	if (UApexGameInstance* GI = UApexGameInstance::Get(this))
@@ -1270,7 +1605,9 @@ void AApexRaceGameMode::UpdateProgress(float DeltaSeconds)
 	const int32 HomeBefore = FinishCounter;
 	for (FApexRacerTrackState& R : Racers)
 	{
+		if (bOnlineRace && !R.Standing.bIsPlayer) { continue; }
 		UpdateRacer(R, bRacing ? DeltaSeconds : 0.f);
+		if (bOnlineRace) { R.Standing.TotalProgress = FMath::Max(0.f, R.Standing.TotalProgress); }
 	}
 	if (FinishCounter > HomeBefore)
 	{
@@ -1300,7 +1637,8 @@ void AApexRaceGameMode::UpdateProgress(float DeltaSeconds)
 
 	if (Phase == EApexRacePhase::Racing)
 	{
-		UpdateOvertakes(DeltaSeconds);
+		// A delayed rival can cross the player's position repeatedly during network recovery.
+		if (!bOnlineRace) { UpdateOvertakes(DeltaSeconds); }
 		UpdatePlayerShortcut(DeltaSeconds);
 		UpdateWrongWay(DeltaSeconds);
 	}
@@ -1527,8 +1865,19 @@ void AApexRaceGameMode::UpdatePositions()
 	}
 
 	const TArray<FApexRacerTrackState>& R = Racers;
-	PositionOrder.Sort([&R](int32 A, int32 B)
+	auto LiveOrder = [&](int32 Slot)
 	{
+		const FApexRacerStanding& S = R[Slot].Standing;
+		return ApexOnlineGrid::LiveOrder(S.bFinished, R[Slot].OnlinePlace, S.bOnlineStale,
+			FMath::RoundToInt(S.TotalProgress), FMath::RoundToInt(LapLength));
+	};
+	PositionOrder.Sort([&](int32 A, int32 B)
+	{
+		if (bOnlineRace)
+		{
+			const int32 First = LiveOrder(A), Second = LiveOrder(B);
+			return First == Second ? A < B : First < Second;
+		}
 		const FApexRacerStanding& SA = R[A].Standing;
 		const FApexRacerStanding& SB = R[B].Standing;
 		if (SA.bFinished != SB.bFinished)
@@ -1555,6 +1904,14 @@ void AApexRaceGameMode::UpdatePositions()
 	{
 		FApexRacerTrackState& Racer = Racers[PositionOrder[p]];
 		Racer.Standing.Position = p + 1;
+		if (bOnlineRace)
+		{
+			if (Racer.Standing.bOnlineStale) { Racer.Standing.Position = 0; }
+			else if (p > 0 && LiveOrder(PositionOrder[p]) == LiveOrder(PositionOrder[p - 1]))
+			{
+				Racer.Standing.Position = Racers[PositionOrder[p - 1]].Standing.Position;
+			}
+		}
 		if (GS)
 		{
 			GS->Standings[p] = Racer.Standing;
@@ -1727,10 +2084,16 @@ void AApexRaceGameMode::HandlePlayerScoreEvent(EApexScoreEvent Event, float Valu
 		++PlayerBarrelRolls;
 		++PlayerStunts;
 		break;
+	case EApexScoreEvent::PerfectNitro:
+	case EApexScoreEvent::Shockwave:
+		++PlayerNitroCombos;
+		break;
 	case EApexScoreEvent::FlatSpin:
+		++PlayerSpins;
 		++PlayerStunts;
 		break;
 	case EApexScoreEvent::BigAir:
+		++PlayerBigAir;
 		++PlayerStunts;
 		PlayerBestAir = FMath::Max(PlayerBestAir, Value);
 		break;

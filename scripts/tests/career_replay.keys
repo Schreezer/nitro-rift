@@ -1,0 +1,29 @@
+# Same profile after career.keys, no -ApexFreshSave.
+wait title 45
+sleep 1.2
+key Enter
+wait main 8
+sleep 0.6
+key Enter
+wait campaign 8
+sleep 0.7
+save
+key Left
+key Enter
+wait racing 75
+wait results 280
+sleep 2
+save
+key Enter
+wait campaign 40
+sleep 0.8
+save
+key Escape
+wait main 8
+sleep 0.5
+key Down
+key Enter
+wait track 8
+sleep 0.7
+save
+quit

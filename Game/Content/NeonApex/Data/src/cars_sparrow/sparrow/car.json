@@ -257,10 +257,10 @@
       "specular": 0.1
     },
     "M_Glass": {
-      "color": "#06080E",
+      "color": "#101B20",
       "metallic": 0.0,
       "roughness": 0.1,
-      "alpha": 0.42,
+      "alpha": 0.31,
       "ior": 1.5
     },
     "M_Chrome": {
@@ -279,9 +279,9 @@
       "roughness": 0.86
     },
     "M_Rim": {
-      "color": "#ECEEF2",
-      "metallic": 0.15,
-      "roughness": 0.32
+      "color": "#E2DBCB",
+      "metallic": 0.42,
+      "roughness": 0.29
     },
     "M_Brake": {
       "color": "#7A7D85",
@@ -318,7 +318,7 @@
       "strength": 35.0
     },
     "M_Interior": {
-      "color": "#17171D",
+      "color": "#353A46",
       "metallic": 0.0,
       "roughness": 0.72
     },

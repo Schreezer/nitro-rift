@@ -6,10 +6,14 @@
 #include "ApexRaceGameMode.h"
 #include "ApexRaceGameState.h"
 #include "ApexGameInstance.h"
+#include "ApexOnline.h"
 #include "ApexCatalog.h"
 #include "ApexUIStyle.h"
 #include "ApexMenuWidgets.h"
 #include "ApexHudText.h"
+#if PLATFORM_IOS
+#include "ApexMobileDrive.h"
+#endif
 #include "ApexTrackShow.h"
 
 #include "Engine/Canvas.h"
@@ -137,6 +141,8 @@ void AApexHUD::BeginPlay()
 void AApexHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindAll();
+	RemoveOverlay(OnlineOverlay);
+	OnlineOverlay.Reset();
 	RemoveOverlay(PauseMenu);
 	RemoveOverlay(ResultsScreen);
 	RemoveOverlay(TextLayer);
@@ -835,7 +841,7 @@ void AApexHUD::DrawHUD()
 	}
 	else
 	{
-		const float RealDelta = bPauseOpen ? 0.f : FMath::Clamp(float(RT - LastRealTime), 0.f, 0.5f);
+		const float RealDelta = (bPauseOpen && !OnlineOverlay.IsValid()) ? 0.f : FMath::Clamp(float(RT - LastRealTime), 0.f, 0.5f);
 		Now += RealDelta;
 		Dt = FMath::Min(RealDelta, 0.1f);
 	}
@@ -846,6 +852,7 @@ void AApexHUD::DrawHUD()
 	H = Canvas->ClipY;
 #if PLATFORM_IOS
 	SafeLeft = SafeRight = SafeTop = SafeBottom = 0.f;
+	const FVector CanvasOrigin = Canvas->Canvas ? Canvas->Canvas->GetTransform().GetOrigin() : FVector::ZeroVector;
 	if (UGameViewportClient* Viewport = World->GetGameViewport())
 	{
 		if (APlayerController* PC = GetOwningPlayerController())
@@ -853,6 +860,14 @@ void AApexHUD::DrawHUD()
 			if (ULocalPlayer* LP = PC->GetLocalPlayer())
 			{
 				Viewport->CalculateDeadZoneForAllSides(LP, Canvas, SafeTop, SafeBottom, SafeLeft, SafeRight, true);
+				FVector2D ScreenSize = FVector2D::ZeroVector;
+				Viewport->GetViewportSize(ScreenSize);
+				const ApexMobile::HudAxis Horizontal{float(CanvasOrigin.X), W, float(ScreenSize.X)};
+				const ApexMobile::HudAxis Vertical{float(CanvasOrigin.Y), H, float(ScreenSize.Y)};
+				SafeLeft = Horizontal.Leading(SafeLeft);
+				SafeRight = Horizontal.Trailing(SafeRight);
+				SafeTop = Vertical.Leading(SafeTop);
+				SafeBottom = Vertical.Trailing(SafeBottom);
 			}
 		}
 	}
@@ -860,6 +875,9 @@ void AApexHUD::DrawHUD()
 	if (TextList.IsValid())
 	{
 		TextList->Begin(GFrameCounter);
+#if PLATFORM_IOS
+		TextList->CanvasOrigin = FVector2f(float(CanvasOrigin.X), float(CanvasOrigin.Y));
+#endif
 		TextList->ShadowDrop = FMath::Max(1.f, 1.4f * H / 1080.f);
 	}
 	if (W < 16.f || H < 16.f)
@@ -883,16 +901,23 @@ void AApexHUD::DrawHUD()
 	const float RaceTime = GS ? GS->RaceTime : (GM ? GM->GetRaceTime() : 0.f);
 	AApexVehicle* V = BoundVehicle.Get();
 
+	const UApexGameInstance* SessionOwner = UApexGameInstance::Get(this);
+	const FApexOnline* Online = SessionOwner && SessionOwner->Online().IsOnlineRace() ? &SessionOwner->Online() : nullptr;
 	// Another app came to the front: hold the race. Scripted runs (any -Apex flag) work in the background and go on.
 	static const bool bScripted = FCString::Stristr(FCommandLine::Get(), TEXT("-Apex")) != nullptr;
 	const bool bActive = FSlateApplication::IsInitialized() && FSlateApplication::Get().IsActive();
-	if (!bScripted && bWasActive && !bActive && !bPauseOpen && !bResultsOpen && Phase != EApexRacePhase::Finished)
+	if (!Online && !bScripted && bWasActive && !bActive && !bPauseOpen && !bResultsOpen && Phase != EApexRacePhase::Finished)
 	{
 		OpenPause();
 	}
 	bWasActive = bActive;
 
 	UpdateRaceState(Me, Phase, TotalLaps);
+	if (Online)
+	{
+		UpdateOnlinePanel(*Online, Phase, (Me && Me->bFinished) || Online->TimeFor(Online->Slot()) != 0.);
+		if (OnlineOverlay.IsValid()) { return; }
+	}
 	UpdateWrongWay(V, Me, Phase);
 	TickDemo(Phase);
 
@@ -915,18 +940,33 @@ void AApexHUD::DrawHUD()
 		DrawScreenFlashes(V);
 		if (Phase == EApexRacePhase::Racing && !V->IsWrecked() && !(Me && Me->bFinished))
 		{
-			if (Now - GoTime > 1.0) { DrawRivalTags(V, Me); }   // not through the GO!
+			if (Now - GoTime > 1.0) { DrawRivalTags(V, Me, Online != nullptr); }   // not through the GO!
 		}
 	}
 	DrawPreRace(Phase);
+	if (Online) { DrawOnlineStatus(*Online); }
 	if (Phase != EApexRacePhase::PreRace)
 	{
-		DrawPositionBlock(Me, NumRacers, TotalLaps);
+		// An active rival with no recent pose can change our position on reconnect.
+		// Keep the rest of the field visible, including confirmed finishers on the strip.
+		bool bKnownPosition = true;
+		if (Online)
+		{
+			for (int32 Slot = 0; Slot < Online->Count(); ++Slot)
+			{
+				if (Slot != Online->Slot() && Online->TimeFor(Slot) == 0. && !Online->OpponentConnected(Slot))
+				{
+					bKnownPosition = false;
+					break;
+				}
+			}
+		}
+		if (bKnownPosition) { DrawPositionBlock(Me, NumRacers, TotalLaps); }
 		DrawTimeBlock(Me, RaceTime);
 		DrawProgressBar(Me, TotalLaps);
 		if (V)
 		{
-			DrawMinimap(V);
+			DrawMinimap(V, Online != nullptr);
 			DrawDrivePanel(V);
 			DrawDriftAndAir(V);
 		}
@@ -1552,7 +1592,7 @@ void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
 		for (const FApexRacerStanding& St : GS->Standings)
 		{
 			const AApexVehicle* Other = St.Vehicle.Get();
-			if (St.bIsPlayer || !Other)
+			if (St.bIsPlayer || St.bOnlineStale || !Other)
 			{
 				continue;
 			}
@@ -1580,7 +1620,7 @@ void AApexHUD::DrawProgressBar(const FApexRacerStanding* Me, int32 TotalLaps)
 	FlushTris();
 }
 
-void AApexHUD::DrawMinimap(AApexVehicle* V)
+void AApexHUD::DrawMinimap(AApexVehicle* V, bool bOnline)
 {
 	// The road around the car, heading up, under the lap counter: a line with a dark edge, nothing behind it. It fades out
 	// towards its rim, and the car sits below the middle, so most of it shows what is coming.
@@ -1715,7 +1755,7 @@ void AApexHUD::DrawMinimap(AApexVehicle* V)
 		for (const FApexRacerStanding& St : GS->Standings)
 		{
 			const AApexVehicle* Other = St.Vehicle.Get();
-			if (!Other || St.bIsPlayer || Other == V)
+			if (!Other || St.bIsPlayer || St.bOnlineStale || Other == V || (bOnline && St.bFinished))
 			{
 				continue;
 			}
@@ -1791,8 +1831,8 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 	const float RX = W - SafeRight - Sx(Margin);
 	const float PW = Sx(318);
 	const float LX = RX - PW;
-	// iOS has a two-row pedal cluster in the safe bottom-right corner. Keep speed/nitro above it.
-	const float Bottom = H - SafeBottom - Sy(Margin) - (PLATFORM_IOS ? H * 0.40f : 0.f);
+	// Stack speed under the race clock, clear of the road and the thumb controls.
+	const float Bottom = PLATFORM_IOS ? SafeTop + Sy(266) : H - SafeBottom - Sy(Margin);
 	const float BarH = Sy(15);
 	const float BarY = Bottom - BarH;
 	const float TickH = Sy(8);
@@ -1801,12 +1841,13 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 
 	// Soft shade behind the block only, gone towards the road.
 	{
-		const float SY0 = TickY - Sy(170);
+		const float SY0 = TickY - Sy(PLATFORM_IOS ? 95 : 170);
+		const float SY1 = PLATFORM_IOS ? Bottom + Sy(12) : H;
 		const FVector2D Mid(LX + PW * 0.45f, 0.f);
 		const FLinearColor Deep = WithA(ApexUI::HudNight, 0.62f);
 		const FLinearColor Clear = WithA(ApexUI::HudNight, 0.f);
-		AddQuadGradient(FVector2D(LX - Sx(60), SY0), FVector2D(Mid.X, SY0), FVector2D(Mid.X, H), FVector2D(LX - Sx(60), H), Clear, Clear, Deep, Clear);
-		AddQuadGradient(FVector2D(Mid.X, SY0), FVector2D(W, SY0), FVector2D(W, H), FVector2D(Mid.X, H), Clear, Clear, Deep, Deep);
+		AddQuadGradient(FVector2D(LX - Sx(60), SY0), FVector2D(Mid.X, SY0), FVector2D(Mid.X, SY1), FVector2D(LX - Sx(60), SY1), Clear, Clear, Deep, Clear);
+		AddQuadGradient(FVector2D(Mid.X, SY0), FVector2D(W, SY0), FVector2D(W, SY1), FVector2D(Mid.X, SY1), Clear, Clear, Deep, Deep);
 	}
 
 	// Speed strip: thin leaning ticks, lit up to the current speed, the last fifth in magenta.
@@ -1892,7 +1933,7 @@ void AApexHUD::DrawDrivePanel(AApexVehicle* V)
 	DrawTextAt(*State, FontSmall, LX, TickY - Sy(16), StateCol, 0.f, 0.5f, StateScale);
 }
 
-void AApexHUD::DrawRivalTags(AApexVehicle* V, const FApexRacerStanding* Me)
+void AApexHUD::DrawRivalTags(AApexVehicle* V, const FApexRacerStanding* Me, bool bOnline)
 {
 	// A small place number over the rivals that are really in view, the nearest three ahead plus the one to beat, and one arrow
 	// at the bottom edge for a car right behind. Nothing overlaps: a tag that does not fit steps up or stays away.
@@ -1914,10 +1955,12 @@ void AApexHUD::DrawRivalTags(AApexVehicle* V, const FApexRacerStanding* Me)
 	const FApexRacerStanding* Behind = nullptr;
 	float BehindDist = 5500.f;
 	float BehindSide = 0.f;
+	// Clear cached visibility before skipping a rival whose updates have stopped.
+	for (FRivalTag& T : Tags) { T.bWant = false; }
 	for (const FApexRacerStanding& St : GS->Standings)
 	{
 		AApexVehicle* Other = St.Vehicle.Get();
-		if (!Other || St.bIsPlayer || Other == V)
+		if (!Other || St.bIsPlayer || St.bOnlineStale || Other == V || (bOnline && (St.bFinished || Other->IsHidden())))
 		{
 			continue;
 		}
@@ -1935,7 +1978,6 @@ void AApexHUD::DrawRivalTags(AApexVehicle* V, const FApexRacerStanding* Me)
 			*Tag = FRivalTag();
 			Tag->Car = Other;
 		}
-		Tag->bWant = false;
 		const FVector Rel = Other->GetActorLocation() - MyLoc;
 		const float Fwd = float(FVector::DotProduct(Rel, MyFwd));
 		if (Other->IsWrecked() || FMath::Abs(Rel.Z) > 2500.0)
@@ -2054,7 +2096,7 @@ void AApexHUD::DrawRivalTags(AApexVehicle* V, const FApexRacerStanding* Me)
 	if (BehindAlpha > 0.03f && BehindPos > 0)
 	{
 		const float A = BehindAlpha;
-		const FVector2D At(W * 0.5f + FMath::Clamp(BehindX / 600.f, -1.f, 1.f) * Sx(300), H - Sy(30));
+		const FVector2D At(W * 0.5f + FMath::Clamp(BehindX / 600.f, -1.f, 1.f) * Sx(300), PLATFORM_IOS ? H - SafeBottom - Sy(246) : H - Sy(30));
 		const FLinearColor Col = FLinearColor::LerpUsingHSV(ApexUI::Danger, FLinearColor(0.8f, 0.87f, 1.f), Saturate((BehindGap - 700.f) / 1500.f));
 		const float BW = Sx(74), BH = Sy(23);
 		AddSkewRect(float(At.X) - BW * 0.5f - BH * 0.14f, float(At.Y) - BH * 0.5f, BW, BH, BH * 0.28f, WithA(ApexUI::HudNight, 0.7f * A));
@@ -2108,7 +2150,7 @@ void AApexHUD::DrawDriftAndAir(AApexVehicle* V)
 	if (DriftAlpha > 0.02f)
 	{
 		const float CX = W * 0.5f;
-		const float CY = H - Sy(94);
+		const float CY = PLATFORM_IOS ? H - SafeBottom - Sy(302) : H - Sy(94);
 		const FLinearColor DriftCol = ApexUI::HudViolet;
 		const FLinearColor Hot = FLinearColor::LerpUsingHSV(ApexUI::HudViolet, ApexUI::HudMagenta, 0.5f);
 
@@ -2161,7 +2203,7 @@ void AApexHUD::DrawDriftAndAir(AApexVehicle* V)
 	if (AirAlpha > 0.02f)
 	{
 		const float CX = W * 0.5f;
-		const float CY = H - Sy(100);
+		const float CY = PLATFORM_IOS ? H - SafeBottom - Sy(302) : H - Sy(100);
 		const bool bBig = LastAirTime > 1.2f;
 		const FLinearColor Col = bBig ? ApexUI::HudAmber : ApexUI::HudCyan;
 		// Arc that fills over the first 2 s of hang time.
@@ -2274,7 +2316,7 @@ void AApexHUD::DrawMinorPopups()
 	}
 
 	// Right-edge chips under the timer: slide in from the edge, fade out.
-	const float RX = W - Sx(Margin);
+	const float RX = W - SafeRight - Sx(Margin);
 	for (int32 i = 0; i < NumMinor; ++i)
 	{
 		FApexHudPopup& P = Minor[i];
@@ -2286,7 +2328,7 @@ void AApexHUD::DrawMinorPopups()
 		const float ChipW = float(TS.X) + Sx(44);
 		const float ChipH = Sy(34);
 		const float X = RX - ChipW + (1.f - In) * Sx(140) + (1.f - FadeOut) * Sx(30);
-		const float Y = Sy(P.Y);
+		const float Y = Sy(P.Y) + (PLATFORM_IOS ? SafeTop + Sy(145) : 0.f);
 		AddSkewRect(X, Y - ChipH * 0.5f, ChipW, ChipH, Sx(10), WithA(ApexUI::HudNight, 0.78f * Alpha));
 		AddSkewRect(X + Sx(4), Y - ChipH * 0.5f, Sx(5), ChipH, Sx(10), WithA(P.Color, Alpha));
 		FlushTris();
@@ -2309,7 +2351,7 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	const UApexGameInstance* GI = UApexGameInstance::Get(this);
 	const APlayerController* PC = GetOwningPlayerController();
 	static const bool bForce = FParse::Param(FCommandLine::Get(), TEXT("ApexHints"));   // test shots
-	if (!V || !PC || !GI || (GI->GetRacesPlayed() >= 3 && !bForce) || Phase == EApexRacePhase::Finished || Phase == EApexRacePhase::PreRace)
+	if (!V || !PC || !GI || (GI->GetRacesPlayed() >= 3 && !bForce && !ApexCareer::Valid(GI->ActiveEvent())) || Phase == EApexRacePhase::Finished || Phase == EApexRacePhase::PreRace)
 	{
 		return;
 	}
@@ -2321,15 +2363,31 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	const float RaceT = GM ? GM->GetRaceTime() : 0.f;
 	const bool bRacing = Phase == EApexRacePhase::Racing && RaceT > 1.f;
 	const EApexNitroTier Tier = V->GetNitroTier();
-	HintDriftTime = V->IsDrifting() ? HintDriftTime + Dt : 0.f;
-	static uint32 Learnt = 0;     // for the session: the save's race count ends it for good
+	// A lesson stays replayable. Only the scorer knows whether the landing was accepted.
+	const bool bBannerLive = !BannerText.IsEmpty() && Now - BannerTime >= 0.0 && Now - BannerTime <= BannerLife;
+	if (GM && !NumPopups && !bBannerLive && !NumMinor && ApexCareer::Valid(GI->ActiveEvent()) && Phase == EApexRacePhase::Racing)
+	{
+		const int32 Index = GI->ActiveEvent();
+		const auto& Stage = ApexCareer::Tour[Index];
+		const int32 Progress = GM->CampaignProgress(Index);
+		TCHAR Goal[96];
+		FCString::Snprintf(Goal, UE_ARRAY_COUNT(Goal), TEXT("TOP %d   /   %s  %d / %d"), Stage.Place,
+			UTF8_TO_TCHAR(ApexCareer::SkillName(Stage.Target)), Progress, Stage.Goal);
+		const float X = (W + SafeLeft - SafeRight) * 0.5f;
+		const float Y = SafeTop + Sy(94.f);
+		AddSkewRect(X - Sx(314.f), Y - Sy(20.f), Sx(628.f), Sy(40.f), Sx(10.f), WithA(ApexUI::HudNight, .82f));
+		FlushTris();
+		DrawAscii(Goal, FontSmall, X, Y, Progress >= Stage.Goal ? ApexUI::Success : ApexUI::Gold, .5f, .5f);
+	}
+	const bool bSpinLesson = ApexCareer::Valid(GI->ActiveEvent()) &&
+		ApexCareer::Tour[GI->ActiveEvent()].Target == ApexCareer::Skill::Spin;
 	const uint32 Before = Learnt;
-	Learnt |= HintDriftTime > 0.7f ? 1u << HintDrift : 0u;
+	Learnt |= GM && GM->GetPlayerDriftPoints() > 0 ? 1u << HintDrift : 0u;
 	Learnt |= Tier == EApexNitroTier::Normal ? 1u << HintNitro : 0u;
 	Learnt |= Tier == EApexNitroTier::Perfect ? 1u << HintPerfect : 0u;
 	Learnt |= Tier == EApexNitroTier::Shockwave ? (1u << HintShock) | (1u << HintNitro) : 0u;
 	Learnt |= V->Stats.Takedowns > 0 ? 1u << HintTakedown : 0u;
-	Learnt |= V->IsAirborne() && FMath::Abs(FVector::DotProduct(V->GetActorUpVector(), FVector::UpVector)) < 0.3 ? 1u << HintRoll : 0u;
+	Learnt |= GM && (bSpinLesson ? GM->CampaignProgress(GI->ActiveEvent()) : GM->GetPlayerBarrelRolls()) > 0 ? 1u << HintRoll : 0u;
 
 	if (HintNow >= 0)
 	{
@@ -2370,7 +2428,7 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 			Fits[HintShock] = Bar >= 0.995f && Tier == EApexNitroTier::Off;
 			Fits[HintNitro] = Bar > 0.3f && Tier == EApexNitroTier::Off && Curve < 1.f / 60000.f && Kmh > 90.f;
 			Fits[HintPerfect] = Tier == EApexNitroTier::Normal && Bar > 0.2f;
-			if (RaceT > 14.f && Kmh > 120.f)
+			if (!GI->Online().IsOnlineRace() && RaceT > 14.f && Kmh > 120.f)
 			{
 				for (const FRivalTag& T : Tags) { Fits[HintTakedown] |= T.bWant && T.Dist < 2200.f; }
 			}
@@ -2398,9 +2456,18 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		{ LOCTEXT("HKeyShift", "SHIFT"), LOCTEXT("HPadLB", "LB"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintPerfect", "LET GO, TAP AGAIN WHEN THE BAR FLASHES") },
 		{ LOCTEXT("HKeyShift", "SHIFT"), LOCTEXT("HPadLB", "LB"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintShock", "FULL BAR: SHOCKWAVE") },
 		{ FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintTakedown", "SWERVE INTO A RIVAL'S DOOR TO TAKE IT OUT") },
-		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "ROLL IN THE AIR") },
+		{ LOCTEXT("HKeyQE", "Q / E"), LOCTEXT("HPadRS", "RIGHT STICK"), FText::GetEmpty(), FText::GetEmpty(), LOCTEXT("HintRoll", "FULL ROLL   /   LAND UPRIGHT") },
 	};
-	const FLine& L = Lines[HintNow];
+#if PLATFORM_IOS
+	if (const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC); Driver && Driver->UsingTouchDrive()) { bHintPad = false; }
+#endif
+	FLine L = Lines[HintNow];
+	if (bSpinLesson && HintNow == HintRoll)
+	{
+		L.Key = LOCTEXT("HKeyAD", "A / D");
+		L.Pad = LOCTEXT("HPadLS", "STICK");
+		L.Text = LOCTEXT("SpinHint", "CENTRE THEN STEER AGAIN TO SPIN");
+	}
 	FText K1 = bHintPad ? ApexPad::Label(L.Pad) : L.Key;
 	FText K2 = bHintPad ? ApexPad::Label(L.Pad2) : L.Key2;
 #if PLATFORM_IOS
@@ -2408,12 +2475,26 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 	{
 		switch (HintNow)
 		{
-		case HintStart: K1 = LOCTEXT("TouchGas", "GAS"); break;
+		case HintStart:
+			K1 = LOCTEXT("MobileStartButton", "START");
+			L.Text = LOCTEXT("MobileLaunchHint", "TAP ON GO FOR A BOOST");
+			break;
 		case HintDrift:
 		case HintRoll:
-			K1 = LOCTEXT("TouchDrift", "DRIFT / ROLL");
-			K2 = LOCTEXT("TouchSteer", "LEFT / RIGHT");
+		{
+			K1 = HintNow == HintDrift ? LOCTEXT("MobileDrift", "DRIFT") : LOCTEXT("MobileRoll", "ROLL");
+			const AApexPlayerController* Driver = Cast<AApexPlayerController>(PC);
+			K2 = Driver && Driver->UsingTilt() ? LOCTEXT("TiltHint", "TILT") : LOCTEXT("ArrowHint", "ARROW");
+			if (HintNow == HintRoll && bSpinLesson)
+			{
+				K1 = K2;
+				K2 = FText::GetEmpty();
+				L.Text = LOCTEXT("TouchSpin", "CENTRE THEN STEER   /   NO ROLL");
+				break;
+			}
+			L.Text = HintNow == HintDrift ? LOCTEXT("DriftHint", "HOLD THROUGH A TURN") : LOCTEXT("RollHint", "ROLL AND LAND UPRIGHT");
 			break;
+		}
 		case HintNitro:
 		case HintPerfect:
 		case HintShock: K1 = LOCTEXT("TouchNitro", "NITRO"); break;
@@ -2423,13 +2504,14 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 #endif
 	const bool bDone = HintDoneAge >= 0.f;
 	const float A = Saturate(HintAge / 0.18f) * (bDone ? Saturate((0.9f - HintDoneAge) / 0.25f) : 1.f);
-	const float PadX = Sx(20), Gap = Sx(10), Cap = Sy(28), CapPad = Sx(11);
-	const float TW = float(MeasureText(L.Text, FontSmall).X);
-	const float W1 = K1.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K1, FontSmall).X) + 2.f * CapPad, Cap);
-	const float W2 = K2.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K2, FontSmall).X) + 2.f * CapPad, Cap);
+	const float HintScale = PLATFORM_IOS ? 1.45f : 1.f;
+	const float PadX = Sx(20), Gap = Sx(10), Cap = Sy(28)*HintScale, CapPad = Sx(11);
+	const float TW = float(MeasureText(L.Text, FontSmall).X)*HintScale;
+	const float W1 = K1.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K1, FontSmall).X)*HintScale + 2.f * CapPad, Cap);
+	const float W2 = K2.IsEmpty() ? 0.f : FMath::Max(float(MeasureText(K2, FontSmall).X)*HintScale + 2.f * CapPad, Cap);
 	const float Full = 2.f * PadX + TW + (W1 > 0.f ? W1 + Gap : 0.f) + (W2 > 0.f ? W2 + Gap + Sx(16) : 0.f);
 	// (On the grid at the foot of the picture: up there it lay across the START board and its lights.)
-	const float PH = Sy(44), CY = (HintNow == HintStart ? H - SafeBottom - Sy(96) : SafeTop + Sy(164)) + (1.f - Saturate(HintAge / 0.18f)) * Sy(8);
+	const float PH = Sy(44)*HintScale, CY = (HintNow == HintStart ? H - SafeBottom - Sy(PLATFORM_IOS ? 296 : 96) : SafeTop + Sy(PLATFORM_IOS ? 200 : 164)) + (1.f - Saturate(HintAge / 0.18f)) * Sy(8);
 	float X = W * 0.5f - Full * 0.5f;
 	const FLinearColor Edge = bDone ? ApexUI::Success : ApexUI::HudCyan;
 	AddSkewRect(X, CY - PH * 0.5f, Full, PH, PH * 0.2f, WithA(ApexUI::HudNight, 0.8f * A));
@@ -2441,14 +2523,14 @@ void AApexHUD::DrawHints(AApexVehicle* V, EApexRacePhase Phase)
 		AddRect(X, CY - Cap * 0.5f, KW, Cap, WithA(CapCol, 0.92f * A));
 		AddRect(X + Sx(1.5f), CY - Cap * 0.5f + Sx(1.5f), KW - Sx(3), Cap - Sx(5), FLinearColor(0.02f, 0.03f, 0.06f, 0.96f * A));
 		FlushTris();
-		DrawTextAt(K, FontSmall, X + KW * 0.5f, CY - Sy(1), WithA(CapCol, A), 0.5f, 0.5f, 1.f, false);
+		DrawTextAt(K, FontSmall, X + KW * 0.5f, CY - Sy(1), WithA(CapCol, A), 0.5f, 0.5f, HintScale, false);
 		X += KW + Gap;
 	};
 	FlushTris();
 	if (W1 > 0.f) { DrawCap(K1, W1); }
 	if (W2 > 0.f)
 	{
-		DrawTextAt(LOCTEXT("HintPlus", "+"), FontSmall, X + Sx(3), CY, WithA(FLinearColor::White, A), 0.5f, 0.5f);
+		DrawTextAt(LOCTEXT("HintPlus", "+"), FontSmall, X + Sx(3), CY, WithA(FLinearColor::White, A), 0.5f, 0.5f, HintScale);
 		X += Sx(16);
 		DrawCap(K2, W2);
 	}
@@ -2720,6 +2802,77 @@ void AApexHUD::SetGameInput()
 	}
 }
 
+void AApexHUD::DrawOnlineStatus(const FApexOnline& Net)
+{
+	if (Now >= RefreshOnlineAt)
+	{
+		RefreshOnlineAt = Now + 0.25;
+		const int32 Ping = Net.PingMs();
+		const FString Delay = Ping < 0 ? FString() : FString::Printf(TEXT("    /    %d MS"), Ping);
+		OnlineLabel = FText::FromString(Net.Status().ToUpper() + Delay);
+	}
+	const float X = (W + SafeLeft - SafeRight) * 0.5f;
+	const float Y = SafeTop + Sy(GetPhase() == EApexRacePhase::PreRace ? 56.f : 94.f);
+	const float Scale = FMath::Min(1.f, Sx(600.f) / FMath::Max(1.f, float(MeasureText(OnlineLabel, FontSmall).X)));
+	AddSkewRect(X - Sx(314.f), Y - Sy(20.f), Sx(628.f), Sy(40.f), Sx(10.f), WithA(ApexUI::HudNight, .76f));
+	FlushTris();
+	DrawTextAt(OnlineLabel, FontSmall, X, Y, Net.LiveRivals() > 0 ? ApexUI::Cyan : ApexUI::Gold, .5f, .5f, Scale);
+}
+
+void AApexHUD::UpdateOnlinePanel(const FApexOnline& Net, EApexRacePhase Phase, bool bHome)
+{
+	if (Net.IsFailed() || Net.IsComplete())
+	{
+		ShowResults();
+		return;
+	}
+	if (bResultsOpen || bLeaving) { return; }
+	// The shared clock can expire or record a finish with a menu still open.
+	if (bHome && bPauseOpen) { ClosePause(); }
+	if (bPauseOpen) { return; }
+	if (bHome && bWaitingForGrid)
+	{
+		RemoveOverlay(OnlineOverlay);
+		OnlineOverlay.Reset();
+	}
+	// The mobile driving overlay is hidden on the grid and after crossing the line.
+	// Keep a route out while the other drivers load or finish.
+	bWaitingForGrid = !bHome && Phase == EApexRacePhase::PreRace && Now - PhaseStartTime > 7.0 && Net.SecondsToStart() > 4.;
+	if ((bWaitingForGrid || bHome) && !OnlineOverlay.IsValid())
+	{
+		// Keep focus on the same button as the server acknowledges the finish.
+		const TWeakPtr<const FApexOnline> Session = Net.AsShared();
+		const TAttribute<FText> Detail = TAttribute<FText>::CreateLambda([Session, bHome]()
+		{
+			const TSharedPtr<const FApexOnline> Race = Session.Pin();
+			if (!Race) { return FText::GetEmpty(); }
+			const FText Status = FText::FromString(Race->Status());
+			if (!bHome)
+			{
+				return FText::Format(LOCTEXT("GridReady", "{0}\nThe 6s countdown starts when everyone is ready. Leaving forfeits your place."), Status);
+			}
+			const double Time = Race->TimeFor(Race->Slot());
+			if (Time > 0.)
+			{
+				return FText::Format(LOCTEXT("FinishConfirmed", "{0}\nYour time of {1} is confirmed. You can leave now or stay for the results."), Status, ApexUI::FormatRaceTime(float(Time)));
+			}
+			if (Time < 0.) { return LOCTEXT("FinishDNF", "DNF. Stay for the results or leave the race."); }
+			return FText::Format(LOCTEXT("FinishPending", "{0}\nWait for your time to be confirmed. Leaving now forfeits your race."), Status);
+		});
+		OnlineOverlay = ApexMenu::OnlinePanel(
+			bHome ? LOCTEXT("OnlineWaiting", "AWAITING RESULTS") : LOCTEXT("DuelGrid", "ON THE GRID"), Detail,
+			LOCTEXT("DuelLeave", "LEAVE RACE"), FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
+		AddOverlay(OnlineOverlay.ToSharedRef(), 30);
+		SetUIInput(OnlineOverlay);
+	}
+	else if (!bWaitingForGrid && !bHome && OnlineOverlay.IsValid())
+	{
+		RemoveOverlay(OnlineOverlay);
+		OnlineOverlay.Reset();
+		SetGameInput();
+	}
+}
+
 void AApexHUD::TogglePause()
 {
 	if (PlayerOwner)
@@ -2750,11 +2903,44 @@ void AApexHUD::OpenPause()
 	{
 		return;
 	}
+	if (const UApexGameInstance* GI = UApexGameInstance::Get(this); GI && GI->Online().IsOnlineRace())
+	{
+		if (OnlineOverlay.IsValid() || bResultsOpen) { return; }
+		FSimpleDelegate Reset;
+#if PLATFORM_IOS
+		if (GetPhase() == EApexRacePhase::Racing)
+		{
+			Reset = FSimpleDelegate::CreateWeakLambda(this, [this]()
+			{
+				ClosePause();
+				if (AApexPlayerController* Driver = Cast<AApexPlayerController>(GetOwningPlayerController())) { Driver->ResetCar(); }
+			});
+		}
+#endif
+		OnlineOverlay = ApexMenu::OnlinePanel(LOCTEXT("DuelLive", "RACE IN PROGRESS"),
+			LOCTEXT("DuelRun", "The clock keeps running. Leaving forfeits the race."),
+			LOCTEXT("DuelLeave", "LEAVE RACE"), FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed),
+			FSimpleDelegate::CreateUObject(this, &AApexHUD::ClosePause), Reset);
+		AddOverlay(OnlineOverlay.ToSharedRef(), 30);
+		SetUIInput(OnlineOverlay);
+		bPauseOpen = true;
+		return;
+	}
 	if (!PauseMenu.IsValid())
 	{
 		SAssignNew(PauseMenu, SApexPauseMenu)
 			.WorldContext(this)
 			.OnResume(FSimpleDelegate::CreateUObject(this, &AApexHUD::ClosePause))
+#if PLATFORM_IOS
+			.OnResetCar(FSimpleDelegate::CreateWeakLambda(this, [this]()
+			{
+				ClosePause();
+				if (AApexPlayerController* Driver = Cast<AApexPlayerController>(GetOwningPlayerController()))
+				{
+					Driver->ResetCar();
+				}
+			}))
+#endif
 			.OnRestart(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnRestartPressed))
 			.OnSettings(FSimpleDelegate::CreateUObject(this, &AApexHUD::OpenSettings))
 			.OnQuit(FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
@@ -2770,6 +2956,14 @@ void AApexHUD::ClosePause()
 {
 	if (!bPauseOpen || bLeaving)
 	{
+		return;
+	}
+	if (OnlineOverlay.IsValid())
+	{
+		RemoveOverlay(OnlineOverlay);
+		OnlineOverlay.Reset();
+		SetGameInput();
+		bPauseOpen = false;
 		return;
 	}
 	RemoveOverlay(SettingsScreen);
@@ -2907,13 +3101,22 @@ void AApexHUD::BeginLeave(ELeave Where)
 	case ELeave::NextRace:
 		if (UApexGameInstance* GI = UApexGameInstance::Get(this))
 		{
-			GI->PrepareNextRace();   // the cover already shows the next track
+			GI->PrepareNextRace();
+			if (ApexCareer::Valid(GI->ActiveEvent()))
+			{
+				ShowCover(true, false, LOCTEXT("TourLoad", "LOADING"), LOCTEXT("TourCover", "CAMPAIGN"));
+				break;
+			}
 		}
 		ShowCover(true, true, LOCTEXT("CoverNext", "NEXT RACE"), FText::GetEmpty());
 		break;
 	default:
-		ShowCover(true, false, LOCTEXT("CoverKicker", "LOADING"), LOCTEXT("CoverGarage", "GARAGE"));
+	{
+		const UApexGameInstance* GI = UApexGameInstance::Get(this);
+		ShowCover(true, false, LOCTEXT("CoverKicker", "LOADING"), GI && GI->Online().IsOnlineRace()
+			? LOCTEXT("DuelReturn", "ONLINE") : LOCTEXT("CoverGarage", "GARAGE"));
 		break;
+	}
 	}
 }
 
@@ -2982,6 +3185,18 @@ void AApexHUD::ShowResults()
 	{
 		return;
 	}
+	if (const UApexGameInstance* OwnerGI = UApexGameInstance::Get(this); OwnerGI && OwnerGI->Online().IsOnlineRace())
+	{
+		const FApexOnline& Net = OwnerGI->Online();
+		if (!Net.IsComplete() && !Net.IsFailed()) { return; }
+		RemoveOverlay(OnlineOverlay);
+		bPauseOpen = false;
+		bResultsOpen = true;
+		OnlineOverlay = ApexMenu::OnlineResults(Net, FSimpleDelegate::CreateUObject(this, &AApexHUD::OnGaragePressed));
+		AddOverlay(OnlineOverlay.ToSharedRef(), 110); // an error must remain actionable even behind the loading cover
+		SetUIInput(OnlineOverlay);
+		return;
+	}
 	if (bPauseOpen)
 	{
 		ClosePause();
@@ -3011,6 +3226,20 @@ void AApexHUD::ShowResults()
 	bResultsOpen = true;
 	NextResultsRefresh = Now + 0.5;
 }
+
+#if !UE_BUILD_SHIPPING
+void AApexHUD::ScriptResultKey(const FKey& Key)
+{
+	if (!ResultsScreen.IsValid()) { return; }
+	ResultsScreen->Tick(ResultsScreen->GetCachedGeometry(), FPlatformTime::Seconds(), .7f);
+	ResultsScreen->OnKeyDown(ResultsScreen->GetCachedGeometry(), FKeyEvent(Key, FModifierKeysState(), 0u, false, 0u, 0u));
+	if (bLeaving)
+	{
+		for (int32 i = 0; i < 6 && Cover.IsValid(); ++i) { Cover->Tick(Cover->GetCachedGeometry(), FPlatformTime::Seconds(), .05f); }
+		TickCover();
+	}
+}
+#endif
 
 void AApexHUD::RefreshResults()
 {

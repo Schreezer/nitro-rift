@@ -8,7 +8,7 @@ namespace ApexMobile
 {
 	enum class Control : unsigned
 	{
-		Left, Right, Gas, Brake, Drift, Nitro, Pause, Camera, Reset
+		Left, Right, Gas, Brake, Drift, Nitro, Pause, Camera, Reset, Start, Neutral, None
 	};
 
 	constexpr unsigned Bit(Control C) { return 1u << static_cast<unsigned>(C); }

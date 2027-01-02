@@ -8,6 +8,7 @@
 #include "InputCoreTypes.h"
 #include "ApexRaceGameMode.generated.h"
 
+class FApexOnline;
 class AApexVehicle;
 class AApexTrack;
 class AApexRaceGameState;
@@ -26,6 +27,12 @@ struct FApexRacerTrackState
 	bool bStarted = false;        // crossed the start line for the first time
 	float MissedTimer = 0.f;      // time spent beyond the skip window (missed-checkpoint resync)
 	int32 FinishOrder = 0;
+	bool bRivalPoseReceived = false; // per-slot smoothing resets on loss or reconnect
+#if UE_BUILD_DEVELOPMENT && WITH_EDITOR
+	FVector LabReference = FVector::ZeroVector;
+#endif
+	float GridHeightDelta = 0.f; // road crown at this lane relative to the player's lane
+	int32 OnlinePlace = 0; // server classification, independent of local checkpoint order
 	float StepPart = 1.f;         // how much of this step had passed when it reached the gate being counted, 0..1
 };
 
@@ -56,6 +63,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Race") int32 GetCountdownNumber() const;
 	UFUNCTION(BlueprintCallable, Category = "Race") EApexRacePhase GetPhase() const { return Phase; }
 	UFUNCTION(BlueprintCallable, Category = "Race") void RestartRace();
+	bool IsLaunchWindowOpen() const
+	{
+		return !bPerfectStartResolved && ((Phase == EApexRacePhase::Countdown && PhaseTime >= CountdownDuration - PerfectStartWindow)
+			|| (Phase == EApexRacePhase::Racing && RaceTime <= PerfectStartWindow));
+	}
 	UFUNCTION(BlueprintCallable, Category = "Race") void QuitToMenu();
 	UFUNCTION(BlueprintCallable, Category = "Race") int32 GetTotalLaps() const { return TotalLaps; }
 
@@ -76,6 +88,7 @@ public:
 	int32 GetPlayerDriftPoints() const { return PlayerDriftPoints; }
 	int32 GetPlayerBestDrift() const { return PlayerBestDrift; }
 	float GetPlayerBestAir() const { return PlayerBestAir; }
+	int32 CampaignProgress(int32 EventIndex) const;
 	int32 GetPlayerBarrelRolls() const { return PlayerBarrelRolls; }
 	int32 GetPlayerOvertakes() const { return PlayerOvertakes; }
 	int32 GetPlayerSmashes() const { return PlayerSmashes; }
@@ -117,10 +130,18 @@ private:
 	void SpawnOrbitCamera();
 	void PossessPlayerCar(APlayerController* PC);
 
+	// Online races share the local drive simulation, never the career result path.
+	bool bOnlineRace = false;
+	bool bGridReady = false;
+	FTransform FinishPose = FTransform::Identity;
+	void UpdateOnlineRivals(const FApexOnline& Online, float DeltaSeconds);
+	void SettleOnlineRace(const FApexOnline& Online);
+
 	// Flow
 	void EnterPhase(EApexRacePhase NewPhase);
 	void StartRacing();
 	void UpdateOrbitCamera(float DeltaSeconds);
+	void UpdateFinishLens();
 	void UpdateCountdown(float DeltaSeconds);
 	void UpdatePerfectStart(float DeltaSeconds);
 	bool IsPlayerThrottleHeld() const;
@@ -213,6 +234,9 @@ private:
 	int32 PlayerBestDrift = 0;
 	float PlayerBestAir = 0.f;
 	int32 PlayerBarrelRolls = 0;
+	int32 PlayerSpins = 0;
+	int32 PlayerNitroCombos = 0;
+	int32 PlayerBigAir = 0;
 	int32 PlayerOvertakes = 0;
 	int32 PlayerSmashes = 0;
 	int32 LapWallHits = 0, LapWrecks = 0;   // car counters at the start of the lap: a clean lap pays

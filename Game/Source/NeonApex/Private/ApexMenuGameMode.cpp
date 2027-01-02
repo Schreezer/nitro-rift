@@ -1,4 +1,5 @@
 #include "ApexMenuGameMode.h"
+#include "ApexLens.h"
 #include "ApexTypes.h"
 #include "ApexDirector.h"
 #include "ApexMenuWidgets.h"
@@ -7,6 +8,7 @@
 #include "ApexVehicleFXComponent.h"
 #include "ApexCatalog.h"
 #include "ApexGameInstance.h"
+#include "ApexOnline.h"
 
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
@@ -52,6 +54,8 @@ namespace
 		{
 		// Garage: the car sits in the free area right of the 640 px panel (x 760..1890, y 110..930 at 1080p).
 		case EApexMenuScreen::Garage:      return { -40.8f, 6.f, 30.f, FVector2D(0.38f, 0.04f), FVector2D(0.58f, 0.74f), 900.f };
+		case EApexMenuScreen::Campaign:
+		case EApexMenuScreen::Online:
 		case EApexMenuScreen::Main:        return { -40.8f, 8.f, 36.f, FVector2D(0.33f, 0.f), FVector2D(0.56f, 0.62f), 1170.f };
 		case EApexMenuScreen::TrackSelect: return { -15.5f, 30.f, 40.f, FVector2D(-0.28f, 0.1f), FVector2D(0.5f, 0.5f), 1380.f };
 		case EApexMenuScreen::Settings:    return { -40.8f, 7.f, 32.f, FVector2D(0.46f, 0.f), FVector2D(0.5f, 0.62f), 1000.f };
@@ -102,6 +106,8 @@ void AApexMenuGameMode::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("ApexMenuScreen="), ScreenArg))
 	{
 		TestScreen = ScreenArg.Equals(TEXT("main"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Main
+			: ScreenArg.Equals(TEXT("campaign"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Campaign
+			: ScreenArg.Equals(TEXT("online"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Online
 			: ScreenArg.Equals(TEXT("garage"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Garage
 			: ScreenArg.StartsWith(TEXT("track"), ESearchCase::IgnoreCase) ? EApexMenuScreen::TrackSelect
 			: ScreenArg.Equals(TEXT("settings"), ESearchCase::IgnoreCase) ? EApexMenuScreen::Settings
@@ -669,6 +675,16 @@ void AApexMenuGameMode::ShowMenu(APlayerController* PC)
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+void AApexMenuGameMode::ScriptKey(const FKey& Key)
+{
+	if (!MenuWidget.IsValid()) { return; }
+	MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .35f);
+	MenuWidget->OnKeyDown(MenuWidget->GetCachedGeometry(), FKeyEvent(Key, FModifierKeysState(), 0u, false, 0u, 0u));
+	if (MenuWidget->IsLaunching()) { MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .5f); }
+}
+#endif
+
 void AApexMenuGameMode::HandleScreenChanged(EApexMenuScreen Screen)
 {
 	CameraScreen = Screen;
@@ -763,6 +779,8 @@ void AApexMenuGameMode::UpdateCamera(float DeltaSeconds, bool bSnap)
 	if (UCameraComponent* Cam = ShowroomCamera->GetCameraComponent())
 	{
 		Cam->SetFieldOfView(CamFov);
+		// Portrait lens on the near side of the car: all of it sharp, the wall of slats behind it soft.
+		ApexLens::Focus(Cam, (float)FVector::Dist(CamLocation, Pivot) - 0.35f * ShownFitRadius, 2.2f);
 	}
 }
 
@@ -790,6 +808,18 @@ void AApexMenuGameMode::Tick(float DeltaSeconds)
 		{
 			bTestScreenShown = true;
 			MenuWidget->GoTo(TestScreen);
+#if !UE_BUILD_SHIPPING
+			// NullRHI has no focused Slate window. Exercise the same online menu
+			// selection handler after advancing the otherwise unticked transition.
+			if (TestScreen == EApexMenuScreen::Online && FParse::Param(FCommandLine::Get(), TEXT("nullrhi"))
+				&& FApexOnline::IsAvailable() && FApexOnline::UsesGrid()
+				&& FParse::Param(FCommandLine::Get(), TEXT("ApexTestQuickMatch")))
+			{
+				MenuWidget->Tick(MenuWidget->GetCachedGeometry(), FPlatformTime::Seconds(), .35f);
+				const bool bHandled = MenuWidget->SimulateNav(EApexNav::Confirm);
+				UE_LOG(LogApex, Display, TEXT("ApexDuel: headless Quick Match selected=%d"), int32(bHandled));
+			}
+#endif
 			NextGarageStep = float(ShowroomTime) + GarageCycleSeconds;
 		}
 		if (GarageCycleSeconds > 0.f && MenuWidget->GetScreen() == EApexMenuScreen::Garage && ShowroomTime >= NextGarageStep)
@@ -851,6 +881,7 @@ namespace
 			FlowShot(1.5, TEXT("flow_01_title")),
 			FlowKey(2.0, EKeys::Enter),                       // title: any key
 			FlowShot(3.2, TEXT("flow_02_main")),
+			FlowKey(3.4, EKeys::Down),                        // CAMPAIGN -> RACE
 			FlowKey(3.6, EKeys::S),                           // RACE -> GARAGE
 			FlowKey(4.0, EKeys::Gamepad_FaceButton_Bottom),   // open garage (gamepad A)
 			FlowShot(5.4, TEXT("flow_03_garage")),
@@ -908,8 +939,8 @@ namespace
 			{ 1.9, EApexFlowAct::LogSave, FKey(), TEXT("back from race") },
 			FlowKey(2.4, EKeys::Gamepad_FaceButton_Right),    // B: back to main
 			FlowShot(3.6, TEXT("flow_18_main_after")),
-			FlowKey(4.0, EKeys::Down),
-			FlowKey(4.3, EKeys::Down),                        // SETTINGS
+			FlowKey(4.0, EKeys::Up),                          // wraps round from CAMPAIGN to QUIT
+			FlowKey(4.4, EKeys::Up),                          // SETTINGS, whether or not ONLINE is listed
 			FlowKey(4.7, EKeys::SpaceBar),
 			FlowShot(5.9, TEXT("flow_19_settings")),
 			FlowKey(6.3, EKeys::Escape),

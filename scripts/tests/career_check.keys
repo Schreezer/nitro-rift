@@ -1,0 +1,5 @@
+wait title 45
+sleep 0.5
+cmd apex.Career.Verify
+save
+quit

@@ -20,7 +20,7 @@ Master materials (graphs are rebuilt from scratch on every run; existing assets 
   M_Apex_Caliper      clear-coated caliper paint, BrakeDust, EmissiveStrength
   M_Apex_BrakeDisc    metal disc, Glow 0..1 -> dark red -> orange -> yellow-hot emissive
   M_Apex_CarLight     LED strips: Color (emission), Intensity, BrakeIntensity + Braking, LensColor
-  M_Apex_CarInterior  cabin trim with a soft fabric sheen
+  M_Apex_CarInterior  grained leather with a soft sheen (apex_surface_detail.py)
   M_Apex_Exhaust      titanium heat-tint ramp along UV0.v (TintColor0..7 / TintPos0..7), HeatGlow for nitro
   M_Apex_ExhaustFlame unlit additive nitro cone/plume: Color, OuterColor, Intensity, noise flicker
   M_Apex_HeatShimmer  refraction-only quad: Amount, Strength, Speed, Scale
@@ -75,6 +75,7 @@ ERRORS = []
 WARNINGS = []
 
 if unreal is not None:
+    import apex_surface_detail as DETAIL
     MEL = unreal.MaterialEditingLibrary
     EAL = unreal.EditorAssetLibrary
     MP = unreal.MaterialProperty
@@ -510,7 +511,9 @@ def paint_params(car, slot, mat, variant=None):
     ps.t("FlakeNormal", car.flake_texture())
     cell = gap_cells().get(car.id)
     if cell is not None:
-        ps.v("GapCell", (cell % 3 * 592.0, cell // 3 * 256.0, 1.0))
+        # z=0 disables the atlas, 1 draws shut lines, 2 also carries the body graphic.
+        # Calipers, steering-wheel marks, and pre-painted livery panels keep their own colours.
+        ps.v("GapCell", (cell % 3 * 592.0, cell // 3 * 256.0, 2.0 if slot == "M_Paint" else 1.0))
     return ps
 
 
@@ -1025,7 +1028,8 @@ return c * (NightEnv * AO * (1.0 - 0.8 * saturate(DirtMask)));
 # paint draws the same lines itself from T_CarGaps (SourceArt/CarGaps: distance to the nearest groove, and its direction), never
 # thinner than a pixel and paler instead. Returns 1 on open paint, darker on a line.
 GAP_HLSL = r"""
-if (Cell.z < 0.5) { return float2(1.0, 0.0); }
+if (Cell.z < 0.5) { return float3(1.0, 0.0, 0.0); }
+float3 dx3 = ddx(P), dy3 = ddy(P);
 float3 n = abs(LN);
 float2 org, size, q;
 bool top = LN.z > 0.0 && n.z >= 0.8 * max(n.x, n.y);
@@ -1034,12 +1038,15 @@ float ay = abs(P.y);
 if (top) { org = float2(0.0, 0.0); size = float2(480.0, 110.0); q = float2(P.x + 240.0, ay); }
 else if (side) { org = float2(0.0, 110.0); size = float2(480.0, 144.0); q = float2(P.x + 240.0, P.z); }
 else { org = float2(480.0, P.x < 0.0 ? 0.0 : 110.0); size = float2(110.0, 110.0); q = float2(ay, P.z - 35.0); }
-if (any(q < 0.0) || any(q > size)) { return float2(1.0, 0.0); }
-float3 G = Tex.SampleLevel(TexSampler, (Cell.xy + org + clamp(q, 0.5, size - 0.5)) / float2(2048.0, 1024.0), 0.0).rgb;
+if (any(q < 0.0) || any(q > size)) { return float3(1.0, 0.0, 0.0); }
+float4 G = Tex.SampleLevel(TexSampler, (Cell.xy + org + clamp(q, 0.5, size - 0.5)) / float2(2048.0, 1024.0), 0.0);
+// One bilinear lookup, including the signed coachline mask. Fade the fine artwork when
+// a pixel spans several centimetres to keep distant and grazing panels from flickering.
+float footprint2 = max(dot(dx3, dx3), dot(dy3, dy3));
+float ink = Cell.z > 1.5 ? (G.a * 255.0 - 128.0) / 127.0 * (1.0 - smoothstep(4.0, 36.0, footprint2)) : 0.0;
 float d = G.r * 6.0;
-if (d > 5.5) { return float2(1.0, 0.0); }
+if (d > 5.5) { return float3(1.0, 0.0, ink); }
 // How far one pixel reaches across the line, cm.
-float3 dx3 = ddx(P), dy3 = ddy(P);
 if (P.y < 0.0) { dx3.y = -dx3.y; dy3.y = -dy3.y; }            // one half is drawn, the other is its mirror image: so are the directions
 float2 dx = top ? dx3.xy : (side ? dx3.xz : dx3.yz), dy = top ? dy3.xy : (side ? dy3.xz : dy3.yz);
 float2 t = G.gb * 2.0 - 1.0;
@@ -1050,7 +1057,15 @@ float h = max(0.55, 0.95 * px);
 float a = saturate(1.15 * exp(-1.6 * d * d / (h * h))) * lerp(0.92, 0.30, saturate((px - 0.4) / 4.0));
 // The modelled groove's own edges lie within half a centimetre of the line and turn towards every lamp: dashes of white in the
 // dark line. They are painted as dark as the line and get no gloss.
-return float2(1.0 - a, 1.0 - smoothstep(0.38, 0.70, d));
+return float3(1.0 - a, 1.0 - smoothstep(0.38, 0.70, d), ink);
+"""
+
+COACHWORK_HLSL = r"""
+// On paints with nearly black accents, e.g. Hazard Orange, lift the backing to satin steel.
+float darkAccent = saturate((0.08 - max(Accent.r, max(Accent.g, Accent.b))) * 16.0);
+float3 backing = lerp(float3(0.008, 0.012, 0.020), float3(0.19, 0.21, 0.24), darkAccent);
+float3 ground = lerp(Base, backing, saturate(-G.z));
+return lerp(ground, Accent, saturate(G.z));
 """
 
 DIRT_MASK_HLSL = r"""
@@ -1176,7 +1191,11 @@ def build_car_paint(mat, g, refs):
     g.link_any(vn, "", local_n, ("Input", ""))
     gap_tex = g.expr(unreal.MaterialExpressionTextureObject, -1300, 3500, texture=refs["gaps"], sampler_type=sampler_for(refs["gaps"]))
     gap = g.custom("ShutLines", GAP_HLSL, [("Tex", gap_tex), ("P", local), ("LN", local_n), ("Cell", g.vector("GapCell", (0.0, 0.0, 0.0), -1300, 3600, "Shape"))],
-                   2, -900, 2250)
+                   3, -900, 2250)
+    # Apply below the coat, so the original flake, grime, day/night response and gaps
+    # are continuous across the paint break. AccentColor follows the selected variant.
+    base = g.custom("Coachwork", COACHWORK_HLSL,
+                     [("Base", base), ("Accent", accent), ("G", gap)], 3, -750, -750)
     matte = g.custom("ShutLineMatte", "return G.y;", [("G", gap)], 1, -800, 2350)
     gap = g.custom("ShutLineDark", "return G.x * (1.0 - 0.80 * G.y);", [("G", gap)], 1, -800, 2250)
     panel_ao = g.mul(panel_ao, gap, -700, 2150)
@@ -1337,9 +1356,13 @@ def build_mirror(mat, g, refs):
 
 def build_chrome(mat, g, refs):
     configure(mat, shading="lit")
+    # Turned metal: hairlines and hand marks break the mirror up, or a lip reads as white plastic.
+    d = DETAIL.on_part(g, "T_Surf_Metal", 14.0, 0.004)
     g.out(g.vector("Color", (0.79, 0.81, 0.86), -500, -200), MP.MP_BASE_COLOR)
     g.out(g.scalar("Metallic", 1.0, -500, -50), MP.MP_METALLIC)
-    g.out(g.scalar("Roughness", 0.07, -500, 50), MP.MP_ROUGHNESS)
+    g.out(g.custom("RubbedRoughness", "return clamp(R + (D.z - 0.5) * 0.22 + D.w * 0.15, 0.04, 1.0);",
+                   [("R", g.scalar("Roughness", 0.07, -900, 50)), ("D", d)], 1, -500, 50), MP.MP_ROUGHNESS)
+    g.out(g.custom("RubbedNormal", DETAIL.FLAT_NORMAL, [("D", d)], 3, -500, 200), MP.MP_NORMAL)
 
 
 PAINTED_METAL_HLSL = r"""
@@ -1359,8 +1382,13 @@ def painted_metal(mat, g, color, metallic, roughness, coat, coat_rough, glow=Fal
     dust_color = g.vector("DustColor", (0.16, 0.13, 0.1), -900, 300, "Wear")
     base = g.custom("DustedColor", PAINTED_METAL_HLSL,
                     [("Color", c), ("BrakeDust", dust), ("DustColor", dust_color)], 3, -500, -400)
-    rough = g.custom("DustedRoughness", "return lerp(Roughness, 0.8, saturate(BrakeDust));",
-                     [("Roughness", r), ("BrakeDust", dust)], 1, -500, -150)
+    # Machined and anodised metal under a thin lacquer: brake dust and wiping leave it uneven, stones nick it down to bright metal.
+    d = DETAIL.on_part(g, "T_Surf_Metal", 18.0, 0.006)
+    base = g.custom("NickedColor", "return Base + (0.10 + Base) * (D.w * 0.7);", [("Base", base), ("D", d)], 3, -350, -400)
+    rough = g.custom("DustedRoughness", "return lerp(clamp(Roughness + (D.z - 0.5) * 0.30 + D.w * 0.18, 0.05, 1.0), 0.8, saturate(BrakeDust));",
+                     [("Roughness", r), ("BrakeDust", dust), ("D", d)], 1, -500, -150)
+    ccr = g.custom("WipedCoat", "return clamp(R + saturate(D.z - 0.35) * 0.20, 0.02, 1.0);", [("R", ccr), ("D", d)], 1, -500, 80)
+    g.out(g.custom("NickedNormal", DETAIL.FLAT_NORMAL, [("D", d)], 3, -500, 200), MP.MP_NORMAL)
     coat_out = g.custom("DustedCoat", "return ClearCoat * (1.0 - saturate(BrakeDust));",
                         [("ClearCoat", cc), ("BrakeDust", dust)], 1, -500, 0)
     g.out(base, MP.MP_BASE_COLOR)
@@ -1414,8 +1442,14 @@ def build_brake_disc(mat, g, refs):
     hot = g.vector("GlowHot", (1.0, 0.55, 0.12), -900, 500, "Heat")
     base = g.custom("HeatedColor", "return Color * lerp(1.0, 0.55, saturate(Glow));",
                     [("Color", color), ("Glow", glow)], 3, -500, -400)
-    rough = g.custom("HeatedRoughness", "return lerp(Roughness, 0.6, saturate(Glow) * 0.5);",
-                     [("Roughness", roughness), ("Glow", glow)], 1, -500, -150)
+    # Swept by the pads: fine rings about the axle, bright where they rub.
+    ring_p = g.expr(unreal.MaterialExpressionLocalPosition, -1300, -150)
+    rough = g.custom("HeatedRoughness",
+                     "float r = length(P.xz);\n"
+                     "float w = max(fwidth(r), 1e-4);\n"
+                     "float rings = (sin(r * 21.0) * 0.5 + sin(r * 47.0 + 1.3) * 0.3 + sin(r * 9.7) * 0.4) * saturate(1.3 - w * 9.0);\n"
+                     "return clamp(lerp(Roughness, 0.6, saturate(Glow) * 0.5) + rings * 0.13, 0.08, 1.0);",
+                     [("Roughness", roughness), ("Glow", glow), ("P", ring_p)], 1, -500, -150)
     emis = g.custom("BrakeGlow", BRAKE_GLOW_HLSL,
                     [("Glow", glow), ("GlowIntensity", intensity), ("GlowCool", cool), ("GlowMid", mid),
                      ("GlowHot", hot)], 3, -500, 250)
@@ -1443,7 +1477,7 @@ return normalize(float3(N.xy * s, lerp(1.0, N.z, saturate(UseN))));
 """
 
 
-def textured(mat, g, refs, color, metallic, roughness, carbon=False, specular=0.5):
+def textured(mat, g, refs, color, metallic, roughness, carbon=False, specular=0.5, grain=None):
     configure(mat, shading="clearcoat" if carbon else "lit")
     x0 = -1500
     c = g.vector("Color", color, x0, -700)
@@ -1487,6 +1521,11 @@ def textured(mat, g, refs, color, metallic, roughness, carbon=False, specular=0.
                   [("ORM", orm), ("UseORM", use_orm), ("AOStrength", ao_strength)], 1, -450, 50)
     normal = g.custom("SurfaceNormal", TEXTURED_NORMAL_HLSL,
                       [("N", nrm), ("UseN", use_n), ("NormalStrength", n_strength)], 3, -450, 200)
+    if grain:
+        # Moulded trim and rubber have a grain; smooth, they were the shiniest-looking black on the car.
+        d = DETAIL.on_part(g, grain[0], grain[1], grain[2], 1.0, x0, 1700)
+        rough = g.custom("GrainRoughness", "return saturate(R + (0.5 - D.z) * 0.18 + D.w * 0.10);", [("R", rough), ("D", d)], 1, -250, -100)
+        normal = g.custom("GrainNormal", DETAIL.NORMAL, [("Base", normal), ("D", d)], 3, -250, 200)
     g.out(base, MP.MP_BASE_COLOR)
     g.out(metal, MP.MP_METALLIC)
     g.out(rough, MP.MP_ROUGHNESS)
@@ -1509,12 +1548,12 @@ def textured(mat, g, refs, color, metallic, roughness, carbon=False, specular=0.
 
 def build_car_trim(mat, g, refs):
     # (Specular: with 4% the low sun behind the camera turned every black panel into flat brown card.)
-    textured(mat, g, refs, (0.0022, 0.0024, 0.003), 0.0, 0.55, specular=0.2)
+    textured(mat, g, refs, (0.0022, 0.0024, 0.003), 0.0, 0.55, specular=0.2, grain=("T_Surf_Leather", 5.0, 0.006))
 
 
 def build_tire(mat, g, refs):
     # Rubber is the darkest thing on a car. With the usual 4% mirror the low sun turned it into brown card.
-    textured(mat, g, refs, (0.004, 0.004, 0.005), 0.0, 0.86, specular=0.16)
+    textured(mat, g, refs, (0.004, 0.004, 0.005), 0.0, 0.86, specular=0.16, grain=("T_Surf_Stone", 22.0, 0.012))
 
 
 def build_carbon(mat, g, refs):
@@ -1531,13 +1570,18 @@ def build_car_interior(mat, g, refs):
     sheen = g.scalar("SheenAmount", 0.15, -900, 250)
     cam = g.camera_vector(-900, 400)
     vn = g.vertex_normal(-900, 500)
-    base = g.custom("FabricColor",
+    # Leather: rounded grain between dark creases, polished on the tops where people sit and hold.
+    d = DETAIL.on_part(g, "T_Surf_Leather", 15.0, 0.038, fade=80.0)
+    base = g.custom("LeatherColor",
                     "float nv = saturate(abs(dot(normalize(VN), normalize(CamV))));\n"
-                    "return saturate(Color + SheenColor * (SheenAmount * pow(1.0 - nv, 2.5)));",
+                    "float3 c = Color * (1.0 - 0.26 * D.w) * (1.0 + 0.16 * (D.z - 0.5));\n"
+                    "return saturate(c + SheenColor * (SheenAmount * pow(1.0 - nv, 2.5)));",
                     [("Color", color), ("SheenColor", sheen_color), ("SheenAmount", sheen), ("VN", vn),
-                     ("CamV", cam)], 3, -500, -300)
+                     ("CamV", cam), ("D", d)], 3, -500, -300)
     g.out(base, MP.MP_BASE_COLOR)
-    g.out(roughness, MP.MP_ROUGHNESS)
+    g.out(g.custom("LeatherRoughness", "return clamp(R * 0.80 - (D.z - 0.5) * 0.34 + D.w * 0.22, 0.24, 1.0);",
+                   [("R", roughness), ("D", d)], 1, -500, -150), MP.MP_ROUGHNESS)
+    g.out(g.custom("LeatherNormal", DETAIL.FLAT_NORMAL, [("D", d)], 3, -500, 200), MP.MP_NORMAL)
     g.out(metallic, MP.MP_METALLIC)
     g.out(specular, MP.MP_SPECULAR)
 
