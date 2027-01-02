@@ -19,8 +19,8 @@ const T=Date.UTC(2027,0,2,12);
 test('a month of full days stays inside the plan with room for other projects',()=>{
   assert.ok(DAY.units*31<MONTH.units);
   // Worst case at the monthly stop: every room then open runs to its hard limit.
-  // The other projects used about 30,000 units in December 2026.
-  assert.ok(MONTH.units+LIMITS.rooms*ROOM_MAX+30000<1e6);
+  // Staging may use 40,000. Other projects used about 30,000 in December 2026.
+  assert.ok(MONTH.units+LIMITS.rooms*ROOM_MAX+40000+30000<1e6);
   // One network alone can never close the day for everyone else.
   assert.ok(SHARE.units+SHARE.open*ROOM_MAX+RACE.units<DAY.units);
   assert.ok(SHARE.gbs+SHARE.open*900*.128<DAY.gbs);
@@ -49,9 +49,9 @@ test('a spent day says when it returns, a rush only says busy',()=>{
   assert.deepEqual(admit(current(undefined,T),{rooms:LIMITS.rooms,units:0,gbs:0},T),{full:true});
   assert.deepEqual(admit(current(undefined,T),none,T,0),{opensAt:nextDay(T)}); // DAY_UNITS "0" really stops
   // Staging's smaller share covers time and rooms too.
-  const stage=current(undefined,T);stage.day.gbs=DAY.gbs*.24;
+  const stage=current(undefined,T);stage.day.gbs=DAY.gbs*.25;
   assert.deepEqual(admit(stage,none,T,6000,40000),{opensAt:nextDay(T)});
-  assert.deepEqual(admit(current(undefined,T),{rooms:12,units:0,gbs:0},T,6000,40000),{full:true});
+  assert.deepEqual(admit(current(undefined,T),{rooms:13,units:0,gbs:0},T,6000,40000),{full:true});
 });
 
 function broker(env={}){
@@ -133,13 +133,14 @@ test('one network cannot hold every room, and abandoned bookings free themselves
   db.close();
 });
 test('a network that used its share opens no more rooms, and everyone else still can',async()=>{
-  const {queue,db,book}=broker();
+  const {queue,kv,db,book}=broker();
   const t=await book();
   await queue.report(t.id,SHARE.units,5,true,true);
   assert.deepEqual(await book(),{many:'rooms',wide:false});
   const other=await book('quick',null,'10.0.0.2');
   assert.ok(other.id);
   assert.equal((await book('quick')).id,other.id);  // it may still join a stranger's
+  kv.delete('spend'); // look at the shares alone
   // Hopping between the /64s of one /48 shares a looser limit.
   for(let i=0;i<WIDE;i++){
     const r=await book('create',null,'2001:db8:1:'+i,'2001:db8:1::');
@@ -295,10 +296,14 @@ test('a closed socket cannot end a live race, and its network is cut off',async 
   t.mock.timers.enable({apis:['Date'],now:1e12});
   const {ctx,env,kv,log,room,r,socket}=flooded(),go=Date.now();
   Object.assign(r,{phase:'racing',startAt:go,lockAt:0,deadline:go+600000,settled:true});
-  const host=socket({slot:0,id:'a',allow:10,seen:go,who:'home'});
-  socket({slot:1,id:'b',allow:10,seen:go,who:'else'});
-  const bad=socket({slot:null,id:'x',allow:10,seen:go,who:'flood'},2);
+  const host=socket({slot:0,id:'a',allow:10,seen:go,net:'home'});
+  socket({slot:1,id:'b',allow:10,seen:go,net:'else'});
+  // A driver already away keeps the time left, and stray frames bar only their sender.
+  r.players[1].connection=null;r.players[1].absentUntil=go+5000;
+  const stray=socket({slot:1,id:'old',net:'else'},2);
+  const bad=socket({slot:null,id:'x',allow:10,seen:go,net:'flood'},2);
   for(let i=1;i<LIMITS.lateFrames;i++)room.webSocketMessage(bad,'{}');
+  for(let i=0;i<20;i++)room.webSocketMessage(stray,'{}');
   assert.equal(host.readyState,1);
   assert.equal(log.length,0);
   for(let i=0;i<70000;i++)room.webSocketMessage(bad,'{}');
@@ -306,28 +311,29 @@ test('a closed socket cannot end a live race, and its network is cut off',async 
   assert.equal(log.at(-1),'abort');
   assert.ok(log.indexOf('sync')<log.indexOf('abort'));
   assert.equal(log.filter(l=>l==='abort').length,1);
-  assert.equal(log[0][1],LIMITS.lateFrames/20+2);      // charged
+  assert.equal(log[0][1],LIMITS.lateFrames/20+1+2);      // charged
   assert.equal(host.why,undefined);                     // nobody was told the race is over
   // The same race continues in the restarted object, without that network.
   const next=new Room({...ctx,getWebSockets:()=>[]},env);
   assert.equal(next.r.phase,'racing');
   assert.deepEqual(next.r.times,[0,0]);
-  assert.ok(next.r.players.every(p=>p.connection===null&&p.absentUntil===Date.now()+30000));
-  const visit=who=>next.fetch(new Request('https://room.internal/',{headers:{mode:'resume',version:'2',who}}));
+  assert.deepEqual(next.r.players.map(p=>[p.connection,p.absentUntil-Date.now()]),[[null,30000],[null,5000]]);
+  assert.deepEqual(next.r.banned,['flood']);
+  const visit=net=>next.fetch(new Request('https://room.internal/',{headers:{mode:'resume',version:'2',net}}));
   assert.equal((await visit('flood')).status,409);
   await assert.rejects(()=>Promise.resolve().then(()=>visit('home')),/WebSocketPair/); // got past every check
   assert.equal(kv.get('closed'),undefined);
 });
 test('a room flooded again and again closes, which bounds its cost',()=>{
   const {room,r,socket}=flooded();
-  for(let n=0;n<=LIMITS.lateCuts;n++){
+  for(let n=0;n<LIMITS.lateTotal/LIMITS.lateFrames;n++){
     assert.ok(room.r);
-    const bad=socket({slot:null,id:'x',who:'f'+n},2);
+    const bad=socket({slot:null,id:'x',net:'f'+n},2);
     for(let i=0;i<LIMITS.lateFrames;i++)room.webSocketMessage(bad,'{}');
     room.resetting=false; // as after the restart
   }
   assert.equal(room.r,null);
-  assert.equal(r.late,LIMITS.lateFrames*(LIMITS.lateCuts+1));
+  assert.equal(r.late,LIMITS.lateTotal);
 });
 test('a finished room hangs up on anyone still attached and charges what they sent',async t=>{
   t.mock.timers.enable({apis:['Date'],now:1e12});
@@ -357,4 +363,27 @@ test('a finished room hangs up on anyone still attached and charges what they se
   t.mock.timers.tick(2001);
   again.room.webSocketMessage(ws,'{}');await again.ctx.last;
   assert.equal(again.log.at(-1),'abort');
+});
+test('a winner who only pings while waiting stays connected and keeps a clock',t=>{
+  t.mock.timers.enable({apis:['Date'],now:1e12});
+  const {room,r,socket}=flooded(),go=Date.now();
+  Object.assign(r,{phase:'racing',startAt:go-60000,lockAt:0,deadline:go+600000,settled:true,times:[59000,0]});
+  const winner=socket({slot:0,id:'a',allow:10,seen:go}),heard=[];winner.send=d=>heard.push(JSON.parse(d));
+  const other=socket({slot:1,id:'b',allow:10,seen:go});
+  for(let s=1;s<=28;s++){
+    t.mock.timers.tick(1000);
+    if(s%4===0)room.webSocketMessage(winner,JSON.stringify({type:'ping',id:s}));
+    room.webSocketMessage(other,'{"type":"ping","id":1}');
+    room.alarm();
+  }
+  assert.equal(winner.readyState,1);
+  assert.deepEqual(heard.filter(m=>m.type==='pong').map(m=>m.id),[4,8,12,16,20,24,28]);
+});
+test('asking to join a Quick Match room by code never blocks its drivers from returning',async()=>{
+  const CODE_KEY='k'.repeat(32),code=await makeCode(CODE_KEY);
+  const env=live({QUEUE:{getByName:()=>({book:async mode=>mode==='join'?null:{id:'r',code,region:'auto',created:Date.now()}})},
+    ROOMS:{getByName:()=>({fetch:async()=>new Response(null,{status:418})})}});
+  const h={'X-Nitro-Room':code,'CF-Connecting-IP':'198.51.100.60'};
+  assert.equal((await game(env,'/v2/join',h)).sent[0].reason,'room_unavailable');
+  assert.equal((await game(env,'/v2/resume',{...h,'CF-Connecting-IP':'198.51.100.61'})).status,418); // reached the room
 });

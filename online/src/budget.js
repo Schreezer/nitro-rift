@@ -5,26 +5,29 @@
 //
 // The day counts only what rooms measured, so made-up codes and refused calls
 // cannot close online play. The month counts every call the service makes.
-export const DAY={units:25000,gbs:11000};
+export const DAY={units:24000,gbs:11000};
 // The billing month starts on the 4th. New rooms stop at units. At hard, with no
 // room open, the service stops asking the broker at all.
-export const MONTH={units:780000,hard:900000,gbs:345000,starts:4};
+export const MONTH={units:745000,hard:900000,gbs:345000,starts:4};
 // What an open room is expected to use: a lobby, then a locked grid.
 export const LOBBY={units:60,gbs:16};
 export const RACE={units:700,gbs:40};
 export const LIMITS={
   rooms:50,            // open at once
-  lateFrames:2000,     // after a socket closed, before its network is cut off
-  lateCuts:3,          // cut-offs in one room before it closes
+  lateFrames:2000,     // from one network's closed sockets, before it is cut off
+  lateTotal:8000,      // from all of them, before the room closes
   lobbyMs:150000,      // a lobby has locked or closed by 120 s
   roomUnits:3000,      // hard stop, above any honest race
 };
-// What one network may use in a day. Even if its last rooms all run to their
+// What one network may open in a day. Even if its last rooms all run to their
 // hard stop, the day stays open for everyone else. An IPv6 /48 gets WIDE times.
+// Use is charged to the network that opened the room, so someone who floods
+// strangers' rooms, or owns many networks, can still close a day, not a month.
 export const SHARE={open:4,rooms:60,entries:400,resumes:1000,units:6000,gbs:2400};
 export const WIDE=3;
-// The most one room can cost, including frames sent to closed sockets.
-export const ROOM_MAX=LIMITS.roomUnits+LIMITS.lateFrames*(LIMITS.lateCuts+1)/20;
+// The most one room can cost: its frames, those sent to closed sockets, and
+// an allowance for calls and alarms.
+export const ROOM_MAX=LIMITS.roomUnits+LIMITS.lateTotal/20+100;
 export const GB=.128;
 
 export const dayOf=now=>Math.floor(now/86400000);

@@ -75,7 +75,7 @@ export default {
     const asked=Date.now();
     if (multi) {
       if (asked<shut.until && asked-shut.since<300000) return entry ? limited(shut.until,asked) : deny(404);
-      if (match[2] && (!await plausible(env.CODE_KEY,code) || dead.get(code,asked) || dead.get(mode+source+code,asked)))
+      if (match[2] && (!await plausible(env.CODE_KEY,code) || dead.get(mode+code,asked) || dead.get(mode+source+code,asked)))
         return entry ? refuse('room_unavailable') : deny(404);
       const told=many.get(mode+source,asked) ?? (wide && many.get(mode+wide,asked));
       if (told) return !entry ? deny(429) : told==='day' ? limited(nextDay(asked),asked) : refuse('rate_limit');
@@ -99,8 +99,9 @@ export default {
       }
       const now=Date.now();
       if (!ticket) {
-        // No such room for anyone, so nobody here needs to ask again.
-        if (match[2]) dead.set(code,true,now+60000);
+        // The answer is the same for everyone. Keep it apart by mode: a Quick
+        // Match room cannot be joined by code, but its drivers must get back in.
+        if (match[2]) dead.set(mode+code,true,now+60000);
         return entry ? refuse('room_unavailable') : deny(404);
       }
       if (ticket.shut) {
@@ -135,7 +136,7 @@ export default {
       }
       const response=await room.fetch('https://room.internal/',{headers:{
         Upgrade:'websocket', mode, code:ticket.code, region:policy, geo:region, colo, ticket:ticket.id,
-        hops:hops.join(','), version,protocol:offered?version:'0', who, created:String(ticket.created)
+        hops:hops.join(','), version,protocol:offered?version:'0', net:whose||who, created:String(ticket.created)
       }});
       // A waiting host can still resume. Only bypass this room for this
       // search. Permanently retire tickets only for closed or locked rooms.
@@ -366,19 +367,22 @@ export class Room extends DurableObject {
   //
   // In a live room that drops everyone for a moment. The race is saved first
   // and honest games resume their seats, as they do after a server update. The
-  // sender's network cannot come back, so its own seat runs out. A room that
-  // keeps being flooded closes, which bounds what it can cost.
+  // sender's network (for IPv6 the whole /48) cannot come back, so its own seat
+  // runs out. Stray frames of a reconnecting driver count only for that driver.
+  // A room flooded from several networks closes, which bounds what it can cost.
   lateFrame(ws,now) {
     const r=this.r;
+    const net=ws.deserializeAttachment()?.net??'', by=r.lateBy??={};
     r.late=(r.late??0)+1;
-    if (r.late%LIMITS.lateFrames) return;
-    r.cuts=(r.cuts??0)+1;
-    if (r.cuts>LIMITS.lateCuts) return this.dispose('timeout');
-    r.banned=[...(r.banned??[]),ws.deserializeAttachment()?.who];
+    by[net]=(by[net]??0)+1;
+    if (r.late>=LIMITS.lateTotal) return this.dispose('timeout');
+    if (by[net]<LIMITS.lateFrames) return;
+    r.banned=[...(r.banned??[]),net];
     r.players.forEach((p,i)=>{
       if (!p) return;
+      // Someone already away keeps the time they had left.
+      p.absentUntil=r.times[i]!==0?0:!p.connection&&p.absentUntil||now+REJOIN;
       p.connection=null;
-      p.absentUntil=r.times[i]===0?now+REJOIN:0;
     });
     this.meter();
     this.kv.put('race',r);
@@ -392,7 +396,10 @@ export class Room extends DurableObject {
   }
   reset(after) {
     this.resetting=true;
-    this.ctx.waitUntil(Promise.allSettled([after,this.ctx.storage.sync()]).then(()=>this.ctx.abort('Traffic after close')));
+    // A slow broker must not keep the connection open.
+    let timer;
+    const told=after && Promise.race([after,new Promise(done=>{timer=setTimeout(done,2000);})]).finally(()=>clearTimeout(timer));
+    this.ctx.waitUntil(Promise.allSettled([told,this.ctx.storage.sync()]).then(()=>this.ctx.abort('Traffic after close')));
   }
   owns(a) {
     return a?.slot!=null && this.r?.players[a.slot]?.connection===a.id;
@@ -453,7 +460,7 @@ export class Room extends DurableObject {
     const from=r.ticket, id=newId();
     let adopted=false;
     try {
-      adopted=await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home,messages:0,late:0,calls:1,opened:Date.now()});
+      adopted=await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home,messages:0,late:0,lateBy:{},calls:1,opened:Date.now()});
     } catch {} // Unreachable by any ticket. An abandoned copy expires by itself.
     if (!adopted) return this.save(Date.now());
     for (let attempt=0; attempt<4; attempt++) {
@@ -542,7 +549,7 @@ export class Room extends DurableObject {
       if (multi) Object.assign(this.r,{home:req.headers.get('geo'),opened:now,messages:0,calls:2});
       if (this.r.quick) Object.assign(this.r,{listed:true,listingRev:0});
     }
-    if (!!this.r.places!==multi || this.resetting || this.r.banned?.includes(req.headers.get('who'))) return deny(409);
+    if (!!this.r.places!==multi || this.resetting || this.r.banned?.includes(req.headers.get('net')??'')) return deny(409);
     const sockets=this.ctx.getWebSockets().length;
     if (multi && mode==='quick' && this.r.phase==='waiting' &&
         (abandonedQuick(this.r,mode) || this.r.players.length>=MAX_DRIVERS || sockets>=MAX_DRIVERS*2))
@@ -554,8 +561,8 @@ export class Room extends DurableObject {
     if ((mode!=='resume' && (this.r.phase!=='waiting' || (multi && this.r.players.length>=MAX_DRIVERS))) ||
         sockets>=(multi?MAX_DRIVERS*2:6))
       return deny(409);
-    const hops=req.headers.get('hops'),who=req.headers.get('who');
-    const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10,who};
+    const hops=req.headers.get('hops'),net=req.headers.get('net')??'';
+    const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10,net};
     const [client,server]=Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     if (mode==='resume') {
@@ -622,8 +629,9 @@ export class Room extends DurableObject {
     a.meterAt=now;
     // After a silence, skip positions that were already old on arrival. Taking
     // them would spend the movement budget on the past, and the driver's real
-    // position would then look impossible for seconds. Pings held up
-    // that long measure nothing. What is left fits the allowance of 10, so the
+    // position would then look impossible for seconds. Pings are
+    // answered from spare too, and still show the driver is there: after the
+    // finish they are all a game sends. What is left fits the allowance of 10, so the
     // newest position and a crossing get through.
     if (r.places && r.phase==='racing' && now-since>=1500) a.drain=now+1500;
     const old=now<a.drain && (m.type==='ping' || (m.type==='pose' && m.progress<1 && Number.isFinite(m.at) && now-m.at>700));
@@ -633,6 +641,10 @@ export class Room extends DurableObject {
       if (!r.places || r.phase!=='racing' || (m.type!=='pose' && m.type!=='ping'))
         return close(ws,'rate_limit');
       if (--a.spare<0) return close(ws,'rate_limit');
+      if (old && m.type==='ping') {
+        a.seen=now;
+        if (Number.isFinite(m.id)) send(ws,{type:'pong',now,id:m.id});
+      }
       ws.serializeAttachment(a);
       return;
     }

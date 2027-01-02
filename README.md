@@ -38,7 +38,7 @@ All credits come from playing. See the [tour, rewards and save guide](docs/campa
 
 Choose **ONLINE** in the main menu to race 2-8 drivers on Neon Harbor. Quick Match finds other drivers, or create a room and share its eight-digit code. Mac, Linux and iPhone players race together. Everyone drives the same stock car, cars do not touch, and online results do not change credits, XP or records. See [online/README.md](online/README.md) for how it works.
 
-Multiplayer is new and has been tested on few home connections. The service runs on a small free allowance: about 45 full grids or 150 duels a day. When it is used up the game says when new races open. Downloads up to v0.1.1 are offline only.
+Multiplayer is new and has been tested on few home connections. The service runs on a small free allowance: about 40 full grids or 150 duels a day. When it is used up the game says when new races open. Downloads up to v0.1.1 are offline only.
 
 ## Controls
 
