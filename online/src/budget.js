@@ -8,18 +8,23 @@
 export const DAY={units:25000,gbs:11000};
 // The billing month starts on the 4th. New rooms stop at units. At hard, with no
 // room open, the service stops asking the broker at all.
-export const MONTH={units:800000,hard:900000,gbs:345000,starts:4};
+export const MONTH={units:780000,hard:900000,gbs:345000,starts:4};
 // What an open room is expected to use: a lobby, then a locked grid.
 export const LOBBY={units:60,gbs:16};
 export const RACE={units:700,gbs:40};
 export const LIMITS={
   rooms:50,            // open at once
-  perSource:6,         // open at once from one network
-  roomsDay:60,         // opened by one network
-  entriesDay:400,      // and every kind of entry
+  lateFrames:2000,     // after a socket closed, before its network is cut off
+  lateCuts:3,          // cut-offs in one room before it closes
   lobbyMs:150000,      // a lobby has locked or closed by 120 s
   roomUnits:3000,      // hard stop, above any honest race
 };
+// What one network may use in a day. Even if its last rooms all run to their
+// hard stop, the day stays open for everyone else. An IPv6 /48 gets WIDE times.
+export const SHARE={open:4,rooms:60,entries:400,resumes:1000,units:6000,gbs:2400};
+export const WIDE=3;
+// The most one room can cost, including frames sent to closed sockets.
+export const ROOM_MAX=LIMITS.roomUnits+LIMITS.lateFrames*(LIMITS.lateCuts+1)/20;
 export const GB=.128;
 
 export const dayOf=now=>Math.floor(now/86400000);
@@ -45,10 +50,12 @@ export function current(saved,now) {
 // A spent allowance says when it returns. A rush that only reserves it is busy.
 export function admit(budget,pending,now,dayUnits=DAY.units,monthUnits=MONTH.units) {
   const {day,month}=budget;
+  // Staging sets smaller units. Its time and rooms shrink with them.
+  const part=Math.min(1,dayUnits/DAY.units), monthPart=Math.min(1,monthUnits/MONTH.units);
   const over=(units,gbs)=>
-    month.units+units>monthUnits || month.gbs+gbs>MONTH.gbs ? nextMonth(now) :
-    day.units+units>dayUnits || day.gbs+gbs>DAY.gbs ? nextDay(now) : 0;
+    month.units+units>monthUnits || month.gbs+gbs>MONTH.gbs*monthPart ? nextMonth(now) :
+    day.units+units>dayUnits || day.gbs+gbs>DAY.gbs*part ? nextDay(now) : 0;
   const spent=over(RACE.units,RACE.gbs);
   if (spent) return {opensAt:spent};
-  if (pending.rooms>=LIMITS.rooms || over(pending.units+RACE.units,pending.gbs+RACE.gbs)) return {full:true};
+  if (pending.rooms>=Math.ceil(LIMITS.rooms*part) || over(pending.units+RACE.units,pending.gbs+RACE.gbs)) return {full:true};
 }

@@ -2,8 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import {grid,lobby,withdraw,MAX_DRIVERS} from './grid.js';
 import { localWindow } from './routing.js';
 import { betterHome, MOVED } from './home.js';
-import { Recent, hashed, makeCode, network, plausible } from './codes.js';
-import { GB, LIMITS, LOBBY, MONTH, RACE, admit, current, dayOf, nextDay, nextMonth } from './budget.js';
+import { Recent, hashed, makeCode, network, plausible, wider } from './codes.js';
+import { GB, LIMITS, LOBBY, MONTH, RACE, SHARE, WIDE, admit, current, dayOf, nextDay, nextMonth } from './budget.js';
 import { fresh, seat, begin, advance, state, end, acceptPose, abandonedQuick, unconfirmedFinish, REJOIN } from './race.js';
 
 const encoder = new TextEncoder();
@@ -43,7 +43,7 @@ export default {
     const test=env.STAGING==='1' ? req.headers.get('X-Nitro-Test-Region') : null;
     const colo=req.cf?.colo ?? 'local', region=/^[a-z]{2,4}$/.test(test??'') ? test : regionFor(req.cf);
     if (req.method!=='GET') return deny(405);
-    if (url.pathname==='/health') return Response.json({ok:true,protocol:env.STAGING==='1'?1:2,protocols:env.STAGING==='1'&&env.V1==='1'?[1,2]:[2],open:env.ONLINE==='1',colo,region,placement:"auto"});
+    if (url.pathname==='/health') return Response.json({ok:true,protocol:env.STAGING==='1'?1:2,signed:!!env.CODE_KEY,protocols:env.STAGING==='1'&&env.V1==='1'?[1,2]:[2],open:env.ONLINE==='1',colo,region,placement:"auto"});
     const multi=url.pathname.startsWith('/v2/');
     // No released game speaks v1, and it is not metered. Tests switch it on.
     if (!multi && !(env.STAGING==='1' && env.V1==='1')) return deny(404);
@@ -65,18 +65,20 @@ export default {
     if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v'+version)) return deny(400);
     // Every v2 game names the protocol. Without it, no check below could answer.
     if (multi && !offered) return deny(400);
-    const source=network(req.headers.get('CF-Connecting-IP') ?? 'local');
+    const source=network(req.headers.get('CF-Connecting-IP') ?? 'local'), wide=wider(source);
     // A resume keeps plain statuses: the game retries those within its 30 s.
     const entry=multi && mode!=='resume';
-    if (entry && env.ONLINE!=='1') return refuse('closed');
+    // Unsigned codes would let guesses reach the broker, so never run without a key.
+    if (entry && (env.ONLINE!=='1' || (env.STAGING!=='1' && !env.CODE_KEY))) return refuse('closed');
     if (entry && Number(req.headers.get('X-Nitro-Client')??1)<Number(env.MIN_CLIENT??1)) return refuse('update');
     if (!(await env.LIMITER.limit({key:source})).success) return entry ? refuse('rate_limit') : deny(429);
     const asked=Date.now();
     if (multi) {
       if (asked<shut.until && asked-shut.since<300000) return entry ? limited(shut.until,asked) : deny(404);
-      if (match[2] && (!await plausible(env.CODE_KEY,code) || dead.get(mode+source+code,asked)))
+      if (match[2] && (!await plausible(env.CODE_KEY,code) || dead.get(code,asked) || dead.get(mode+source+code,asked)))
         return entry ? refuse('room_unavailable') : deny(404);
-      if (entry && many.get(mode+source,asked)) return refuse('rate_limit');
+      const told=many.get(mode+source,asked) ?? (wide && many.get(mode+wide,asked));
+      if (told) return !entry ? deny(429) : told==='day' ? limited(nextDay(asked),asked) : refuse('rate_limit');
       // Quick Match asks again sooner: it may still join a room already open.
       if (entry && asked<spent.until && ((mode==='create' && asked-spent.create<120000) || (mode==='quick' && asked-spent.quick<10000)))
         return limited(spent.until,asked);
@@ -85,19 +87,20 @@ export default {
     // room away from the arrival edge. Only diagnostic rooms force a hint.
     const placement=mode==='quick' ? 'auto:'+region :
       probe && url.search==='?probe=geo' ? region : 'auto';
-    const queue=env.QUEUE.getByName('v1'), who=multi ? await hashed(source) : '';
+    const queue=env.QUEUE.getByName('v1'), who=multi ? await hashed(source) : '', whose=multi && wide ? await hashed(wide) : '';
     // Skip abandoned seats. A cross-region match can wait once, outside the broker.
     const skip=[];
     for (let attempt=0; attempt<4; attempt++) {
       const pool=url.searchParams.get('pool') || 'global';
-      let ticket=await queue.book(mode,code,placement,pool,attempt===0,multi,skip,who);
+      let ticket=await queue.book(mode,code,placement,pool,attempt===0,multi,skip,who,whose);
       if (ticket?.waitMs) {
         await scheduler.wait(ticket.waitMs);
-        ticket=await queue.book(mode,code,placement,pool,false,multi,skip,who);
+        ticket=await queue.book(mode,code,placement,pool,false,multi,skip,who,whose);
       }
       const now=Date.now();
       if (!ticket) {
-        if (match[2]) dead.set(mode+source+code,true,now+60000);
+        // No such room for anyone, so nobody here needs to ask again.
+        if (match[2]) dead.set(code,true,now+60000);
         return entry ? refuse('room_unavailable') : deny(404);
       }
       if (ticket.shut) {
@@ -111,9 +114,11 @@ export default {
       }
       if (ticket.full) return entry ? refuse('busy') : deny(429);
       if (ticket.many) {
-        // Quick Match may still find an open room, so it asks again sooner.
-        many.set(mode+source,true,mode==='create' && ticket.many==='day' ? nextDay(now) : now+(mode==='quick'?30000:60000));
-        return entry ? refuse('rate_limit') : deny(429);
+        // 'rooms': no more rooms of its own today, but Quick Match may still
+        // find someone else's, so that asks again.
+        const day=ticket.many==='day' || (ticket.many==='rooms' && mode==='create');
+        many.set(mode+(ticket.wide?wide:source),day?'day':'open',day?nextDay(now):now+60000);
+        return !entry ? deny(429) : day ? limited(nextDay(now),now) : refuse('rate_limit');
       }
       const policy=ticket.region.split(':')[0];
       const room=policy==='auto' ? env.ROOMS.getByName(ticket.id)
@@ -130,7 +135,7 @@ export default {
       }
       const response=await room.fetch('https://room.internal/',{headers:{
         Upgrade:'websocket', mode, code:ticket.code, region:policy, geo:region, colo, ticket:ticket.id,
-        hops:hops.join(','), version,protocol:offered?version:'0', created:String(ticket.created)
+        hops:hops.join(','), version,protocol:offered?version:'0', who, created:String(ticket.created)
       }});
       // A waiting host can still resume. Only bypass this room for this
       // search. Permanently retire tickets only for closed or locked rooms.
@@ -161,8 +166,8 @@ export class Queue extends DurableObject {
     this.db.exec('CREATE INDEX IF NOT EXISTS ticket_age ON tickets(created)');
     // Measured use per room, as running totals, so a repeated report is harmless.
     // source is a short hash of the network that opened it, kept for minutes.
-    this.db.exec('CREATE TABLE IF NOT EXISTS rooms(room TEXT PRIMARY KEY, source TEXT, created INTEGER, locked INTEGER, units INTEGER, gbs REAL, done INTEGER)');
-    this.db.exec('CREATE TABLE IF NOT EXISTS visits(source TEXT PRIMARY KEY, day INTEGER, rooms INTEGER, entries INTEGER)');
+    this.db.exec('CREATE TABLE IF NOT EXISTS races(room TEXT PRIMARY KEY, source TEXT, wide TEXT, created INTEGER, locked INTEGER, units INTEGER, gbs REAL, done INTEGER)');
+    this.db.exec('CREATE TABLE IF NOT EXISTS shares(source TEXT PRIMARY KEY, day INTEGER, rooms INTEGER, entries INTEGER, resumes INTEGER, units INTEGER, gbs REAL)');
   }
   spend(month,day=0,gbs=0,now=Date.now()) {
     const budget=current(this.ctx.storage.kv.get('spend'),now);
@@ -172,10 +177,13 @@ export class Queue extends DurableObject {
     return budget;
   }
   async report(room,units,gbs,locked,done) {
-    const [row]=this.db.exec('SELECT * FROM rooms WHERE room=?',room);
-    if (!row || row.done || !Number.isFinite(units) || !Number.isFinite(gbs)) return void this.spend(1);
-    this.spend(1,Math.max(0,units-row.units),Math.max(0,gbs-row.gbs));
-    this.db.exec('UPDATE rooms SET units=MAX(units,?),gbs=MAX(gbs,?),locked=MAX(locked,?),done=? WHERE room=?',
+    const [row]=this.db.exec('SELECT * FROM races WHERE room=?',room);
+    // A closed room may still raise its final total, never reopen.
+    if (!row || (row.done && !done) || !Number.isFinite(units) || !Number.isFinite(gbs)) return void this.spend(1);
+    const now=Date.now(), more={units:Math.max(0,units-row.units),gbs:Math.max(0,gbs-row.gbs)};
+    this.spend(1,more.units,more.gbs,now);
+    for (const s of [row.source,row.wide]) if (s) this.charge(s,more,now);
+    this.db.exec('UPDATE races SET units=MAX(units,?),gbs=MAX(gbs,?),locked=MAX(locked,?),done=? WHERE room=?',
       units,gbs,locked?1:0,done?1:0,room);
   }
   // A lobby that neither locked nor closed in time was never entered.
@@ -183,19 +191,32 @@ export class Queue extends DurableObject {
     const [sum]=this.db.exec(`SELECT COUNT(*) AS rooms,
       SUM(MAX(0,CASE locked WHEN 1 THEN ? ELSE ? END-units)) AS units,
       SUM(MAX(0,CASE locked WHEN 1 THEN ? ELSE ? END-gbs)) AS gbs,
-      SUM(source=?) AS own FROM rooms WHERE done=0 AND (locked=1 OR created>?)`,
+      SUM(source=?) AS own FROM races WHERE done=0 AND (locked=1 OR created>?)`,
       RACE.units,LOBBY.units,RACE.gbs,LOBBY.gbs,source??'',now-LIMITS.lobbyMs);
     return {rooms:sum.rooms,units:sum.units??0,gbs:sum.gbs??0,own:sum.own??0};
   }
-  // Counts one entry, and one room if opened. False once today's share is used.
-  visit(source,rooms,now) {
-    const day=dayOf(now),[v]=this.db.exec('SELECT * FROM visits WHERE source=? AND day=?',source,day);
-    if ((v?.entries??0)>=LIMITS.entriesDay || (v?.rooms??0)+rooms>LIMITS.roomsDay) return false;
-    this.db.exec('INSERT OR REPLACE INTO visits VALUES(?,?,?,?)',source,day,(v?.rooms??0)+rooms,(v?.entries??0)+1);
-    return true;
+  share(source,now) {
+    const [v]=this.db.exec('SELECT * FROM shares WHERE source=? AND day=?',source,dayOf(now));
+    return v ?? {rooms:0,entries:0,resumes:0,units:0,gbs:0};
   }
-  track(room,source,locked,now) {
-    this.db.exec('INSERT OR IGNORE INTO rooms VALUES(?,?,?,?,0,0,0)',room,source,now,locked?1:0);
+  charge(source,add,now) {
+    const v=this.share(source,now);
+    this.db.exec('INSERT OR REPLACE INTO shares VALUES(?,?,?,?,?,?,?)',source,dayOf(now),
+      ...['rooms','entries','resumes','units','gbs'].map(k=>v[k]+(add[k]??0)));
+  }
+  // Counts one entry, resume or new room for a network and its wider block.
+  // Returns the refusal once today's share is used.
+  visit(source,wide,kind,now) {
+    const nets=[[source,1],[wide,WIDE]].filter(n=>n[0]);
+    for (const [s,times] of nets) {
+      const v=this.share(s,now), full=k=>v[k]>=SHARE[k]*times;
+      if (full(kind==='resumes'?'resumes':'entries')) return {many:'day',wide:times>1};
+      if (kind==='rooms' && (full('rooms') || full('units') || full('gbs'))) return {many:'rooms',wide:times>1};
+    }
+    for (const [s] of nets) this.charge(s,kind==='resumes'?{resumes:1}:{entries:1,rooms:kind==='rooms'?1:0},now);
+  }
+  track(room,source,wide,locked,now) {
+    this.db.exec('INSERT OR IGNORE INTO races VALUES(?,?,?,?,?,0,0,0)',room,source,wide,now,locked?1:0);
   }
   async listing(id,code,revision,visible) {
     this.spend(1);
@@ -216,8 +237,8 @@ export class Queue extends DurableObject {
     const moved=this.db.exec('UPDATE tickets SET id=?,waiting=0 WHERE code=? AND id=? RETURNING code',to,code,from).toArray().length;
     if (moved) {
       this.ctx.storage.kv.delete('listing:'+from);
-      const [old]=this.db.exec('SELECT source FROM rooms WHERE room=?',from);
-      this.track(to,old?.source??'',true,Date.now());
+      const [old]=this.db.exec('SELECT source,wide FROM races WHERE room=?',from);
+      this.track(to,old?.source??'',old?.wide??'',true,Date.now());
     }
     return !!moved || this.db.exec('SELECT code FROM tickets WHERE code=? AND id=?',code,to).toArray().length>0;
   }
@@ -225,7 +246,7 @@ export class Queue extends DurableObject {
     this.spend(2); // with the closed room that answered
     this.db.exec('UPDATE tickets SET waiting=0 WHERE code=? AND id=? AND waiting>0',code,id);
   }
-  async book(mode,code,region,pool,canWait,multi=false,skip=[],source='local') {
+  async book(mode,code,region,pool,canWait,multi=false,skip=[],source='local',wide='') {
     // Made before anything is read. An await later would let another search in.
     const codes=mode==='quick' || mode==='create' ? await Promise.all(Array.from({length:5},()=>makeCode(this.env.CODE_KEY))) : [];
     // One allocation budget across protocols. Only v2 pools use a prefix.
@@ -235,12 +256,12 @@ export class Queue extends DurableObject {
     const month=number(this.env.MONTH_UNITS,MONTH.units);
     if (multi && budget.month.units>month*MONTH.hard/MONTH.units && !this.pending(now).rooms) return {shut:nextMonth(now)};
     if (mode==='join' || mode==='resume') {
+      // Counted even if the room is gone: each question costs a call.
+      const no=multi && this.visit(source,wide,mode==='join'?'entries':'resumes',now);
+      if (no) return no;
       const [row]=this.db.exec('SELECT * FROM tickets WHERE code=? AND created>?',code,now-960000);
       if (row && !!row.pool?.startsWith('grid:')===multi &&
-          (mode==='resume' || !row.pool || row.pool==='grid:private')) {
-        if (multi && mode==='join' && !this.visit(source,0,now)) return {many:'day'};
-        return row;
-      }
+          (mode==='resume' || !row.pool || row.pool==='grid:private')) return row;
       return null;
     }
     if (mode==='quick' && skip.length<3) {
@@ -250,7 +271,10 @@ export class Queue extends DurableObject {
         const waitMs=localWindow(row,region,now,canWait);
         if (waitMs>0) return {waitMs};
         if (!multi) this.db.exec('UPDATE tickets SET waiting=0 WHERE code=?',row.code);
-        else if (!this.visit(source,0,now)) return {many:'day'};
+        else {
+          const no=this.visit(source,wide,'entries',now);
+          if (no) return no;
+        }
         return row;
       }
     }
@@ -260,8 +284,9 @@ export class Queue extends DurableObject {
       const pending=this.pending(now,source);
       const no=admit(budget,pending,now,number(this.env.DAY_UNITS),month);
       if (no) return no;
-      if (pending.own>=LIMITS.perSource) return {many:'open'};
-      if (!this.visit(source,1,now)) return {many:'day'};
+      if (pending.own>=SHARE.open) return {many:'open'};
+      const used=this.visit(source,wide,'rooms',now);
+      if (used) return used;
     }
     const id=crypto.randomUUID();
     for (let i=0;i<5;i++) {
@@ -271,7 +296,7 @@ export class Queue extends DurableObject {
         next,id,region,now,quick?pool:multi?'grid:private':null,quick?now+120000:0);
       if (!ticket) continue;
       if (multi) {
-        this.track(id,source,false,now);
+        this.track(id,source,wide,false,now);
       }
       if (await this.ctx.storage.getAlarm()===null) await this.ctx.storage.setAlarm(now+960000);
       return ticket;
@@ -284,12 +309,12 @@ export class Queue extends DurableObject {
       this.ctx.storage.kv.delete('listing:'+row.id);
     // A race that never closed its account is charged its whole estimate. A
     // ticket nobody entered costs only its calls.
-    for(const u of this.db.exec('DELETE FROM rooms WHERE created<=? RETURNING *',now-1200000).toArray())
+    for(const u of this.db.exec('DELETE FROM races WHERE created<=? RETURNING *',now-1200000).toArray())
       if (!u.done) this.spend(3,u.locked?Math.max(0,RACE.units-u.units):0,u.locked?Math.max(0,RACE.gbs-u.gbs):0,now);
-    this.db.exec('DELETE FROM visits WHERE day<?',dayOf(now));
+    this.db.exec('DELETE FROM shares WHERE day<?',dayOf(now));
     this.spend(1,0,0,now);
     const [pending]=this.db.exec('SELECT created FROM tickets ORDER BY created LIMIT 1');
-    const [open]=this.db.exec('SELECT created FROM rooms ORDER BY created LIMIT 1');
+    const [open]=this.db.exec('SELECT created FROM races ORDER BY created LIMIT 1');
     const due=Math.min(pending ? pending.created+960000 : Infinity,open ? open.created+1200000 : Infinity);
     if (due<Infinity) await this.ctx.storage.setAlarm(Math.max(now+60000,due));
   }
@@ -305,6 +330,8 @@ const close=(ws,reason)=>{
   }
 };
 const newId=()=>crypto.randomUUID();
+// After this long, a finished room disconnects whoever is still attached.
+const HANG_UP=5000;
 const timeout=r=>r.phase==='loading'?120000:20000;
 
 export class Room extends DurableObject {
@@ -326,10 +353,46 @@ export class Room extends DurableObject {
   meter(done=false) {
     const r=this.r;
     if (!r?.ticket || !r.places) return;
-    // Closing adds one alarm, which later clears the tombstone.
-    const units=Math.ceil((r.messages??0)/20)+(r.calls??0)+(done?1:0);
+    // Closing adds two alarms: one hangs up, one clears the tombstone.
+    const units=Math.ceil(((r.messages??0)+(r.late??0))/20)+(r.calls??0)+(done?2:0);
     const gbs=Math.max(0,Date.now()-(r.opened??Date.now()))/1000*GB;
-    this.ctx.waitUntil(this.env.QUEUE.getByName('v1').report(r.ticket,units,gbs,r.phase!=='waiting',done).catch(()=>{}));
+    const total=[r.ticket,units,gbs,r.phase!=='waiting',done];
+    if (done) this.final=total;
+    this.ctx.waitUntil(this.env.QUEUE.getByName('v1').report(...total).catch(()=>{}));
+  }
+  // Cloudflare keeps delivering, and billing, what a client sends after we
+  // close its socket. Honest games stop at once. Only resetting this object
+  // ends such a connection.
+  //
+  // In a live room that drops everyone for a moment. The race is saved first
+  // and honest games resume their seats, as they do after a server update. The
+  // sender's network cannot come back, so its own seat runs out. A room that
+  // keeps being flooded closes, which bounds what it can cost.
+  lateFrame(ws,now) {
+    const r=this.r;
+    r.late=(r.late??0)+1;
+    if (r.late%LIMITS.lateFrames) return;
+    r.cuts=(r.cuts??0)+1;
+    if (r.cuts>LIMITS.lateCuts) return this.dispose('timeout');
+    r.banned=[...(r.banned??[]),ws.deserializeAttachment()?.who];
+    r.players.forEach((p,i)=>{
+      if (!p) return;
+      p.connection=null;
+      p.absentUntil=r.times[i]===0?now+REJOIN:0;
+    });
+    this.meter();
+    this.kv.put('race',r);
+    this.schedule(now);
+    this.reset();
+  }
+  // End whatever is still connected to a finished room, and charge what it sent.
+  hangUp(closed) {
+    const [ticket,units,...rest]=closed?.final??[];
+    this.reset(ticket && this.late && this.env.QUEUE.getByName('v1').report(ticket,units+Math.ceil(this.late/20),...rest));
+  }
+  reset(after) {
+    this.resetting=true;
+    this.ctx.waitUntil(Promise.allSettled([after,this.ctx.storage.sync()]).then(()=>this.ctx.abort('Traffic after close')));
   }
   owns(a) {
     return a?.slot!=null && this.r?.players[a.slot]?.connection===a.id;
@@ -390,7 +453,7 @@ export class Room extends DurableObject {
     const from=r.ticket, id=newId();
     let adopted=false;
     try {
-      adopted=await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home,messages:0,calls:1,opened:Date.now()});
+      adopted=await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home,messages:0,late:0,calls:1,opened:Date.now()});
     } catch {} // Unreachable by any ticket. An abandoned copy expires by itself.
     if (!adopted) return this.save(Date.now());
     for (let attempt=0; attempt<4; attempt++) {
@@ -431,13 +494,14 @@ export class Room extends DurableObject {
     const r=this.r;
     if (r?.quick && r.ticket && r.listed)
       this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,false));
+    this.final=undefined;
     this.meter(true);
-    this.ended=Date.now();
     this.r=null;
+    const ended=Date.now();
     this.kv.delete('race');
     // A brief tombstone lets the broker discard a stale open ticket.
-    this.kv.put('closed',true);
-    this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+125000));
+    this.kv.put('closed',{ended,final:this.final});
+    this.ctx.waitUntil(this.ctx.storage.setAlarm(ended+HANG_UP));
     for (const socket of this.ctx.getWebSockets()) {
       // A move is not an error. The client resumes instead of giving up.
       if (code) { if (socket.readyState===1) socket.close(code,reason); }
@@ -478,7 +542,7 @@ export class Room extends DurableObject {
       if (multi) Object.assign(this.r,{home:req.headers.get('geo'),opened:now,messages:0,calls:2});
       if (this.r.quick) Object.assign(this.r,{listed:true,listingRev:0});
     }
-    if (!!this.r.places!==multi) return deny(409);
+    if (!!this.r.places!==multi || this.resetting || this.r.banned?.includes(req.headers.get('who'))) return deny(409);
     const sockets=this.ctx.getWebSockets().length;
     if (multi && mode==='quick' && this.r.phase==='waiting' &&
         (abandonedQuick(this.r,mode) || this.r.players.length>=MAX_DRIVERS || sockets>=MAX_DRIVERS*2))
@@ -490,8 +554,8 @@ export class Room extends DurableObject {
     if ((mode!=='resume' && (this.r.phase!=='waiting' || (multi && this.r.players.length>=MAX_DRIVERS))) ||
         sockets>=(multi?MAX_DRIVERS*2:6))
       return deny(409);
-    const hops=req.headers.get('hops');
-    const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10};
+    const hops=req.headers.get('hops'),who=req.headers.get('who');
+    const a={id:newId(),hops:hops ? hops.split(',').map(Number) : undefined,colo:req.headers.get('colo'),slot:null,seen:now,allow:10,who};
     const [client,server]=Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     if (mode==='resume') {
@@ -506,19 +570,18 @@ export class Room extends DurableObject {
     return new Response(null,{status:101,webSocket:client,headers});
   }
   webSocketMessage(ws,data) {
+    if (this.resetting) return;
     const now=Date.now();
     this.sync(now);
     const r=this.r;
     if (!r) {
-      // Cloudflare keeps delivering, and billing, what a client sends after we
-      // close its socket. Honest games stop at once. Nothing is left here to
-      // lose, so a client that carries on is cut off by resetting the object.
-      // The two seconds let the closing report reach the broker.
+      // Nobody is left to disturb. The alarm hangs up soon; a flood goes sooner.
       this.late=(this.late??0)+1;
-      if (this.late>200 && now-(this.ended??0)>2000) this.ctx.abort('Traffic after close');
+      const closed=this.kv.get('closed');
+      if (this.late>200 && now-(closed?.ended??0)>2000) this.hangUp(closed);
       return;
     }
-    // Counted before the state check: a client can keep sending after a close.
+    if (r.places && ws.readyState!==1) return this.lateFrame(ws,now);
     if (r.places && (r.messages=(r.messages??0)+1)%2000===0) {
       // Ordinary races end far below the hard stop, even at their time limit.
       if (r.messages/20>LIMITS.roomUnits) return this.dispose('timeout');
@@ -559,10 +622,11 @@ export class Room extends DurableObject {
     a.meterAt=now;
     // After a silence, skip positions that were already old on arrival. Taking
     // them would spend the movement budget on the past, and the driver's real
-    // position would then look impossible for seconds. 700 ms of poses fit in
-    // the allowance of 10, so the newest position and a crossing get through.
+    // position would then look impossible for seconds. Pings held up
+    // that long measure nothing. What is left fits the allowance of 10, so the
+    // newest position and a crossing get through.
     if (r.places && r.phase==='racing' && now-since>=1500) a.drain=now+1500;
-    const old=now<a.drain && m.type==='pose' && m.progress<1 && Number.isFinite(m.at) && now-m.at>700;
+    const old=now<a.drain && (m.type==='ping' || (m.type==='pose' && m.progress<1 && Number.isFinite(m.at) && now-m.at>700));
     a.allow=Math.min(10,a.allow+Math.max(0,now-since)*.015);
     a.spare=Math.min(240,(a.spare??15)+Math.max(0,now-since)*.012);
     if (old || a.allow<1) {
@@ -626,11 +690,15 @@ export class Room extends DurableObject {
     if (ws.readyState===1) ws.close(1011,'transport');
   }
   alarm() {
+    const now=Date.now();
     if (!this.r) {
-      this.kv.delete('closed');
+      const closed=this.kv.get('closed'), until=(closed?.ended??0)+125000;
+      if (now>=until) return void this.kv.delete('closed');
+      this.ctx.waitUntil(this.ctx.storage.setAlarm(until));
+      // By now every game that heard the close has gone. Safe to run twice.
+      if (this.ctx.getWebSockets().length) this.hangUp(closed);
       return;
     }
-    const now=Date.now();
     this.r.calls=(this.r.calls??0)+1;
     this.sync(now);
     if (!this.r) return;

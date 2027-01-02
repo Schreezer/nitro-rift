@@ -2,9 +2,9 @@ import {registerHooks} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DAY,LIMITS,LOBBY,MONTH,RACE,admit,current,monthOf,nextDay,nextMonth} from '../src/budget.js';
+import {DAY,LIMITS,LOBBY,MONTH,RACE,ROOM_MAX,SHARE,WIDE,admit,current,monthOf,nextDay,nextMonth} from '../src/budget.js';
 import {grid,addDriver} from '../src/grid.js';
-import {Recent,makeCode,network,plausible} from '../src/codes.js';
+import {Recent,makeCode,network,plausible,wider} from '../src/codes.js';
 import {center} from '../src/track.js';
 
 const stub='data:text/javascript,'+encodeURIComponent(
@@ -19,7 +19,11 @@ const T=Date.UTC(2027,0,2,12);
 test('a month of full days stays inside the plan with room for other projects',()=>{
   assert.ok(DAY.units*31<MONTH.units);
   // Worst case at the monthly stop: every room then open runs to its hard limit.
-  assert.ok(MONTH.units+LIMITS.rooms*LIMITS.roomUnits<1e6);
+  // The other projects used about 30,000 units in December 2026.
+  assert.ok(MONTH.units+LIMITS.rooms*ROOM_MAX+30000<1e6);
+  // One network alone can never close the day for everyone else.
+  assert.ok(SHARE.units+SHARE.open*ROOM_MAX+RACE.units<DAY.units);
+  assert.ok(SHARE.gbs+SHARE.open*900*.128<DAY.gbs);
   assert.ok(DAY.gbs*31<=MONTH.gbs && MONTH.gbs+LIMITS.rooms*900*.128<400000);
   assert.equal(monthOf(T),Date.UTC(2026,11,4));
   assert.equal(nextMonth(T),Date.UTC(2027,0,4));
@@ -44,6 +48,10 @@ test('a spent day says when it returns, a rush only says busy',()=>{
   assert.deepEqual(admit(idle,none,T),{opensAt:nextDay(T)});               // waiting uses time, not messages
   assert.deepEqual(admit(current(undefined,T),{rooms:LIMITS.rooms,units:0,gbs:0},T),{full:true});
   assert.deepEqual(admit(current(undefined,T),none,T,0),{opensAt:nextDay(T)}); // DAY_UNITS "0" really stops
+  // Staging's smaller share covers time and rooms too.
+  const stage=current(undefined,T);stage.day.gbs=DAY.gbs*.24;
+  assert.deepEqual(admit(stage,none,T,6000,40000),{opensAt:nextDay(T)});
+  assert.deepEqual(admit(current(undefined,T),{rooms:12,units:0,gbs:0},T,6000,40000),{full:true});
 });
 
 function broker(env={}){
@@ -53,7 +61,7 @@ function broker(env={}){
     getAlarm:async()=>null,setAlarm:async()=>{}},getWebSockets:()=>[],waitUntil(){}};
   const queue=new Queue(ctx,env);
   return {queue,kv,db,day:()=>kv.get('spend').day.units,month:()=>kv.get('spend').month.units,
-    book:(mode='create',code=null,from='10.0.0.1')=>queue.book(mode,code,mode==='quick'?'auto:apac':'auto','global',false,true,[],from)};
+    book:(mode='create',code=null,from='10.0.0.1',wide='')=>queue.book(mode,code,mode==='quick'?'auto:apac':'auto','global',false,true,[],from,wide)};
 }
 test('the broker counts measured use once and only refuses new rooms',async()=>{
   const {queue,kv,db,day,month,book}=broker();
@@ -68,8 +76,11 @@ test('the broker counts measured use once and only refuses new rooms',async()=>{
   await queue.report(t.id,NaN,NaN,true,false);
   await queue.report(t.id,520,20,true,true);
   assert.equal(queue.pending().units,0);
-  await queue.report(t.id,9999,20,true,true);        // after the final report
+  await queue.report(t.id,9999,20,true,false);       // a delayed earlier report
   assert.equal(day(),520);
+  await queue.report(t.id,530,20,true,true);         // late traffic after closing
+  await queue.report(t.id,530,20,true,true);
+  assert.equal(day(),530);
   const open=await book('quick',null,'10.0.0.2');
   const b=kv.get('spend');b.day.units=DAY.units;kv.set('spend',b);
   assert.ok((await book()).opensAt>Date.now());
@@ -81,7 +92,7 @@ test('the broker counts measured use once and only refuses new rooms',async()=>{
 test('invented codes never use up the day, and stop entirely only with no room open',async()=>{
   const {queue,kv,db,day,month,book}=broker();
   const t=await book();
-  for(let i=0;i<500;i++)assert.equal(await book('join',String(i).padStart(8,'0')),null);
+  for(let i=0;i<500;i++)assert.equal(await book('join',String(i).padStart(8,'0'),'10.1.0.'+(i%5)),null);
   assert.equal(day(),0);
   assert.equal(month(),501);
   const b=kv.get('spend');b.month.units=MONTH.hard+1;kv.set('spend',b);
@@ -92,33 +103,55 @@ test('invented codes never use up the day, and stop entirely only with no room o
 });
 test('one network cannot hold every room, and abandoned bookings free themselves',async()=>{
   const {queue,db,day,book}=broker();
-  for(let i=0;i<LIMITS.perSource;i++)assert.ok((await book()).id);
+  for(let i=0;i<SHARE.open;i++)assert.ok((await book()).id);
   assert.deepEqual(await book(),{many:'open'});
   assert.ok((await book('create',null,'10.0.0.9')).id);
   // Booked, but the player cancelled before the room was ever reached.
-  db.exec('UPDATE rooms SET created=created-'+(LIMITS.lobbyMs+1000));
+  db.exec('UPDATE races SET created=created-'+(LIMITS.lobbyMs+1000));
   assert.equal(queue.pending().rooms,0);
   assert.ok((await book()).id);
-  db.exec('UPDATE rooms SET created=0');
+  db.exec('UPDATE races SET created=0');
   await queue.alarm();
   assert.equal(day(),0);
-  db.exec('UPDATE visits SET rooms='+LIMITS.roomsDay);
-  assert.deepEqual(await book(),{many:'day'});
-  // Joining and leaving over and over is limited too. A resume never is.
+  db.exec('UPDATE shares SET rooms='+SHARE.rooms);
+  assert.deepEqual(await book(),{many:'rooms',wide:false});
+  // Joining and leaving over and over is limited too, and resumes separately.
   const host=await book('create',null,'10.0.0.11');
   assert.equal((await book('join',host.code,'10.0.0.12')).id,host.id);
-  db.exec('UPDATE visits SET entries='+LIMITS.entriesDay);
-  assert.deepEqual(await book('join',host.code,'10.0.0.12'),{many:'day'});
+  db.exec('UPDATE shares SET entries='+SHARE.entries);
+  assert.deepEqual(await book('join',host.code,'10.0.0.12'),{many:'day',wide:false});
   assert.equal((await book('resume',host.code,'10.0.0.12')).id,host.id);
+  db.exec('UPDATE shares SET resumes='+SHARE.resumes);
+  assert.deepEqual(await book('resume',host.code,'10.0.0.12'),{many:'day',wide:false});
+  assert.equal((await book('resume',host.code,'10.0.0.13')).id,host.id);
   // A race that vanished without closing is charged its full estimate.
   const t=await book('create',null,'10.0.0.10');
   await queue.report(t.id,20,2,true,false);
-  db.exec('UPDATE rooms SET created=0');
+  db.exec('UPDATE races SET created=0');
   await queue.alarm();
   assert.equal(day(),RACE.units);
   db.close();
 });
+test('a network that used its share opens no more rooms, and everyone else still can',async()=>{
+  const {queue,db,book}=broker();
+  const t=await book();
+  await queue.report(t.id,SHARE.units,5,true,true);
+  assert.deepEqual(await book(),{many:'rooms',wide:false});
+  const other=await book('quick',null,'10.0.0.2');
+  assert.ok(other.id);
+  assert.equal((await book('quick')).id,other.id);  // it may still join a stranger's
+  // Hopping between the /64s of one /48 shares a looser limit.
+  for(let i=0;i<WIDE;i++){
+    const r=await book('create',null,'2001:db8:1:'+i,'2001:db8:1::');
+    await queue.report(r.id,SHARE.units,5,true,true);
+  }
+  assert.deepEqual(await book('create',null,'2001:db8:1:99','2001:db8:1::'),{many:'rooms',wide:true});
+  assert.ok((await book('create',null,'2001:db8:2:1','2001:db8:2::')).id);
+  db.close();
+});
 test('an IPv6 home counts as one visitor',()=>{
+  assert.equal(wider('2001:db8:1:2'),'2001:db8:1::');
+  assert.equal(wider('203.0.113.7'),'');
   assert.equal(network('203.0.113.7'),'203.0.113.7');
   const a=network('2001:db8:1:2:aaaa::1');
   assert.equal(a,'2001:db8:1:2');
@@ -137,7 +170,7 @@ test('a room reports what its race used when it locks and when it closes',()=>{
   assert.equal(r.phase,'loading');
   Object.assign(r,{messages:9840,calls:30});
   room.dispose('timeout');
-  assert.deepEqual(reports.map(a=>[a[0],a[1],a[3],a[4]]),[['room',5,true,false],['room',523,true,true]]);
+  assert.deepEqual(reports.map(a=>[a[0],a[1],a[3],a[4]]),[['room',5,true,false],['room',524,true,true]]);
   assert.ok(Math.abs(reports[1][2]-12.8)<.1);
 });
 
@@ -152,13 +185,13 @@ function game(env,path,headers={}){
   return worker.fetch(req,env).then(r=>({status:r.upgraded?101:r.status,sent}))
     .finally(()=>{globalThis.WebSocketPair=realPair;globalThis.Response=realResponse;});
 }
-const live=o=>({STAGING:'0',ONLINE:'1',MIN_CLIENT:'1',LIMITER:{limit:async()=>({success:true})},...o});
+const live=o=>({STAGING:'0',CODE_KEY:'k'.repeat(32),ONLINE:'1',MIN_CLIENT:'1',LIMITER:{limit:async()=>({success:true})},...o});
 // Runs first: a daily limit reported below stays remembered by this instance.
 test('a network at its limit is refused without asking the broker again',async()=>{
   let calls=0;
-  const env=live({QUEUE:{getByName:()=>({book:async()=>{calls++;return {many:'day'};}})}});
-  for(let i=0;i<24;i++)assert.equal((await game(env,'/v2/create',{'CF-Connecting-IP':'198.51.100.20'})).sent[0].reason,'rate_limit');
-  for(let i=0;i<24;i++)await game(env,'/v2/quick',{'CF-Connecting-IP':'198.51.100.20'});
+  const env=live({QUEUE:{getByName:()=>({book:async()=>{calls++;return {many:'rooms'};}})}});
+  for(let i=0;i<24;i++)assert.equal((await game(env,'/v2/create',{'CF-Connecting-IP':'198.51.100.20'})).sent[0].reason,'daily_limit');
+  for(let i=0;i<24;i++)assert.equal((await game(env,'/v2/quick',{'CF-Connecting-IP':'198.51.100.20'})).sent[0].reason,'rate_limit');
   assert.equal(calls,2);
   await game(env,'/v2/create',{'CF-Connecting-IP':'198.51.100.21'});
   assert.equal(calls,3);
@@ -166,6 +199,7 @@ test('a network at its limit is refused without asking the broker again',async()
 test('the live service states why it refuses, and never opens v1 or test features',async()=>{
   const why=async(env,path,h)=>(await game(env,path,h)).sent[0]?.reason;
   assert.equal(await why(live({ONLINE:'0'}),'/v2/quick'),'closed');
+  assert.equal(await why(live({CODE_KEY:undefined}),'/v2/quick'),'closed');
   assert.equal(await why(live({MIN_CLIENT:'2'}),'/v2/quick',{'X-Nitro-Client':'1'}),'update');
   assert.equal(await why(live({LIMITER:{limit:async()=>({success:false})}}),'/v2/create'),'rate_limit');
   const queue=ticket=>({QUEUE:{getByName:()=>({book:async()=>ticket})}});
@@ -204,6 +238,7 @@ test('the edge refuses invented codes for free and never blocks a real seat',asy
   // One player retrying a dead room costs one call, and blocks nobody else.
   const dead=await makeCode(CODE_KEY);
   for(let i=0;i<20;i++)assert.equal((await game(env,'/v2/resume',at(dead))).status,404);
+  assert.equal((await game(env,'/v2/resume',at(dead,'198.51.100.8'))).status,404); // nor does anyone else ask
   assert.equal(calls,1);
   ticket={id:'r',code:good,region:'auto',created:Date.now()};
   assert.equal((await game(env,'/v2/resume',at(good))).status,409); // reached its room
@@ -225,10 +260,10 @@ test('a driver who outlasts a long stall is placed at once and can still finish'
     const before=finish?line-stall*1000:40000;
     for(let at=100;at<=before;at+=100){t.mock.timers.tick(100);room.webSocketMessage(ws,frame(Date.now()));}
     const last=r.players[0].sample.seq,backlog=[];
-    for(let i=0;i<stall*10;i++){t.mock.timers.tick(100);backlog.push(frame(Date.now()));}
+    for(let i=0;i<stall*10;i++){t.mock.timers.tick(100);backlog.push(frame(Date.now()));if(i%5===0)backlog.push('{"type":"ping","id":1}');}
     for(const f of backlog)room.webSocketMessage(ws,f);
     assert.equal(why,undefined,stall+' s');
-    if(finish){assert.ok(r.times[0]>=line&&r.times[0]<=line+200,String(r.times[0]));continue;}
+    if(finish){assert.ok(r.times[0]>=line&&r.times[0]<=line,String(r.times[0]));continue;}
     for(let i=0;i<3;i++){t.mock.timers.tick(100);room.webSocketMessage(ws,frame(Date.now()));}
     assert.equal(r.players[0].sample.seq,seq,'the current position is accepted after '+stall+' s');
     assert.ok(r.players[0].sample.seq>last);
@@ -243,16 +278,83 @@ test('short memories expire and stay bounded',()=>{
   assert.equal(m.get('e',1),true);
   assert.equal(m.get('b',1),undefined);
 });
-test('a client that keeps sending to a finished room is cut off, but not before the report is out',t=>{
+function flooded(){
+  const kv=new Map(),log=[],sockets=[];
+  const ctx={abort(){log.push('abort');},waitUntil(p){ctx.last=p;},getWebSockets:()=>sockets,
+    storage:{sync:async()=>{log.push('sync');},setAlarm:async at=>{ctx.alarm=at;},
+      kv:{get:k=>structuredClone(kv.get(k)),put:(k,v)=>kv.set(k,structuredClone(v)),delete:k=>kv.delete(k)}}};
+  const env={QUEUE:{getByName:()=>({report:async(...a)=>{log.push(a);},listing:async()=>{}})}};
+  const room=new Room(ctx,env);
+  const r=room.r=Object.assign(grid('12345678','auto',Date.now(),false),{ticket:'t',opened:Date.now(),messages:0,calls:2});
+  addDriver(r,'a','t',Date.now());addDriver(r,'b','u',Date.now());
+  const socket=(a,readyState=1)=>{const ws={readyState,deserializeAttachment:()=>structuredClone(a),serializeAttachment:v=>{a=v;},send(){},
+    close(c,why){ws.why=why;ws.readyState=2;}};sockets.push(ws);return ws;};
+  return {ctx,env,kv,log,room,r,socket,sockets};
+}
+test('a closed socket cannot end a live race, and its network is cut off',async t=>{
   t.mock.timers.enable({apis:['Date'],now:1e12});
-  let aborted=0;
-  const room=new Room({abort(){aborted++;},storage:{kv:{get(){},put(){},delete(){}},setAlarm:async()=>{}},getWebSockets:()=>[],waitUntil(){}},{});
-  room.r=grid('12345678','auto',Date.now(),false);
+  const {ctx,env,kv,log,room,r,socket}=flooded(),go=Date.now();
+  Object.assign(r,{phase:'racing',startAt:go,lockAt:0,deadline:go+600000,settled:true});
+  const host=socket({slot:0,id:'a',allow:10,seen:go,who:'home'});
+  socket({slot:1,id:'b',allow:10,seen:go,who:'else'});
+  const bad=socket({slot:null,id:'x',allow:10,seen:go,who:'flood'},2);
+  for(let i=1;i<LIMITS.lateFrames;i++)room.webSocketMessage(bad,'{}');
+  assert.equal(host.readyState,1);
+  assert.equal(log.length,0);
+  for(let i=0;i<70000;i++)room.webSocketMessage(bad,'{}');
+  await ctx.last;
+  assert.equal(log.at(-1),'abort');
+  assert.ok(log.indexOf('sync')<log.indexOf('abort'));
+  assert.equal(log.filter(l=>l==='abort').length,1);
+  assert.equal(log[0][1],LIMITS.lateFrames/20+2);      // charged
+  assert.equal(host.why,undefined);                     // nobody was told the race is over
+  // The same race continues in the restarted object, without that network.
+  const next=new Room({...ctx,getWebSockets:()=>[]},env);
+  assert.equal(next.r.phase,'racing');
+  assert.deepEqual(next.r.times,[0,0]);
+  assert.ok(next.r.players.every(p=>p.connection===null&&p.absentUntil===Date.now()+30000));
+  const visit=who=>next.fetch(new Request('https://room.internal/',{headers:{mode:'resume',version:'2',who}}));
+  assert.equal((await visit('flood')).status,409);
+  await assert.rejects(()=>Promise.resolve().then(()=>visit('home')),/WebSocketPair/); // got past every check
+  assert.equal(kv.get('closed'),undefined);
+});
+test('a room flooded again and again closes, which bounds its cost',()=>{
+  const {room,r,socket}=flooded();
+  for(let n=0;n<=LIMITS.lateCuts;n++){
+    assert.ok(room.r);
+    const bad=socket({slot:null,id:'x',who:'f'+n},2);
+    for(let i=0;i<LIMITS.lateFrames;i++)room.webSocketMessage(bad,'{}');
+    room.resetting=false; // as after the restart
+  }
+  assert.equal(room.r,null);
+  assert.equal(r.late,LIMITS.lateFrames*(LIMITS.lateCuts+1));
+});
+test('a finished room hangs up on anyone still attached and charges what they sent',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1e12});
+  const {ctx,env,kv,log,room,socket,sockets}=flooded();
+  const bad=socket({slot:0,id:'a'});
   room.dispose('cancelled');
-  const ws={readyState:2};
-  for(let i=0;i<1000;i++)room.webSocketMessage(ws,'{}');
-  assert.equal(aborted,0);
+  const final=log.at(-1);
+  assert.equal(ctx.alarm,Date.now()+5000);
+  for(let i=0;i<190;i++)room.webSocketMessage(bad,'{}');   // a burst below the fast limit
+  assert.ok(!log.includes('abort'));
+  t.mock.timers.tick(5000);
+  room.alarm();await ctx.last;
+  assert.equal(log.at(-1),'abort');
+  const charged=log.filter(Array.isArray).at(-1);
+  assert.deepEqual([charged[1],charged[4]],[final[1]+10,true]);
+  // A retried alarm keeps the tombstone until its time.
+  const next=new Room({...ctx,getWebSockets:()=>[]},env);
+  next.alarm();
+  assert.ok(kv.get('closed'));
+  assert.equal(ctx.alarm,1e12+125000);
+  t.mock.timers.tick(120000);next.alarm();
+  assert.equal(kv.get('closed'),undefined);
+  // A steady flood is cut off without waiting, once ordinary games are gone.
+  const again=flooded();again.room.dispose('cancelled');const ws=again.socket({slot:0},2);
+  for(let i=0;i<1000;i++)again.room.webSocketMessage(ws,'{}');
+  assert.ok(!again.log.includes('abort'));
   t.mock.timers.tick(2001);
-  room.webSocketMessage(ws,'{}');
-  assert.equal(aborted,1);
+  again.room.webSocketMessage(ws,'{}');await again.ctx.last;
+  assert.equal(again.log.at(-1),'abort');
 });

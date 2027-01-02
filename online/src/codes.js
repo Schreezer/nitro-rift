@@ -26,6 +26,8 @@ export function network(ip) {
   const full=ip.includes('::') ? [...a,...Array(Math.max(0,8-a.length-b.length)).fill('0'),...b] : a;
   return full.slice(0,4).map(g=>g.toLowerCase().replace(/^0+(?=.)/,'')).join(':');
 }
+// Renting a /48 is as easy as a /64, so a second, looser count covers that too.
+export const wider=source=>source.includes(':') ? source.split(':').slice(0,3).join(':')+'::' : '';
 export async function hashed(source) {
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(source)));
   return [...digest.slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('');
