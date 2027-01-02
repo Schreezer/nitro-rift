@@ -41,9 +41,11 @@ if [[ "${3:-}" == fonts ]]; then   # experiment: the engine's fonts next to a pa
   "$HERE/get_dep_files.py" "$W/e" Engine/Content/Slate/Fonts; mkdir -p Engine/Content/Slate; cp -r "$W/e/Engine/Content/Slate/Fonts" Engine/Content/Slate/; ls Engine/Content/Slate/Fonts | wc -l
 fi
 # The harbor water and quay from the same places as the Mac pictures in docs/screens/cinematic-pass (High quality).
-bay() {
+high() {
   local c="$HOME/.config/Epic/NeonApex/Saved/Config/Linux"; mkdir -p "$c"
   { echo '[ScalabilityGroups]'; echo 'sg.ResolutionQuality=100'; for q in ViewDistance AntiAliasing Shadow GlobalIllumination Reflection PostProcess Texture Effects Foliage Shading Landscape; do echo "sg.${q}Quality=2"; done; } >"$c/GameUserSettings.ini"
+}
+bay() {
   printf 'at 745 0\n60 brake=1\nquit\n' >"$W/bay.drive"
   printf 'wait racing 400\nsleep 1.5\nphoto bay_right 0 22 3 60 60 0 60 22\nphoto bay_level 0 22 3 0 70 1 60 22\nphoto bay_down 0 22 3 0 60 -6 40 22\nquit\n' >"$W/bay.keys"
   printf 'at 560 200\n0.8 thr=1 hold=200 steer=0.4\nshot climb\nquit\n' >"$W/climb.drive"
@@ -54,7 +56,19 @@ bay() {
   run leap 1000 "${H[@]}" -UseFixedTimeStep -FPS=60 -ApexDrive="$W/leap.drive"
   find "$HOME/.config/Epic/NeonApex/Saved" -name '*.png' -exec cp {} "$PICS/" \;; cp "$W"/*.log "$PICS/"; echo "::notice::bay pictures: $(ls "$PICS" | grep png | tr '\n' ' ')"
 }
-[[ "${3:-}" == bay ]] && { bay; exit 0; }
+# Street trees: a downtown street near the start line and one on the far side of the lap, looked at along both pavements.
+trees() {
+  local H=(-vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=960 -ResY=540 -ApexQuickRace -ApexTrack=neon_harbor -ApexCar=vanta -ApexNoTraffic -ApexOpponents=0 -ApexQuitAfter=900) D
+  for D in 120 2600; do
+    printf 'at %s 0\n60 brake=1\nquit\n' $D >"$W/t$D.drive"
+    { echo 'wait racing 400'; echo 'sleep 1.5'
+      printf "photo street_${D}_%s\n" 'right 0 0 4 45 14 4 70 22' 'left 0 0 4 45 -14 4 70 22' 'ahead 60 0 8 130 0 2 60 22' 'behind -20 0 6 -90 0 3 60 22'; echo quit; } >"$W/t$D.keys"
+    run "street$D" 1000 "${H[@]}" -ApexDrive="$W/t$D.drive" -ApexKeys="$W/t$D.keys"
+  done
+  find "$HOME/.config/Epic/NeonApex/Saved" -name 'street_*.png' -exec cp {} "$PICS/" \;; cp "$W"/*.log "$PICS/"; echo "::notice::street pictures: $(ls "$PICS" | grep street_ | tr '\n' ' ')"
+}
+[[ "${3:-}" == bay ]] && { high; bay; trees; exit 0; }
+[[ "${3:-}" == trees ]] && { high; trees; exit 0; }
 for T in neon_harbor solar_canyon; do
   run "nogfx_$T" 300 -nullrhi -ApexQuickRace -ApexTrack=$T -ApexAutoplay -ApexQuitAfter=60 \
     && echo "::notice::$T without graphics: ran and quit cleanly" || { echo "::error::$T without graphics failed"; FAIL=1; }
