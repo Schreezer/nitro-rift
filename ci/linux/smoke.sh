@@ -47,6 +47,8 @@ done
 S="$HOME/.config/Epic/NeonApex/Saved"
 soft() { run "$1" 1500 -vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=640 -ResY=360 "${@:2}" -ApexShotEvery=5 -ApexShotPrefix="$1" -ApexQuitAfter=40; echo "::notice::software Vulkan, $1: exit $?, $(find "$S" -name "$1*.png" 2>/dev/null | wc -l) pictures"; }
 soft menu
+soft campaign -ApexMenuScreen=campaign
+soft online -ApexMenuScreen=online
 soft harbor -ApexQuickRace -ApexTrack=neon_harbor -ApexAutoplay
 soft canyon -ApexQuickRace -ApexTrack=solar_canyon -ApexAutoplay
 echo "::notice::written to $(find "$HOME/.config/Epic" -maxdepth 3 -type d | tail -3 | tr '\n' ' ')"
