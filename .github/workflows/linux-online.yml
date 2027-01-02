@@ -1,0 +1,36 @@
+# The packaged game on the real race server, played by real key presses. Starts when ci/linux/ONLINE changes:
+#   <run id> <artifact name> <wss://server> <protocol version> [cross]
+name: Linux online test
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/ONLINE']
+permissions: {contents: read, actions: read}
+jobs:
+  online:
+    strategy: {fail-fast: false, matrix: {mode: [nullrhi, soft]}}
+    runs-on: ubuntu-26.04
+    environment: linux-build
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          read -r RUN NAME BASE V KIND < ci/linux/ONLINE; { echo "BASE=$BASE"; echo "V=$V"; echo "KIND=${KIND:-}"; } >> "$GITHUB_ENV"
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D /home/runner/dl
+          ci/linux/handoff.sh unlock /home/runner/dl/package.enc /home/runner/dl/game.tar.gz
+          echo "::notice::testing sha256 $(sha256sum /home/runner/dl/game.tar.gz | cut -d' ' -f1)"
+          mkdir -p /home/runner/g; tar xzf /home/runner/dl/game.tar.gz -C /home/runner/g; rm -r /home/runner/dl
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers xvfb openbox xdotool imagemagick >/dev/null 2>&1
+          cd ci/linux && npm i --no-save --silent ws
+      - name: Race
+        run: |
+          G=/home/runner/g/NitroRift-Linux-x64; P=/home/runner/pics
+          if [[ "$KIND" == cross ]]; then
+            [[ '${{ matrix.mode }}' == nullrhi ]] || exit 0
+            ci/linux/online_cross.sh $G $P nullrhi
+          else ci/linux/online.sh $G $P "$BASE" "$V" '${{ matrix.mode }}'; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'online-${{ matrix.mode }}', path: /home/runner/pics, retention-days: 7}
