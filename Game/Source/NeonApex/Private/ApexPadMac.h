@@ -23,6 +23,10 @@ namespace ApexPadMac
 
 	/** What the pad should feel and look like now. Cheap to call every frame: the pad only hears about changes. */
 	void Set(const FTrigger& Left, const FTrigger& Right, const FLinearColor& Light);
+#if PLATFORM_MAC
+	/** Request direct input on the active DualSense's driving controls only during foreground play. */
+	void SetDriving(bool bDriving);
+#endif
 	/** Slack triggers: menus, pause, the end of a race. */
 	void Release();
 }
