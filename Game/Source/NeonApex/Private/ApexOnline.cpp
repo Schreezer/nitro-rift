@@ -24,7 +24,7 @@ namespace
 	{
 		return FCString::Stristr(FCommandLine::Get(), TEXT("-ApexLoopback=")) != nullptr;
 	}
-	FString Endpoint()
+	FString Endpoint(bool bDirect)
 	{
 		if (LocalRequested())
 		{
@@ -38,7 +38,10 @@ namespace
 		}
 #if !UE_BUILD_SHIPPING
 		if (FApexOnline::UsesGrid())
-			return TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/");
+			// Same Worker and rooms. Some ISPs carry workers.dev to another
+			// continent, so enter through the Pages address first.
+			return bDirect ? TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/")
+				: TEXT("wss://nitro-rift-stage.pages.dev/v2/");
 #endif
 		return TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v1/");
 	}
@@ -140,7 +143,8 @@ void FApexOnline::Open(const FString& Path)
 	TMap<FString,FString> Headers;
 	if (Path.Split(TEXT("/"), &Route, &Invite)) Headers.Add(TEXT("X-Nitro-Room"), Invite);
 	else Route = Path;
-	const FString Base = Endpoint();
+	Entry = Path;
+	const FString Base = Endpoint(bDirect);
 	if (Base.IsEmpty()) { Fail(TEXT("Local fixture unavailable")); return; }
 	Socket = FWebSocketsModule::Get().CreateWebSocket(Base + Route, FString(UsesGrid() ? TEXT("nitrorift.v2") : TEXT("nitrorift.v1")), Headers);
 	Socket->SetTextMessageMemoryLimit(4096);
@@ -150,6 +154,7 @@ void FApexOnline::Open(const FString& Path)
 	Socket->OnConnected().AddSPLambda(this, [this,Id]()
 	{
 		if (Generation != Id) return;
+		bUpgraded = true;
 		if (bRetry)
 		{
 			TSharedRef<FJsonObject> Resume = MakeShared<FJsonObject>();
@@ -160,8 +165,14 @@ void FApexOnline::Open(const FString& Path)
 			Send(Frame);
 		}
 	});
-	Socket->OnConnectionError().AddSPLambda(this, [this,Id](const FString&) { if (Generation == Id) Lost(); });
-	Socket->OnClosed().AddSPLambda(this, [this,Id](int32,const FString&,bool) { if (Generation == Id) Lost(); });
+	Socket->OnConnectionError().AddSPLambda(this, [this,Id](const FString&) { if (Generation == Id) ConnectFailed(); });
+	Socket->OnClosed().AddSPLambda(this, [this,Id](int32 Code,const FString&,bool)
+	{
+		if (Generation != Id) return;
+		Lost();
+		// The locked grid moved closer to its drivers. Take the same seat there now.
+		if (Code == 4001 && bRetry) RetryAt = Clock();
+	});
 	Socket->OnMessage().AddSPLambda(this, [this,Id](const FString& Frame) { if (Generation == Id) Message(Frame); });
 	Socket->Connect();
 }
@@ -169,7 +180,7 @@ void FApexOnline::Open(const FString& Path)
 void FApexOnline::Drop()
 {
 	++Generation;
-	bWelcomed = false;
+	bWelcomed = bUpgraded = false;
 	PendingPings = {};
 	for (FDriver& D : Drivers) { D.bHasPose = false; }
 	bSentFinish = false;
@@ -181,7 +192,7 @@ void FApexOnline::Leave()
 	if (bWelcomed && !IsComplete()) Send(TEXT("{\"type\":\"leave\"}"));
 	Drop();
 	Phase.Reset(); Room.Reset(); Secret.Reset(); Failure.Reset();
-	bInRace = bReady = bPrivate = bRetry = bTravel = false;
+	bInRace = bReady = bPrivate = bRetry = bTravel = bTriedOther = false;
 	Seat = WinnerSeat = RTT = -1;
 	LockAt = RoundEnd = Start = NextSample = Deadline = 0.;
 	Drivers.Reset();
@@ -194,6 +205,22 @@ void FApexOnline::Fail(const FString& Reason)
 	Failure = Reason;
 	bRetry = bTravel = false;
 	UE_LOG(LogApex, Display, TEXT("ApexOnline: %s"), *Failure);
+}
+
+// The handshake never completed, so no seat is held under a token we know.
+// Try the other hostname once for a new entry, or alternate while resuming.
+void FApexOnline::ConnectFailed()
+{
+	const bool bHasOther = UsesGrid() && !LocalQA();
+	if (bHasOther) bDirect = !bDirect;
+	if (bHasOther && IsBusy() && Secret.IsEmpty() && !bTriedOther)
+	{
+		bTriedOther = true;
+		const FString Path = Entry;
+		Open(Path);
+		return;
+	}
+	Lost();
 }
 
 void FApexOnline::Lost()
@@ -228,8 +255,14 @@ bool FApexOnline::Tick(float)
 		if (bRetry && Now >= RetryAt) Open(TEXT("resume/") + Room);
 		return true;
 	}
-	if (Now - LastRx > (bWelcomed ? (Phase == TEXT("loading") ? 120. : 15.) : 10.)) { Lost(); return true; }
-	if (bWelcomed && Now - LastPing > (RTT < 0 ? 1. : 4.)) Ping();
+	if (Now - LastRx > (bWelcomed ? (Phase == TEXT("loading") ? 120. : 15.) : 10.))
+	{
+		// A handshake that never finished is a route problem: use the other name.
+		// Once upgraded the room may hold a seat, so never enter a second time.
+		if (bUpgraded) Lost(); else ConnectFailed();
+		return true;
+	}
+	if (bWelcomed && Now - LastPing > (TimeSync.Settled() ? 4. : 1.)) Ping();
 	if (bTravel && bWelcomed && Owner.IsValid())
 	{
 		bTravel = false;
@@ -417,6 +450,19 @@ void FApexOnline::Message(const FString& Text)
 			D.Velocity = (Position - D.Pose.GetLocation()) / D.Step;
 			D.Velocity.Z = 0.;
 		}
+		// Optional motion stamp. The room bounds the age and never uses it.
+		double Age = 0.;
+		ApexNetTiming::Vec Motion;
+		const bool bStamped = Obj->TryGetNumberField(TEXT("age"), Age) && Obj->TryGetNumberField(TEXT("vx"), Motion.X) &&
+			Obj->TryGetNumberField(TEXT("vy"), Motion.Y) && Obj->TryGetNumberField(TEXT("vz"), Motion.Z) &&
+			Age >= 0. && Age <= 1000. && FMath::IsFinite(Motion.X) && FMath::IsFinite(Motion.Y) && FMath::IsFinite(Motion.Z);
+		const double Captured = Stamp - Age / 1000.;
+		const double Between = D.bHasPose && D.bStamped && bStamped ? Captured - D.Captured : 0.;
+		D.Accel = ApexNetTiming::Accel(D.Motion, Motion, Between);
+		D.Turn = ApexNetTiming::YawRate(D.Pose.Rotator().Yaw, Rotation.Yaw, Between);
+		D.bStamped = bStamped;
+		D.Motion = Motion;
+		D.Captured = Captured;
 		D.Server = Stamp;
 		D.Received = Now;
 		D.Pose = FTransform(Rotation,Position);
@@ -442,13 +488,29 @@ bool FApexOnline::OpponentConnected(int32 Index) const
 	if (!D.bHasPose) return !bInRace || SecondsToStart() > 0.;
 	return ApexNetTiming::Fresh(Now - D.Received, Now + TimeSync.Offset - D.Server);
 }
-bool FApexOnline::GetOpponent(int32 Index, FTransform& Pose, float& Fraction) const
+bool FApexOnline::GetOpponent(int32 Index, FTransform& Pose, float& Fraction, FVector& Travel, bool& bStamped) const
 {
+	Travel = FVector::ZeroVector;
+	bStamped = false;
 	if (!OpponentConnected(Index)) return false;
 	const FDriver& D = Drivers[Index];
 	if (!D.bHasPose) return false;
 	Pose = D.Pose; Fraction = D.Fraction;
-	// Only the cosmetic rival moves ahead between packets. Never predict standings or height.
+	if (D.bStamped)
+	{
+		// Show the rival where it should be now, not where it was one journey ago.
+		const double Age = Clock() + TimeSync.Offset - D.Captured;
+		const ApexNetTiming::Vec Ahead = ApexNetTiming::Project(D.Motion, D.Accel, Age);
+		const ApexNetTiming::Vec Move = ApexNetTiming::Carry(D.Motion, D.Accel, Age);
+		FRotator Facing = Pose.Rotator();
+		Facing.Yaw += ApexNetTiming::YawLead(D.Turn, Age);
+		Pose.SetRotation(Facing.Quaternion());
+		Pose.AddToTranslation(FVector(Ahead.X, Ahead.Y, Ahead.Z));
+		Travel = FVector(Move.X, Move.Y, Move.Z);
+		bStamped = true;
+		return true;
+	}
+	// Rivals on an earlier client. Never predict standings or height.
 	const double Dot = FVector::DotProduct(D.Pose.GetRotation().GetForwardVector(), D.Velocity.GetSafeNormal());
 	Pose.AddToTranslation(D.Velocity * ApexNetTiming::Lead(Clock()-D.Received,D.Step,D.Velocity.Size(),Dot));
 	return true;
@@ -459,16 +521,17 @@ int32 FApexOnline::LiveRivals() const
 	for (int32 I=0; I<Count(); ++I) { if (OpponentConnected(I)) ++Live; }
 	return Live;
 }
-void FApexOnline::Sample(const FTransform& Pose, float Fraction, bool bFinished)
+void FApexOnline::Sample(const FTransform& Pose, const FVector& Velocity, float Fraction, bool bFinished)
 {
 	const double Now = Clock();
-	if (!bWelcomed || !bInRace || TimeFor(Seat) != 0. || Start <= 0 || SecondsToStart() > 0 || !ApexNetTiming::Due(Now,NextSample,bFinished,bSentFinish) || Pose.ContainsNaN()) return;
+	if (!bWelcomed || !bInRace || TimeFor(Seat) != 0. || Start <= 0 || SecondsToStart() > 0 || !ApexNetTiming::Due(Now,NextSample,bFinished,bSentFinish) || Pose.ContainsNaN() || Velocity.ContainsNaN()) return;
 	bSentFinish |= bFinished;
 	NextSample = Now + ApexNetTiming::SamplePeriod;
 	const FVector P = Pose.GetLocation();
 	const FRotator R = Pose.Rotator();
-	Send(FString::Printf(TEXT("{\"type\":\"pose\",\"seq\":%d,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"pitch\":%.2f,\"yaw\":%.2f,\"roll\":%.2f,\"progress\":%.7f}"),
-		++Sequence,P.X,P.Y,P.Z,R.Pitch,R.Yaw,R.Roll,bFinished ? 1. : FMath::Clamp(double(Fraction),0.,.999999)));
+	Send(FString::Printf(TEXT("{\"type\":\"pose\",\"seq\":%d,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"pitch\":%.2f,\"yaw\":%.2f,\"roll\":%.2f,\"progress\":%.7f,\"at\":%.0f,\"vx\":%.0f,\"vy\":%.0f,\"vz\":%.0f}"),
+		++Sequence,P.X,P.Y,P.Z,R.Pitch,R.Yaw,R.Roll,bFinished ? 1. : FMath::Clamp(double(Fraction),0.,.999999),
+		(Now + TimeSync.Offset) * 1000.,Velocity.X,Velocity.Y,Velocity.Z));
 }
 
 FString FApexOnline::Status() const

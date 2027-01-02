@@ -75,6 +75,18 @@ export function advance(r,now) {
   } else if (r.phase==='countdown' && now>=r.startAt) r.phase='racing';
 }
 
+// Optional motion stamp for smoother rivals. Capture time is the sender's
+// estimate of this clock, so bound it: never in the future, never earlier than
+// its previous sample, never over a second old. Nothing here reaches the
+// distance budget, checkpoints, elapsed time or places.
+const MAX_AGE=1000, MAX_V=20000;
+export function motion(m,prev,now) {
+  const {at,vx,vy,vz}=m;
+  if (![at,vx,vy,vz].every(Number.isFinite) || Math.max(Math.abs(vx),Math.abs(vy),Math.abs(vz))>MAX_V) return;
+  const earliest=Math.max(now-MAX_AGE,prev?.age===undefined ? -Infinity : prev.now-prev.age);
+  return {age:Math.round(now-Math.min(now,Math.max(earliest,at))),vx:Math.round(vx),vy:Math.round(vy),vz:Math.round(vz)};
+}
+
 // Absolute server elapsed time plus a replenishing distance budget. A burst
 // allowance is spent once, never added on every client frame. Reverse movement
 // and checkpoint resets may lose distance but cannot add forward credit.
@@ -100,7 +112,7 @@ export function acceptPose(r,slot,m,now) {
   const sectors=prev.sectors ?? 0;
   const observed=sectors.toString(2).replaceAll('0','').length;
   if (progress===1 && (observed<4 || now-r.startAt<33000)) return;
-  const out={type:'pose',slot,seq,x,y,z,pitch,yaw,roll,progress,now};
+  const out={type:'pose',slot,seq,x,y,z,pitch,yaw,roll,progress,now,...motion(m,p.sample,now)};
   p.sample={...out,sectors:sectors | (1 << Math.floor(progress*10)),credit:Math.min(BURST,credit-cost)};
   if (progress===1) {
     r.times[slot]=now-r.startAt;
