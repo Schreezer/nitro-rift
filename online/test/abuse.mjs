@@ -4,6 +4,9 @@
 //   node test/abuse.mjs close      four networks flood one race
 //   node test/abuse.mjs burst      a short burst to a finished room, then silence
 // Each takes about a minute and opens one room. Never prints codes or tokens.
+// Staging allows one address 24 connections a minute, and a run uses up to 13:
+// run at most two at once per hostname. burst reads the shared counters, so run
+// it alone. SPEND=1 reports them for the others.
 import WebSocket from 'ws';
 import tls from 'node:tls';
 import {randomBytes,randomInt} from 'node:crypto';
@@ -16,6 +19,13 @@ assert.match(host,/stage/,'staging only');
 const [what,when='racing']=process.argv.slice(2);
 const run=randomInt(1e8).toString(36), net=x=>run+x;
 const report={what,when:what==='cut'?when:undefined,host};
+// Only the workers.dev name serves the counters.
+const spend=async()=>{
+  const r=await fetch('https://nitro-rift-races-stage.chiragmgg.workers.dev/spend');
+  assert.equal(r.status,200,'counters');
+  return (await r.json()).day.units;
+};
+const before=what==='burst'||process.env.SPEND==='1'?await spend():undefined;
 async function until(ok,ms,label) {
   const end=Date.now()+ms;
   while(!ok()){ if(Date.now()>end)throw Error('Timed out: '+label); await wait(20); }
@@ -39,7 +49,7 @@ function driver(path,code,from,lap) {
     });
     ws.on('close',()=>{
       if(d.done||d.ws!==ws)return;
-      if(!d.lost){d.lost=Date.now();d.drops++;}
+      if(!d.lost){d.lost=Date.now();d.drops++;(d.droppedIn??=[]).push(d.state?.phase);}
       if(d.errors.length||Date.now()-d.lost>29000)return;
       setTimeout(()=>{if(!d.done)connect('resume',d.w.code);},1500);
     });
@@ -114,11 +124,20 @@ try {
     assert.ok(report.flood.endedMs,'the flooder is disconnected');
     await until(()=>field.every(d=>d.gaps.length===1),29000,'every driver back');
     report.again=(await flood(code)).status;
-    assert.notEqual(report.again,101);
+    assert.equal(report.again,409,'the flooder is refused by the room itself');
     if(when==='loading')for(const d of field){d.hold=false;d.ws.send('{"type":"ready"}');}
     await phase('results');
     agreed();
-    report.backAfterMs=field.map(d=>d.gaps);
+    report.backAfterMs=field.map(d=>d.gaps[0]);
+    report.droppedIn=field.map(d=>d.droppedIn[0]);
+    const meant={lobby:'waiting',finish:'racing'}[when]??when;
+    assert.ok(report.droppedIn.every(p=>p===meant),'the cut landed in '+meant);
+    assert.ok(report.backAfterMs.every(ms=>ms<6000),'back within 6 s');
+    // Only a crossing during the gap may be timed late, and by no more than it.
+    field.forEach(d=>{
+      const late=report.times[d.w.slot]-d.lap;
+      assert.ok(late>-1000&&late<1000+(when==='finish'?d.gaps[0]:0),'lap time off by '+late+' ms');
+    });
     assert.ok(field.every(d=>d.drops===1));
   } else if(what==='winner'){
     const code=await grid(2,[42000,69000],true);
@@ -151,7 +170,12 @@ try {
     report.client=await rude('create',null,'solo',{first:'{"type":"leave"}',frames:190});
     assert.equal(report.client.sent,190);
     assert.ok(report.client.endedMs>3000&&report.client.endedMs<9000,'disconnected at about 5 s');
+    await wait(3000);
+    // 190 late frames bill as 10, on top of about 5 for opening and closing.
+    report.units=await spend()-before;
+    assert.ok(report.units>=14&&report.units<=25,'late frames charged');
   } else throw Error('See the usage at the top');
+  if(before!==undefined)report.units??=await spend()-before;
   report.pass=true;
 } catch(e) { report.fail=e.message.split('\n')[0]; process.exitCode=1;
   report.drivers=field.map(d=>({phase:d.state?.phase,drops:d.drops,gaps:d.gaps,errors:d.errors}));

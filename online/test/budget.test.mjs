@@ -220,6 +220,12 @@ test('the live service states why it refuses, and never opens v1 or test feature
   }
   assert.equal(nets[2],nets[0]);
   assert.notEqual(nets[3],nets[1]);
+  // And on staging neither gets around the rate limit of the real address.
+  const keys=[],LIMITER={limit:async({key})=>{keys.push(key);return {success:false};}};
+  const stage=live({...seen,STAGING:'1',LIMITER}),from={'CF-Connecting-IP':'198.51.100.71'};
+  assert.equal((await worker.fetch(new Request('https://play.example/spend',{headers:from}),stage)).status,429);
+  assert.equal(await why(stage,'/v2/create',{...from,'X-Nitro-Test-Net':'b'}),'rate_limit');
+  assert.deepEqual(keys,['198.51.100.71','198.51.100.71']);
   // Resume and v1 keep plain statuses.
   assert.equal((await game(live({...queue(null),ONLINE:'0'}),'/v2/resume',{'X-Nitro-Room':'12345678'})).status,404);
   assert.equal((await game(live(),'/v1/quick',{'Sec-WebSocket-Protocol':'nitrorift.v1'})).status,404);
