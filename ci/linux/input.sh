@@ -7,3 +7,10 @@ win() { xdotool search --onlyvisible --name 'N(eon|itro|EON|ITRO)' 2>/dev/null |
 waitwin() { for _ in $(seq 1 "$1"); do [[ -n "$(win)" ]] && return 0; sleep 2; done; return 1; }
 press() { for k in "$@"; do xdotool windowfocus "$(win)" 2>/dev/null; xdotool keydown "$k"; sleep "${HOLD:-0.25}"; xdotool keyup "$k"; sleep "${GAP:-1}"; done; }
 look() { import -window root "$PICS/$1.png" 2>/dev/null; }
+# The settings a player with a weak computer would choose, written before the first start: everything low, no mirrored water.
+low() { # home folder
+  local c="$1/.config/Epic/NeonApex/Saved/Config/Linux"; mkdir -p "$c"
+  { echo '[ScalabilityGroups]'; echo 'sg.ResolutionQuality=50'
+    for q in ViewDistance AntiAliasing Shadow GlobalIllumination Reflection PostProcess Texture Effects Foliage Shading Landscape; do echo "sg.${q}Quality=0"; done; } >"$c/GameUserSettings.ini"
+  printf '[SystemSettings]\napex.World.WaterReflections=0\napex.World.SunBeams=0\nr.VolumetricFog=0\n' >"$c/Engine.ini"
+}

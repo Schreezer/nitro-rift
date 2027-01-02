@@ -4,6 +4,7 @@
 #   online.sh <game folder> <pictures dir> <wss://server> <protocol version> nullrhi|soft
 set -uo pipefail; cd "$(dirname "$0")"; HERE="$PWD"; . ./input.sh; G="$1"; PICS="$2/$5"; BASE="$3"; V="$4"; M="$5"; mkdir -p "$PICS"; T="$(mktemp -d)"
 cd "$G"; if [[ $M == nullrhi ]]; then screen 93; A=(-nullrhi); SLOW=20; HOLD=0.25; else screen 94; A=(-vulkan -AllowSoftwareRendering -nothreadtimeout); SLOW=90; HOLD=0.7; fi
+low "$T"
 HOME="$T" ./NitroRift.sh "${A[@]}" -windowed -ResX=640 -ResY=360 -nosound >"$PICS/game.log" 2>&1 & P=$!
 waitwin 90 || echo "::error::$M: no window"; sleep $SLOW
 press Return; sleep 8; look 1main; press Down Down Down; look 2online-row; press Return; sleep 3; look 3online; press Down Down Return; sleep 2

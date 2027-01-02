@@ -45,12 +45,12 @@ for T in neon_harbor solar_canyon; do
     && echo "::notice::$T without graphics: ran and quit cleanly" || { echo "::error::$T without graphics failed"; FAIL=1; }
 done
 S="$HOME/.config/Epic/NeonApex/Saved"
-soft() { run "$1" 1500 -vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=640 -ResY=360 "${@:2}" -ApexShotEvery=5 -ApexShotPrefix="$1" -ApexQuitAfter=40; echo "::notice::software Vulkan, $1: exit $?, $(find "$S" -name "$1*.png" 2>/dev/null | wc -l) pictures"; }
+soft() { run "$1" 1500 -vulkan -AllowSoftwareRendering -nothreadtimeout -windowed -ResX=640 -ResY=360 "${@:2}" -ApexShotEvery="${EVERY:-5}" -ApexShotPrefix="$1" -ApexQuitAfter="${QUIT:-40}"; echo "::notice::software Vulkan, $1: exit $?, $(find "$S" -name "$1*.png" 2>/dev/null | wc -l) pictures"; }
 soft menu
 soft campaign -ApexMenuScreen=campaign
 soft online -ApexMenuScreen=online
-soft harbor -ApexQuickRace -ApexTrack=neon_harbor -ApexAutoplay
-soft canyon -ApexQuickRace -ApexTrack=solar_canyon -ApexAutoplay
+EVERY=12 QUIT=300 soft harbor -ApexQuickRace -ApexTrack=neon_harbor -ApexAutoplay
+QUIT=100 EVERY=10 soft canyon -ApexQuickRace -ApexTrack=solar_canyon -ApexAutoplay
 echo "::notice::written to $(find "$HOME/.config/Epic" -maxdepth 3 -type d | tail -3 | tr '\n' ' ')"
 find "$S" -name '*.png' -exec cp {} "$PICS/" \; 2>/dev/null
 find "$S" -path '*Crash*' -type f | head; cp "$W"/*.log "$PICS/" 2>/dev/null
