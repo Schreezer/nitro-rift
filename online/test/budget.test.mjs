@@ -4,13 +4,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DAY,LIMITS,LOBBY,MONTH,RACE,admit,current,monthOf,nextDay,nextMonth} from '../src/budget.js';
 import {grid,addDriver} from '../src/grid.js';
+import {Recent,makeCode,network,plausible} from '../src/codes.js';
+import {center} from '../src/track.js';
 
 const stub='data:text/javascript,'+encodeURIComponent(
   'export class DurableObject {constructor(ctx,env) {this.ctx=ctx;this.env=env;}}');
 const hooks=registerHooks({resolve(id,ctx,next){
   return id==='cloudflare:workers'?{shortCircuit:true,url:stub}:next(id,ctx);
 }});
-const {default:worker,Queue,Room,network}=await import('../src/index.js');
+const {default:worker,Queue,Room}=await import('../src/index.js');
 hooks.deregister();
 
 const T=Date.UTC(2027,0,2,12);
@@ -91,7 +93,7 @@ test('invented codes never use up the day, and stop entirely only with no room o
 test('one network cannot hold every room, and abandoned bookings free themselves',async()=>{
   const {queue,db,day,book}=broker();
   for(let i=0;i<LIMITS.perSource;i++)assert.ok((await book()).id);
-  assert.deepEqual(await book(),{many:true});
+  assert.deepEqual(await book(),{many:'open'});
   assert.ok((await book('create',null,'10.0.0.9')).id);
   // Booked, but the player cancelled before the room was ever reached.
   db.exec('UPDATE rooms SET created=created-'+(LIMITS.lobbyMs+1000));
@@ -100,8 +102,14 @@ test('one network cannot hold every room, and abandoned bookings free themselves
   db.exec('UPDATE rooms SET created=0');
   await queue.alarm();
   assert.equal(day(),0);
-  db.exec('UPDATE sources SET n='+LIMITS.perSourceDay);
-  assert.deepEqual(await book(),{many:true});
+  db.exec('UPDATE visits SET rooms='+LIMITS.roomsDay);
+  assert.deepEqual(await book(),{many:'day'});
+  // Joining and leaving over and over is limited too. A resume never is.
+  const host=await book('create',null,'10.0.0.11');
+  assert.equal((await book('join',host.code,'10.0.0.12')).id,host.id);
+  db.exec('UPDATE visits SET entries='+LIMITS.entriesDay);
+  assert.deepEqual(await book('join',host.code,'10.0.0.12'),{many:'day'});
+  assert.equal((await book('resume',host.code,'10.0.0.12')).id,host.id);
   // A race that vanished without closing is charged its full estimate.
   const t=await book('create',null,'10.0.0.10');
   await queue.report(t.id,20,2,true,false);
@@ -145,6 +153,16 @@ function game(env,path,headers={}){
     .finally(()=>{globalThis.WebSocketPair=realPair;globalThis.Response=realResponse;});
 }
 const live=o=>({STAGING:'0',ONLINE:'1',MIN_CLIENT:'1',LIMITER:{limit:async()=>({success:true})},...o});
+// Runs first: a daily limit reported below stays remembered by this instance.
+test('a network at its limit is refused without asking the broker again',async()=>{
+  let calls=0;
+  const env=live({QUEUE:{getByName:()=>({book:async()=>{calls++;return {many:'day'};}})}});
+  for(let i=0;i<24;i++)assert.equal((await game(env,'/v2/create',{'CF-Connecting-IP':'198.51.100.20'})).sent[0].reason,'rate_limit');
+  for(let i=0;i<24;i++)await game(env,'/v2/quick',{'CF-Connecting-IP':'198.51.100.20'});
+  assert.equal(calls,2);
+  await game(env,'/v2/create',{'CF-Connecting-IP':'198.51.100.21'});
+  assert.equal(calls,3);
+});
 test('the live service states why it refuses, and never opens v1 or test features',async()=>{
   const why=async(env,path,h)=>(await game(env,path,h)).sent[0]?.reason;
   assert.equal(await why(live({ONLINE:'0'}),'/v2/quick'),'closed');
@@ -153,7 +171,7 @@ test('the live service states why it refuses, and never opens v1 or test feature
   const queue=ticket=>({QUEUE:{getByName:()=>({book:async()=>ticket})}});
   assert.equal(await why(live(queue(null)),'/v2/join',{'X-Nitro-Room':'12345678'}),'room_unavailable');
   assert.equal(await why(live(queue({full:true})),'/v2/quick'),'busy');
-  assert.equal(await why(live(queue({many:true})),'/v2/create'),'rate_limit');
+  assert.equal(await why(live(queue({many:'open'})),'/v2/create'),'rate_limit');
   // Pausing cannot be skipped by leaving out the protocol name.
   const bare=new Request('https://play.example/v2/create',{headers:{Upgrade:'websocket'}});
   assert.equal((await worker.fetch(bare,live({ONLINE:'0'}))).status,400);
@@ -161,18 +179,67 @@ test('the live service states why it refuses, and never opens v1 or test feature
   assert.equal((await game(live({...queue(null),ONLINE:'0'}),'/v2/resume',{'X-Nitro-Room':'12345678'})).status,404);
   assert.equal((await game(live(),'/v1/quick',{'Sec-WebSocket-Protocol':'nitrorift.v1'})).status,404);
   assert.equal((await game(live(),'/v2/create?probe=geo')).status,400);
-  const full=await game(live(queue({opensAt:Date.now()+3600000})),'/v2/create');
+  const full=await game(live(queue({opensAt:Date.now()+3600000})),'/v2/create',{'CF-Connecting-IP':'198.51.100.40'});
   assert.equal(full.status,101);
   assert.equal(full.sent[0].reason,'daily_limit');
   assert.ok(full.sent[0].retryIn>3500&&full.sent[0].retryIn<=3600);
   assert.deepEqual(full.sent[1],[4000,'daily_limit']);
 });
-test('repeated wrong codes stop reaching the broker',async()=>{
-  let calls=0;
-  const env=live({QUEUE:{getByName:()=>({book:async()=>{calls++;return null;}})}});
-  const from={'X-Nitro-Room':'00000001','CF-Connecting-IP':'198.51.100.7'};
-  for(let i=0;i<30;i++)assert.equal((await game(env,'/v2/join',from)).sent[0].reason,'room_unavailable');
-  assert.equal(calls,10);
-  await game(env,'/v2/join',{...from,'CF-Connecting-IP':'198.51.100.8'});
-  assert.equal(calls,11);
+test('the edge refuses invented codes for free and never blocks a real seat',async()=>{
+  const CODE_KEY='k'.repeat(32);
+  const good=await makeCode(CODE_KEY);
+  assert.match(good,/^\d{8}$/);
+  assert.ok(await plausible(CODE_KEY,good));
+  let pass=0;
+  for(let i=0;i<5000;i++)pass+=await plausible(CODE_KEY,String(i*19997%100000000).padStart(8,'0'));
+  assert.ok(pass<25,String(pass));
+  let calls=0,ticket=null;
+  const env=live({CODE_KEY,QUEUE:{getByName:()=>({book:async()=>{calls++;return ticket;}})},
+    ROOMS:{getByName:()=>({fetch:async()=>new Response(null,{status:409})})}});
+  const at=(code,ip='198.51.100.7')=>({'X-Nitro-Room':code,'CF-Connecting-IP':ip});
+  const bad=String((Number(good)+1)%100000000).padStart(8,'0');
+  for(let i=0;i<30;i++)await game(env,'/v2/resume',at(bad));
+  assert.equal((await game(env,'/v2/join',at(bad))).sent[0].reason,'room_unavailable');
+  assert.equal(calls,0);
+  // One player retrying a dead room costs one call, and blocks nobody else.
+  const dead=await makeCode(CODE_KEY);
+  for(let i=0;i<20;i++)assert.equal((await game(env,'/v2/resume',at(dead))).status,404);
+  assert.equal(calls,1);
+  ticket={id:'r',code:good,region:'auto',created:Date.now()};
+  assert.equal((await game(env,'/v2/resume',at(good))).status,409); // reached its room
+  assert.equal(calls,2);
+});
+test('a driver who outlasts a long stall is placed at once and can still finish',t=>{
+  t.mock.timers.enable({apis:['Date'],now:1e12});
+  const LAP=5650;
+  for(const [stall,finish] of [[3,false],[8,false],[12,false],[18,false],[12,true]]){
+    const room=new Room({storage:{kv:{get(){},put(){},delete(){}},setAlarm:async()=>{}},getWebSockets:()=>[],waitUntil(){}},{});
+    const r=room.r=grid('12345678','auto',Date.now(),false);
+    addDriver(r,'a','t',Date.now());addDriver(r,'b','u',Date.now());
+    const go=Date.now();Object.assign(r,{phase:'racing',startAt:go,lockAt:0,deadline:go+600000});
+    let a={slot:0,id:'a',allow:10,seen:go},seq=0,why;
+    const ws={readyState:1,deserializeAttachment:()=>structuredClone(a),serializeAttachment:v=>{a=structuredClone(v);},send(){},close(c,x){why=x;this.readyState=3;}};
+    const line=80000; // ms for the lap at about 70 m/s
+    const frame=at=>{const p=Math.min(1,(at-go)/line),[x,y,z]=p===1?[0,0,250]:center(p);
+      return JSON.stringify({type:'pose',seq:++seq,at,vx:7000,vy:0,vz:0,x,y,z,pitch:0,yaw:0,roll:0,progress:p});};
+    const before=finish?line-stall*1000:40000;
+    for(let at=100;at<=before;at+=100){t.mock.timers.tick(100);room.webSocketMessage(ws,frame(Date.now()));}
+    const last=r.players[0].sample.seq,backlog=[];
+    for(let i=0;i<stall*10;i++){t.mock.timers.tick(100);backlog.push(frame(Date.now()));}
+    for(const f of backlog)room.webSocketMessage(ws,f);
+    assert.equal(why,undefined,stall+' s');
+    if(finish){assert.ok(r.times[0]>=line&&r.times[0]<=line+200,String(r.times[0]));continue;}
+    for(let i=0;i<3;i++){t.mock.timers.tick(100);room.webSocketMessage(ws,frame(Date.now()));}
+    assert.equal(r.players[0].sample.seq,seq,'the current position is accepted after '+stall+' s');
+    assert.ok(r.players[0].sample.seq>last);
+  }
+});
+test('short memories expire and stay bounded',()=>{
+  const m=new Recent(3);
+  m.set('a',true,100);
+  assert.equal(m.get('a',99),true);
+  assert.equal(m.get('a',100),undefined);
+  for(const k of 'bcde')m.set(k,true,100);
+  assert.equal(m.get('e',1),true);
+  assert.equal(m.get('b',1),undefined);
 });

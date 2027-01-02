@@ -11,7 +11,7 @@ Use secure WebSockets with subprotocol `nitrorift.v2`. A room holds 2–8 driver
 - `welcome` carries code, slot, token, now, colo and region. Colo is the ingress edge. Region denotes placement policy. Neither is proof of the physical room location.
 - After a grid locks, the room may close sockets with code 4001 (`moved`) and no error frame. Resume at once with the same code and token. It happens at most once, before anyone is told to load, and never during a countdown or race. Existing clients that treat it as a lost connection also recover.
 - The assigned index can change when someone leaves a waiting lobby. Read the personalized slot in every state. The grid is immutable from loading onward. Only the bound connection can control that driver.
-- Original v1 two-driver sessions still use their own routes, protocol and ticket pool. They retain their original ready and 180 ms settlement rules. Both versions share the allocation cap. No format migration is required.
+- v1 never shipped and is off unless a staging deployment sets `V1=1`. Its two-driver sessions use their own routes, protocol and ticket pool. They retain their original ready and 180 ms settlement rules. v1 rooms are not metered. No format migration is required.
 
 ## Timing and lifecycle
 
@@ -35,4 +35,4 @@ The room checks the course, sequence, elapsed time, displacement budget and obse
 
 ## Limits
 
-At most 15 incoming frames per second with a burst of ten per connection. During v2 racing, the room drops excess pose or ping frames and disconnects only if they exceed 15 plus 12 for each second the connection was silent. Dropped frames earn no distance credit or idle extension. New rooms stop when the daily or monthly allowance in `src/budget.js` is spent, or at 50 open rooms. The handshake limiter permits 24 attempts per IP per edge per minute. These limits do not stop raw HTTP traffic.
+At most 15 incoming frames per second with a burst of ten per connection. During v2 racing, the room drops excess pose or ping frames, up to a reserve of 240 that refills at 12 a second, before disconnecting. After 1.5 s of silence it also skips poses already over a second old on arrival, so the current position is not rejected as impossible. Dropped frames earn no distance credit or idle extension. New rooms stop when the daily or monthly allowance in `src/budget.js` is spent, or at 50 open rooms. The handshake limiter permits 24 attempts per IP per edge per minute. These limits do not stop raw HTTP traffic.

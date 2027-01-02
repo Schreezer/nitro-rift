@@ -15,7 +15,8 @@ export const RACE={units:700,gbs:40};
 export const LIMITS={
   rooms:50,            // open at once
   perSource:6,         // open at once from one network
-  perSourceDay:60,
+  roomsDay:60,         // opened by one network
+  entriesDay:400,      // and every kind of entry
   lobbyMs:150000,      // a lobby has locked or closed by 120 s
   roomUnits:3000,      // hard stop, above any honest race
 };
@@ -42,10 +43,10 @@ export function current(saved,now) {
 }
 // May a new room open? pending is what open rooms are still expected to use.
 // A spent allowance says when it returns. A rush that only reserves it is busy.
-export function admit(budget,pending,now,dayUnits=DAY.units) {
+export function admit(budget,pending,now,dayUnits=DAY.units,monthUnits=MONTH.units) {
   const {day,month}=budget;
   const over=(units,gbs)=>
-    month.units+units>MONTH.units || month.gbs+gbs>MONTH.gbs ? nextMonth(now) :
+    month.units+units>monthUnits || month.gbs+gbs>MONTH.gbs ? nextMonth(now) :
     day.units+units>dayUnits || day.gbs+gbs>DAY.gbs ? nextDay(now) : 0;
   const spent=over(RACE.units,RACE.gbs);
   if (spent) return {opensAt:spent};
