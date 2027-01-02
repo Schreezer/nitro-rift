@@ -1,0 +1,43 @@
+# Experiments about the coloured blocks at the bottom edge. Starts when .github/blocks/START changes: "<run id> <artifact name>".
+name: Linux block test
+on:
+  push:
+    branches: [linux-release]
+    paths: ['.github/blocks/START']
+permissions: {contents: read, actions: read}
+jobs:
+  blocks:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: base, args: '960x540 2'}
+          - {id: r720, args: '1280x720 2'}
+          - {id: r1080, args: '1920x1080 2'}
+          - {id: medium, args: '960x540 1'}
+          - {id: nobloom, args: '960x540 2 r.BloomQuality=0'}
+          - {id: nomblur, args: '960x540 2 r.MotionBlurQuality=0'}
+          - {id: nodof, args: '960x540 2 r.DepthOfFieldQuality=0'}
+          - {id: nossr, args: '960x540 2 r.SSR.Quality=0'}
+          - {id: nolumen, args: '960x540 2 r.Lumen.DiffuseIndirect.Allow=0 r.Lumen.Reflections.Allow=0'}
+          - {id: taa, args: '960x540 2 r.AntiAliasingMethod=2'}
+          - {id: nofog, args: '960x540 2 r.VolumetricFog=0'}
+          - {id: nosharp, args: '960x540 2 r.Tonemapper.Sharpen=0'}
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-26.04
+    environment: linux-build
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Fetch
+        env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
+        run: |
+          read -r RUN NAME < .github/blocks/START
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "$NAME" -D /home/runner/dl
+          ci/linux/handoff.sh unlock /home/runner/dl/package.enc /home/runner/dl/game.tar.gz
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers vulkan-tools xvfb >/dev/null 2>&1
+      - {name: Play, run: '.github/blocks/blocks.sh /home/runner/dl/game.tar.gz /home/runner/pics ${{ matrix.args }}'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'blocks-${{ matrix.id }}', path: /home/runner/pics, retention-days: 3}
