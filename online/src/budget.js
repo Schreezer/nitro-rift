@@ -1,12 +1,24 @@
 // Keeps public races inside what the account already pays for. Durable Object
 // requests are the scarce part: the plan includes 1,000,000 a month for every
-// project on the account. Twenty incoming socket messages bill as one.
-// Nothing here limits an existing race. It decides only whether a new room may open.
-export const DAY={units:25000,gbs:8000};
-// The billing month starts on the 4th. A full month of full days is 775,000
-// units, so this second stop matters only after rooms overrun their estimate.
-export const MONTH={units:800000,gbs:250000,starts:4};
-export const ROOM={reserve:700,reserveGbs:40,hard:3000};
+// project on the account, and 400,000 GB-s. Twenty incoming socket messages
+// bill as one request. Races under way are never cut off for this.
+//
+// The day counts only what rooms measured, so made-up codes and refused calls
+// cannot close online play. The month counts every call the service makes.
+export const DAY={units:25000,gbs:11000};
+// The billing month starts on the 4th. New rooms stop at units. At hard, with no
+// room open, the service stops asking the broker at all.
+export const MONTH={units:800000,hard:900000,gbs:345000,starts:4};
+// What an open room is expected to use: a lobby, then a locked grid.
+export const LOBBY={units:60,gbs:16};
+export const RACE={units:700,gbs:40};
+export const LIMITS={
+  rooms:50,            // open at once
+  perSource:6,         // open at once from one network
+  perSourceDay:60,
+  lobbyMs:150000,      // a lobby has locked or closed by 120 s
+  roomUnits:3000,      // hard stop, above any honest race
+};
 export const GB=.128;
 
 export const dayOf=now=>Math.floor(now/86400000);
@@ -24,17 +36,18 @@ export function nextMonth(now) {
 export function current(saved,now) {
   const day=dayOf(now), month=monthOf(now);
   return {
-    day:saved?.day?.id===day ? saved.day : {id:day,units:0,gbs:0,rooms:0},
+    day:saved?.day?.id===day ? saved.day : {id:day,units:0,gbs:0},
     month:saved?.month?.id===month ? saved.month : {id:month,units:0,gbs:0}
   };
 }
-export function spend(budget,units,gbs) {
-  for (const b of [budget.day,budget.month]) { b.units+=units; b.gbs+=gbs; }
-}
-// pending: what rooms already open are still expected to use.
-export function opensAt(budget,pending,now,dayUnits=DAY.units) {
-  const units=pending.units+ROOM.reserve, gbs=pending.gbs+ROOM.reserveGbs;
-  if (budget.month.units+units>MONTH.units || budget.month.gbs+gbs>MONTH.gbs) return nextMonth(now);
-  if (budget.day.units+units>dayUnits || budget.day.gbs+gbs>DAY.gbs) return nextDay(now);
-  return 0;
+// May a new room open? pending is what open rooms are still expected to use.
+// A spent allowance says when it returns. A rush that only reserves it is busy.
+export function admit(budget,pending,now,dayUnits=DAY.units) {
+  const {day,month}=budget;
+  const over=(units,gbs)=>
+    month.units+units>MONTH.units || month.gbs+gbs>MONTH.gbs ? nextMonth(now) :
+    day.units+units>dayUnits || day.gbs+gbs>DAY.gbs ? nextDay(now) : 0;
+  const spent=over(RACE.units,RACE.gbs);
+  if (spent) return {opensAt:spent};
+  if (pending.rooms>=LIMITS.rooms || over(pending.units+RACE.units,pending.gbs+RACE.gbs)) return {full:true};
 }

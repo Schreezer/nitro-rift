@@ -2,7 +2,7 @@ import {registerHooks} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DAY,MONTH,ROOM,current,monthOf,nextDay,nextMonth,opensAt,spend} from '../src/budget.js';
+import {DAY,LIMITS,LOBBY,MONTH,RACE,admit,current,monthOf,nextDay,nextMonth} from '../src/budget.js';
 import {grid,addDriver} from '../src/grid.js';
 
 const stub='data:text/javascript,'+encodeURIComponent(
@@ -10,82 +10,127 @@ const stub='data:text/javascript,'+encodeURIComponent(
 const hooks=registerHooks({resolve(id,ctx,next){
   return id==='cloudflare:workers'?{shortCircuit:true,url:stub}:next(id,ctx);
 }});
-const {default:worker,Queue,Room}=await import('../src/index.js');
+const {default:worker,Queue,Room,network}=await import('../src/index.js');
 hooks.deregister();
 
 const T=Date.UTC(2027,0,2,12);
 test('a month of full days stays inside the plan with room for other projects',()=>{
   assert.ok(DAY.units*31<MONTH.units);
   // Worst case at the monthly stop: every room then open runs to its hard limit.
-  assert.ok(MONTH.units+50*ROOM.hard<1e6);
-  assert.ok(DAY.gbs*31<=MONTH.gbs && MONTH.gbs+50*900*.128<400000);
+  assert.ok(MONTH.units+LIMITS.rooms*LIMITS.roomUnits<1e6);
+  assert.ok(DAY.gbs*31<=MONTH.gbs && MONTH.gbs+LIMITS.rooms*900*.128<400000);
   assert.equal(monthOf(T),Date.UTC(2026,11,4));
   assert.equal(nextMonth(T),Date.UTC(2027,0,4));
   assert.equal(monthOf(Date.UTC(2027,0,4)),Date.UTC(2027,0,4));
   assert.equal(nextMonth(Date.UTC(2026,11,20)),Date.UTC(2027,0,4));
 });
-test('new rooms stop before the allowance, then reopen by themselves',()=>{
-  const none={units:0,gbs:0},b=current(undefined,T);
-  assert.equal(opensAt(b,none,T),0);
-  spend(b,DAY.units-ROOM.reserve,0);
-  assert.equal(opensAt(b,none,T),0);
-  assert.equal(opensAt(b,{units:1,gbs:0},T),nextDay(T)); // rooms already open count
-  const tomorrow=current(b,T+86400000);
-  assert.equal(opensAt(tomorrow,none,T+86400000),0);
-  assert.equal(tomorrow.month.units,DAY.units-ROOM.reserve);
+test('a spent day says when it returns, a rush only says busy',()=>{
+  const none={rooms:0,units:0,gbs:0},b=current(undefined,T);
+  assert.equal(admit(b,none,T),undefined);
+  b.day.units=b.month.units=DAY.units-RACE.units;
+  assert.equal(admit(b,none,T),undefined);
+  assert.deepEqual(admit(b,{rooms:1,units:60,gbs:16},T),{full:true});      // held by open rooms only
+  b.day.units++;
+  assert.deepEqual(admit(b,none,T),{opensAt:nextDay(T)});
+  const next=T+86400000,tomorrow=current(b,next);
+  assert.equal(admit(tomorrow,none,next),undefined);
+  assert.equal(tomorrow.month.units,DAY.units-RACE.units);
   tomorrow.month.units=MONTH.units;
-  assert.equal(opensAt(tomorrow,none,T+86400000),nextMonth(T+86400000));
+  assert.deepEqual(admit(tomorrow,none,next),{opensAt:nextMonth(next)});
   assert.equal(current(tomorrow,Date.UTC(2027,0,4)).month.units,0);
-  const idle=current(undefined,T);
-  spend(idle,0,DAY.gbs);
-  assert.equal(opensAt(idle,none,T),nextDay(T)); // lone drivers waiting use time, not messages
+  const idle=current(undefined,T);idle.day.gbs=DAY.gbs;
+  assert.deepEqual(admit(idle,none,T),{opensAt:nextDay(T)});               // waiting uses time, not messages
+  assert.deepEqual(admit(current(undefined,T),{rooms:LIMITS.rooms,units:0,gbs:0},T),{full:true});
+  assert.deepEqual(admit(current(undefined,T),none,T,0),{opensAt:nextDay(T)}); // DAY_UNITS "0" really stops
 });
 
-function broker(){
+function broker(env={}){
   const db=new DatabaseSync(':memory:'),kv=new Map();
   const ctx={storage:{sql:{exec(q,...a){const r=db.prepare(q).all(...a);r.toArray=()=>[...r];return r;}},
     kv:{get:k=>structuredClone(kv.get(k)),put:(k,v)=>kv.set(k,structuredClone(v)),delete:k=>kv.delete(k)},
     getAlarm:async()=>null,setAlarm:async()=>{}},getWebSockets:()=>[],waitUntil(){}};
-  return {queue:new Queue(ctx,{}),kv,db};
+  const queue=new Queue(ctx,env);
+  return {queue,kv,db,day:()=>kv.get('spend').day.units,month:()=>kv.get('spend').month.units,
+    book:(mode='create',code=null,from='10.0.0.1')=>queue.book(mode,code,mode==='quick'?'auto:apac':'auto','global',false,true,[],from)};
 }
 test('the broker counts measured use once and only refuses new rooms',async()=>{
-  const {queue,kv,db}=broker(),book=(mode='create',code)=>queue.book(mode,code,'auto','global',false,true);
+  const {queue,kv,db,day,month,book}=broker();
   const t=await book();
-  assert.equal(queue.pending().units,ROOM.reserve);
-  const units=()=>kv.get('spend').day.units;
-  let was=units();
-  await queue.report(t.id,300,5,false);
-  await queue.report(t.id,300,5,false);            // repeated total
-  assert.equal(units()-was,302);                    // 300 measured + two report calls
-  assert.equal(queue.pending().units,ROOM.reserve-300);
-  await queue.report(t.id,520,20,true);
+  assert.equal(queue.pending().units,LOBBY.units);
+  await queue.report(t.id,10,3,true,false);          // the grid locks
+  assert.equal(queue.pending().units,RACE.units-10);
+  await queue.report(t.id,300,5,true,false);
+  await queue.report(t.id,300,5,true,false);         // repeated total
+  assert.equal(day(),300);
+  assert.equal(month(),304);                          // plus one booking and three reports
+  await queue.report(t.id,NaN,NaN,true,false);
+  await queue.report(t.id,520,20,true,true);
   assert.equal(queue.pending().units,0);
-  was=units();
-  await queue.report(t.id,9999,20,true);           // after the final report
-  assert.equal(units()-was,1);
-  const open=await queue.book('quick',null,'auto:apac','global',false,true);
+  await queue.report(t.id,9999,20,true,true);        // after the final report
+  assert.equal(day(),520);
+  const open=await book('quick',null,'10.0.0.2');
   const b=kv.get('spend');b.day.units=DAY.units;kv.set('spend',b);
   assert.ok((await book()).opensAt>Date.now());
   assert.equal((await book('join',t.code)).id,t.id);
   assert.equal((await book('resume',t.code)).id,t.id);
-  assert.equal((await queue.book('quick',null,'auto:apac','global',false,true)).id,open.id);
-  // A room that vanished without reporting is charged its full estimate.
-  db.exec('UPDATE usage SET created=0');
-  was=units();
-  await queue.alarm();
-  assert.equal(units()-was,ROOM.reserve);
-  assert.equal(queue.pending().rooms,0);
+  assert.equal((await book('quick')).id,open.id);
   db.close();
 });
-test('a room reports what its race used when it closes',()=>{
+test('invented codes never use up the day, and stop entirely only with no room open',async()=>{
+  const {queue,kv,db,day,month,book}=broker();
+  const t=await book();
+  for(let i=0;i<500;i++)assert.equal(await book('join',String(i).padStart(8,'0')),null);
+  assert.equal(day(),0);
+  assert.equal(month(),501);
+  const b=kv.get('spend');b.month.units=MONTH.hard+1;kv.set('spend',b);
+  assert.equal((await book('resume',t.code)).id,t.id); // a room is open
+  await queue.report(t.id,5,1,false,true);
+  assert.ok((await book('resume',t.code)).shut>Date.now());
+  db.close();
+});
+test('one network cannot hold every room, and abandoned bookings free themselves',async()=>{
+  const {queue,db,day,book}=broker();
+  for(let i=0;i<LIMITS.perSource;i++)assert.ok((await book()).id);
+  assert.deepEqual(await book(),{many:true});
+  assert.ok((await book('create',null,'10.0.0.9')).id);
+  // Booked, but the player cancelled before the room was ever reached.
+  db.exec('UPDATE rooms SET created=created-'+(LIMITS.lobbyMs+1000));
+  assert.equal(queue.pending().rooms,0);
+  assert.ok((await book()).id);
+  db.exec('UPDATE rooms SET created=0');
+  await queue.alarm();
+  assert.equal(day(),0);
+  db.exec('UPDATE sources SET n='+LIMITS.perSourceDay);
+  assert.deepEqual(await book(),{many:true});
+  // A race that vanished without closing is charged its full estimate.
+  const t=await book('create',null,'10.0.0.10');
+  await queue.report(t.id,20,2,true,false);
+  db.exec('UPDATE rooms SET created=0');
+  await queue.alarm();
+  assert.equal(day(),RACE.units);
+  db.close();
+});
+test('an IPv6 home counts as one visitor',()=>{
+  assert.equal(network('203.0.113.7'),'203.0.113.7');
+  const a=network('2001:db8:1:2:aaaa::1');
+  assert.equal(a,'2001:db8:1:2');
+  assert.equal(network('2001:0DB8:0001:0002:ffff:1:2:3'),a);
+  assert.notEqual(network('2001:db8:1:3::1'),a);
+  assert.equal(network('2001:db8::1'),'2001:db8:0:0');
+  assert.equal(network('::1'),'0:0:0:0');
+});
+test('a room reports what its race used when it locks and when it closes',()=>{
   const reports=[],kv=new Map();
   const room=new Room({storage:{kv:{get:k=>kv.get(k),put(){},delete(){}},setAlarm:async()=>{}},getWebSockets:()=>[],waitUntil(){}},
-    {QUEUE:{getByName:()=>({report:async(...a)=>{reports.push(a);}})}});
-  room.r=Object.assign(grid('12345678','auto',Date.now(),false),{ticket:'room',opened:Date.now()-100000,messages:9840,calls:30});
+    {QUEUE:{getByName:()=>({listing:async()=>{},report:async(...a)=>{reports.push(a);}})}});
+  const r=room.r=Object.assign(grid('12345678','auto',Date.now(),false),{ticket:'room',opened:Date.now()-100000,messages:20,calls:4});
+  addDriver(r,'a','t',Date.now());addDriver(r,'b','u',Date.now());
+  r.lockAt=1;room.sync(Date.now());
+  assert.equal(r.phase,'loading');
+  Object.assign(r,{messages:9840,calls:30});
   room.dispose('timeout');
-  assert.equal(reports.length,1);
-  assert.deepEqual([reports[0][0],reports[0][1],reports[0][3]],['room',522,true]);
-  assert.ok(Math.abs(reports[0][2]-12.8)<.1);
+  assert.deepEqual(reports.map(a=>[a[0],a[1],a[3],a[4]]),[['room',5,true,false],['room',523,true,true]]);
+  assert.ok(Math.abs(reports[1][2]-12.8)<.1);
 });
 
 // The platform's upgrade response cannot be built in Node, so record it.
@@ -108,6 +153,10 @@ test('the live service states why it refuses, and never opens v1 or test feature
   const queue=ticket=>({QUEUE:{getByName:()=>({book:async()=>ticket})}});
   assert.equal(await why(live(queue(null)),'/v2/join',{'X-Nitro-Room':'12345678'}),'room_unavailable');
   assert.equal(await why(live(queue({full:true})),'/v2/quick'),'busy');
+  assert.equal(await why(live(queue({many:true})),'/v2/create'),'rate_limit');
+  // Pausing cannot be skipped by leaving out the protocol name.
+  const bare=new Request('https://play.example/v2/create',{headers:{Upgrade:'websocket'}});
+  assert.equal((await worker.fetch(bare,live({ONLINE:'0'}))).status,400);
   // Resume and v1 keep plain statuses.
   assert.equal((await game(live({...queue(null),ONLINE:'0'}),'/v2/resume',{'X-Nitro-Room':'12345678'})).status,404);
   assert.equal((await game(live(),'/v1/quick',{'Sec-WebSocket-Protocol':'nitrorift.v1'})).status,404);
@@ -117,4 +166,13 @@ test('the live service states why it refuses, and never opens v1 or test feature
   assert.equal(full.sent[0].reason,'daily_limit');
   assert.ok(full.sent[0].retryIn>3500&&full.sent[0].retryIn<=3600);
   assert.deepEqual(full.sent[1],[4000,'daily_limit']);
+});
+test('repeated wrong codes stop reaching the broker',async()=>{
+  let calls=0;
+  const env=live({QUEUE:{getByName:()=>({book:async()=>{calls++;return null;}})}});
+  const from={'X-Nitro-Room':'00000001','CF-Connecting-IP':'198.51.100.7'};
+  for(let i=0;i<30;i++)assert.equal((await game(env,'/v2/join',from)).sent[0].reason,'room_unavailable');
+  assert.equal(calls,10);
+  await game(env,'/v2/join',{...from,'CF-Connecting-IP':'198.51.100.8'});
+  assert.equal(calls,11);
 });

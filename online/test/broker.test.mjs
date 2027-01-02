@@ -122,3 +122,27 @@ test('the last crossing is stored and announced to everyone through the socket h
   }
   db.close();
 });
+
+test('a long stall may drop its backlog, a steady flood may not',t=>{
+  const drive=(silence,frames,gap)=>{
+    const {room,db}=setup();
+    room.r=grid('12345678','auto',Date.now(),true);
+    addDriver(room.r,'a','token',Date.now());addDriver(room.r,'b','token2',Date.now());
+    Object.assign(room.r,{phase:'racing',startAt:Date.now()-1000,lockAt:0,deadline:Date.now()+600000});
+    let a={slot:0,id:'a',allow:10,seen:Date.now()},why,n=0;
+    const ws={readyState:1,deserializeAttachment:()=>structuredClone(a),serializeAttachment:v=>{a=structuredClone(v);},
+      send(){},close(code,reason){this.readyState=3;why=reason;}};
+    t.mock.timers.tick(silence);
+    for(;n<frames&&!why;n++){room.webSocketMessage(ws,JSON.stringify({type:'ping',id:n}));if(gap)t.mock.timers.tick(gap);}
+    db.close();
+    return {why,n,allow:a.allow};
+  };
+  t.mock.timers.enable({apis:['Date'],now:100000});
+  // The game sends 10 poses and a ping every four seconds.
+  for(const s of [3,8,15,19])assert.equal(drive(s*1000,Math.ceil(s*10.25),0).why,undefined,s+' s stall');
+  assert.equal(drive(0,60,0).why,'rate_limit');          // no silence, no allowance
+  const flood=drive(0,2000,20);                           // 50 frames a second
+  assert.equal(flood.why,'rate_limit');
+  assert.ok(flood.n<100);
+  assert.equal(drive(3000,200,0).why,'rate_limit');      // more than the silence explains
+});

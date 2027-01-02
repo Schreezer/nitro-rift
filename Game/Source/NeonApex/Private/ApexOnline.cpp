@@ -306,10 +306,12 @@ void FApexOnline::Message(const FString& Text)
 	{
 		FString Why;
 		Obj->TryGetStringField(TEXT("reason"), Why);
-		if (Why == TEXT("idle") && bWelcomed && IsBusy() && !Secret.IsEmpty())
+		// A long stall can also deliver its backlog as an apparent flood. Both
+		// closures leave the seat reserved for 30 seconds.
+		if ((Why == TEXT("idle") || Why == TEXT("rate_limit")) && bWelcomed && IsBusy() && !Secret.IsEmpty())
 		{
 #if UE_BUILD_DEVELOPMENT && WITH_EDITOR
-			if (LocalQA()) UE_LOG(LogApex, Display, TEXT("ApexLink: idle seat reserved, reconnecting"));
+			if (LocalQA()) UE_LOG(LogApex, Display, TEXT("ApexLink: %s seat reserved, reconnecting"), *Why);
 #endif
 			// The room reserves a disconnected seat. Never retry an explicit
 			// rejection, expired race or a connection replaced elsewhere.
