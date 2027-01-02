@@ -35,6 +35,7 @@
 #include "Widgets/SViewport.h"
 #include "Widgets/SWindow.h"
 #include "Internationalization/Text.h"
+#include "Misc/ConfigCacheIni.h"
 
 #define LOCTEXT_NAMESPACE "ApexMenu"
 
@@ -724,6 +725,14 @@ protected:
 // Title
 // =================================================================================================
 
+/** "v" and the version from DefaultGame.ini: players compare it before racing online. */
+static FText ProjectVersion()
+{
+	FString Version;
+	GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Version, GGameIni);
+	return Version.IsEmpty() ? FText::GetEmpty() : FText::FromString(TEXT("v") + Version);
+}
+
 class SApexTitleScreen : public SApexMenuScreen
 {
 public:
@@ -824,7 +833,7 @@ public:
 			.Padding(FMargin(0.f, 0.f, 48.f, 32.f))
 			[
 				SNew(STextBlock)
-				.Text(LOCTEXT("Version", "v0.1"))
+				.Text(ProjectVersion())
 				.Font(ApexUI::Font(EApexFont::Bold, 12))
 				.ColorAndOpacity(SC(ApexUI::TextFaint))
 			]
