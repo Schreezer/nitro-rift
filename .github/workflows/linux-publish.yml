@@ -34,5 +34,6 @@ jobs:
           sed -e "/@@PLAYER_TERMS@@/{r ci/linux/PLAYER_TERMS.txt" -e 'd}' ci/linux/README.txt | cmp - "$W/$D/README.txt"
           if grep -q '@@' "$W/$D/README.txt"; then exit 1; fi
           [ "$(stat -c %s "$W/$F")" -lt 2147483648 ]
-          gh release upload v0.1.0 -R "$GITHUB_REPOSITORY" "$W/$F"
+          [ "$(gh release view v0.2.0 -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ] || { echo "::error::v0.2.0 is not an open draft"; exit 1; }
+          gh release upload v0.2.0 -R "$GITHUB_REPOSITORY" "$W/$F"
           echo "::notice::attached $F, $(stat -c %s "$W/$F") bytes, sha256 $(sha256sum "$W/$F" | cut -d' ' -f1)"

@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           SHA="$(cat ci/linux/CHECK)"; F=NitroRift-Linux-x64.tar.gz; cd "$(mktemp -d)"
-          curl -fsSL --retry 3 -o $F "https://github.com/Schreezer/nitro-rift/releases/download/v0.1.0/$F"
+          curl -fsSL --retry 3 -o $F "https://github.com/Schreezer/nitro-rift/releases/download/v0.2.0/$F"
           echo "$SHA  $F" | sha256sum -c; tar xzf $F; cd NitroRift-Linux-x64; ls
           timeout 300 ./NitroRift.sh -nullrhi -ApexQuickRace -ApexTrack=neon_harbor -ApexAutoplay -ApexQuitAfter=30 -nosound -unattended
           echo "::notice::downloaded signed out, checksum right, unpacked, started and quit cleanly"
