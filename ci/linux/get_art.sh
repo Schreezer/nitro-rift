@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The imported art is not in git. Fetch it, check it, hand it on: the pack on v0.1.0, and the two car bodies that changed since
-# (CARS: on the private draft "linux-inputs" until the next release carries them).
+# (CARS: on the v0.2.0 release).
 set -euo pipefail
 SHA=7b8d13e4bd67d7091ec608d6255b7d8056491306d26a7786e7fafb1dba1d5227
 CARS=dc232486199d02c20bb90169f71837c8ce1c9de1282da14f8114280b357b9fe8
@@ -16,4 +16,4 @@ get() { # release, file, checksum, name of the encrypted copy
   echo "::error::no $2"; return 1
 }
 get v0.1.0 NitroRift-ImportedArt.zip $SHA art.enc
-get linux-inputs NitroRift-CarBodies.zip $CARS cars.enc
+get v0.2.0 NitroRift-CarBodies.zip $CARS cars.enc
