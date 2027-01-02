@@ -1,0 +1,22 @@
+# Can the packaged game be played by real key presses on a virtual screen? Uses the public download. No secrets.
+name: Linux key probe
+on:
+  push:
+    branches: [linux-release]
+    paths: ['ci/linux/keys_probe.sh']
+permissions: {contents: read}
+jobs:
+  probe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Play
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers xvfb openbox xdotool imagemagick >/dev/null 2>&1
+          mkdir -p /home/runner/g; curl -fsSL https://github.com/Schreezer/nitro-rift/releases/download/v0.1.1/NitroRift-Linux-x64.tar.gz | tar xz -C /home/runner/g
+          ci/linux/keys_probe.sh /home/runner/g/NitroRift-Linux-x64 /home/runner/pics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: keys, path: /home/runner/pics, retention-days: 7}

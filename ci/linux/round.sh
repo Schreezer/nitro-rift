@@ -7,7 +7,7 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 ROLE="$1"; DONE="$HOME/last_round"
 # A commit that only starts a smoke test, a publish or another job is no reason for a new round.
-newer() { ! git diff --quiet "$(cat "$DONE")" FETCH_HEAD -- . ':!.github' ':!ci/linux/SMOKE' ':!ci/linux/smoke.sh' ':!ci/linux/PUBLISH' ':!ci/linux/START'; }
+newer() { ! git diff --quiet "$(cat "$DONE")" FETCH_HEAD -- . ':!.github' ':!ci/linux/SMOKE' ':!ci/linux/smoke.sh' ':!ci/linux/PUBLISH' ':!ci/linux/START' ':!ci/linux/CHECK' ':!ci/linux/input.sh' ':!ci/linux/keys_probe.sh' ':!ci/linux/online*' ':!ci/linux/ONLINE'; }
 has_art() { [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=art" --jq .total_count 2>/dev/null)" == 1 ]]; }
 if [[ "$2" == wait ]]; then
   while :; do
