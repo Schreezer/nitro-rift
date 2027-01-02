@@ -1,6 +1,6 @@
 # The packaged game on the real race server, played by real key presses (the game has no window without graphics,
 # so Mesa's software driver draws it, slowly). Starts when ci/linux/ONLINE changes:
-#   <run id> <artifact name> <wss://server> <protocol version> [cross]
+#   <run id> <artifact name> <wss://server> <protocol version> [cross|local]     local: a rehearsal, see online_local.sh
 name: Linux online test
 on:
   push:
@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - {uses: actions/setup-node@v4, with: {node-version: 24}}
       - name: Fetch
         env: {GH_TOKEN: '${{ github.token }}', HANDOFF_KEY: '${{ secrets.HANDOFF_KEY }}'}
         run: |
@@ -24,11 +25,12 @@ jobs:
           echo "::notice::testing sha256 $(sha256sum /home/runner/dl/game.tar.gz | cut -d' ' -f1)"
           mkdir -p /home/runner/g; tar xzf /home/runner/dl/game.tar.gz -C /home/runner/g; rm -r /home/runner/dl
           if grep -q 24.04 /etc/os-release; then sudo add-apt-repository -y ppa:kisak/kisak-mesa >/dev/null 2>&1; fi   # see smoke.sh
-          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers xvfb openbox xdotool imagemagick >/dev/null 2>&1
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers xvfb openbox xdotool imagemagick socat >/dev/null 2>&1
           cd ci/linux && npm i --no-save --silent ws
       - name: Race
         run: |
           G=/home/runner/g/NitroRift-Linux-x64; P=/home/runner/pics
+          if [[ "$KIND" == local ]]; then ci/linux/online_local.sh; export NODE_EXTRA_CA_CERTS=/home/runner/local/ca.crt; echo "::notice::REHEARSAL against this machine's own copy of the server"; fi
           if [[ "$KIND" == cross ]]; then
             [[ '${{ matrix.os }}' == ubuntu-26.04 ]] || exit 0
             ci/linux/online_cross.sh $G $P soft
