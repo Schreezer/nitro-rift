@@ -15,3 +15,5 @@ low() { # home folder
     for q in ViewDistance AntiAliasing Shadow GlobalIllumination Reflection PostProcess Texture Effects Foliage Shading Landscape; do echo "sg.${q}Quality=0"; done; } >"$c/GameUserSettings.ini"
   printf '[SystemSettings]\napex.World.WaterReflections=0\napex.World.SunBeams=0\nr.VolumetricFog=0\n' >"$c/Engine.ini"
 }
+# Which race server address does the game itself open? Only the server name in the first packet of a connection is kept.
+names() { sudo tcpdump -i any -U -s 0 -A 'tcp dst port 443 and (tcp[((tcp[12]&0xf0)>>2)] = 0x16)' 2>/dev/null | grep -aoE --line-buffered 'nitro-rift[a-z0-9.-]*\.(dev|com)' >"$1" & }
