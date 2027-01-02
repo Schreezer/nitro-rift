@@ -101,7 +101,8 @@ async function grid(n,laps,quick) {
   await until(()=>field.every(d=>d.w||d.errors.length),10000,'every seat');
   return field[0].w.code;
 }
-const phase=p=>until(()=>field.every(d=>d.state?.phase===p),60000,p);
+// A private lobby may still wait 25 s, then count down 6 s before the lap.
+const phase=p=>until(()=>field.every(d=>d.state?.phase===p),100000,p);
 function agreed() {
   for(const d of field){
     assert.deepEqual(d.errors,[]);
