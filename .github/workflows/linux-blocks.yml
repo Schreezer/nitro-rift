@@ -11,9 +11,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {id: nofringe, args: '960x540 2 r.SceneColorFringeQuality=0'}
-          - {id: nofringe1080, args: '1920x1080 2 r.SceneColorFringeQuality=0'}
-          - {id: sp75, args: '960x540 2 r.ScreenPercentage=75'}
+          - {id: 544, args: '960x544 2'}
+          - {id: 544b, args: '960x544 2'}
+          - {id: 544c, args: '960x544 2'}
+          - {id: 900, args: '1600x900 2'}
+          - {id: 540d, args: '960x540 2'}
+          - {id: nofringe2, args: '960x540 2 r.SceneColorFringeQuality=0'}
+          - {id: nofringe3, args: '960x540 2 r.SceneColorFringeQuality=0'}
+          - {id: nofringe4, args: '960x540 2 r.SceneColorFringeQuality=0'}
+          - {id: nobloom2, args: '960x540 2 r.BloomQuality=0'}
+          - {id: nobloom3, args: '960x540 2 r.BloomQuality=0'}
+          - {id: r720b, args: '1280x720 2'}
+          - {id: r720c, args: '1280x720 2'}
     name: ${{ matrix.id }}
     runs-on: ubuntu-26.04
     environment: linux-build
