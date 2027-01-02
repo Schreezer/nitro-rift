@@ -2,6 +2,9 @@
 #include "ApexVehicle.h"
 
 #include "ApexAirControl.h"
+#if PLATFORM_IOS
+#include "ApexPlayerController.h"
+#endif
 #include "ApexCarGround.h"
 #include "ApexCatalog.h"
 #include "ApexDriveTest.h"
@@ -2157,8 +2160,21 @@ void AApexVehicle::UpdateSteering(const FApexDriveFrame& F)
 	{
 		if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 		{
-			const bool bKeys = PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Left) || PC->IsInputKeyDown(EKeys::Right);
-			const bool bStick = FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) > 0.05f;
+			#if PLATFORM_IOS
+			const AApexPlayerController* MobilePC = Cast<AApexPlayerController>(PC);
+			const bool bTouch = MobilePC && MobilePC->UsingTouchDrive() && FMath::Abs(SteerInput) > .01f;
+			const bool bTilt = bTouch && MobilePC->UsingTilt();
+#endif
+			const bool bKeys =
+#if PLATFORM_IOS
+				(bTouch && !bTilt) ||
+#endif
+				PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Left) || PC->IsInputKeyDown(EKeys::Right);
+			const bool bStick =
+#if PLATFORM_IOS
+				bTilt ||
+#endif
+				FMath::Abs(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX)) > 0.05f;
 			SteerHandsOff = bKeys || bStick ? 0.f : SteerHandsOff + F.Dt;
 			if (bKeys) { SteerFeel = EApexSteerFeel::Keys; }
 			else if (bStick) { SteerFeel = EApexSteerFeel::Stick; }

@@ -42601,8 +42601,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.29,
+            "color": "#21111B",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -42615,7 +42615,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#2B1B20",
+            "color": "#42212D",
             "metallic": 0.0,
             "roughness": 0.62
           },
@@ -42651,9 +42651,9 @@
             "roughness": 0.22
           },
           "M_Rim": {
-            "color": "#CDD1D8",
-            "metallic": 1.0,
-            "roughness": 0.06
+            "color": "#927767",
+            "metallic": 0.94,
+            "roughness": 0.24
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -46386,8 +46386,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.3,
+            "color": "#180E15",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -46400,7 +46400,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#3A1A1D",
+            "color": "#642B31",
             "metallic": 0.0,
             "roughness": 0.58
           },
@@ -46431,9 +46431,9 @@
             "roughness": 0.28
           },
           "M_Rim": {
-            "color": "#D4D8DE",
+            "color": "#A0A1AA",
             "metallic": 1.0,
-            "roughness": 0.12
+            "roughness": 0.21
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -50131,8 +50131,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.32,
+            "color": "#0B1221",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -50145,7 +50145,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#17171D",
+            "color": "#353443",
             "metallic": 0.0,
             "roughness": 0.72
           },
@@ -50176,9 +50176,9 @@
             "roughness": 0.28
           },
           "M_Rim": {
-            "color": "#1B1C21",
-            "metallic": 0.85,
-            "roughness": 0.28
+            "color": "#626570",
+            "metallic": 0.87,
+            "roughness": 0.22
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -53927,8 +53927,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.37,
+            "color": "#181B22",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -53941,7 +53941,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#17171D",
+            "color": "#413831",
             "metallic": 0.0,
             "roughness": 0.72
           },
@@ -53979,9 +53979,9 @@
             "roughness": 0.32
           },
           "M_Rim": {
-            "color": "#33363E",
-            "metallic": 0.9,
-            "roughness": 0.32
+            "color": "#80786B",
+            "metallic": 0.92,
+            "roughness": 0.31
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -57661,8 +57661,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.39,
+            "color": "#111827",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -57675,7 +57675,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#1C1C23",
+            "color": "#403149",
             "metallic": 0.0,
             "roughness": 0.7
           },
@@ -57706,9 +57706,9 @@
             "roughness": 0.3
           },
           "M_Rim": {
-            "color": "#7E848E",
-            "metallic": 0.95,
-            "roughness": 0.26
+            "color": "#4D5060",
+            "metallic": 0.9,
+            "roughness": 0.22
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -61411,8 +61411,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.32,
+            "color": "#101625",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -61425,7 +61425,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#17171D",
+            "color": "#353B4D",
             "metallic": 0.0,
             "roughness": 0.72
           },
@@ -61463,9 +61463,9 @@
             "roughness": 0.32
           },
           "M_Rim": {
-            "color": "#9AA0AA",
-            "metallic": 1.0,
-            "roughness": 0.3
+            "color": "#515866",
+            "metallic": 0.92,
+            "roughness": 0.23
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -65203,8 +65203,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.8,
-            "color": "#020306",
+            "alpha": 0.36,
+            "color": "#071E27",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.08
@@ -65217,7 +65217,7 @@
             "strength": 9.0
           },
           "M_Interior": {
-            "color": "#23252D",
+            "color": "#55382E",
             "metallic": 0.0,
             "roughness": 0.62
           },
@@ -65299,7 +65299,7 @@
           "Rear wheels are covered (spats down to z = 36 cm, 1 cm below the hub): the rear track is 150 cm (front 170) so the 30 cm rear tire sits inside the skin; only the lower half of the rear wheels shows.",
           "Wheels: 21\" aerodisc (wheel_style 'aerodisc'): two-tone concave disc (satin-silver M_Rim dish, polished M_Chrome band) with six large swept windows (smooth outlines, machined M_Chrome walls, 3.5 mm chamfer on the face edge) showing the drilled disc + caliper, and an M_Headlight light ring at r = 24 cm. The light ring spins with the wheel. The disc's hidden back face (toward the hub) is not modelled.",
           "Roof: the canopy crown behind the chrome bow is a black M_Carbon panel (black roof); the side glass stays M_Glass so the cabin reads. The roof line continues as a carbon dorsal spine with an M_Headlight crest seam between the twin rear service hatches, ending in the ducktail kick (modelled into the body loft).",
-          "Default paint (2026-12-16): Kingfisher (#08607E deep metallic teal-blue, #D9742E copper M_PaintAccent on calipers/hub caps/cabin marks, #FF7A1F orange underglow) replaced Ghost Pearl as default_variant (Ghost Pearl stays a variant; Plasma Teal was dropped as too close to Kingfisher). Meshes were not re-exported: the base colours embedded in the FBX/GLB materials are still the old Ghost Pearl/cyan values, so drive M_Paint, M_PaintAccent and M_NeonUnderglow from paint_variants/default_variant (materials{} holds the Kingfisher values)."
+          "Default paint (2026-12-16): Kingfisher (#08607E deep metallic teal-blue, #D9742E copper M_PaintAccent on calipers/hub caps/cabin marks, #FF7A1F orange underglow) replaced Ghost Pearl as default_variant (Ghost Pearl stays a variant; Plasma Teal was dropped as too close to Kingfisher). GLB uses Kingfisher. For the FBX, drive the original material slots from car.json."
         ],
         "paint_setup": {
           "base_hex": "#08607E",
@@ -69011,8 +69011,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.31,
+            "color": "#101B20",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -69025,7 +69025,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#17171D",
+            "color": "#353A46",
             "metallic": 0.0,
             "roughness": 0.72
           },
@@ -69056,9 +69056,9 @@
             "roughness": 0.3
           },
           "M_Rim": {
-            "color": "#ECEEF2",
-            "metallic": 0.15,
-            "roughness": 0.32
+            "color": "#E2DBCB",
+            "metallic": 0.42,
+            "roughness": 0.29
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -72260,8 +72260,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.34,
+            "color": "#100F17",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -72274,7 +72274,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#17171D",
+            "color": "#694B34",
             "metallic": 0.0,
             "roughness": 0.72
           },
@@ -72305,9 +72305,9 @@
             "roughness": 0.28
           },
           "M_Rim": {
-            "color": "#D4A73C",
-            "metallic": 1.0,
-            "roughness": 0.26
+            "color": "#B18A46",
+            "metallic": 0.95,
+            "roughness": 0.24
           },
           "M_Taillight": {
             "color": "#5A0008",
@@ -76027,8 +76027,8 @@
             "roughness": 0.24
           },
           "M_Glass": {
-            "alpha": 0.42,
-            "color": "#06080E",
+            "alpha": 0.29,
+            "color": "#130D23",
             "ior": 1.5,
             "metallic": 0.0,
             "roughness": 0.1
@@ -76041,7 +76041,7 @@
             "strength": 30.0
           },
           "M_Interior": {
-            "color": "#17171D",
+            "color": "#323145",
             "metallic": 0.0,
             "roughness": 0.72
           },
@@ -76072,9 +76072,9 @@
             "roughness": 0.3
           },
           "M_Rim": {
-            "color": "#24262C",
-            "metallic": 0.9,
-            "roughness": 0.3
+            "color": "#545869",
+            "metallic": 0.93,
+            "roughness": 0.24
           },
           "M_Taillight": {
             "color": "#5A0008",

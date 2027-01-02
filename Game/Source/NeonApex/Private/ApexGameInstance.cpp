@@ -1,9 +1,15 @@
 #include "ApexGameInstance.h"
+#include "ApexLens.h"
 #include "ApexSaveGame.h"
+#include "ApexOnline.h"
 #include "ApexAssetRegistry.h"
 #include "ApexCatalog.h"
 #include "ApexHUD.h"
 #include "ApexMenuWidgets.h"
+#include "ApexMenuGameMode.h"
+#include "Misc/Crc.h"
+#include "Serialization/MemoryReader.h"
+#include "Serialization/ObjectAndNameAsStringProxyArchive.h"
 #include "ApexRaceGameMode.h"
 #include "ApexRaceGameState.h"
 #include "ApexVehicle.h"
@@ -24,7 +30,28 @@
 namespace
 {
 	const TCHAR* GApexDefaultSlot = TEXT("ApexProfile");
-	constexpr int32 GApexSaveVersion = 2;
+	constexpr int32 GApexSaveVersion = 3;
+
+	// Only a successfully read, incomplete initial seed with no primary may start over.
+	// An I/O failure must not turn the sole surviving copy into a writable starter save.
+	constexpr bool ProtectProfile(bool bReadError, bool bPrimary, bool bLoaded, int32 Version)
+	{
+		return bReadError || (bLoaded ? Version > GApexSaveVersion : bPrimary);
+	}
+	static_assert(ProtectProfile(true, false, false, 0));  // unreadable recovery only
+	static_assert(ProtectProfile(true, true, true, 3));    // transient primary failure, older backup
+	static_assert(!ProtectProfile(false, false, false, 0)); // incomplete first seed
+	static_assert(ProtectProfile(false, true, false, 0));  // both copies damaged
+
+	bool EncodeProfile(UApexSaveGame* Profile, TArray<uint8>& Bytes)
+	{
+		if (!UGameplayStatics::SaveGameToMemory(Profile, Bytes) || Bytes.Num() < 32) { return false; }
+		// Append a trailer so Unreal readers still see a standard GVAS archive.
+		const uint32 Checksum = FCrc::MemCrc32(Bytes.GetData(), Bytes.Num());
+		Bytes.Append(reinterpret_cast<const uint8*>("NRC3"), 4);
+		Bytes.Append(reinterpret_cast<const uint8*>(&Checksum), sizeof(Checksum));
+		return true;
+	}
 }
 
 bool UApexGameInstance::IsFlowTest()
@@ -36,6 +63,8 @@ bool UApexGameInstance::IsFlowTest()
 void UApexGameInstance::Init()
 {
 	Super::Init();
+	Session = MakeShared<FApexOnline>();
+	Session->Init(this);
 	LoadOrCreate();
 
 	FString ScriptFile;
@@ -50,6 +79,7 @@ void UApexGameInstance::Init()
 void UApexGameInstance::Shutdown()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(KeyScriptHandle);
+	if (Session) { Session->Shutdown(); }
 	Super::Shutdown();
 }
 
@@ -61,8 +91,9 @@ void UApexGameInstance::Shutdown()
 //                       s seconds at most (90); logs how long it took
 //   burst <name> <n>    n frames in a row, one shot each
 //   until <m>           until the player has driven that far since the start line (all laps)
-//   photo <name> <x> <y> <z> <look x> <look y> <look z> <fov>    a picture of the race without HUD: time nearly stops and a
-//                       camera takes the place given in metres ahead, right and up from the player's car
+//   photo <name> <x> <y> <z> <look x> <look y> <look z> <fov> [f-stop]    a picture of the race without HUD: time nearly stops
+//                       and a camera takes the place given in metres ahead, right and up from the player's car, focused on the
+//                       car (full-frame f-stop, 1.4)
 //   sleep <s> | shot <name> | cmd <console command> | save (logs the save) | quit
 namespace
 {
@@ -128,6 +159,7 @@ bool UApexGameInstance::TickPhoto(const TArray<FString>& Arg)
 		}
 		Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
 		Cam->GetCameraComponent()->SetFieldOfView(FCString::Atof(*Arg[8]));
+		ApexLens::Focus(Cam->GetCameraComponent(), (float)FVector::Dist(Eye, Frame.TransformPosition(At(5))), Arg.IsValidIndex(9) ? FCString::Atof(*Arg[9]) : 1.4f);
 		UGameplayStatics::SetGlobalTimeDilation(this, 0.01f);
 		PhotoFrom = PC->GetViewTarget();
 		PhotoCamera = Cam;
@@ -235,6 +267,21 @@ bool UApexGameInstance::TickKeyScript(float DeltaTime)
 	if (Arg[0] == TEXT("key") && Arg.IsValidIndex(1))
 	{
 		const FKey Key(*Arg[1]);
+#if !UE_BUILD_SHIPPING
+		// NullRHI has no focused window or Slate paint pass. Drive the same key handlers
+		// and advance only their transitions, never the race or its result.
+		if (SlotName.StartsWith(TEXT("CareerQA")) && FParse::Param(FCommandLine::Get(), TEXT("nullrhi"))
+			&& FParse::Param(FCommandLine::Get(), TEXT("ApexHeadlessKeys")))
+		{
+			if (auto* Menu = GetWorld()->GetAuthGameMode<AApexMenuGameMode>()) { Menu->ScriptKey(Key); }
+			else if (APlayerController* PC = GetFirstLocalPlayerController())
+			{
+				if (AApexHUD* HUD = PC->GetHUD<AApexHUD>()) { HUD->ScriptResultKey(Key); }
+			}
+			KeyScriptNext = Now + 0.12;
+			return true;
+		}
+#endif
 		ApexMenu::InjectKey(Key, true);
 		KeyScriptHeld.Add({ Key.GetFName(), Now + Number(2, 0.08f) });
 		KeyScriptNext = Now + 0.12;
@@ -278,24 +325,77 @@ void UApexGameInstance::LoadOrCreate()
 	// Test runs can keep their own profile (-ApexSaveSlot=<name>) and start it from scratch (-ApexFreshSave), so
 	// scripted runs neither depend on nor change the player's real progress.
 	const TCHAR* Cmd = FCommandLine::Get();
-	SlotName = GApexDefaultSlot;
 	FString SlotArg;
-	if (FParse::Value(Cmd, TEXT("ApexSaveSlot="), SlotArg) && !SlotArg.IsEmpty())
+	FParse::Value(Cmd, TEXT("ApexSaveSlot="), SlotArg);
+	int32 Grant = 0;
+	FParse::Value(Cmd, TEXT("ApexGrantCredits="), Grant);
+	LoadProfile(SlotArg.IsEmpty() ? FString(GApexDefaultSlot) : SlotArg, FParse::Param(Cmd, TEXT("ApexFreshSave")), Grant);
+}
+
+void UApexGameInstance::LoadProfile(const FString& Name, bool bFresh, int32 Grant)
+{
+	SlotName = Name;
+	PendingBackup.Reset();
+	bReadOnly = bRecovered = bWriteFailed = false;
+	bSettled = true;
+	RaceEvent = INDEX_NONE;
+	const FString Backup = SlotName + TEXT("_Recovery");
+	if (bFresh)
 	{
-		SlotName = SlotArg;
-	}
-	const bool bFresh = FParse::Param(Cmd, TEXT("ApexFreshSave"));
-	if (bFresh && UGameplayStatics::DoesSaveGameExist(SlotName, 0))
-	{
-		UGameplayStatics::DeleteGameInSlot(SlotName, 0);
+		for (const FString& Slot : {SlotName, Backup})
+		{
+			if (UGameplayStatics::DoesSaveGameExist(Slot, 0)) { UGameplayStatics::DeleteGameInSlot(Slot, 0); }
+		}
 	}
 
-	bool bLoaded = false;
-	if (UGameplayStatics::DoesSaveGameExist(SlotName, 0))
+	const bool bPrimary = UGameplayStatics::DoesSaveGameExist(SlotName, 0);
+	const bool bBackup = UGameplayStatics::DoesSaveGameExist(Backup, 0);
+	bool bReadError = false;
+	auto LoadSlot = [&bReadError](const FString& Slot, TArray<uint8>& Bytes) -> UApexSaveGame*
 	{
-		Save = Cast<UApexSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotName, 0));
-		bLoaded = Save != nullptr;
+		if (!UGameplayStatics::LoadDataFromSlot(Bytes, Slot, 0))
+		{
+			bReadError = true;
+			return nullptr;
+		}
+		if (Bytes.Num() < 32) { return nullptr; }
+		// Verify the whole v3 payload before deserializing. A partial UObject can look like a fresh profile.
+		if (FMemory::Memcmp(Bytes.GetData(), "GVAS", 4) != 0) { return nullptr; }
+		const int32 Size = Bytes.Num() - 8;
+		const bool bChecked = FMemory::Memcmp(Bytes.GetData() + Size, "NRC3", 4) == 0;
+		if (bChecked)
+		{
+			uint32 Expected = 0;
+			FMemory::Memcpy(&Expected, Bytes.GetData() + Size + 4, sizeof(Expected));
+			if (FCrc::MemCrc32(Bytes.GetData(), Size) != Expected) { return nullptr; }
+		}
+		UApexSaveGame* Profile = Cast<UApexSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
+		if (!Profile || bChecked) { return Profile; }
+		if (Profile->SaveVersion == GApexSaveVersion) { return nullptr; } // lost the trailer
+		// Legacy archives have no checksum. Confirm that Unreal can consume the full
+		// property stream without a read error, including engine-version-specific trailers.
+		FMemoryReader Reader = UGameplayStatics::StripSaveGameHeader(Bytes);
+		FObjectAndNameAsStringProxyArchive Archive(Reader, false);
+		UApexSaveGame* Legacy = NewObject<UApexSaveGame>();
+		Legacy->Serialize(Archive);
+		return Reader.IsError() || Archive.IsError() ? nullptr : Legacy;
+	};
+	TArray<uint8> PrimaryBytes, RecoveryBytes;
+	Save = bPrimary ? LoadSlot(SlotName, PrimaryBytes) : nullptr;
+	if (!Save && bBackup)
+	{
+		Save = LoadSlot(Backup, RecoveryBytes);
+		bRecovered = Save != nullptr;
 	}
+	else if (Save && (!bBackup || !UGameplayStatics::LoadDataFromSlot(RecoveryBytes, Backup, 0) || RecoveryBytes != PrimaryBytes))
+	{
+		PendingBackup = MoveTemp(PrimaryBytes);
+	}
+	const bool bLoaded = Save != nullptr;
+	// An incomplete backup alone can be the interrupted seed of a brand-new profile.
+	bReadOnly = ProtectProfile(bReadError, bPrimary, bLoaded, Save ? Save->SaveVersion : 0);
+	if (bReadOnly) { UE_LOG(LogApex, Warning, TEXT("ApexSave: protected unreadable or newer profile")); }
+	if (bRecovered) { UE_LOG(LogApex, Display, TEXT("ApexSave: recovered from backup")); }
 	if (!Save)
 	{
 		Save = Cast<UApexSaveGame>(UGameplayStatics::CreateSaveGameObject(UApexSaveGame::StaticClass()));
@@ -312,6 +412,10 @@ void UApexGameInstance::LoadOrCreate()
 		Save->SaveVersion = GApexSaveVersion;
 	}
 
+	// Missing maps on pre-campaign profiles mean zero progress. Never derive rewards from old races.
+	Save->Credits = ApexCareer::Balance(Save->Credits, 0);
+	Save->TotalXP = FMath::Max(0, Save->TotalXP);
+	for (auto& Entry : Save->PartsByCar) { Entry.Value = FMath::Clamp(Entry.Value, 0, 3); }
 	// Starter cars are always owned.
 	for (const FApexCarSpec& Car : ApexCatalog::GetCars())
 	{
@@ -328,12 +432,14 @@ void UApexGameInstance::LoadOrCreate()
 	}
 
 	// Test runs: -ApexGrantCredits=<n> adds credits once at boot (to try a purchase in a scripted run).
-	int32 Grant = 0;
-	if (FParse::Value(Cmd, TEXT("ApexGrantCredits="), Grant) && Grant > 0)
+	if (Grant > 0)
 	{
-		Save->Credits += Grant;
+		Save->Credits = ApexCareer::Balance(Save->Credits, Grant);
 		UE_LOG(LogApex, Display, TEXT("ApexSave: -ApexGrantCredits added %d"), Grant);
 	}
+
+	// Seed recovery from the starting state before the first mutation ever reaches disk.
+	if (!bReadOnly && !bPrimary && !bLoaded && !EncodeProfile(Save, PendingBackup)) { bReadOnly = true; }
 
 	// Race setup from the last menu race.
 	NumOpponents = FMath::Clamp(Save->NumOpponents, 0, 7);
@@ -359,21 +465,62 @@ FString UApexGameInstance::DescribeSave() const
 	{
 		Paints += FString::Printf(TEXT("%s%s=%s"), Paints.IsEmpty() ? TEXT("") : TEXT(","), *P.Key.ToString(), *P.Value.ToFColor(true).ToHex());
 	}
-	return FString::Printf(TEXT("credits=%d owned=[%s] car=%s paints=[%s] track=%s laps=%d opponents=%d traffic=%d xp=%d level=%d races=%d wins=%d podiums=%d takedowns=%d"),
+	return FString::Printf(TEXT("credits=%d owned=[%s] car=%s paints=[%s] track=%s laps=%d opponents=%d traffic=%d xp=%d level=%d races=%d wins=%d podiums=%d takedowns=%d clears=%d stars=%d parts=%d"),
 		Save->Credits, *Owned, *Save->SelectedCar.ToString(), *Paints, *Save->SelectedTrack.ToString(), GetLapCount(), NumOpponents,
-		bTrafficEnabled ? 1 : 0, Save->TotalXP, LevelForXP(Save->TotalXP), Save->RacesPlayed, Save->RacesWon, Save->Podiums, Save->TotalTakedowns);
+		bTrafficEnabled ? 1 : 0, Save->TotalXP, LevelForXP(Save->TotalXP), Save->RacesPlayed, Save->RacesWon, Save->Podiums, Save->TotalTakedowns, GetCampaignClears(), GetCampaignStars(), Save->PartsByCar.Num());
 }
 
-void UApexGameInstance::SaveProgress()
+FString UApexGameInstance::SaveNotice() const
 {
-	if (Save)
+	if (bReadOnly) { return TEXT("PROFILE PROTECTED  /  PROGRESS NOT SAVED"); }
+	if (bWriteFailed) { return TEXT("SAVE FAILED  /  CHECK DEVICE STORAGE"); }
+	if (bRecovered) { return TEXT("PROFILE RESTORED FROM BACKUP"); }
+	return FString();
+}
+
+bool UApexGameInstance::SaveProgress()
+{
+	if (!Save || bReadOnly) { return false; }
+	if (SlotName.IsEmpty()) { bWriteFailed = true; return false; }
+	auto WriteVerified = [](const FString& Slot, const TArray<uint8>& Payload)
 	{
-		Save->SaveVersion = GApexSaveVersion;
-		if (!UGameplayStatics::SaveGameToSlot(Save, SlotName, 0))
+		TArray<uint8> Verify;
+		return !Slot.IsEmpty() && UGameplayStatics::SaveDataToSlot(Payload, Slot, 0) &&
+			UGameplayStatics::LoadDataFromSlot(Verify, Slot, 0) && Payload == Verify;
+	};
+	const FString Backup = SlotName + TEXT("_Recovery");
+	if (!PendingBackup.IsEmpty())
+	{
+		if (!WriteVerified(Backup, PendingBackup))
 		{
-			UE_LOG(LogApex, Warning, TEXT("ApexSave: could not write slot '%s'"), *SlotName);
+			bWriteFailed = true;
+			UE_LOG(LogApex, Warning, TEXT("ApexSave: could not preserve original profile, primary untouched"));
+			return false;
 		}
+		PendingBackup.Reset();
 	}
+	Save->SaveVersion = GApexSaveVersion;
+	TArray<uint8> Bytes;
+	const FString Staging = SlotName + TEXT("_Pending");
+	// Verify the candidate in a disposable slot first. The successful primary write
+	// is the commit point. A later recovery read failure must never undo a charge in RAM.
+	bWriteFailed = !EncodeProfile(Save, Bytes);
+	if (!bWriteFailed)
+	{
+		bWriteFailed = !WriteVerified(Staging, Bytes) || !UGameplayStatics::SaveDataToSlot(Bytes, SlotName, 0);
+		UGameplayStatics::DeleteGameInSlot(Staging, 0);
+	}
+	if (bWriteFailed)
+	{
+		UE_LOG(LogApex, Warning, TEXT("ApexSave: could not write slot '%s'"), *SlotName);
+		return false;
+	}
+	if (!WriteVerified(Backup, Bytes))
+	{
+		PendingBackup = MoveTemp(Bytes);
+		UE_LOG(LogApex, Warning, TEXT("ApexSave: could not update recovery copy"));
+	}
+	return true;
 }
 
 int32 UApexGameInstance::GetSelectedCarIndex() const
@@ -446,7 +593,7 @@ int32 UApexGameInstance::GetNumOwnedCars() const
 
 bool UApexGameInstance::BuyCar(int32 CarIndex)
 {
-	if (!Save || IsCarOwned(CarIndex))
+	if (!Save || bReadOnly || Online().IsOnlineRace() || !ApexCatalog::GetCars().IsValidIndex(CarIndex) || IsCarOwned(CarIndex))
 	{
 		return false;
 	}
@@ -455,16 +602,19 @@ bool UApexGameInstance::BuyCar(int32 CarIndex)
 	{
 		return false;
 	}
+	UApexSaveGame* Previous = DuplicateObject<UApexSaveGame>(Save, this);
 	Save->Credits -= Car.Price;
 	Save->OwnedCars.AddUnique(Car.Id);
 	Save->SelectedCar = Car.Id;
-	SaveProgress();
+	if (!SaveProgress()) { Save = Previous; return false; }
 	UE_LOG(LogApex, Display, TEXT("ApexSave: bought %s for %d CR (%d left)"), *Car.Id.ToString(), Car.Price, Save->Credits);
 	return true;
 }
 
 FName UApexGameInstance::GetSelectedTrack() const
 {
+	if (Session && Online().IsOnlineRace()) { return TEXT("neon_harbor"); }
+	if (ApexCareer::Valid(RaceEvent)) { return ApexCareer::Tour[RaceEvent].Canyon ? FName("solar_canyon") : FName("neon_harbor"); }
 	return Save ? ApexCatalog::GetTrack(Save->SelectedTrack).Id : ApexCatalog::GetTracks()[0].Id;
 }
 
@@ -486,6 +636,8 @@ void UApexGameInstance::SelectTrack(FName TrackId)
 
 int32 UApexGameInstance::GetLapCount() const
 {
+	if (Session && Online().IsOnlineRace()) { return 1; }
+	if (ApexCareer::Valid(RaceEvent)) { return ApexCareer::Tour[RaceEvent].Laps; }
 	return LapOverride > 0 ? LapOverride : ApexCatalog::GetTrack(GetSelectedTrack()).DefaultLaps;
 }
 
@@ -497,7 +649,7 @@ int32 UApexGameInstance::GetSavedLapOverride(FName TrackId) const
 
 void UApexGameInstance::CommitRaceSetup()
 {
-	if (!Save)
+	if (!Save || ApexCareer::Valid(RaceEvent) || Online().IsOnlineRace())
 	{
 		return;
 	}
@@ -533,6 +685,11 @@ void UApexGameInstance::StartRace()
 
 void UApexGameInstance::PrepareNextRace()
 {
+	if (ApexCareer::Valid(RaceEvent))
+	{
+		bReturningToTour = true;
+		return;
+	}
 	const TArray<FApexTrackInfo>& Tracks = ApexCatalog::GetTracks();
 	const FName Now = GetSelectedTrack();
 	const int32 Index = Tracks.IndexOfByPredicate([Now](const FApexTrackInfo& T) { return T.Id == Now; });
@@ -542,6 +699,10 @@ void UApexGameInstance::PrepareNextRace()
 
 void UApexGameInstance::ReturnToMenu()
 {
+	RaceEvent = INDEX_NONE;
+	bSettled = true;
+	bReturningFromOnline = Online().IsOnlineRace();
+	Online().Leave();
 	bReturningFromRace = true;
 	++TimesBack;
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/MainMenu")));
@@ -553,6 +714,8 @@ EApexMenuScreen UApexGameInstance::ConsumeMenuEntryScreen()
 	bReturningFromRace = false;
 	const bool bToTracks = bNextRace;
 	bNextRace = false;
+	if (bReturningFromOnline) { bReturningFromOnline = false; return EApexMenuScreen::Online; }
+	if (bReturningToTour) { bReturningToTour = false; return EApexMenuScreen::Campaign; }
 	return bFromRace ? (bToTracks ? EApexMenuScreen::TrackSelect : EApexMenuScreen::Garage) : EApexMenuScreen::Title;
 }
 
@@ -563,29 +726,22 @@ int32 UApexGameInstance::GetCredits() const
 
 void UApexGameInstance::AddCredits(int32 Amount)
 {
-	if (Save)
+	if (Save && !Online().IsOnlineRace())
 	{
-		Save->Credits = FMath::Max(0, Save->Credits + Amount);
+		Save->Credits = ApexCareer::Balance(Save->Credits, Amount);
 		SaveProgress();
 	}
 }
 
 int32 UApexGameInstance::PositionBonus(int32 Position)
 {
-	switch (Position)
-	{
-	case 1: return 3000;
-	case 2: return 2000;
-	case 3: return 1500;
-	default: return 600;
-	}
+	return ApexCareer::PositionPay(Position);
 }
 
 int32 UApexGameInstance::XPForLevel(int32 Level)
 {
 	// 1000, 2200, 3600, ... between levels: each level asks 200 XP more than the last.
-	const int32 L = FMath::Clamp(Level, 1, MaxDriverLevel) - 1;
-	return 1000 * L + 100 * L * (L - 1);
+	return ApexCareer::LevelThreshold(FMath::Clamp(Level, 1, MaxDriverLevel));
 }
 
 int32 UApexGameInstance::LevelForXP(int32 XP)
@@ -612,43 +768,62 @@ float UApexGameInstance::LevelProgress01(int32 XP)
 
 int32 UApexGameInstance::XPForResult(const FApexRaceResult& Result)
 {
-	int32 Placing = 150;
-	switch (Result.Position)
-	{
-	case 1: Placing = 600; break;
-	case 2: Placing = 450; break;
-	case 3: Placing = 350; break;
-	default: break;
-	}
-	return FMath::Max(0, Result.Score) / 5 + Placing;
+	return ApexCareer::Experience(Result.Score, Result.Position, Result.NumRacers);
 }
 
-void UApexGameInstance::SubmitRaceResult(const FApexRaceResult& Result)
+void UApexGameInstance::SubmitRaceResult(const FApexRaceResult& Result, int32 GoalProgress)
 {
+	if (!Save || bSettled || Online().IsOnlineRace() || !Result.bValid || Result.Position < 1 ||
+		Result.Position > Result.NumRacers || Result.TrackId != GetSelectedTrack()) { return; }
+	bSettled = true;
 	LastResult = Result;
-	LastResult.bValid = true;
-	if (!Save)
-	{
-		return;
-	}
-
+	UApexSaveGame* Previous = DuplicateObject<UApexSaveGame>(Save, this);
 	FApexRaceRewards R;
 	R.bValid = true;
-	R.PositionBonus = PositionBonus(Result.Position);
-	R.ScoreBonus = FMath::Max(0, Result.CreditsEarned - R.PositionBonus);
+	const int32 Laps = FMath::Clamp(GetLapCount(), 1, 6);
+	R.PositionBonus = ApexCareer::RacePay(PositionBonus(Result.Position), Result.NumRacers, Laps);
+	R.ScoreBonus = ApexCareer::ScorePay(Result.Score, Laps);
+	if (ApexCareer::Valid(RaceEvent))
+	{
+		const auto& Event = ApexCareer::Tour[RaceEvent];
+		const auto Award = ApexCareer::Settle(RaceEvent, GetEventMask(RaceEvent), Result.Position, Result.NumRacers, GoalProgress);
+		Save->EventStars.Add(FName(UTF8_TO_TCHAR(Event.Id)), Award.Mask);
+		R.GoalProgress = GoalProgress;
+		R.EventBonus = Award.Credits;
+		R.NewStars = ApexCareer::Stars(Award.Added);
+		if (Award.Prize)
+		{
+			const FName Id(UTF8_TO_TCHAR(Event.Prize));
+			const int32 CarIndex = ApexCatalog::FindCarIndex(Id);
+			if (CarIndex != INDEX_NONE)
+			{
+				const FApexCarSpec& Car = ApexCatalog::GetCar(CarIndex);
+				if (IsCarOwned(CarIndex))
+				{
+					R.EventBonus += Car.Price;
+					R.Prize = FString::Printf(TEXT("OWNED  +%d CR"), Car.Price);
+				}
+				else
+				{
+					Save->OwnedCars.AddUnique(Id);
+					R.Prize = Car.DisplayName.ToString() + TEXT(" UNLOCKED");
+				}
+			}
+		}
+	}
 	R.XPBefore = Save->TotalXP;
 	R.LevelBefore = LevelForXP(Save->TotalXP);
-	R.XPEarned = XPForResult(Result);
+	R.XPEarned = FMath::Min(XPForResult(Result), FMath::Max(0, XPForLevel(MaxDriverLevel) - R.XPBefore));
 	Save->TotalXP += R.XPEarned;
 	R.LevelAfter = LevelForXP(Save->TotalXP);
 	for (int32 L = R.LevelBefore + 1; L <= R.LevelAfter; ++L)
 	{
 		R.LevelBonus += LevelUpBonus(L);
 	}
-	LastResult.CreditsEarned = FMath::Max(0, Result.CreditsEarned) + R.LevelBonus;
+	LastResult.CreditsEarned = FMath::Min(999999999 - Save->Credits, R.PositionBonus + R.ScoreBonus + R.LevelBonus + R.EventBonus);
 
 	Save->Credits += LastResult.CreditsEarned;
-	Save->TotalTakedowns += Result.Takedowns;
+	Save->TotalTakedowns = ApexCareer::Balance(Save->TotalTakedowns, Result.Takedowns);
 	Save->RacesPlayed++;
 	if (Result.Position == 1)
 	{
@@ -667,8 +842,18 @@ void UApexGameInstance::SubmitRaceResult(const FApexRaceResult& Result)
 			Best = Result.BestLap;
 		}
 	}
+	if (!SaveProgress())
+	{
+		Save = Previous;
+		LastResult.CreditsEarned = 0;
+		R = FApexRaceRewards();
+		R.bNotSaved = R.bValid = true;
+		R.XPBefore = Save->TotalXP;
+		R.LevelBefore = R.LevelAfter = GetDriverLevel();
+	}
 	LastRewards = R;
-	SaveProgress();
+	UE_LOG(LogApex, Display, TEXT("ApexTour: event=%d skill=%d newStars=%d eventCR=%d prize=%s saved=%d"),
+		RaceEvent, GoalProgress, R.NewStars, R.EventBonus, *R.Prize, !R.bNotSaved);
 	UE_LOG(LogApex, Display, TEXT("ApexSave: race result P%d/%d score=%d credits=+%d (position %d, score %d, level %d) xp=+%d level %d->%d; %s"),
 		Result.Position, Result.NumRacers, Result.Score, LastResult.CreditsEarned, R.PositionBonus, R.ScoreBonus, R.LevelBonus,
 		R.XPEarned, R.LevelBefore, R.LevelAfter, *DescribeSave());
@@ -710,6 +895,27 @@ void UApexGameInstance::SetMasterVolume(float V)
 	if (Save)
 	{
 		Save->MasterVolume = FMath::Clamp(V, 0.f, 1.f);
+		SaveProgress();
+	}
+}
+
+bool UApexGameInstance::IsTiltSteering() const
+{
+	return Save && Save->bTiltSteering;
+}
+
+int32 UApexGameInstance::GetTiltSensitivity() const
+{
+	return Save ? FMath::Clamp(Save->TiltSensitivity, 0, 2) : 1;
+}
+
+void UApexGameInstance::SetMobileSteering(bool bTilt, int32 Sensitivity)
+{
+	Sensitivity = FMath::Clamp(Sensitivity, 0, 2);
+	if (Save && (Save->bTiltSteering != bTilt || Save->TiltSensitivity != Sensitivity))
+	{
+		Save->bTiltSteering = bTilt;
+		Save->TiltSensitivity = Sensitivity;
 		SaveProgress();
 	}
 }

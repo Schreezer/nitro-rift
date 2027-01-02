@@ -27,6 +27,19 @@ You need a Mac with Apple silicon and macOS 14 or later. It has only been tested
 
 This is a work in progress: expect rough edges.
 
+## Campaign (development)
+
+Choose **Campaign** from the main menu to start First Lights. Finishing opens the next event. Each event
+shows a driving lesson, its minimum payout and two optional challenges. Fit parts for the current ride
+or open the garage from the same screen. **Race** still lets you choose your own track and rules.
+All credits come from playing. See the [tour, rewards and save guide](docs/campaign.md).
+
+## Online races
+
+Choose **ONLINE** in the main menu to race 2-8 drivers on Neon Harbor. Quick Match finds other drivers, or create a room and share its eight-digit code. Mac, Linux and iPhone players race together. Everyone drives the same stock car, cars do not touch, and online results do not change credits, XP or records. See [online/README.md](online/README.md) for how it works.
+
+Multiplayer is new and has been tested on few home connections. The service runs on a small free allowance: about 40 full grids or 150 duels a day. When it is used up the game says when new races open. Downloads up to v0.1.1 are offline only.
+
 ## Controls
 
 | Action | Keyboard | Xbox pad | PS5 pad |
@@ -155,7 +168,7 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `human <s\|race> [skill]` | command in an `-ApexDrive` script: a simulated person at the keyboard drives for that long, or to the flag. Keys are down or up, 0.15-0.3 s late, on a line that wanders; skill 0..1. Logs `ApexHuman:` (places, wrecks, wall hits, drifts, takedowns). |
 | `torture` / `throw <0..13>` | commands in an `-ApexDrive` script: throw all eight cars into every state a race can leave a car in (roof, side, over the wall, under the road, ...) all round the lap and time each recovery (`ApexTorture:`) / put the player's car into one of those states |
 | `cmd <console command>` / `traffic <m> <lane cm> <km/h> [0\|1\|2]` | commands in an `-ApexDrive` script: run a console command at that point / a civilian car (sedan, van, box truck) that far ahead of the player |
-| `-ApexKeys=<file>` | plays the whole game from a text file with real key, gamepad and mouse events: `key Enter`, `key Gamepad_DPad_Down`, `click 0.2 0.5` (fractions of the window), `wait racing` (or `title`, `main`, `garage`, `track`, `settings`, `prerace`, `countdown`, `paused`, `finished`, `results`), `sleep 1.5`, `shot <name>`, `burst <name> 8` (eight frames in a row), `until 1200` (metres driven), `photo <name> ...` (a picture of the race without HUD from a place beside the car), `cmd <console command>`, `save`, `quit`. The log says how long every wait took. The format is at the top of the block in `ApexGameInstance.cpp`; the system's own mouse pointer is not touched. |
+| `-ApexKeys=<file>` | plays the whole game from a text file with real key, gamepad and mouse events: `key Enter`, `key Gamepad_DPad_Down`, `click 0.2 0.5` (fractions of the window), `wait racing` (or `title`, `main`, `campaign`, `garage`, `track`, `settings`, `prerace`, `countdown`, `paused`, `finished`, `results`), `sleep 1.5`, `shot <name>`, `burst <name> 8` (eight frames in a row), `until 1200` (metres driven), `photo <name> ...` (a picture of the race without HUD from a place beside the car), `cmd <console command>`, `save`, `quit`. The log says how long every wait took. The format is at the top of the block in `ApexGameInstance.cpp`; the system's own mouse pointer is not touched. |
 | `-ApexSaveSlot=<name>` / `-ApexFreshSave` / `-ApexGrantCredits=<n>` | use another save slot than the player's / start it from scratch / add credits once at boot. Give every scripted run its own slot. |
 | `-ApexTimeDilation=<x>` | run the game faster or slower (soak tests) |
 | `-ApexRain` | start with rain on (`apex.World.Rain` -1 honours it) |
@@ -167,7 +180,7 @@ E="/Users/Shared/Epic Games/UE_5.9/Engine/Binaries/Mac/UnrealEditor.app/Contents
 | `-ApexSampleTest` / `-ApexSampleToggle=<s>` | in a race: play every recorded sound of this track once, alone, one after the other / switch between recorded and synthesized sounds every s seconds |
 | `-ApexAudioLog` | log every one-shot, engine voice start and stop, and every 2 s the voice counts, render cost and master peak |
 | `-ApexAudioMute` / `-ApexNoMusic` / `-ApexMusicVolume=<x>` | silence the device (capture still works) / no music / music level |
-| `-ApexMenuScreen=<main\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
+| `-ApexMenuScreen=<main\|campaign\|garage\|track\|settings>` | menu map: open that screen after a second, for menu screenshots |
 | `-ApexGarageCycle=<s>` | menu map, on the garage screen: step to the next car every few seconds |
 
 A menu screenshot run looks like this: `-ApexMenuScreen=garage -ApexGarageCycle=3 -ApexShotEvery=3 -ApexQuitAfter=40`.
@@ -237,6 +250,14 @@ is read when the track is built, so it applies from the next race.
 | `apex.World.HarborScreens` | 1 | build: LED screens in the harbor towers' blank sign frames, on end walls and on tower faces. 0 leaves them out. |
 | `apex.World.Steam` | 1 | 0 hides the street steam plumes at runtime |
 | `apex.World.SteamDebug` | 0 | build, diagnostic: four test quads 12 m ahead of the camera (opaque card, plume coordinates turned and flat, the real plume) and a log of one vent |
+| `apex.World.WaterReflections` | -1 | harbor bay. -1 by quality (Epic 2; High 1 at the wheel and 2 in the flyby and stills; Medium and iOS 1; Low 0), 0 painted lights, 1 one cube map taken behind the loading cover, 2 planar: the scene drawn again from the camera's mirror image while water is on screen |
+| `apex.World.WaterReflectionScale` | 0 | planar water: lines of the mirror picture as a share of the 3D view's. 0 by quality (High 0.5, Epic 0.75) |
+| `apex.World.WaterReflectionDistance` | 0 | planar water: metres beyond which nothing is mirrored; 0 = no limit |
+| `apex.World.WaterReflectionEvery` | 1 | planar water: draw the mirror every so many frames. A picture costs about 4.5 ms of an M1 Max frame; at 2 the average halves but the slow frames stay slow. |
+| `apex.World.WaterReflectionHold` | 0 | diagnostic: 1 keeps the last mirror picture and draws no new one. Use this for `-ApexPerfAB` lines (an empty mirror still costs a whole scene render). |
+| `apex.World.SunBeams` | -1 | canyon groves. -1 by quality (High and Epic 2, Medium and iOS 1, Low 0), 0 none, 1 soft shafts, 2 volumetric fog and shafts |
+| `apex.World.SunBeamGain` | 1 | brightness of the soft shafts |
+| `apex.Lens.DepthOfField` | -1 | flyby, garage, finish and `photo` shots. -1 by quality (off on Low and iOS), 0 off, 1 on. Never on while the player drives. |
 | `apex.World.Rain` | -1 | -1 auto (on with `-ApexRain` or when the game asks), 0 off, 1 on |
 | `apex.World.Flights` | 1 | build: traffic drones, airships, helicopters, balloons, birds, dust devils and the metro train. 0 skips them. |
 | `apex.World.DroneShow` | 1 | build: the harbor's night drone show over the bay. 0 skips it. |
@@ -420,6 +441,10 @@ headless (`-run=pythonscript -script=<file>`).
   instanced) and one `MI_W_environment_road_detail__Decal_*` per decal atlas. Puddles follow Wetness.
 - `apex_car_materials.py` builds the car masters (paint with flakes and a clear coat, glass, chrome, carbon,
   lights, exhaust heat) and `MI_Car_<Car>_<Slot>`, falling back to `MI_Car_<Slot>`.
+- `apex_cinematic_materials.py` builds the canyon groves' sun shaft and daylight tree instances. Run on its own it also rebuilds, in
+  place, the masters that carry the water mirror or the close-up surface detail (`apex_surface_detail.py`: scratched metal, gritty
+  stone, grained leather; original pictures from `Game/SourceArt/SurfaceDetail/build_detail.py`). `APEX_CINEMATIC_ONLY=<master,...>` in
+  the environment limits that. See [docs/CINEMATIC_PASS.md](docs/CINEMATIC_PASS.md).
 - `apex_bind_slots.py` runs last. It points every imported mesh's material slots at those instances and saves
   the meshes. Without it the meshes keep references to per-FBX materials that were never imported, which
   gives about 1100 `LoadErrors` at startup and breaks a clean cook. To run it on its own, headless:

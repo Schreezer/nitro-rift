@@ -169,6 +169,8 @@ public:
 	float GetNitroAmount() const { return NitroAmount; }
 	EApexNitroTier GetNitroTier() const { return NitroTier; }
 	bool IsPerfectWindowOpen() const;
+	/** At the offline finish, score any remaining eligible chain before the scorer closes. */
+	void BankFinishDrift() { EndDrift(!bWrecked); FlushDriftChain(!bWrecked); }
 	bool IsDrifting() const { return bDrifting; }
 	/** Absolute slip angle in degrees while drifting, 0 otherwise. */
 	float GetDriftAngle() const { return bDrifting ? FMath::Abs(SlipAngleDeg) : 0.f; }

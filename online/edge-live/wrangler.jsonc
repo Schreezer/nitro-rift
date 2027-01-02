@@ -1,0 +1,7 @@
+{
+  // The public entry. Same front as ../edge, bound to the production Worker.
+  "name": "nitro-rift-online",
+  "pages_build_output_dir": "../edge/public",
+  "compatibility_date": "2026-12-30",
+  "services": [{ "binding": "RACES", "service": "nitro-rift-races" }]
+}

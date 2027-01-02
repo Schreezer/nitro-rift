@@ -23,6 +23,10 @@ int32 SApexHudText::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	{
 		const bool bAnimated = !FMath::IsNearlyEqual(R.Scale, 1.f, 0.004f);
 		FVector2f P = R.Pos + Offset;
+#if PLATFORM_IOS
+		// Both the foreground and its shadow must follow the Canvas artwork.
+		P += List->CanvasOrigin;
+#endif
 		if (!bAnimated)
 		{
 			P = FVector2f(FMath::RoundToFloat(P.X), FMath::RoundToFloat(P.Y));

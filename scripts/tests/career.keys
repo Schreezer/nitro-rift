@@ -1,0 +1,56 @@
+# Fresh CareerQA profile. Use -ApexAutoplay. Never fast-forward the finish.
+wait title 45
+sleep 1.5
+key Enter
+wait main 8
+sleep 0.7
+shot career_main
+key Enter
+wait campaign 8
+sleep 0.7
+shot career_first
+key Right
+key Enter
+sleep 0.5
+wait campaign 3
+shot career_locked
+save
+key Left
+key Enter
+wait racing 75
+sleep 5
+shot career_hud
+wait results 280
+sleep 2
+shot career_results
+save
+key Enter
+wait campaign 40
+sleep 0.8
+shot career_next
+key Down
+key Down
+key Down
+key Enter
+sleep 0.35
+save
+shot career_confirm
+key Enter
+sleep 0.4
+save
+# Tier 2 is gated. The next two presses must debit nothing.
+key Enter
+key Enter
+save
+key Down
+key Down
+key Down
+key Enter
+wait garage 8
+sleep 0.6
+shot career_garage
+key Escape
+wait campaign 8
+sleep 0.6
+save
+quit

@@ -101,7 +101,7 @@ if [[ -f "$ARCHIVED_APP/Contents/Info.plist" ]]; then
   ENTITLEMENTS="$(mktemp -t nitro_rift_entitlements)"
   codesign -d --entitlements - --xml "$ARCHIVED_APP" > "$ENTITLEMENTS" 2>/dev/null || true
   [[ -s "$ENTITLEMENTS" ]] || plutil -create xml1 "$ENTITLEMENTS"
-  for KEY in com.apple.security.device.bluetooth com.apple.security.device.usb; do
+  for KEY in com.apple.security.network.client com.apple.security.device.bluetooth com.apple.security.device.usb; do
     /usr/libexec/PlistBuddy -c "Delete :$KEY" "$ENTITLEMENTS" >/dev/null 2>&1 || true
     /usr/libexec/PlistBuddy -c "Add :$KEY bool true" "$ENTITLEMENTS"
   done

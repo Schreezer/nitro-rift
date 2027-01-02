@@ -1,0 +1,18 @@
+wait title 45
+sleep 1
+key Enter
+wait main 8
+sleep 0.5
+key Enter
+wait campaign 8
+sleep 0.5
+save
+shot career_reload
+key Down
+key Down
+key Down
+key Down
+key Enter
+key Enter
+save
+quit
