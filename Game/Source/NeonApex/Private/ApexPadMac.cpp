@@ -25,6 +25,16 @@ namespace
 	FSent GSent;                             // game thread only
 	bool GActive = false;
 
+	// Apple treats this as an app preference. Never claim Home, Create, Options or the touchpad.
+	// Retain the original elements so a change of controller restores the right device.
+	GCDualSenseGamepad* GDrivingPad = nil;
+	struct FGestureOverride
+	{
+		GCControllerElement* Element;
+		GCSystemGestureState Previous;
+	};
+	TArray<FGestureOverride> GDrivingOverrides;
+
 	GCController* FindDualSense()
 	{
 		GCController* Current = [GCController current];
@@ -61,6 +71,42 @@ namespace
 		default:
 			[Trigger setModeOff];
 			break;
+		}
+	}
+}
+
+void ApexPadMac::SetDriving(bool bDriving)
+{
+	if (!bDriving && !GDrivingPad) { return; }
+	@autoreleasepool
+	{
+		GCExtendedGamepad* Current = bDriving ? [GCController current].extendedGamepad : nil;
+		GCDualSenseGamepad* Sense = [Current isKindOfClass:[GCDualSenseGamepad class]] ? (GCDualSenseGamepad*)Current : nil;
+		if (GDrivingPad == Sense) { return; }
+
+		for (const FGestureOverride& Override : GDrivingOverrides)
+		{
+			if (Override.Element.preferredSystemGestureState == GCSystemGestureStateDisabled)
+			{
+				Override.Element.preferredSystemGestureState = Override.Previous;
+			}
+			[Override.Element release];
+		}
+		GDrivingOverrides.Reset();
+		[GDrivingPad release];
+		GDrivingPad = [Sense retain];
+		if (!Sense) { return; }
+
+		// ApexInputConfig: throttle/brake, steering/air roll, nitro and handbrake.
+		GCControllerElement* Controls[] = { Sense.rightTrigger, Sense.leftTrigger, Sense.leftThumbstick,
+			Sense.rightThumbstick, Sense.leftShoulder, Sense.buttonX, Sense.rightShoulder, Sense.buttonA };
+		for (GCControllerElement* Element : Controls)
+		{
+			if (Element.isBoundToSystemGesture && Element.preferredSystemGestureState != GCSystemGestureStateDisabled)
+			{
+				GDrivingOverrides.Add(FGestureOverride{ [Element retain], Element.preferredSystemGestureState });
+				Element.preferredSystemGestureState = GCSystemGestureStateDisabled;
+			}
 		}
 	}
 }

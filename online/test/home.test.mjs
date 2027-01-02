@@ -124,7 +124,11 @@ test('an ambiguous broker reply never leaves two owners: '+name,async()=>{
 test('a broken broker stub is replaced on the next attempt',async()=>{
   const w=world(),{t,room,lock}=await lockedField(w,['oc','weur','weur','weur']);
   let stubs=0;
-  w.env.QUEUE.getByName=()=>++stubs===1?{rehome:async()=>{throw Error('stub is permanently broken');}}:w.queue;
+  w.env.QUEUE.getByName=()=>{
+    const first=!stubs;
+    return {listing:(...x)=>w.queue.listing(...x),report:(...x)=>w.queue.report(...x),
+      rehome:async(...x)=>{stubs++;if(first)throw Error('stub is permanently broken');return w.queue.rehome(...x);}};
+  };
   await lock();
   assert.equal(stubs,2);
   assert.equal(room.r,null);

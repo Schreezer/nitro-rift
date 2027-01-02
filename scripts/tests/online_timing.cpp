@@ -5,6 +5,8 @@
 using namespace ApexNetTiming;
 int main()
 {
+	assert(WaitMinutes(0)==1 && WaitMinutes(-5)==1 && WaitMinutes(std::nan(""))==1);
+	assert(WaitMinutes(61)==2 && WaitMinutes(3600)==60 && WaitMinutes(1e12)==31*1440);
 	assert(!Due(.001,.1,false,false));
 	assert(Due(.001,.1,true,false));
 	assert(!Due(.002,.1,true,true));

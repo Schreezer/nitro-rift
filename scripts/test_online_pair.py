@@ -14,11 +14,14 @@ p = argparse.ArgumentParser()
 p.add_argument("output", type=Path)
 p.add_argument("--local",action="store_true",help="One Unreal game and seven scripted rivals on loopback only")
 p.add_argument("--field",action="store_true",help="One Unreal driver and seven Node staging peers")
+p.add_argument("--live",action="store_true",help="Use the public service instead of staging, in an isolated matchmaking pool")
 p.add_argument("--engine", type=Path, default=Path(os.getenv("ENGINE", "/Users/Shared/Epic Games/UE_5.9")))
 args = p.parse_args()
 root = Path(__file__).resolve().parent.parent
 out = args.output.resolve()
 out.mkdir(parents=True, exist_ok=True)
+if args.live and args.local:
+    p.error("--live and --local exclude each other")
 pool = f"{secrets.randbelow(100000000):08d}"
 keys = out / "duel.keys"
 keys.write_text("wait online 20\nwait racing 90\nsave\n")
@@ -26,7 +29,8 @@ instances = 1 if args.field or args.local else 2
 clients = []
 peers = None
 try:
-    network="-ApexOnlineStage"
+    network="-ApexOnlineLive" if args.live else "-ApexOnlineStage"
+    service="wss://nitro-rift-online.pages.dev" if args.live else "wss://nitro-rift-stage.pages.dev"
     if args.local:
         portfile=out/"fixture.port"
         if portfile.exists():
@@ -64,7 +68,7 @@ try:
                 time.sleep(.1)
             with (out/"peers.json").open("wb") as report:
                 peers=subprocess.Popen(["node",root/"online/test/scale.mjs","--native"],
-                    env={**os.environ,"NITRO_TEST_POOL":pool},stdout=report)
+                    env={**os.environ,"NITRO_TEST_POOL":pool,"BASE":service},stdout=report)
         elif not i and not args.local:
             time.sleep(6)
             assert clients[0].poll() is None, "first game exited before pairing"

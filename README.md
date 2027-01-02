@@ -34,9 +34,11 @@ shows a driving lesson, its minimum payout and two optional challenges. Fit part
 or open the garage from the same screen. **Race** still lets you choose your own track and rules.
 All credits come from playing. See the [tour, rewards and save guide](docs/campaign.md).
 
-## Online duels (development)
+## Online races
 
-See [Online setup and play](online/README.md) for two-player Quick Match, private rooms and reconnect behavior. Players cannot open it yet: the ONLINE row is hidden and no connection is made unless a development build starts with `-ApexOnlineStage` (`FApexOnline::IsAvailable`). Existing v0.1.1 downloads are offline only.
+Choose **ONLINE** in the main menu to race 2-8 drivers on Neon Harbor. Quick Match finds other drivers, or create a room and share its eight-digit code. Mac, Linux and iPhone players race together. Everyone drives the same stock car, cars do not touch, and online results do not change credits, XP or records. See [online/README.md](online/README.md) for how it works.
+
+Multiplayer is new and has been tested on few home connections. The service runs on a small free allowance: about 40 full grids or 150 duels a day. When it is used up the game says when new races open. Downloads up to v0.1.1 are offline only.
 
 ## Controls
 

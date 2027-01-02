@@ -1,16 +1,17 @@
-# Nitro Rift staging race protocol v2
+# Nitro Rift race protocol v2
 
-Use secure WebSockets with subprotocol `nitrorift.v2`. A room holds 2–8 drivers for one non-contact lap on Neon Harbor. Incoming JSON text frames are limited to 1,024 bytes. Server state fits in 2,048 characters. No player names or chat. The production service does not enable these routes.
+Use secure WebSockets with subprotocol `nitrorift.v2`. A room holds 2–8 drivers for one non-contact lap on Neon Harbor. Incoming JSON text frames are limited to 1,024 bytes. Server state fits in 2,048 characters. No player names or chat. The public service speaks only v2.
 
 ## Admission
 
-- `/v2/quick` searches the worldwide queue. The broker prefers a driver's coarse region. It allows a new ticket two seconds to attract nearby players before filling from elsewhere. A staging-only numeric test pool isolates QA.
+- `/v2/quick` searches the worldwide queue. The broker prefers a driver's coarse region. It allows a new ticket two seconds to attract nearby players before filling from elsewhere. An eight-digit `?pool=` isolates test matchmaking.
 - `/v2/create` gives the creator an eight-digit private code. Other drivers use `/v2/join` with that code in the `X-Nitro-Room` upgrade header. No invitations in v2 URLs. Treat the code as a secret until entry closes.
+- A refused quick, create or join completes the handshake, sends one `{"type":"error","reason":...}` frame and closes with 4000. Reasons are `daily_limit` with `retryIn` seconds, `busy`, `rate_limit` (also too many rooms from one network), `room_unavailable`, `closed` (paused) and `update` (the `X-Nitro-Client` revision is too old). A refused resume keeps its HTTP status.
 - `/v2/resume` takes the same header. Send `{"type":"resume","token":"..."}` within five seconds. A valid credential replaces that seat's earlier connection and resets sequence numbers. Keep credentials in memory only and exclude them from diagnostics.
 - `welcome` carries code, slot, token, now, colo and region. Colo is the ingress edge. Region denotes placement policy. Neither is proof of the physical room location.
 - After a grid locks, the room may close sockets with code 4001 (`moved`) and no error frame. Resume at once with the same code and token. It happens at most once, before anyone is told to load, and never during a countdown or race. Existing clients that treat it as a lost connection also recover.
 - The assigned index can change when someone leaves a waiting lobby. Read the personalized slot in every state. The grid is immutable from loading onward. Only the bound connection can control that driver.
-- Original v1 two-driver sessions still use their own routes, protocol and ticket pool. They retain their original ready and 180 ms settlement rules. Both versions share the allocation cap. No format migration is required.
+- v1 never shipped and is off unless a staging deployment sets `V1=1`. Its two-driver sessions use their own routes, protocol and ticket pool. They retain their original ready and 180 ms settlement rules. v1 rooms are not metered. No format migration is required.
 
 ## Timing and lifecycle
 
@@ -34,4 +35,4 @@ The room checks the course, sequence, elapsed time, displacement budget and obse
 
 ## Limits
 
-At most 15 incoming frames per second with a burst of ten per connection. During v2 racing, the room discards up to 15 excess pose or ping frames in a ten-second interval before disconnecting. Dropped frames earn no distance credit or idle extension. One global queue admits up to 200 rooms per UTC day and 50 in a rolling 16 minutes. The handshake limiter permits 24 attempts per IP per edge per minute. Allocation limits do not cap account spend or traffic. Keep this staging experiment separate from public matchmaking.
+At most 15 incoming frames per second with a burst of ten per connection. During v2 racing, the room drops excess pose or ping frames, up to a reserve of 240 that refills at 12 a second, before disconnecting. After 1.5 s of silence it also skips poses already over a second old on arrival, so the current position is not rejected as impossible. Dropped frames earn no distance credit or idle extension. New rooms stop when the daily or monthly allowance in `src/budget.js` is spent, or at 50 open rooms. The handshake limiter permits 24 attempts per IP per edge per minute. These limits do not stop raw HTTP traffic.
