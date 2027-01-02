@@ -25,6 +25,9 @@ You need a Mac with Apple silicon and macOS 14 or later. It has only been tested
 2. Open `NeonApex.app`. The app is not notarized by Apple, so macOS blocks it the first time. Go to
    System Settings > Privacy & Security, scroll down and click **Open Anyway**.
 
+**Linux x64 (experimental).** Download `NitroRift-Linux-x64.tar.gz` from the same page, extract it, open the folder and run
+`./NitroRift.sh`. It needs a recent Vulkan driver. It has been tested on Ubuntu 24.04 and 26.04 with software graphics only.
+
 This is a work in progress: expect rough edges.
 
 ## Campaign (development)
@@ -91,9 +94,10 @@ open **Options** before you install:
 
 ## Build and run
 
-The imported cars, scenery and textures (1.4 GB) are not in git. Download `NitroRift-ImportedArt.zip` from
-[Releases](https://github.com/Schreezer/nitro-rift/releases/latest) and unzip it in the repo root, so that
-`Game/Content/NeonApex/Imported/` exists. Without it the game falls back to placeholder shapes. Then, from the repo root:
+The imported cars, scenery and textures (1.4 GB) are not in git. Download
+[`NitroRift-ImportedArt.zip`](https://github.com/Schreezer/nitro-rift/releases/download/v0.1.0/NitroRift-ImportedArt.zip) from v0.1.0 and
+unzip it in the repo root, so that `Game/Content/NeonApex/Imported/` exists. Then unzip
+[`NitroRift-CarBodies.zip`](https://github.com/Schreezer/nitro-rift/releases/download/v0.2.0/NitroRift-CarBodies.zip) from v0.2.0 over it. Without it the game falls back to placeholder shapes. Then, from the repo root:
 
 ```bash
 scripts/build_editor.sh      # compile the NeonApexEditor target (first build takes a while)
