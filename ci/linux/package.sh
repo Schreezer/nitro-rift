@@ -47,7 +47,7 @@ else
 fi
 chmod +x "$D/NitroRift.sh" "$D/NeonApex/Binaries/Linux/NeonApex-Linux-Shipping"
 # The names of everything cooked, to compare with the other platforms (names only, handed out with the package).
-mkdir -p "$HOME/up"; (cd "$(dirname "$PROJECT")/Saved/Cooked/Linux" && find . -type f \( -name '*.uasset' -o -name '*.umap' \) | sed 's|^\./||' | sort) >"$HOME/up/cooked.txt" || true
+mkdir -p "$HOME/up"; cut -f1 "$D"/Manifest_UFSFiles_*.txt | tr '\\' '/' | grep -E '\.(uasset|umap)$' | sort >"$HOME/up/cooked.txt" || true
 echo "::notice::cooked files: $(wc -l <"$HOME/up/cooked.txt"), $(grep -c '^NeonApex/' "$HOME/up/cooked.txt" || true) of the game"
 # Fonts and interface pictures of the engine: every one must be inside, or the game shows no text.
 LIST="$(cat "$D"/Manifest_UFSFiles_*.txt | tr '\\' '/' | grep -oE 'Engine/Content/Slate/[^[:space:]]+\.(ttf|png|svg)' | sort -u || true)"
