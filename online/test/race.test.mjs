@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PHOTO_MS, abandonedQuick, unconfirmedFinish, fresh,seat,state,begin,advance,acceptPose,REJOIN} from '../src/race.js';
+import {PHOTO_MS, abandonedQuick, unconfirmedFinish, fresh,seat,state,begin,advance,acceptPose,motion,REJOIN} from '../src/race.js';
 import {center,onCourse} from '../src/track.js';
 
 function race() {
@@ -189,4 +189,33 @@ test('v1 closing a confirmed seat cannot truncate the photo window',()=>{
   assert.equal(r.phase,'results');
   assert.deepEqual(r.times,[50000,50100]);
   assert.equal(r.winner,-1);
+});
+
+test('motion stamps are bounded, optional and never affect validation',()=>{
+  const T=1e12;
+  const m={at:T-60,vx:4500.4,vy:-20,vz:3};
+  assert.deepEqual(motion(m,undefined,T),{age:60,vx:4500,vy:-20,vz:3});
+  assert.equal(motion({...m,at:T+5000},undefined,T).age,0);
+  assert.equal(motion({...m,at:0},undefined,T).age,1000);
+  // Capture time never runs backwards relative to the previous sample.
+  assert.equal(motion({...m,at:T-400},{now:T-100,age:50},T).age,150);
+  for(const bad of [{},{at:T},{...m,vx:NaN},{...m,vy:'1'},{...m,vz:1e9},{...m,at:null}])
+    assert.equal(motion(bad,undefined,T),undefined);
+  // The same drive gives the same verdicts, credit and time with any stamp.
+  const run=extra=>{
+    const r=fresh('12345678','auto',T,false);
+    seat(r,'a','t',T);seat(r,'b','u',T);
+    r.phase='racing';r.startAt=T;r.deadline=T+600000;
+    const seen=[];
+    for(let i=1;i<=400;i++){
+      const progress=i/400,[x,y,z]=center(progress);
+      const out=acceptPose(r,0,{seq:i,x,y,z,pitch:0,yaw:0,roll:0,progress,...extra(i)},T+i*100);
+      seen.push(Boolean(out),r.players[0].sample?.credit);
+    }
+    return {seen,times:r.times};
+  };
+  const plain=run(()=>({}));
+  assert.ok(plain.times[0]>0);
+  assert.deepEqual(run(i=>({at:T+i*100-80,vx:4500,vy:0,vz:0})),plain);
+  assert.deepEqual(run(i=>({at:9e15,vx:-20000,vy:20000,vz:0})),plain);
 });

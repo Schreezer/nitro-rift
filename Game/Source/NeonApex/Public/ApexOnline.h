@@ -18,8 +18,9 @@ public:
 	void Join(const FString& Digits);
 	void Leave();
 	void Ready();
-	void Sample(const FTransform& Pose, float Fraction, bool bFinished);
-	bool GetOpponent(int32 Index, FTransform& Pose, float& Fraction) const;
+	void Sample(const FTransform& Pose, const FVector& Velocity, float Fraction, bool bFinished);
+	// Travel is the projected velocity when the rival stamps its motion, else zero.
+	bool GetOpponent(int32 Index, FTransform& Pose, float& Fraction, FVector& Travel, bool& bStamped) const;
 	bool IsOnlineRace() const { return bInRace; }
 	bool IsComplete() const { return Phase == TEXT("results"); }
 	bool IsFailed() const { return !Failure.IsEmpty(); }
@@ -44,12 +45,14 @@ public:
 	int32 PingMs() const { return RTT; }
 	double TimeFor(int32 Index) const { return Drivers.IsValidIndex(Index) ? Drivers[Index].Time : 0.; }
 	double SecondsToStart() const;
+	double RoomTime() const { return FPlatformTime::Seconds() + TimeSync.Offset; }
 private:
 #if !UE_BUILD_SHIPPING
 	// A disconnected test session exercises the same stock-car and settlement gates.
 	friend struct FApexCareerCheck;
 #endif
 	void Open(const FString& Path);
+	void ConnectFailed();
 	void Drop();
 	void Lost();
 	void Fail(const FString& Reason);
@@ -62,7 +65,9 @@ private:
 	TWeakObjectPtr<UApexGameInstance> Owner;
 	TSharedPtr<IWebSocket> Socket;
 	FTSTicker::FDelegateHandle Ticker;
-	FString Phase, Room, Secret, Failure;
+	FString Phase, Room, Secret, Failure, Entry;
+	bool bUpgraded = false; // the handshake finished, so a seat may exist even before welcome
+	bool bDirect = false, bTriedOther = false; // which of the two staging hostnames, both the same rooms
 	uint32 Generation = 0;
 	int32 Seat = -1, WinnerSeat = -1, RTT = -1, Sequence = 0, PingId = 0;
 	bool bPrivate = false, bInRace = false, bReady = false, bRetry = false, bBackground = false;
@@ -77,6 +82,9 @@ private:
 		int32 Place = 0, LastSequence = -1;
 		bool bConnected = false, bHasPose = false, bSeen = false, bInvalid = false;
 		double Time = 0., Received = 0., Server = 0., Step = 0.;
+		bool bStamped = false;
+		double Captured = 0., Turn = 0.; // shared clock s, deg/s
+		ApexNetTiming::Vec Motion, Accel;
 		FVector Velocity = FVector::ZeroVector;
 		FTransform Pose = FTransform::Identity;
 		float Fraction = 0.f;

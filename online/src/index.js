@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import {grid,lobby,withdraw,MAX_DRIVERS} from './grid.js';
 import { localWindow } from './routing.js';
+import { betterHome, MOVED } from './home.js';
 import { fresh, seat, begin, advance, state, end, acceptPose, abandonedQuick, unconfirmedFinish, REJOIN } from './race.js';
 
 const encoder = new TextEncoder();
@@ -20,7 +21,10 @@ const regionFor = cf => {
 export default {
   async fetch(req,env) {
     const url = new URL(req.url);
-    const colo=req.cf?.colo ?? 'local', region=regionFor(req.cf);
+    // Synthetic staging drivers run inside Cloudflare, where the address says
+    // nothing about the region they connect from. Never read in production.
+    const test=env.STAGING==='1' ? req.headers.get('X-Nitro-Test-Region') : null;
+    const colo=req.cf?.colo ?? 'local', region=/^[a-z]{2,4}$/.test(test??'') ? test : regionFor(req.cf);
     if (req.method!=='GET') return deny(405);
     if (url.pathname==='/health') return Response.json({ok:true,protocol:1,protocols:env.STAGING==='1'?[1,2]:[1],colo,region,placement:"auto"});
     const multi=env.STAGING==='1' && url.pathname.startsWith('/v2/');
@@ -72,7 +76,7 @@ export default {
         }
       }
       const response=await room.fetch('https://room.internal/',{headers:{
-        Upgrade:'websocket', mode, code:ticket.code, region:policy, colo, ticket:ticket.id,
+        Upgrade:'websocket', mode, code:ticket.code, region:policy, geo:region, colo, ticket:ticket.id,
         hops:hops.join(','), version,protocol:offered?version:'0', created:String(ticket.created)
       }});
       // A waiting host can still resume. Only bypass this room for this
@@ -110,6 +114,13 @@ export class Queue extends DurableObject {
     this.ctx.storage.kv.put(key,revision);
     this.db.exec('UPDATE tickets SET waiting=? WHERE code=? AND id=?',
       visible?row.created+120000:0,code,id);
+  }
+  // A locked grid changed room. The invitation and every seat token stay the
+  // same. Conditional and repeatable, so a retry is safe.
+  async rehome(code,from,to) {
+    const moved=this.db.exec('UPDATE tickets SET id=?,waiting=0 WHERE code=? AND id=? RETURNING code',to,code,from).toArray().length;
+    if (moved) this.ctx.storage.kv.delete('listing:'+from);
+    return !!moved || this.db.exec('SELECT code FROM tickets WHERE code=? AND id=?',code,to).toArray().length>0;
   }
   async retire(id,code) {
     this.db.exec('UPDATE tickets SET waiting=0 WHERE code=? AND id=? AND waiting>0',code,id);
@@ -207,6 +218,18 @@ export class Room extends DurableObject {
         this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,visible));
       }
     }
+    if (r.places && r.phase==='loading' && !r.settled) {
+      // Decide once, before anyone is told to load. No race clock exists yet.
+      r.settled=true;
+      const home=r.ticket && betterHome(r.players.map(p=>p.geo),r.home);
+      if (home) {
+        this.kv.put('race',r);
+        this.schedule(now);
+        // Blocks this room's events, so no seat can change under the copy.
+        this.ctx.blockConcurrencyWhile(()=>this.move(home));
+        return;
+      }
+    }
     this.kv.put('race',this.r);
     const frame=state(this.r,now);
     if (!this.r.places) this.broadcast(frame);
@@ -222,15 +245,49 @@ export class Room extends DurableObject {
     }
     this.schedule(now);
   }
+  // Hand the whole roster to a room beside most drivers. They come back with
+  // their existing seat token, as after any dropped connection.
+  // Only one room may ever own the race. Until the broker is asked, that is
+  // this one. A definite refusal leaves it here. After a lost reply the ticket
+  // may already lead to the new room, so only confirm forwards and never
+  // reopen this one: at worst the resumes are refused and the race is void.
+  async move(home) {
+    // Let the handler that locked the grid finish, for example a departure.
+    await null;
+    const r=this.r;
+    if (r?.phase!=='loading') return;
+    const from=r.ticket, id=newId();
+    let adopted=false;
+    try {
+      adopted=await this.env.ROOMS.getByName(id,{locationHint:home}).adopt({...r,ticket:id,region:home});
+    } catch {} // Unreachable by any ticket. An abandoned copy expires by itself.
+    if (!adopted) return this.save(Date.now());
+    for (let attempt=0; attempt<4; attempt++) {
+      try {
+        if (await this.env.QUEUE.getByName('v1').rehome(r.code,from,id)) break;
+        return this.save(Date.now());
+      } catch { await scheduler.wait(200*(attempt+1)); }
+    }
+    this.dispose('moved',MOVED);
+  }
+  async adopt(r) {
+    if (this.r || this.kv.get('closed')) return false;
+    const now=Date.now();
+    this.r=r;
+    r.players.forEach((p,i)=>{ p.connection=null; p.absentUntil=r.times[i]===0?now+REJOIN:0; });
+    this.save(now);
+    return true;
+  }
   schedule(now) {
     const r=this.r;
     if (!r) return;
     let due=r.phase==='results' ? r.deadline : Math.min(r.deadline,r.photoUntil ?? Infinity);
     if (r.lockAt) due=Math.min(due,r.lockAt);
     if (r.phase==='countdown') due=Math.min(due,r.startAt);
-    for (const p of r.players) {
-      if (r.phase!=='results' && p?.absentUntil) due=Math.min(due,p.absentUntil);
-    }
+    r.players.forEach((p,i)=>{
+      // Only an unfinished seat can expire. Any other deadline would never clear.
+      if (r.phase!=='results' && r.times[i]===0 && p?.absentUntil) due=Math.min(due,p.absentUntil);
+    });
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.readyState!==1) continue;
       const a=ws.deserializeAttachment();
@@ -239,7 +296,7 @@ export class Room extends DurableObject {
     }
     this.ctx.waitUntil(this.ctx.storage.setAlarm(Math.max(now+1,due)));
   }
-  dispose(reason) {
+  dispose(reason,code) {
     const r=this.r;
     if (r?.quick && r.ticket && r.listed)
       this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,false));
@@ -248,7 +305,11 @@ export class Room extends DurableObject {
     // A brief tombstone lets the broker discard a stale open ticket.
     this.kv.put('closed',true);
     this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now()+125000));
-    for (const socket of this.ctx.getWebSockets()) close(socket,reason);
+    for (const socket of this.ctx.getWebSockets()) {
+      // A move is not an error. The client resumes instead of giving up.
+      if (code) { if (socket.readyState===1) socket.close(code,reason); }
+      else close(socket,reason);
+    }
   }
   sync(now) {
     if (!this.r) return;
@@ -279,7 +340,9 @@ export class Room extends DurableObject {
         || now-Number(req.headers.get('created'))>120000) return deny(409);
       const create=multi?grid:fresh;
       this.r=create(req.headers.get('code'),req.headers.get('region'),now,mode==='quick');
-      if (this.r.quick) Object.assign(this.r,{ticket:req.headers.get('ticket'),listed:true,listingRev:0});
+      if (multi || this.r.quick) this.r.ticket=req.headers.get('ticket');
+      if (multi) this.r.home=req.headers.get('geo');
+      if (this.r.quick) Object.assign(this.r,{listed:true,listingRev:0});
     }
     if (!!this.r.places!==multi) return deny(409);
     const sockets=this.ctx.getWebSockets().length;
@@ -302,6 +365,7 @@ export class Room extends DurableObject {
       this.schedule(now);
     } else {
       a.slot=seat(this.r,a.id,newId(),now);
+      if (multi) this.r.players[a.slot].geo=req.headers.get('geo');
       this.welcome(server,a,now);
     }
     const headers=req.headers.get('protocol')!=='0'?{'Sec-WebSocket-Protocol':multi?'nitrorift.v2':'nitrorift.v1'}:{};
@@ -352,9 +416,15 @@ export class Room extends DurableObject {
     }
     a.allow--;
     a.seen=now;
+    // An accepted pose stores the same attachment once, together with its sample.
+    // The last crossing settles the race inside acceptPose. Remember whether it
+    // was already over, or that finish would never be stored or announced.
+    const over=r.phase==='results';
+    const out=m.type==='pose' && !over ? acceptPose(r,a.slot,m,now) : undefined;
+    if (out) a.sample=r.players[a.slot].sample;
     ws.serializeAttachment(a);
     if (m.type==='ping' && Number.isFinite(m.id)) return send(ws,{type:'pong',now,id:m.id});
-    if (r.phase==='results') return;
+    if (over) return;
     if (m.type==='leave') {
       if (r.places) {
         const reason=withdraw(r,[a.slot],'leave',now);
@@ -376,9 +446,7 @@ export class Room extends DurableObject {
       return;
     }
     if (m.type!=='pose') return close(ws,'protocol');
-    const out=acceptPose(r,a.slot,m,now);
     if (out) {
-      ws.serializeAttachment({...a,sample:r.players[a.slot].sample});
       this.broadcast(out,ws);
       if (out.progress===1) this.save(now);
     } else if (unconfirmedFinish(r,a.slot,m,now)) {

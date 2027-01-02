@@ -193,7 +193,7 @@ async function crossing(sparse) {
  else assert.ok(result.winner===-1 && Math.min(...result.times)>0 && Math.abs(result.times[0]-result.times[1])<180);
 }
 async function quickResume(){
-  assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
+  assert.ok(['nitro-rift-races-stage.chiragmgg.workers.dev','nitro-rift-stage.pages.dev'].includes(base.hostname));
   const path='quick?pool='+String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0');
   const open=()=>connect(path,undefined,2);
   const host=await open(), w=await host.take('welcome');
@@ -230,7 +230,7 @@ async function abandonedHosts() {
   console.log('PASS two new Quick drivers paired despite three absent hosts');
 }
 async function gridLifecycle(){
-  assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
+  assert.ok(['nitro-rift-races-stage.chiragmgg.workers.dev','nitro-rift-stage.pages.dev'].includes(base.hostname));
   const open=(path,status)=>connect(path,status,2);
   const host=await open('create'), {code}=await host.take('welcome');
   const join=()=>open('join/'+code);
@@ -279,7 +279,7 @@ try {
   else if (process.env.GRID==='1') {await quickResume();await gridLifecycle();}
   else if (process.env.LIFECYCLE==='1') await lifecycle();
   else if (process.env.CROSSING) {
-    assert.equal(base.hostname,'nitro-rift-races-stage.chiragmgg.workers.dev');
+    assert.ok(['nitro-rift-races-stage.chiragmgg.workers.dev','nitro-rift-stage.pages.dev'].includes(base.hostname));
     assert.ok(['photo','sparse'].includes(process.env.CROSSING));
     await crossing(process.env.CROSSING==='sparse');
   } else await smoke();
