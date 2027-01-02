@@ -44,6 +44,8 @@ export default {
     const colo=req.cf?.colo ?? 'local', region=/^[a-z]{2,4}$/.test(test??'') ? test : regionFor(req.cf);
     if (req.method!=='GET') return deny(405);
     if (url.pathname==='/health') return Response.json({ok:true,protocol:env.STAGING==='1'?1:2,signed:!!env.CODE_KEY,protocols:env.STAGING==='1'&&env.V1==='1'?[1,2]:[2],open:env.ONLINE==='1',colo,region,placement:"auto"});
+    // What the broker has counted, to compare with the account's own figures.
+    if (url.pathname==='/spend' && env.STAGING==='1') return Response.json(await env.QUEUE.getByName('v1').spend(1));
     const multi=url.pathname.startsWith('/v2/');
     // No released game speaks v1, and it is not metered. Tests switch it on.
     if (!multi && !(env.STAGING==='1' && env.V1==='1')) return deny(404);
@@ -65,7 +67,9 @@ export default {
     if (offered && !offered.split(',').map(s=>s.trim()).includes('nitrorift.v'+version)) return deny(400);
     // Every v2 game names the protocol. Without it, no check below could answer.
     if (multi && !offered) return deny(400);
-    const source=network(req.headers.get('CF-Connecting-IP') ?? 'local'), wide=wider(source);
+    // One machine must be able to test how separate networks affect each other.
+    const pretend=env.STAGING==='1' ? req.headers.get('X-Nitro-Test-Net') : null;
+    const source=/^[a-z0-9]{1,16}$/.test(pretend??'') ? 'test-'+pretend : network(req.headers.get('CF-Connecting-IP') ?? 'local'), wide=wider(source);
     // A resume keeps plain statuses: the game retries those within its 30 s.
     const entry=multi && mode!=='resume';
     // Unsigned codes would let guesses reach the broker, so never run without a key.

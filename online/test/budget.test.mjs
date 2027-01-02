@@ -210,6 +210,16 @@ test('the live service states why it refuses, and never opens v1 or test feature
   // Pausing cannot be skipped by leaving out the protocol name.
   const bare=new Request('https://play.example/v2/create',{headers:{Upgrade:'websocket'}});
   assert.equal((await worker.fetch(bare,live({ONLINE:'0'}))).status,400);
+  // Staging's test aids do nothing here.
+  let who;
+  const seen={QUEUE:{getByName:()=>({spend:()=>assert.fail('public'),book:async(...a)=>{who=a[7];return null;}})}};
+  assert.equal((await worker.fetch(new Request('https://play.example/spend'),live(seen))).status,404);
+  const nets=[];
+  for(const h of [{},{'X-Nitro-Test-Net':'a'}])for(const STAGING of ['0','1']){
+    await game(live({...seen,STAGING}),'/v2/create',{'CF-Connecting-IP':'198.51.100.70',...h});nets.push(who);
+  }
+  assert.equal(nets[2],nets[0]);
+  assert.notEqual(nets[3],nets[1]);
   // Resume and v1 keep plain statuses.
   assert.equal((await game(live({...queue(null),ONLINE:'0'}),'/v2/resume',{'X-Nitro-Room':'12345678'})).status,404);
   assert.equal((await game(live(),'/v1/quick',{'Sec-WebSocket-Protocol':'nitrorift.v1'})).status,404);
