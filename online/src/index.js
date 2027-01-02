@@ -432,6 +432,7 @@ export class Room extends DurableObject {
     if (r?.quick && r.ticket && r.listed)
       this.ctx.waitUntil(this.env.QUEUE.getByName('v1').listing(r.ticket,r.code,++r.listingRev,false));
     this.meter(true);
+    this.ended=Date.now();
     this.r=null;
     this.kv.delete('race');
     // A brief tombstone lets the broker discard a stale open ticket.
@@ -508,7 +509,15 @@ export class Room extends DurableObject {
     const now=Date.now();
     this.sync(now);
     const r=this.r;
-    if (!r) return;
+    if (!r) {
+      // Cloudflare keeps delivering, and billing, what a client sends after we
+      // close its socket. Honest games stop at once. Nothing is left here to
+      // lose, so a client that carries on is cut off by resetting the object.
+      // The two seconds let the closing report reach the broker.
+      this.late=(this.late??0)+1;
+      if (this.late>200 && now-(this.ended??0)>2000) this.ctx.abort('Traffic after close');
+      return;
+    }
     // Counted before the state check: a client can keep sending after a close.
     if (r.places && (r.messages=(r.messages??0)+1)%2000===0) {
       // Ordinary races end far below the hard stop, even at their time limit.

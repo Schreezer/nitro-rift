@@ -243,3 +243,16 @@ test('short memories expire and stay bounded',()=>{
   assert.equal(m.get('e',1),true);
   assert.equal(m.get('b',1),undefined);
 });
+test('a client that keeps sending to a finished room is cut off, but not before the report is out',t=>{
+  t.mock.timers.enable({apis:['Date'],now:1e12});
+  let aborted=0;
+  const room=new Room({abort(){aborted++;},storage:{kv:{get(){},put(){},delete(){}},setAlarm:async()=>{}},getWebSockets:()=>[],waitUntil(){}},{});
+  room.r=grid('12345678','auto',Date.now(),false);
+  room.dispose('cancelled');
+  const ws={readyState:2};
+  for(let i=0;i<1000;i++)room.webSocketMessage(ws,'{}');
+  assert.equal(aborted,0);
+  t.mock.timers.tick(2001);
+  room.webSocketMessage(ws,'{}');
+  assert.equal(aborted,1);
+});
