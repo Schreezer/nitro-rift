@@ -5,7 +5,8 @@ screen() { # display number
 }
 win() { xdotool search --onlyvisible --name 'N(eon|itro|EON|ITRO)' 2>/dev/null | head -1; }
 waitwin() { for _ in $(seq 1 "$1"); do [[ -n "$(win)" ]] && return 0; sleep 2; done; return 1; }
-press() { for k in "$@"; do xdotool windowfocus "$(win)" 2>/dev/null; xdotool keydown "$k"; sleep "${HOLD:-0.25}"; xdotool keyup "$k"; sleep "${GAP:-1}"; done; }
+# Short taps: a key held for half a second repeats and moves the menu twice. Taps queue up, so a slow frame does not lose them.
+press() { for k in "$@"; do xdotool windowfocus "$(win)" 2>/dev/null; xdotool keydown "$k"; sleep "${HOLD:-0.08}"; xdotool keyup "$k"; sleep "${GAP:-1}"; done; }
 look() { import -window root "$PICS/$1.png" 2>/dev/null; }
 # The settings a player with a weak computer would choose, written before the first start: everything low, no mirrored water.
 low() { # home folder

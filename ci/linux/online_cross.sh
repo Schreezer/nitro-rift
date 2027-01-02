@@ -4,10 +4,10 @@
 #   online_cross.sh <game folder> <pictures dir> nullrhi|soft
 set -uo pipefail; cd "$(dirname "$0")"; . ./input.sh; REPO="$(cd ../.. && pwd)"; G="$1"; PICS="$2/cross"; M="$3"; mkdir -p "$PICS"; T="$(mktemp -d)"
 OLD="$(cat ONLINE_CODE 2>/dev/null)"; cd "$G"
-if [[ $M == nullrhi ]]; then screen 95; A=(-nullrhi); SLOW=20; HOLD=0.25; else screen 95; A=(-vulkan -AllowSoftwareRendering -nothreadtimeout); SLOW=90; HOLD=0.7; fi
+if [[ $M == nullrhi ]]; then screen 95; A=(-nullrhi); SLOW=20; else screen 95; A=(-vulkan -AllowSoftwareRendering -nothreadtimeout); SLOW=90; fi
 low "$T"
 HOME="$T" ./NitroRift.sh "${A[@]}" -windowed -ResX=640 -ResY=360 -nosound >"$PICS/game.log" 2>&1 & P=$!
-waitwin 90; sleep $SLOW; press Return; sleep 8; press Down Down Down; press Return; sleep 3; press Down Down Return; look 1code-page
+waitwin 90; sleep $SLOW; press Return; sleep 8; press Down Down Down; press Return; sleep 3; press Down Down; sleep 1; look 4join-row; press Return; sleep 2; look 4code-page; look 1code-page
 echo "::notice::cross race: waiting for the room code"
 for _ in $(seq 1 700); do
   git -C "$REPO" fetch -q --depth 1 origin linux-release; C="$(git -C "$REPO" show FETCH_HEAD:ci/linux/ONLINE_CODE 2>/dev/null | tr -d ' \n')"
