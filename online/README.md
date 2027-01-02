@@ -2,9 +2,9 @@
 
 Two to eight drivers race a single lap on Neon Harbor in identical Sparrow RS cars. Opponents are non-contact visual models. Steering, crashes, ramps and nitro run locally. Online results leave credits, XP and records untouched.
 
-## Play on staging
+## Play
 
-Use Development builds from this branch with `-ApexOnlineStage`. Previous desktop downloads and iPhone 0.1.0 build 61469031.0.4 do not include Online.
+Online is in every build from v0.2.0 on Mac, Linux and iPhone. Downloads up to v0.1.1 do not include it. Development builds can use `-ApexOnlineStage` for the staging service, or `-ApexOnlineLive` to allow scripted test driving against the public one. Shipping builds ignore both.
 
 1. Open **Online** and choose **Quick Match** or **Create Room**. Friends pick **Join Room** and enter the eight digits. Share the code privately.
 2. After driver two joins, Quick Match waits up to 10 seconds for more players. Private rooms allow 25 seconds. A full grid locks immediately. Each driver loads the track before the server starts a six-second countdown.
@@ -24,7 +24,7 @@ The regular **Race** button, garage and settings work offline. A network interru
 
 ## Build and verify
 
-Use Node 24 with the local Cloudflare CLI and Vite plugin. In this directory run `npm ci`, `npm test`, then `npx cf deploy --mode staging --dry-run`. Confirm the intended existing account and separate service name before deploying. The config declares the two SQLite classes, per-location handshake limit, sampled application logs with automatic invocation logs and traces disabled and separate staging and production names. No API key belongs in this tree. The game uses the staging v2 protocol. Production deployment remains on hold.
+Use Node 24 with the local Cloudflare CLI and Vite plugin. In this directory run `npm ci`, `npm test`, then `npx cf deploy --mode staging --dry-run`. Confirm the intended existing account and separate service name before deploying. The config declares the two SQLite classes, per-location handshake limit, sampled application logs with automatic invocation logs and traces disabled and separate staging and production names. No API key belongs in this tree. The game uses the staging v2 protocol. Deploy the public service with `npx cf deploy --mode production`, then its front from `edge-live` as described in [edge/README.md](edge/README.md). Staging and production have separate rooms, limits and storage.
 
 To compare entry hostnames, run `node test/latency.mjs nitro-rift-stage.pages.dev nitro-rift-races-stage.chiragmgg.workers.dev -n 8 -s 30`. All arms run in the same window and report round trip, relay, both halves of the relay, percentiles and bytes per driver. `scripts/tests/net_replay.cpp` replays a recorded drive through such timings with the game's own prediction header.
 
@@ -40,11 +40,13 @@ Before releasing a client, check real handheld UI and background/foreground reco
 
 ## Usage bounds
 
-New room allocations stop at 200 per UTC day and 50 per rolling 16 minutes in each environment. The per-IP handshake limiter allows 24 per 60 seconds per Cloudflare location. These bounds do not cap all requests, attacks, storage or account billing. No paid add-on or plan change is required for the SQLite design.
+[budget.js](src/budget.js) keeps public races inside the allowance the account already pays for. The broker adds up measured use, not races: a room counts its incoming messages (20 bill as one), calls, alarms and open time, and reports them as running totals. A new room opens only if the day stays under 25,000 request units and 8,000 GB-s, counting 700 units for each room still open. A second stop at 800,000 units covers the billing month, which starts on the 4th. Races under way, joins and resumes are never refused. At most 50 rooms are open at once. `DAY_UNITS` in the config sets the daily figure. A room closes after 3,000 units, more than an honest full grid uses even at the ten-minute limit.
+
+When the allowance is spent the game says so and when new races open. To pause new races, set `ONLINE` to `"0"` in `cloudflare.config.ts` and deploy. To require an update, raise `ClientRevision` in the game and later `MIN_CLIENT` here. None of this limits a flood of raw HTTP requests to the public address, which bill as Worker requests. The plan includes ten million of those a month.
 
 An eight-driver, two-minute lap at 10 Hz sends 9,600 poses to the room and at most 67,200 relays. At the [Durable Objects 20:1 incoming WebSocket ratio](https://developers.cloudflare.com/durable-objects/platform/pricing/) that is 480 request units for movement, about 12 for four-second heartbeats and 16 for the eight admissions and upgrades, plus readiness, alarms and reconnects. Outgoing frames still consume bandwidth and processing. Allow roughly 520 request units and 15 GB-s at 128 MB per continuously active two-minute room, before the lobby, storage and retries.
 
-At 200 such races per day the estimate is 104,000 request units, above the 100,000 daily free allowance. Over 30 days this is 3.12 million units, above the paid plan's included one million per month. This is an illustration of the cap, not measured account usage. [Worker quotas](https://developers.cloudflare.com/workers/platform/pricing/) and other services on the account are separate. Check account headroom before wider testing.
+That allows about 45 full grids or 150 two-driver races a day. In December 2026 everything else on the account used about 30,000 of its 1,000,000 monthly units. Check again before raising the cap.
 
 ## Isolated poor-link check
 

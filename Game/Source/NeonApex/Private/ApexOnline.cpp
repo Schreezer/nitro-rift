@@ -36,14 +36,17 @@ namespace
 #endif
 			return FString();
 		}
+		// Both names lead to the same Worker and rooms. Some ISPs carry workers.dev
+		// to another continent, so enter through the Pages address first.
 #if !UE_BUILD_SHIPPING
-		if (FApexOnline::UsesGrid())
-			// Same Worker and rooms. Some ISPs carry workers.dev to another
-			// continent, so enter through the Pages address first.
+		if (FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage")))
+		{
 			return bDirect ? TEXT("wss://nitro-rift-races-stage.chiragmgg.workers.dev/v2/")
 				: TEXT("wss://nitro-rift-stage.pages.dev/v2/");
+		}
 #endif
-		return TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v1/");
+		return bDirect ? TEXT("wss://nitro-rift-races.chiragmgg.workers.dev/v2/")
+			: TEXT("wss://nitro-rift-online.pages.dev/v2/");
 	}
 }
 
@@ -86,8 +89,8 @@ void FApexOnline::Join(const FString& Digits)
 
 bool FApexOnline::IsAvailable()
 {
-	// The public race service has not passed its live deployment checks, so players cannot reach it.
-	static constexpr bool bPublicOnline = false;
+	// The one switch for online play in every build. The service can also pause itself.
+	static constexpr bool bPublicOnline = true;
 	return bPublicOnline || StagingQA();
 }
 
@@ -103,17 +106,17 @@ bool FApexOnline::LocalQA()
 
 bool FApexOnline::UsesGrid()
 {
-#if !UE_BUILD_SHIPPING
-	return LocalQA() || FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
-#else
-	return false;
-#endif
+	// Every build speaks protocol v2, 2-8 drivers. v1 was never released.
+	return true;
 }
 
 bool FApexOnline::StagingQA()
 {
+	// Development builds only: permits scripted driving and extra logging.
+	// -ApexOnlineLive does the same against the public service.
 #if UE_BUILD_DEVELOPMENT
-	return LocalQA() || FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"));
+	return LocalQA() || FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineStage"))
+		|| FParse::Param(FCommandLine::Get(), TEXT("ApexOnlineLive"));
 #else
 	return false;
 #endif
@@ -143,6 +146,8 @@ void FApexOnline::Open(const FString& Path)
 	TMap<FString,FString> Headers;
 	if (Path.Split(TEXT("/"), &Route, &Invite)) Headers.Add(TEXT("X-Nitro-Room"), Invite);
 	else Route = Path;
+	// Lets the service ask a game that is too old to race fairly to update.
+	Headers.Add(TEXT("X-Nitro-Client"), FString::FromInt(ApexNetTiming::ClientRevision));
 	Entry = Path;
 	const FString Base = Endpoint(bDirect);
 	if (Base.IsEmpty()) { Fail(TEXT("Local fixture unavailable")); return; }
@@ -315,6 +320,19 @@ void FApexOnline::Message(const FString& Text)
 		else if (Why == TEXT("cancelled")) Fail(TEXT("Too few drivers. Try again."));
 		else if (Why == TEXT("room_unavailable")) Fail(TEXT("Room full or unavailable. Check the code."));
 		else if (Why == TEXT("invalid_resume")) Fail(TEXT("Race session expired."));
+		else if (Why == TEXT("daily_limit"))
+		{
+			double Seconds = 0.;
+			Obj->TryGetNumberField(TEXT("retryIn"), Seconds);
+			const int32 Minutes = ApexNetTiming::WaitMinutes(Seconds);
+			const FString Wait = Minutes >= 2880 ? FString::Printf(TEXT("%d days"), Minutes / 1440)
+				: Minutes >= 60 ? FString::Printf(TEXT("%dh %02dm"), Minutes / 60, Minutes % 60) : FString::Printf(TEXT("%d min"), Minutes);
+			Fail(FString::Printf(TEXT("Today's free online races are all used. New races open in %s. You can still race offline."), *Wait));
+		}
+		else if (Why == TEXT("busy")) Fail(TEXT("All online rooms are busy. Try again in a few minutes."));
+		else if (Why == TEXT("rate_limit")) Fail(TEXT("Too many attempts. Wait a minute, then try again."));
+		else if (Why == TEXT("update")) Fail(TEXT("This version is too old to race online. Update Nitro Rift to play."));
+		else if (Why == TEXT("closed")) Fail(TEXT("Online races are paused right now. Please try later."));
 		else Fail(TEXT("Online race unavailable. Please retry."));
 		return;
 	}

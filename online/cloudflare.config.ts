@@ -17,6 +17,12 @@ export default defineConfig(({ mode }) => {
       },
       env: {
         STAGING: bindings.text(staging ? "1" : "0"),
+        // Set to "0" and redeploy to pause new races. Races under way finish.
+        ONLINE: bindings.text("1"),
+        // Daily request units for new rooms. See src/budget.js before raising it.
+        DAY_UNITS: bindings.text("25000"),
+        // Raise when older games can no longer race fairly with new ones.
+        MIN_CLIENT: bindings.text("1"),
         ROOMS: bindings.durableObject({ worker: name, exportName: "Room" }),
         QUEUE: bindings.durableObject({ worker: name, exportName: "Queue" }),
         LIMITER: bindings.rateLimit({ namespace: staging ? "7390821" : "7390822", simple: { limit: 24, period: 60 } }),

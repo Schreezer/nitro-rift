@@ -4,6 +4,17 @@
 
 namespace ApexNetTiming
 {
+	// Raise when a change makes races with older games unfair or broken, then
+	// raise MIN_CLIENT on the service once the new builds are out.
+	constexpr int ClientRevision = 1;
+
+	// Whole minutes to show until races reopen. Never zero, never absurd.
+	inline int WaitMinutes(double Seconds)
+	{
+		if (!(Seconds > 0.)) return 1;
+		return int(std::ceil(std::min(Seconds, 31. * 86400.) / 60.));
+	}
+
 	// The first crossing must not wait for the next motion tick. Retries stay rate limited.
 	inline bool Due(double Now, double Next, bool Finished, bool SentFinish)
 	{
